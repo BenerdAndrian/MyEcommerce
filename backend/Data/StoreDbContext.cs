@@ -1,0 +1,47 @@
+using es;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace ef
+{
+    public class StoreDbContext : DbContext
+    {
+        //Ilogger
+        public static ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.AddFilter(DbLoggerCategory.Query.Name, LogLevel.Information);
+            builder.AddFilter(DbLoggerCategory.Database.Name, LogLevel.Information);
+            builder.AddConsole();
+        });
+
+        public DbSet<Cart> Carts{set;get;}
+        public DbSet<CartItem> CartItems{set;get;}
+        public DbSet<Category> Categories{set;get;}
+        public DbSet<CategoryItem> CategoryItems{set;get;}
+        public DbSet<Comment> Comments{set;get;}
+        public DbSet<Order> Orders{set;get;}
+        public DbSet<OrderItem> OrderItems{set;get;}
+
+        public DbSet<Product> Products{set;get;}
+        public DbSet<ProductImage> ProductImages{set;get;}
+        public DbSet<Rating> Ratings{set;get;}
+        public DbSet<Role> Roles{set;get;}
+        public DbSet<Stock> Stocks{set;get;}
+        public DbSet<User> Users{set;get;}
+        public DbSet<UserFavoriteProduct> UserFavoriteProducts {set;get;}
+
+        private const string connectionString = @"Data Source = localhost,1433; 
+        Initial Catalog=Store; 
+        User ID=SA;
+        Password=***REMOVED***;
+        TrustServerCertificate=True";
+
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            base.OnConfiguring(optionsBuilder);
+            optionsBuilder.UseLoggerFactory(loggerFactory);
+            optionsBuilder.UseSqlServer();
+            optionsBuilder.UseLazyLoadingProxies();
+        }
+    }
+}
