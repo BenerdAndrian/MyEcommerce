@@ -16,10 +16,10 @@ namespace es
 
         [StringLength(100,MinimumLength = 7)]
         public string HashedPassword{set;get;}
-        public int RoleID{set;get;}
+        public int RoleID{set;get;} = 1;
 
         [ForeignKey("RoleID")]
-        public virtual Role role{set;get;}
+        public virtual Role role{set;get;} 
        
     }
 }
