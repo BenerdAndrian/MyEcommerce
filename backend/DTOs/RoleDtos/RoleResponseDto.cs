@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 public class RoleResponseDto
 {
     public int RoleID { get; set; }

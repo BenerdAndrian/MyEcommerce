@@ -6,5 +6,6 @@ public class CreateUserDto
     public string UserName { set; get; }
     [EmailAddress]
     public string Email { set; get; }
+    [Required]
     public int RoleID { set; get; }
 }

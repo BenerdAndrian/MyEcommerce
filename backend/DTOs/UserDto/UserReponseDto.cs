@@ -5,13 +5,12 @@ using es;
 
 public class UserResponseDto
 {
-        public int UserID{set;get;}
-        [StringLength(100)]
-        public string UserName{set;get;}
-        [StringLength(100)]
-        [EmailAddress]
-        public string Email{set;get;}
+        public int UserID { get; set; }
 
-        public int RoleID{set;get;}
+        public string UserName { get; set; } = string.Empty;
+
+        public string Email { get; set; } = string.Empty;
+
+        public int RoleID { get; set; }
 
 }
