@@ -3,7 +3,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+//lấy config trong appsetting bind vô class JwtSettings
+builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<RoleRepository>();
+builder.Services.AddScoped<IRoleService, RoleService>();
 builder.Services.AddControllers();
 builder.Services.AddScoped<AuthRepository>();
 // Add services to the container.
@@ -30,8 +34,11 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+app.UseMiddleware<ExceptionMiddleware>();
 app.UseHttpsRedirection();
+//kiểm tra user có hợp lệ ko qua mỗi request(jwt check)
 app.UseAuthentication();
+//kiểm tra có được phép vào trang trong mỗi lần request ko
 app.UseAuthorization();
 app.MapControllers();
 

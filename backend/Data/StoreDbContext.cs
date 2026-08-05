@@ -43,5 +43,16 @@ namespace ef
             optionsBuilder.UseSqlServer();
             optionsBuilder.UseLazyLoadingProxies();
         }
+        
+        //FluentAPI
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            // tạo chỉ mục để select query nhanh hơn và set unique để tránh race condition
+            modelBuilder.Entity<User>().HasIndex(u=>u.Email)
+                                       .IsUnique();
+            modelBuilder.Entity<User>().HasIndex(u=>u.UserName)
+                                       .IsUnique();
+        }
     }
 }

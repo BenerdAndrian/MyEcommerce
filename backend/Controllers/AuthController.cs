@@ -6,15 +6,22 @@ using Microsoft.AspNetCore.Mvc;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
-    protected AuthController(IAuthService authService)
+    public AuthController(IAuthService authService)
     {
         _authService = authService;
     }
     [HttpPost("login")]
-    public IActionResult login(LoginRequestDto loginRequestDto)
+    
+    public async Task<IActionResult> Login(LoginRequestDto loginRequestDto)
     {
 
-        var token = await _authService.loginAsync(loginRequestDto);
+        var token = await _authService.LoginAsync(loginRequestDto);
         return Ok(new { accessToken = token });
+    }
+    [HttpPost("register")]
+    public async Task<IActionResult> Register(RegisterRequestDto registerRequestDto)
+    {
+        var user = await _authService.RegisterAsync(registerRequestDto);
+        return Ok(user);
     }
 }

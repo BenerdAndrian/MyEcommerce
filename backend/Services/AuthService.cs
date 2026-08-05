@@ -3,22 +3,31 @@ using System.Security.Claims;
 using System.Text;
 using es;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 public class AuthService : IAuthService
 {
     private readonly AuthRepository _authRepository;
-    private readonly IConfiguration _configuration;
+    private readonly JwtSettings _jwtSettings;
 
     public AuthService(AuthRepository authRepository,
-        IConfiguration configuration)
+        IOptions<JwtSettings> jwtOptions)
     {
         _authRepository = authRepository;
-        _configuration = configuration;
+        _jwtSettings = jwtOptions.Value;
     }
 
     public async Task<RegisterResponseDto> RegisterAsync(RegisterRequestDto registerRequestDto)
     {
+        var existedEmail = await _authRepository.GetUserByEmail(registerRequestDto.Email);
+        if (existedEmail != null)
+            throw new ConflictException("Email đã được sử dụng.");
+
+        var existedUsername = await _authRepository.GetUserByUsername(registerRequestDto.Username);
+        if (existedUsername != null)
+            throw new ConflictException("Tên đăng nhập đã tồn tại.");
+
         var HashedPassword = BCrypt.Net.BCrypt.HashPassword(registerRequestDto.Password);
         var user = new User
         {
@@ -26,7 +35,7 @@ public class AuthService : IAuthService
             Email = registerRequestDto.Email,
             HashedPassword = HashedPassword,
         };
-        await _authRepository.addUser(user);
+        await _authRepository.AddUser(user);
         return new RegisterResponseDto
         {
             Id = user.UserID,
@@ -37,14 +46,14 @@ public class AuthService : IAuthService
 
     public async Task<LoginResponseDto> LoginAsync(LoginRequestDto loginRequestDto)
     {
-        var user = await _authRepository.getUserByUsername(loginRequestDto.Username);
-        if (user == null) throw new UnauthorizedAccessException();
+        var user = await _authRepository.GetUserByUsername(loginRequestDto.Username);
+        if (user == null) throw new NotFoundException("Khong tim thay user");
         bool ok = BCrypt.Net.BCrypt.Verify(
             loginRequestDto.Password,
             user.HashedPassword);
         if (!ok)
         {
-            throw new UnauthorizedAccessException("Invalid username or password.");
+            throw new UnauthorizedException("Invalid username or password.");
         }
         var claims = new List<Claim>
         {
@@ -54,7 +63,7 @@ public class AuthService : IAuthService
             new Claim(ClaimTypes.Role, user.role.RoleName)
         };
         var key = new SymmetricSecurityKey(
-        Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]));
+        Encoding.UTF8.GetBytes(_jwtSettings.Key));
 
         var credentials = new SigningCredentials(
             key,
@@ -63,8 +72,8 @@ public class AuthService : IAuthService
         var expires = DateTime.UtcNow.AddHours(1);
 
         var token = new JwtSecurityToken(
-            issuer: _configuration["Jwt:Issuer"],
-            audience: _configuration["Jwt:Audience"],
+            issuer: _jwtSettings.Issuer,
+            audience: _jwtSettings.Audience,
             claims: claims,
             expires: expires,
             signingCredentials: credentials);

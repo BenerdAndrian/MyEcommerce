@@ -1,0 +1,36 @@
+using es;
+
+public class RoleService : IRoleService
+{
+    private readonly RoleRepository _roleRepository;
+
+    public RoleService(RoleRepository roleRepository)
+    {
+        _roleRepository = roleRepository;
+    }
+
+    public async Task<List<RoleResponseDto>> GetRoles()
+    {
+        var roles = await _roleRepository.GetRoles();
+
+        return roles.Select(r => new RoleResponseDto
+        {
+            RoleID = r.RoleID,
+            RoleName = r.RoleName
+        }).ToList();
+    }
+
+    public async Task<RoleResponseDto> GetRoleById(int id)
+    {
+        var role = await _roleRepository.GetRoleById(id);
+
+        if (role == null)
+            throw new NotFoundException("Không tìm thấy role.");
+
+        return new RoleResponseDto
+        {
+            RoleID = role.RoleID,
+            RoleName = role.RoleName
+        };
+    }
+}

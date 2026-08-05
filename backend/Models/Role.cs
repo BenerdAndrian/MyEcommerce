@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace es
 {
-    [Table("Role")]
+    [Table("Roles")]
     public class Role
     {
         [Key]
