@@ -7,11 +7,22 @@ namespace ef
     public class ProductImage
     {
         [Key]
-        public int ProductImageID{set;get;}
-        public int ProductID{set;get;}
-        [ForeignKey("ProductID")]
+        public int ProductImageID { get; set; }
+
         [Required]
-        public virtual Product Product{set;get;}
-        public string ImageUrl{set;get;}
+        public int ProductID { get; set; }
+
+        [ForeignKey(nameof(ProductID))]
+        public virtual Product Product { get; set; } = null!;
+
+        [Required]
+        [MaxLength(500)]
+        public string ImageUrl { get; set; } = null!;
+
+        public string? PublicId { get; set; }
+
+        public bool IsPrimary { get; set; } = false;
+
+        public int DisplayOrder { get; set; } = 0;
     }
 }
