@@ -2,13 +2,12 @@ using ef;
 using es;
 using Microsoft.EntityFrameworkCore;
 
-public class ProductRepository
+public class ProductRepository: BaseRepository
 {
-    private readonly StoreDbContext _storeDbContext;
 
-    public ProductRepository(StoreDbContext storeDbContext)
+    public ProductRepository(StoreDbContext storeDbContext) : base(storeDbContext)
     {
-        _storeDbContext = storeDbContext;
+        
     }
     public async Task<List<Product>> GetAllProducts()
     {
@@ -27,7 +26,7 @@ public class ProductRepository
         var product = await _storeDbContext.Products.FirstOrDefaultAsync(c => c.ProductID == productData.ProductID);
         if(product == null) return null;
         product.ProductName = productData.ProductName;
-        product.Price = productData.Price;
+        product.CategoryID = productData.CategoryID;
         product.Description = productData.Description;
         await _storeDbContext.SaveChangesAsync();
         return product;

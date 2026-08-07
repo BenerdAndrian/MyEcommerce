@@ -25,6 +25,13 @@ public class ProductImageController : ControllerBase
         var productImages = await _imageService.GetProductImages(productID);
         return Ok(productImages);
     }
+    
+    [HttpPatch("{productID}/{productImageID}/primary")]
+    public async Task<IActionResult> ChangePrimaryImg(int productID, int productImageID)
+    {
+        await _imageService.ChangePrimaryImg(productID, productImageID);
+        return Ok("chuyển ảnh chính thành công. ");
+    }
 
     [HttpDelete("{productImageID}")]
     public async Task<IActionResult> DeleteProductImage(int productImageID)

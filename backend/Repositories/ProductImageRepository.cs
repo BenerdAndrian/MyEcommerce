@@ -2,12 +2,10 @@ using System.Collections.Concurrent;
 using ef;
 using Microsoft.EntityFrameworkCore;
 
-public class ProductImageRepository
+public class ProductImageRepository : BaseRepository
 {
-    private readonly StoreDbContext _storeDbContext;
-    public ProductImageRepository(StoreDbContext storeDbContext)
+    public ProductImageRepository(StoreDbContext storeDbContext) : base(storeDbContext)
     {
-        _storeDbContext = storeDbContext;
     }
 
     public async Task SaveImageProduct(ProductImage image)
@@ -28,12 +26,28 @@ public class ProductImageRepository
         var isImgExist = await _storeDbContext.ProductImages.AnyAsync(x => x.ProductImageID == productImageID);
         return isImgExist;
     }
-    public async Task<ProductImage> GetProductImgByProductImgID(int productImageID)
+    public async Task<ProductImage?> GetProductImgByProductImgID(int productImageID)
     {
         var productImage = await _storeDbContext.ProductImages.FirstOrDefaultAsync(x => x.ProductImageID == productImageID);
         if (productImage == null) return null;
         return productImage;
     }
+
+    public async Task<ProductImage?> GetPrimaryImg(int productID)
+    {
+        var productImage = await _storeDbContext.ProductImages
+        .FirstOrDefaultAsync(x => x.ProductID == productID && x.IsPrimary);
+        if (productImage == null) return null;
+        return productImage;
+    }
+    
+     public async Task ChangePrimaryImg(int productImageID)
+    {
+        var productImage = await _storeDbContext.ProductImages
+        .FirstOrDefaultAsync(x => x.ProductImageID == productImageID);
+        productImage?.IsPrimary = true;
+    }
+
     public async Task DeleteProductImage(int productImageID)
     {
         await _storeDbContext.ProductImages.Where(x => x.ProductImageID == productImageID).ExecuteDeleteAsync();

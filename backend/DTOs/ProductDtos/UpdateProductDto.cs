@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 
 public class UpdateProductDto
@@ -7,9 +8,8 @@ public class UpdateProductDto
         [StringLength(100)]
         public string ProductName{set;get;}
         // [Column(TypeName = "money")]
-        [Precision(18,2)]
-        [Range(0.01, double.MaxValue)]
-        public decimal Price{set;get;}
+        [NotNull]
+        public int CategoryID{set;get;}
         [StringLength(maximumLength: 200)]
         public string Description{set;get;}
 

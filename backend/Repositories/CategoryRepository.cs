@@ -2,13 +2,12 @@ using ef;
 using es;
 using Microsoft.EntityFrameworkCore;
 
-public class CategoryRepository
+public class CategoryRepository : BaseRepository
 {
-    private readonly StoreDbContext _storeDbContext;
 
-    public CategoryRepository(StoreDbContext storeDbContext)
+    public CategoryRepository(StoreDbContext storeDbContext):base(storeDbContext)
     {
-        _storeDbContext = storeDbContext;
+        
     }
     public async Task<List<Category>> GetAllCategories()
     {
@@ -25,8 +24,8 @@ public class CategoryRepository
     public async Task<Category?> UpdateCategory(Category categoryData)
     {
         var category = await _storeDbContext.Categories.FirstOrDefaultAsync(c => c.CategoryID == categoryData.CategoryID);
-        category.CategoryName = categoryData.CategoryName;
-        category.CategoryDescription = categoryData.CategoryDescription;
+        category?.CategoryName = categoryData.CategoryName;
+        category?.CategoryDescription = categoryData.CategoryDescription;
         await _storeDbContext.SaveChangesAsync();
         return category;
     }

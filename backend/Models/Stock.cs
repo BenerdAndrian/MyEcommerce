@@ -12,7 +12,11 @@ namespace es
         public int ProductID{set;get;}
         [ForeignKey("ProductID")]
         public virtual Product Product{set;get;}
-
+        
+        public int WarehouseID{set;get;}
+        [ForeignKey("WarehouseID")]
+        public virtual Warehouse Warehouse{set;get;}
+        
         public int ProductQuantity{set;get;}
        
     }

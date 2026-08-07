@@ -24,6 +24,29 @@ public class ImageService : IImageService
         return imagesResponse;
     }
 
+    public async Task ChangePrimaryImg(int productImageID, int productID)
+    {
+        var productImg = await _productImageRepository.GetProductImgByProductImgID(productImageID);
+
+        if (productImg == null)
+            throw new NotFoundException("Không tìm thấy ảnh sản phẩm.");
+
+        if (productImg.ProductID != productID)
+            throw new BadRequestException("Ảnh không thuộc sản phẩm này.");
+
+        if (productImg.IsPrimary)
+            return;
+
+        var primaryImg = await _productImageRepository.GetPrimaryImg(productID);
+
+        if (primaryImg != null)
+            primaryImg.IsPrimary = false;
+
+        productImg.IsPrimary = true;
+
+        await _productImageRepository.SaveChangesAsync();
+    }
+
     public async Task<UploadProductImagesResponseDto> UploadProductImages(int productID, List<UploadProductImageDto> dto)
     {
         var isProductExist = await _productRepository.IsProductExist(productID);

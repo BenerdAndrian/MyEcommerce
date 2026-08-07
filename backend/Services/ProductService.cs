@@ -17,7 +17,7 @@ public class ProductService : IProductService
         {
             ProductID = product.ProductID,
             ProductName = product.ProductName,
-            Price = product.Price,
+           CategoryID = product.CategoryID,
             Description = product.Description
         }).ToList();
     }
@@ -28,8 +28,8 @@ public class ProductService : IProductService
         var product = new Product
         {
             ProductName = createProductDto.ProductName,
-            Price = createProductDto.Price,
-            Description = createProductDto.Description
+            Description = createProductDto.Description,
+            CategoryID = createProductDto.CategoryID
         };
 
         await _ProductRepository.CreateProduct(product);
@@ -38,8 +38,8 @@ public class ProductService : IProductService
         {
            ProductID = product.ProductID,
            ProductName = product.ProductName,
-           Price = product.Price,
-           Description = product.Description
+           Description = product.Description,
+           CategoryID = product.CategoryID
         };
 
     }
@@ -54,7 +54,7 @@ public class ProductService : IProductService
         {
            ProductID = product.ProductID,
            ProductName = product.ProductName,
-           Price = product.Price,
+           CategoryID = product.CategoryID,
            Description = product.Description
         };
 
@@ -67,8 +67,8 @@ public class ProductService : IProductService
         {
             ProductID = id,
             ProductName = updateProductDto.ProductName,
-            Price = updateProductDto.Price,
-            Description = updateProductDto.Description
+            Description = updateProductDto.Description,
+            CategoryID = updateProductDto.CategoryID
         };
 
         var isProductExist = await _ProductRepository.IsProductExist(id);
@@ -79,7 +79,7 @@ public class ProductService : IProductService
         {
            ProductID = product.ProductID,
            ProductName = product.ProductName,
-           Price = product.Price,
+           CategoryID = product.CategoryID,
            Description = product.Description
         };
 
