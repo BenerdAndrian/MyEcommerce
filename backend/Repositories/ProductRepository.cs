@@ -2,53 +2,26 @@ using ef;
 using es;
 using Microsoft.EntityFrameworkCore;
 
-public class ProductRepository: BaseRepository
+public class ProductRepository
+    : BaseRepository<Product>,
+      IProductRepository
 {
-
-    public ProductRepository(StoreDbContext storeDbContext) : base(storeDbContext)
+     public ProductRepository(StoreDbContext context)
+        : base(context)
     {
-        
-    }
-    public async Task<List<Product>> GetAllProducts()
-    {
-        var products = await _storeDbContext.Products.ToListAsync();
-        return products;
     }
 
-    public async Task CreateProduct(Product productData)
+    public async Task<Product?> GetByNameAsync(string productName)
     {
-        await _storeDbContext.Products.AddAsync(productData);
-        await _storeDbContext.SaveChangesAsync();
+        return await _dbSet
+            .FirstOrDefaultAsync(x =>
+                x.ProductName == productName);
     }
 
-    public async Task<Product?> UpdateProduct(Product productData)
+    public async Task<bool> ExistsAsync(int productId)
     {
-        var product = await _storeDbContext.Products.FirstOrDefaultAsync(c => c.ProductID == productData.ProductID);
-        if(product == null) return null;
-        product.ProductName = productData.ProductName;
-        product.CategoryID = productData.CategoryID;
-        product.Description = productData.Description;
-        await _storeDbContext.SaveChangesAsync();
-        return product;
-    }
-    public async Task<bool> IsProductExist(int ProductID)
-    {
-        return await _storeDbContext.Products.AnyAsync(c => c.ProductID == ProductID);
-        
-    }
-    public async Task<Product?> GetProductByName(string ProductName)
-    {
-        return await _storeDbContext.Products
-            .FirstOrDefaultAsync(c => c.ProductName == ProductName);
-    }
-    public async Task<Product?> GetProductById(int id)
-    {
-        var product = await _storeDbContext.Products.FirstOrDefaultAsync(c => c.ProductID == id);
-        return product;
-    }
-
-    public async Task DeleteProduct(int id)
-    {
-        await _storeDbContext.Products.Where(c => c.ProductID == id).ExecuteDeleteAsync();
+        return await _dbSet
+            .AnyAsync(x =>
+                x.ProductID == productId);
     }
 }

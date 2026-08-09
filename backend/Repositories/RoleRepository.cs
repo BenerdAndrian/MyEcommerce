@@ -2,22 +2,12 @@ using ef;
 using es;
 using Microsoft.EntityFrameworkCore;
 
-public class RoleRepository : BaseRepository
+public class RoleRepository
+    : BaseRepository<Role>,
+      IRoleRepository
 {
-
-    public RoleRepository(StoreDbContext dbContext) : base(dbContext)
+     public RoleRepository(StoreDbContext context)
+        : base(context)
     {
-      
-    }
-
-    public async Task<List<Role>> GetRoles()
-    {
-        return await _storeDbContext.Roles.ToListAsync();
-    }
-
-    public async Task<Role?> GetRoleById(int id)
-    {
-        return await _storeDbContext.Roles
-            .FirstOrDefaultAsync(r => r.RoleID == id);
     }
 }

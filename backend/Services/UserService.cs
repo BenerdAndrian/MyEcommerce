@@ -6,14 +6,16 @@ using Microsoft.AspNetCore.Mvc;
 public class UserService : IUserService
 {
     private readonly UserRepository _userRepository;
-    public UserService(UserRepository userRepository)
+    private readonly UnitOfWork _unitOfWork;
+    public UserService(UserRepository userRepository,UnitOfWork unitOfWork)
     {
         _userRepository = userRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<List<UserResponseDto>> GetUsers()
     {
-        var users = await _userRepository.GetUsers();
+        var users = await _userRepository.GetAllAsync();
 
         List<UserResponseDto> userList = users.Select
         (
@@ -30,7 +32,7 @@ public class UserService : IUserService
 
     public async Task<UserResponseDto> GetUserById(int id)
     {
-        var user = await _userRepository.GetUserById(id);
+        var user = await _userRepository.GetByIDAsync(id);
         if (user == null) throw new NotFoundException("Không tìm thấy thông tin user");
         return new UserResponseDto
         {
@@ -43,15 +45,24 @@ public class UserService : IUserService
 
     public async Task DeleteUserById(int id)
     {
-        var user = await _userRepository.GetUserById(id);
+        var user = await _userRepository.GetByIDAsync(id);
         if(user == null) throw new NotFoundException("không tìm thấy người dùng này.");
-        await _userRepository.DeleteUserById(id);
+        await _userRepository.DeleteByIdAsync(id);
     }
 
      public async Task<UserResponseDto> UpdateUserById(int id, UpdateUserDto updateUserDto)
     {
-        var user =await _userRepository.updateUserById(id,updateUserDto);
+        var user = await _userRepository.GetByIDAsync(id);
         if(user == null) throw new NotFoundException("Không tìm thấy user.");
+        //mapping
+        var updateData = new User
+        {
+            UserName = updateUserDto.UserName,
+            Email = updateUserDto.Email,
+            RoleID = updateUserDto.RoleID
+        };
+        await _userRepository.UpdateAsync(updateData);
+        await _unitOfWork.SaveChangesAsync();
         return new UserResponseDto
         {
             UserID = user.UserID,

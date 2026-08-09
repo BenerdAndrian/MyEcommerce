@@ -2,27 +2,23 @@ using ef;
 using es;
 using Microsoft.EntityFrameworkCore;
 
-public class AuthRepository : BaseRepository
+public class AuthRepository : BaseRepository<User>, IAuthRepository
 {
-    
-    public AuthRepository(StoreDbContext dbcontext) : base(dbcontext)
+    public AuthRepository(StoreDbContext storeDbContext)
+           : base(storeDbContext)
     {
     }
-    public async Task<User?> GetUserByUsername(string username)
+
+    public async Task<User?> GetUserByUsernameAsync(string username)
     {
-        var user = await _storeDbContext.Users.FirstOrDefaultAsync(x=>x.UserName == username);
+        var user = await _dbSet.FirstOrDefaultAsync(x => x.UserName == username);
         return user;
     }
 
-    public async Task<User?> GetUserByEmail(string email)
+    public async Task<User?> GetUserByEmailAsync(string email)
     {
-        var user = await _storeDbContext.Users.FirstOrDefaultAsync(x=>x.Email == email);
+        var user = await _dbSet.FirstOrDefaultAsync(x => x.Email == email);
         return user;
     }
 
-    public async Task AddUser(User user)
-    {
-        await _storeDbContext.Users.AddAsync(user);
-        await _storeDbContext.SaveChangesAsync();
-    }
 }

@@ -17,7 +17,7 @@ namespace ef
         public DbSet<Cart> Carts{set;get;}
         public DbSet<CartItem> CartItems{set;get;}
         public DbSet<Category> Categories{set;get;}
-        public DbSet<CategoryItem> CategoryItems{set;get;}
+        // public DbSet<CategoryItem> CategoryItems{set;get;}
         public DbSet<Comment> Comments{set;get;}
         public DbSet<Order> Orders{set;get;}
         public DbSet<OrderItem> OrderItems{set;get;}
@@ -28,6 +28,10 @@ namespace ef
         public DbSet<Role> Roles{set;get;}
         public DbSet<Stock> Stocks{set;get;}
         public DbSet<User> Users{set;get;}
+        public DbSet<ProductOptions> ProductOptions{set;get;}
+        public DbSet<OptionValue> OptionValues{set;get;}
+        public DbSet<ProductVariants> ProductVariants{set;get;}
+        public DbSet<ProductVariantValue> ProductVariantValue{set;get;}
         public DbSet<UserFavoriteProduct> UserFavoriteProducts {set;get;}
 
         private const string connectionString = @"Data Source = localhost,1433; 

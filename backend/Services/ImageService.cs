@@ -3,19 +3,21 @@ using ef;
 
 public class ImageService : IImageService
 {
-    private readonly ProductImageRepository _productImageRepository;
-    private readonly ProductRepository _productRepository;
+    private readonly IProductImageRepository _productImageRepository;
+    private readonly IProductRepository _productRepository;
     private readonly ICloudStorageService _cloudStorageService;
-    public ImageService(ProductImageRepository productImageRepository, ProductRepository productRepository, ICloudStorageService cloudStorageService)
+    private readonly IUnitOfWork _unitOfWork;
+    public ImageService(IProductImageRepository productImageRepository, IProductRepository productRepository, ICloudStorageService cloudStorageService, IUnitOfWork unitOfWork)
     {
         _productImageRepository = productImageRepository;
         _productRepository = productRepository;
         _cloudStorageService = cloudStorageService;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<List<UploadImageToCloudDto>> GetProductImages(int productID)
     {
-        var images = await _productImageRepository.GetProductImages(productID);
+        var images = await _productImageRepository.GetProductImgByIDAsync(productID);
         var imagesResponse = new List<UploadImageToCloudDto>();
         foreach (var image in images)
         {
@@ -26,7 +28,7 @@ public class ImageService : IImageService
 
     public async Task ChangePrimaryImg(int productImageID, int productID)
     {
-        var productImg = await _productImageRepository.GetProductImgByProductImgID(productImageID);
+        var productImg = await _productImageRepository.GetByIDAsync(productImageID);
 
         if (productImg == null)
             throw new NotFoundException("Không tìm thấy ảnh sản phẩm.");
@@ -37,20 +39,20 @@ public class ImageService : IImageService
         if (productImg.IsPrimary)
             return;
 
-        var primaryImg = await _productImageRepository.GetPrimaryImg(productID);
+        var primaryImg = await _productImageRepository.GetPrimaryByProductIdAsync(productID);
 
         if (primaryImg != null)
             primaryImg.IsPrimary = false;
 
         productImg.IsPrimary = true;
 
-        await _productImageRepository.SaveChangesAsync();
+        await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task<UploadProductImagesResponseDto> UploadProductImages(int productID, List<UploadProductImageDto> dto)
     {
-        var isProductExist = await _productRepository.IsProductExist(productID);
-        if (!isProductExist) throw new NotFoundException("Không tìm thấy sản phẩm có ID này.");
+        var isProductExist = await _productRepository.GetByIDAsync(productID);
+        if (isProductExist == null) throw new NotFoundException("Không tìm thấy sản phẩm có ID này.");
         var failedRes = new ConcurrentBag<FailedUploadProductImageResDto>();
         var productImages = new ConcurrentBag<ProductImage>();
         var PublicIds = new ConcurrentBag<string>();
@@ -98,7 +100,7 @@ public class ImageService : IImageService
         {
             try
             {
-                await _productImageRepository.SaveImageProduct(image);
+                await _productImageRepository.AddAsync(image);
 
                 uploadedSuccess.Add(new SuccessUploadProductImageResDto
                 {
@@ -118,7 +120,8 @@ public class ImageService : IImageService
                 });
             }
         }
-
+        
+         await _unitOfWork.SaveChangesAsync();
 
         return new UploadProductImagesResponseDto
         {
@@ -130,13 +133,15 @@ public class ImageService : IImageService
 
     public async Task DeleteProductImage(int productImageID)
     {
-        var productImage = await _productImageRepository.GetProductImgByProductImgID(productImageID);
+        var productImage = await _productImageRepository.GetByIDAsync(productImageID);
         if (productImage == null) throw new NotFoundException("Không tìm thấy hình ảnh.");
         var publicID = productImage.PublicId;
         //delete img on cloudinary
+        if(publicID !=null)
         await _cloudStorageService.DeleteAsync(publicID);
         //delete record in db
-        await _productImageRepository.DeleteProductImage(productImageID);
+        await _productImageRepository.DeleteByIdAsync(productImageID);
+        await _unitOfWork.SaveChangesAsync();
     }
 
 }

@@ -11,7 +11,7 @@ public class RoleService : IRoleService
 
     public async Task<List<RoleResponseDto>> GetRoles()
     {
-        var roles = await _roleRepository.GetRoles();
+        var roles = await _roleRepository.GetAllAsync();
 
         return roles.Select(r => new RoleResponseDto
         {
@@ -22,7 +22,7 @@ public class RoleService : IRoleService
 
     public async Task<RoleResponseDto> GetRoleById(int id)
     {
-        var role = await _roleRepository.GetRoleById(id);
+        var role = await _roleRepository.GetByIDAsync(id);
 
         if (role == null)
             throw new NotFoundException("Không tìm thấy role.");

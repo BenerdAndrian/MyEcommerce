@@ -19,4 +19,5 @@ public class OptionValue
 
     public ICollection<ProductVariantValue> ProductVariantValues { get; set; }
         = new List<ProductVariantValue>();
+    // public ICollection<ProductOptions> ProductOptions{set;get;} = new List<ProductOptions>();
 }

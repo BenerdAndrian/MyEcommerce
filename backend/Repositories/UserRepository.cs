@@ -2,42 +2,34 @@ using ef;
 using es;
 using Microsoft.EntityFrameworkCore;
 
-public class UserRepository : BaseRepository
+public class UserRepository
+    : BaseRepository<User>,
+      IUserRepository
 {
-
-    public UserRepository(StoreDbContext dbcontext) : base(dbcontext)
+    public UserRepository(StoreDbContext context)
+        : base(context)
     {
-      
     }
 
-    public async Task<List<User>> GetUsers()
+    public async Task<User?> GetByUsernameAsync(string username)
     {
-        var users = await _storeDbContext.Users.ToListAsync();
-        return users;
+        return await _dbSet
+            .FirstOrDefaultAsync(x => x.UserName == username);
     }
 
-    public async Task<User?> GetUserById(int id)
+    public async Task<User?> GetByEmailAsync(string email)
     {
-        var user = await _storeDbContext.Users.FirstOrDefaultAsync(u => u.UserID == id);
-        return user;
+        return await _dbSet
+            .FirstOrDefaultAsync(x => x.Email == email);
     }
 
-    public async Task DeleteUserById(int id)
+    public async Task<bool> ExistsByEmailAsync(
+        string email,
+        int? excludeUserId = null)
     {
-        await _storeDbContext.Users.Where(u => u.UserID == id).ExecuteDeleteAsync();
+        return await _dbSet.AnyAsync(x =>
+            x.Email == email &&
+            (!excludeUserId.HasValue ||
+             x.UserID != excludeUserId.Value));
     }
-
-    public async Task<User?> updateUserById(int id, UpdateUserDto updateUserDto)
-    {
-        var user =await _storeDbContext.Users.FirstOrDefaultAsync(u => u.UserID == id);
-        if (user == null) return null;
-        user.UserName = updateUserDto.UserName;
-        user.Email = updateUserDto.Email;
-        user.RoleID = updateUserDto.RoleID;
-        await _storeDbContext.SaveChangesAsync();
-        return user;
-    }
-    
-    
-    
 }

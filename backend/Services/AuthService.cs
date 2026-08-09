@@ -20,11 +20,11 @@ public class AuthService : IAuthService
 
     public async Task<RegisterResponseDto> RegisterAsync(RegisterRequestDto registerRequestDto)
     {
-        var existedEmail = await _authRepository.GetUserByEmail(registerRequestDto.Email);
+        var existedEmail = await _authRepository.GetUserByEmailAsync(registerRequestDto.Email);
         if (existedEmail != null)
             throw new ConflictException("Email đã được sử dụng.");
 
-        var existedUsername = await _authRepository.GetUserByUsername(registerRequestDto.Username);
+        var existedUsername = await _authRepository.GetUserByUsernameAsync(registerRequestDto.Username);
         if (existedUsername != null)
             throw new ConflictException("Tên đăng nhập đã tồn tại.");
 
@@ -35,7 +35,7 @@ public class AuthService : IAuthService
             Email = registerRequestDto.Email,
             HashedPassword = HashedPassword,
         };
-        await _authRepository.AddUser(user);
+        await _authRepository.AddAsync(user);
         return new RegisterResponseDto
         {
             Id = user.UserID,
@@ -46,7 +46,7 @@ public class AuthService : IAuthService
 
     public async Task<LoginResponseDto> LoginAsync(LoginRequestDto loginRequestDto)
     {
-        var user = await _authRepository.GetUserByUsername(loginRequestDto.Username);
+        var user = await _authRepository.GetUserByUsernameAsync(loginRequestDto.Username);
         if (user == null) throw new NotFoundException("Khong tim thay user");
         bool ok = BCrypt.Net.BCrypt.Verify(
             loginRequestDto.Password,

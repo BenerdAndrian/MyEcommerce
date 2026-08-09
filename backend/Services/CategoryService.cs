@@ -11,7 +11,7 @@ public class CategoryService : ICategoryService
 
     public async Task<List<CategoryResponseDto>> GetAllCategories()
     {
-        var categories = await _CategoryRepository.GetAllCategories();
+        var categories = await _CategoryRepository.GetAllAsync();
         return categories.Select(category => new CategoryResponseDto
         {
             CategoryID = category.CategoryID,
@@ -31,9 +31,9 @@ public class CategoryService : ICategoryService
             CategoryDescription = createCategoryDto.CategoryDescription
         };
 
-        var isCategoryExist = await _CategoryRepository.GetCategoryByName(category.CategoryName);
+        var isCategoryExist = await _CategoryRepository.GetByNameAsync(category.CategoryName);
         if(isCategoryExist != null) throw new ConflictException("Category đã tồn tại.");
-        await _CategoryRepository.CreateCategory(category);
+        await _CategoryRepository.AddAsync(category);
         
         return new CategoryResponseDto
         {
@@ -47,7 +47,7 @@ public class CategoryService : ICategoryService
      public async Task<CategoryResponseDto> GetCategoryById(int id)
     {
 
-        var category = await _CategoryRepository.GetCategoryById(id);
+        var category = await _CategoryRepository.GetByIDAsync(id);
         if(category == null) throw new NotFoundException("Category không có thật.");
         
         return new CategoryResponseDto
@@ -69,9 +69,9 @@ public class CategoryService : ICategoryService
             CategoryDescription = updateCategoryDto.CategoryDescription
         };
 
-        var isCategoryExist = await _CategoryRepository.IsCategoryExist(id);
+        var isCategoryExist = await _CategoryRepository.ExistsAsync(id);
         if(!isCategoryExist) throw new NotFoundException("Category không tồn tại trong db.");
-        await _CategoryRepository.UpdateCategory(category);
+        await _CategoryRepository.UpdateAsync(category);
         
         return new CategoryResponseDto
         {
@@ -84,9 +84,9 @@ public class CategoryService : ICategoryService
   public async Task DeleteCategoryById(int id)
     {
 
-        var isCategoryExist = await _CategoryRepository.IsCategoryExist(id);
+        var isCategoryExist = await _CategoryRepository.ExistsAsync(id);
         if(!isCategoryExist) throw new NotFoundException("Category không tồn tại trong db.");
-        await _CategoryRepository.DeleteCategory(id);
+        await _CategoryRepository.DeleteByIdAsync(id);
 
     }
 }

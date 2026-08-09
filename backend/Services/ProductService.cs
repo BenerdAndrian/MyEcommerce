@@ -5,14 +5,16 @@ using Microsoft.AspNetCore.Http.HttpResults;
 public class ProductService : IProductService
 {
     private readonly ProductRepository _ProductRepository;
-    public ProductService(ProductRepository productRepository)
+    private readonly IUnitOfWork _unitOfWork;
+    public ProductService(ProductRepository productRepository,IUnitOfWork unitOfWork)
     {
         _ProductRepository = productRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<List<ProductResponseDto>> GetAllProducts()
     {
-        var products = await _ProductRepository.GetAllProducts();
+        var products = await _ProductRepository.GetAllAsync();
         return products.Select(product => new ProductResponseDto
         {
             ProductID = product.ProductID,
@@ -32,7 +34,7 @@ public class ProductService : IProductService
             CategoryID = createProductDto.CategoryID
         };
 
-        await _ProductRepository.CreateProduct(product);
+        await _ProductRepository.AddAsync(product);
 
         return new ProductResponseDto
         {
@@ -47,7 +49,7 @@ public class ProductService : IProductService
     public async Task<ProductResponseDto> GetProductById(int id)
     {
 
-        var product = await _ProductRepository.GetProductById(id);
+        var product = await _ProductRepository.GetByIDAsync(id);
         if (product == null) throw new NotFoundException("product không có thật.");
 
          return new ProductResponseDto
@@ -71,9 +73,9 @@ public class ProductService : IProductService
             CategoryID = updateProductDto.CategoryID
         };
 
-        var isProductExist = await _ProductRepository.IsProductExist(id);
+        var isProductExist = await _ProductRepository.ExistsAsync(id);
         if (!isProductExist) throw new NotFoundException("product không tồn tại trong db.");
-        await _ProductRepository.UpdateProduct(product);
+        await _ProductRepository.UpdateAsync(product);
 
          return new ProductResponseDto
         {
@@ -88,9 +90,9 @@ public class ProductService : IProductService
     public async Task DeleteProductById(int id)
     {
 
-        var isProductExist = await _ProductRepository.IsProductExist(id);
+        var isProductExist = await _ProductRepository.ExistsAsync(id);
         if (!isProductExist) throw new NotFoundException("product không tồn tại trong db.");
-        await _ProductRepository.DeleteProduct(id);
+        await _ProductRepository.DeleteByIdAsync(id);
 
     }
 }

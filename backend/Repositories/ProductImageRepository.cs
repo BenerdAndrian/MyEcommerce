@@ -1,55 +1,51 @@
-using System.Collections.Concurrent;
 using ef;
+using es;
 using Microsoft.EntityFrameworkCore;
 
-public class ProductImageRepository : BaseRepository
+public class ProductImageRepository
+    : BaseRepository<ProductImage>,
+      IProductImageRepository
 {
-    public ProductImageRepository(StoreDbContext storeDbContext) : base(storeDbContext)
+   public ProductImageRepository(StoreDbContext context)
+        : base(context)
     {
     }
 
-    public async Task SaveImageProduct(ProductImage image)
+    public async Task<List<ProductImage>> GetByProductIdAsync(
+        int productId)
     {
-        await _storeDbContext.ProductImages.AddAsync(image);
-
-        await _storeDbContext.SaveChangesAsync();
+        return await _dbSet
+            .Where(x => x.ProductID == productId)
+            .ToListAsync();
     }
 
-    public async Task<List<ProductImage>> GetProductImages(int productID)
+    public async Task<bool> ExistsAsync(int productImageId)
     {
-        var images = await _storeDbContext.ProductImages.Where(productImg => productImg.ProductID == productID).ToListAsync();
-        return images;
+        return await _dbSet
+            .AnyAsync(x => x.ProductImageID == productImageId);
     }
 
-    public async Task<bool> IsImageExist(int productImageID)
+    public async Task<ProductImage?> GetPrimaryByProductIdAsync(
+        int productId)
     {
-        var isImgExist = await _storeDbContext.ProductImages.AnyAsync(x => x.ProductImageID == productImageID);
-        return isImgExist;
-    }
-    public async Task<ProductImage?> GetProductImgByProductImgID(int productImageID)
-    {
-        var productImage = await _storeDbContext.ProductImages.FirstOrDefaultAsync(x => x.ProductImageID == productImageID);
-        if (productImage == null) return null;
-        return productImage;
+        return await _dbSet
+            .FirstOrDefaultAsync(x =>
+                x.ProductID == productId &&
+                x.IsPrimary);
     }
 
-    public async Task<ProductImage?> GetPrimaryImg(int productID)
+    public async Task<List<ProductImage>> GetProductImgByIDAsync(int productID)
     {
-        var productImage = await _storeDbContext.ProductImages
-        .FirstOrDefaultAsync(x => x.ProductID == productID && x.IsPrimary);
-        if (productImage == null) return null;
-        return productImage;
-    }
-    
-     public async Task ChangePrimaryImg(int productImageID)
-    {
-        var productImage = await _storeDbContext.ProductImages
-        .FirstOrDefaultAsync(x => x.ProductImageID == productImageID);
-        productImage?.IsPrimary = true;
+        return await _dbSet.Where(x=>x.ProductID == productID).ToListAsync();
     }
 
-    public async Task DeleteProductImage(int productImageID)
+    public async Task ClearPrimaryAsync(int productId)
     {
-        await _storeDbContext.ProductImages.Where(x => x.ProductImageID == productImageID).ExecuteDeleteAsync();
+        await _dbSet
+            .Where(x =>
+                x.ProductID == productId &&
+                x.IsPrimary)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(x => x.IsPrimary, false));
     }
 }

@@ -1,0 +1,46 @@
+using ef;
+using es;
+using Microsoft.EntityFrameworkCore;
+
+public class ProductVariantRepository
+    : BaseRepository<ProductVariants>,
+      IProductVariantRepository
+{
+     public ProductVariantRepository(StoreDbContext context)
+        : base(context)
+    {
+    }
+
+    public async Task<ProductVariants?> GetByIdWithValuesAsync(int id)
+    {
+        return await _dbSet
+            .Include(x => x.ProductVariantValues)
+                .ThenInclude(x => x.OptionValue)
+            .FirstOrDefaultAsync(x =>
+                x.ProductVariantID == id);
+    }
+
+    public async Task<List<ProductVariants>> GetByProductIdAsync(
+        int productId)
+    {
+        return await _dbSet
+            .Where(x => x.ProductID == productId)
+            .ToListAsync();
+    }
+
+    public async Task<List<ProductVariants>>
+        GetByProductIdWithValuesAsync(int productId)
+    {
+        return await _dbSet
+            .Where(x => x.ProductID == productId)
+            .Include(x => x.ProductVariantValues)
+                .ThenInclude(x => x.OptionValue)
+            .ToListAsync();
+    }
+
+    public async Task<bool> ExistsSkuAsync(string sku)
+    {
+        return await _dbSet
+            .AnyAsync(x => x.SKU == sku);
+    }
+}
