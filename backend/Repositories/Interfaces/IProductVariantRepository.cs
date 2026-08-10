@@ -10,5 +10,5 @@ public interface IProductVariantRepository
     Task<List<ProductVariants>> GetByProductIdWithValuesAsync(
         int productId);
 
-    Task<bool> ExistsSkuAsync(string sku);
+    Task<bool> ExistsSkuAsync(int id, string sku);
 }

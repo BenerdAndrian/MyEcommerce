@@ -38,9 +38,10 @@ public class ProductVariantRepository
             .ToListAsync();
     }
 
-    public async Task<bool> ExistsSkuAsync(string sku)
+    public async Task<bool> ExistsSkuAsync(int id, string sku)
     {
+        //ktra có record nào đang dùng sku này ko
         return await _dbSet
-            .AnyAsync(x => x.SKU == sku);
+            .AnyAsync(x => x.SKU == sku && x.ProductVariantID != id);
     }
 }

@@ -18,7 +18,12 @@ public class OptionValueRepository
             .Where(x => x.ProductOptionID == productOptionId)
             .ToListAsync();
     }
-
+    
+    public async Task<List<OptionValue>> GetByIdsAsync(List<int> ids)
+    {
+        return await _dbSet.Where(x=>ids.Contains(x.OptionValueID)).ToListAsync();
+    }
+    
     public async Task<bool> ExistsAsync(
         int productOptionId,
         string value)

@@ -13,9 +13,9 @@ namespace es
         [ForeignKey("CartID")]
         public virtual Cart cart{set;get;}
 
-         public int ProductID{set;get;}
-        [ForeignKey("ProductID")]
-        public virtual Product Product{set;get;}
+         public int ProductVariantID{set;get;}
+        [ForeignKey("ProductVariantID")]
+        public virtual ProductVariants ProductVariants{set;get;}
         public int Quantity{set;get;}
        
     }

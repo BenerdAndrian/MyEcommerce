@@ -11,6 +11,7 @@ namespace es
         public int UserID{set;get;}
         [ForeignKey("UserID")]
         public virtual User user{set;get;}
+        public DateTime UpdatedAt{set;get;}
 
         public DateTime CreatedAt{set;get;}
        

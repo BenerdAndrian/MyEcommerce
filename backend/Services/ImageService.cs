@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using AutoMapper;
 using ef;
 
 public class ImageService : IImageService
@@ -7,6 +8,8 @@ public class ImageService : IImageService
     private readonly IProductRepository _productRepository;
     private readonly ICloudStorageService _cloudStorageService;
     private readonly IUnitOfWork _unitOfWork;
+
+    private readonly IMapper _mapper;
     public ImageService(IProductImageRepository productImageRepository, IProductRepository productRepository, ICloudStorageService cloudStorageService, IUnitOfWork unitOfWork)
     {
         _productImageRepository = productImageRepository;
@@ -102,12 +105,7 @@ public class ImageService : IImageService
             {
                 await _productImageRepository.AddAsync(image);
 
-                uploadedSuccess.Add(new SuccessUploadProductImageResDto
-                {
-                    ProductImageID = image.ProductImageID,
-                    ImageUrl = image.ImageUrl,
-                    IsPrimary = image.IsPrimary
-                });
+                uploadedSuccess.Add(_mapper.Map<SuccessUploadProductImageResDto>(image));
             }
             catch (Exception ex)
             {

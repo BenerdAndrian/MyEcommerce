@@ -10,5 +10,7 @@ public interface IOptionValueRepository
         int productOptionId,
         string value);
     
+    Task<List<OptionValue>> GetByIdsAsync(List<int> ids);
+    
     
 }

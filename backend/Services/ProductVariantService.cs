@@ -1,3 +1,5 @@
+using AutoMapper;
+
 public class ProductVariantService : IProductVariantService
 {
     private readonly IProductRepository _productRepository;
@@ -5,25 +7,29 @@ public class ProductVariantService : IProductVariantService
     private readonly IOptionValueRepository _optionValueRepository;
     private readonly IUnitOfWork _unitOfWork;
 
+    private readonly IMapper _mapper;
+
     public ProductVariantService(
         IProductRepository productRepository,
         IProductVariantRepository productVariantRepository,
         IOptionValueRepository optionValueRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IMapper mapper)
     {
         _productRepository = productRepository;
         _productVariantRepository = productVariantRepository;
         _optionValueRepository = optionValueRepository;
         _unitOfWork = unitOfWork;
+        _mapper = mapper;
     }
 
     public async Task<ProductVariantResponseDto> CreateAsync(
-        int productId,
+        int id,
         CreateProductVariantDto dto)
     {
         // 1. Check Product
         var product = await _productRepository
-            .GetByIDAsync(productId);
+            .GetByIDAsync(id);
 
         if (product == null)
             throw new NotFoundException(
@@ -31,19 +37,14 @@ public class ProductVariantService : IProductVariantService
 
         // 2. Check SKU
         var skuExists = await _productVariantRepository
-            .ExistsSkuAsync(dto.SKU);
+            .ExistsSkuAsync(id,dto.SKU);
 
         if (skuExists)
             throw new BadRequestException(
                 "SKU đã tồn tại.");
 
         // 3. Check OptionValue
-        var optionValues = new List<OptionValue>();
-        foreach(var id in dto.OptionValueIDs)
-        {
-            var optionValue = await _optionValueRepository.GetByIDAsync(id);
-            if(optionValue != null) optionValues.Add(optionValue);
-        }
+        var optionValues = await _optionValueRepository.GetByIdsAsync(dto.OptionValueIDs);
         
         if (optionValues.Count != dto.OptionValueIDs.Count)
             throw new NotFoundException(
@@ -53,7 +54,7 @@ public class ProductVariantService : IProductVariantService
         foreach (var optionValue in optionValues)
         {
             
-            if (optionValue.ProductOptions.ProductID != productId)
+            if (optionValue.ProductOptions.ProductID != dto.ProductID)
             {
                 throw new BadRequestException(
                     "OptionValue không thuộc Product này.");
@@ -73,17 +74,19 @@ public class ProductVariantService : IProductVariantService
         }
 
         // 6. Tạo ProductVariant
-        var variant = new ProductVariants
-        {
-            ProductID = productId,
-            SKU = dto.SKU,
-            Price = dto.Price
-        };
+        // var variant = new ProductVariants
+        // {
+        //     ProductID = productId,
+        //     SKU = dto.SKU,
+        //     Price = dto.Price
+        // };
+        var productVariants = _mapper.Map<ProductVariants>(dto);
+       
 
         // 7. Tạo ProductVariantValue
         foreach (var optionValue in optionValues)
         {
-            variant.ProductVariantValues.Add(
+            productVariants.ProductVariantValues.Add(
                 new ProductVariantValue
                 {
                     OptionValueID = optionValue.OptionValueID
@@ -91,13 +94,13 @@ public class ProductVariantService : IProductVariantService
         }
 
         // 8. Add
-        await _productVariantRepository.AddAsync(variant);
+        await _productVariantRepository.AddAsync(productVariants);
 
         // 9. Save
         await _unitOfWork.SaveChangesAsync();
 
         // 10. Response
-        return MapToResponseDto(variant, optionValues);
+        return _mapper.Map<ProductVariantResponseDto>(productVariants);
     }
 
         public async Task<List<ProductVariantResponseDto>>
@@ -122,12 +125,7 @@ public class ProductVariantService : IProductVariantService
                 Price = variant.Price,
 
                 OptionValues = variant.ProductVariantValues
-                    .Select(x => new OptionValueResponseDto
-                    {
-                        OptionValueID = x.OptionValue.OptionValueID,
-                        ProductOptionID = x.OptionValue.ProductOptionID,
-                        Value = x.OptionValue.Value
-                    })
+                    .Select(x => x.OptionValue.OptionValueID)
                     .ToList()
             })
             .ToList();
@@ -143,11 +141,12 @@ public class ProductVariantService : IProductVariantService
             throw new NotFoundException(
                 "Không tìm thấy ProductVariant.");
 
-        return MapToResponseDto(
-            variant,
-            variant.ProductVariantValues
-                .Select(x => x.OptionValue)
-                .ToList());
+        return _mapper.Map<ProductVariantResponseDto>(variant);
+        // return MapToResponseDto(
+        //     variant,
+        //     variant.ProductVariantValues
+        //         .Select(x => x.OptionValue)
+        //         .ToList());
     }
       public async Task<ProductVariantResponseDto> UpdateAsync(
         int id,
@@ -160,18 +159,19 @@ public class ProductVariantService : IProductVariantService
         if (variant == null)
             throw new NotFoundException(
                 "Không tìm thấy ProductVariant.");
-
-        // 2. Check SKU
-        var skuExists = await _productVariantRepository
-            .ExistsSkuAsync(dto.SKU, id);
-
-        if (skuExists)
-            throw new BadRequestException(
-                "SKU đã tồn tại.");
+ 
+        //ktra xem có sản phẩm nào khác đã dùng sku này ko
+        var SkuExist = await _productVariantRepository.ExistsSkuAsync(id, dto.SKU);
+        if(SkuExist) throw new BadRequestException("SKU đã được sản phẩm khác dùng.");
 
         // 3. Get OptionValue
-        var optionValues = await _optionValueRepository
-            .GetByIdsAsync(dto.OptionValueIDs);
+        var optionValues = new List<OptionValue>();
+        foreach(var Id in dto.OptionValueIDs)
+        {
+            var optionValue = await _optionValueRepository
+            .GetByIDAsync(Id);
+            optionValues.Add(optionValue!); //! check null
+        }
 
         if (optionValues.Count != dto.OptionValueIDs.Count)
             throw new NotFoundException(
@@ -180,7 +180,7 @@ public class ProductVariantService : IProductVariantService
         // 4. Check OptionValue thuộc Product
         foreach (var optionValue in optionValues)
         {
-            if (optionValue.ProductOption.ProductID
+            if (optionValue.ProductOptions.ProductID
                 != variant.ProductID)
             {
                 throw new BadRequestException(
@@ -189,8 +189,8 @@ public class ProductVariantService : IProductVariantService
         }
 
         // 5. Check duplicate Option
-        var duplicatedOptions = optionValues
-            .GroupBy(x => x.ProductOptionID)
+        var duplicatedOptions = optionValues 
+            .GroupBy(x => x.ProductOptionID) 
             .Any(x => x.Count() > 1);
 
         if (duplicatedOptions)
@@ -202,6 +202,7 @@ public class ProductVariantService : IProductVariantService
         // 6. Update thông tin
         variant.SKU = dto.SKU;
         variant.Price = dto.Price;
+        variant.SoldQuantity = dto.SoldQuantity;
 
         // 7. Xóa ProductVariantValue cũ
         variant.ProductVariantValues.Clear();
@@ -222,10 +223,7 @@ public class ProductVariantService : IProductVariantService
 
         // 10. Save
         await _unitOfWork.SaveChangesAsync();
-
-        return MapToResponseDto(
-            variant,
-            optionValues);
+        return _mapper.Map<ProductVariantResponseDto>(variant);
     }
 
         public async Task DeleteAsync(int id)

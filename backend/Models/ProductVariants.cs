@@ -26,7 +26,9 @@ public class ProductVariants
     
     [Precision(18,2)]
     public Decimal Price{set;get;}
-
+    
+    public int SoldQuantity {set;get;} = 0;
+    
     public ICollection<ProductVariantValue> ProductVariantValues{set;get;} 
     = new List<ProductVariantValue>();
 

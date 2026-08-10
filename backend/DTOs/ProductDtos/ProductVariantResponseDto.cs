@@ -8,5 +8,7 @@ public class ProductVariantResponseDto
 
     public decimal Price { get; set; }
 
-    public List<string> OptionValues { get; set; } = new();
+    public int SoldQuantity{set;get;}
+
+    public List<int> OptionValues { get; set; } = new();
 }

@@ -10,7 +10,9 @@ public class UpdateProductVariantDto
     [Range(typeof(decimal), "0", "9999999999999999.99",
         ErrorMessage = "Giá phải lớn hơn hoặc bằng 0.")]
     public decimal Price { get; set; }
-
+    
+    public int SoldQuantity{set;get;}
+    
     [Required(ErrorMessage = "Danh sách OptionValue không được để trống.")]
     [MinLength(1, ErrorMessage = "Phải có ít nhất một OptionValue.")]
     public List<int> OptionValueIDs { get; set; } = new();
