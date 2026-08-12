@@ -10,10 +10,13 @@ namespace es
         [Key]
         public int WarehouseID{set;get;}
 
-        public string WarehouseName{set;get;}
+        public string WarehouseName{set;get;}= null!; 
         
         [Required]
-        public string WarehouseAddress{set;get;}
-       
+        public string WarehouseAddress{set;get;}= null!; 
+
+        public int? ProvinceId {set;get;}
+
+        public Province Provinces{set;get;}  = null!;     
     }
 }

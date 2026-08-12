@@ -7,12 +7,31 @@ namespace es
     public class Order
     {
         [Key]
-        public int OrderID{set;get;}
-        public int UserID{set;get;}
+        public int OrderID { set; get; }
+        public int UserID { set; get; }
         [ForeignKey("UserID")]
-        public virtual User user{set;get;}
+        public virtual User user { set; get; }
 
-        public DateTime CreatedAt{set;get;}
-       
+        public OrderStatus OrderState { set; get; }
+
+        public PaymentStatus PaymentState { set; get; }
+
+        // Giá
+        public decimal SubTotal { get; set; } //giá chưa có giá ship và áp khuyến mãi
+        public decimal ShippingFee { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public decimal TotalAmount { get; set; } //tổng giá sau khi áp khuyến mãi và giá ship
+
+        // Snapshot thông tin giao hàng
+        public string ReceiverName { get; set; } = null!;
+        public string ReceiverPhone { get; set; } = null!;
+        public string ShippingAddress { get; set; } = null!;
+
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
+
+        public ICollection<OrderItem> OrderItems { get; set; }
+            = new List<OrderItem>();
+
     }
 }

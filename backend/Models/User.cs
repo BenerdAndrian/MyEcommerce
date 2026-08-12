@@ -10,16 +10,16 @@ namespace es
         [Key]
         public int UserID{set;get;}
         [StringLength(100)]
-        public string UserName{set;get;}
+        public string UserName{set;get;}= null!;
         [StringLength(100)]
-        public string Email{set;get;}
+        public string Email{set;get;}= null!;
 
-        [StringLength(100,MinimumLength = 7)]
-        public string HashedPassword{set;get;}
+        public string HashedPassword{set;get;}= null!;
         public int RoleID{set;get;} = 1;
 
         [ForeignKey("RoleID")]
-        public virtual Role role{set;get;} 
+        public virtual Role Role{set;get;} = null!;
        
+        public ICollection<UserAddress> UserAddresses{set;get;} = new List<UserAddress>();
     }
 }

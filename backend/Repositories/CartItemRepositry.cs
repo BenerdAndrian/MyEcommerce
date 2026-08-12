@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 public class CartItemRepository : BaseRepository<CartItem>, ICartItemRepository
 {
     public CartItemRepository(StoreDbContext context) : base(context){}
-    public async Task<List<CartItem>>GetCartItemsByCartId(int cartId)
+    public async Task<List<CartItem>?>GetCartItemsByCartId(int cartId)
     {
         return await _dbSet.Where(x=>x.CartID == cartId).ToListAsync();
     }

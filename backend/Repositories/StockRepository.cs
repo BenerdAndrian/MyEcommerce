@@ -43,4 +43,14 @@ public class StockRepository
         if (stocks == null) return null;
         return stocks;
     }
+    public async Task<List<Stock>> GetAllProductVariantStocks(List<int> ids)
+    {
+       return await _dbSet.Where(x=>ids.Contains(x.ProductVariantID)).ToListAsync();
+
+    }
+
+    public async Task<List<Stock>> GetStockByWarehouseIdAsync(int warehouseId)
+    {
+        return await _dbSet.Where(x=>x.WarehouseID == warehouseId).ToListAsync();
+    }
 }

@@ -170,7 +170,6 @@ public class InventoryService : IInventoryService
 
         await _inventoryTransactionRepository
             .AddAsync(inventoryTransaction);
-        await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<StockResponseDto>(stock);
     }
 

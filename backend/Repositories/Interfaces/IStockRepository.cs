@@ -8,6 +8,10 @@ public interface IStockRepository
   public Task UpdateReservedQuantityAsync(int stockId,int reservedQuantity);
 
   public Task<Stock?> GetStockAsync(int productVariantId, int warehouseId);
+
+  public Task<List<Stock>> GetAllProductVariantStocks(List<int> itemids);
+
+  public Task<List<Stock>> GetStockByWarehouseIdAsync(int warehouseId);
   
   public Task<List<Stock>?> GetProductVariantsByWarehouseAsync(int warehouseId);
 }

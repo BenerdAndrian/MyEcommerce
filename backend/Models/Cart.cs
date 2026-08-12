@@ -14,6 +14,8 @@ namespace es
         public DateTime UpdatedAt{set;get;}
 
         public DateTime CreatedAt{set;get;}
+
+        public ICollection<CartItem> CartItems{set;get;} = new List<CartItem>();
        
     }
 }

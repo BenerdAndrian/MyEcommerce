@@ -11,13 +11,17 @@ namespace es
         public int OrderItemID{set;get;}
         public int OrderID{set;get;}
         [ForeignKey("OrderID")]
-        public virtual Order Order{set;get;}
+        public virtual Order Order{set;get;} = null!;
         
-        public int ProductID{set;get;}
-        [ForeignKey("ProductID")]
-        public virtual Product Product{set;get;}
+        public int ProductVariantID{set;get;}
+        [ForeignKey("ProductVariantID")]
+        public virtual ProductVariants ProductVariants{set;get;} = null!;
         public int Quantity{set;get;}
+        public int WarehouseId{set;get;}
+        public Warehouse Warehouse{set;get;} = null!;
         public decimal UnitPrice{set;get;}
+        
+        public decimal TotalPrice => UnitPrice * Quantity;
        
     }
 }

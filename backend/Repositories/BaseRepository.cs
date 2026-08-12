@@ -20,7 +20,7 @@ public class BaseRepository<T> : IBaseRepository<T> where T : class
         return await _dbSet.ToListAsync();
     }
     //GetByID
-    public async Task<T?> GetByIDAsync(int id)
+    public async Task<T?> GetByIDAsync(int? id)
     {
         return await _dbSet.FindAsync(id); //tìm theo id primarykey
     }
@@ -30,9 +30,10 @@ public class BaseRepository<T> : IBaseRepository<T> where T : class
         _dbSet.Update(entity);
     }
     //adding
-    public async Task AddAsync(T entity)
+    public async Task<T> AddAsync(T entity)
     {
         await _dbSet.AddAsync(entity);
+        return entity;
     }
     //delete Entity
     public async Task DeleteByIdAsync(int id)

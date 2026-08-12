@@ -23,13 +23,12 @@ public class CartService : ICartService
         _currentUserService = currentUserService;
     }
 
-    public async Task<List<CartItemResponseDto>?> GetCartItemsAsync()
+    public async Task<List<CartItemResponseDto>> GetCartItemsAsync()
     {
         var userId = _currentUserService.UserId;
         var cart = await _cartRepository.GetByUserIdAsync(userId);
         if (cart == null) return [];
         var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.CartID);
-        if (cartItems == null) return [];
         return _mapper.Map<List<CartItemResponseDto>>(cartItems);
 
     }
