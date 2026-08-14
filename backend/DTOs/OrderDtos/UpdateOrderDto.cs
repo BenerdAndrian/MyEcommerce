@@ -23,4 +23,6 @@ public class UpdateOrderDto
 
     public int? WardID { get; set; }
 
+    public int PaymentMethodId{set;get;}
+
 }

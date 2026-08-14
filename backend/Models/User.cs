@@ -21,5 +21,6 @@ namespace es
         public virtual Role Role{set;get;} = null!;
        
         public ICollection<UserAddress> UserAddresses{set;get;} = new List<UserAddress>();
+        public ICollection<PaymentStatus> PaymentStatus{set;get;} = new List<PaymentStatus>();
     }
 }

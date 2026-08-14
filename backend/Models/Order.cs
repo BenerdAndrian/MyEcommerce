@@ -14,8 +14,6 @@ namespace es
 
         public OrderStatus OrderState { set; get; }
 
-        public PaymentStatus PaymentState { set; get; }
-
         // Giá
         public decimal SubTotal { get; set; } //giá chưa có giá ship và áp khuyến mãi
         public decimal ShippingFee { get; set; }
@@ -26,10 +24,10 @@ namespace es
         public string ReceiverName { get; set; } = null!;
         public string ReceiverPhone { get; set; } = null!;
         public string ShippingAddress { get; set; } = null!;
-
+        
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
-
+        
         public ICollection<OrderItem> OrderItems { get; set; }
             = new List<OrderItem>();
 

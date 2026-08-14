@@ -41,6 +41,15 @@ namespace ef
         public DbSet<UserFavoriteProduct> UserFavoriteProducts { set; get; }
 
         public DbSet<InventoryTransaction> InventoryTransactions { set; get; }
+        public DbSet<Payment> Payments { set; get; }
+        public DbSet<PaymentMethods> PaymentMethods { set; get; }
+        public DbSet<PaymentProvider> PaymentProvider { set; get; }
+        public DbSet<PaymentTransaction> PaymentTransaction { set; get; }
+        public DbSet<Shipment> Shipment { set; get; }
+        public DbSet<ShipmentProvider> ShipmentProvider { set; get; }
+        public DbSet<ShipmentTrackingEvent> ShipmentTrackingEvent { set; get; }
+        public DbSet<ShippingMethod> ShippingMethod { set; get; }
+
 
         private const string connectionString = @"Data Source = localhost,1433; 
         Initial Catalog=Store; 

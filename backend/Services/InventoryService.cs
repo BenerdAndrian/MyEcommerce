@@ -97,7 +97,7 @@ public class InventoryService : IInventoryService
         {
             Stock = stock,
             Type = InventoryTransactionType.Received,
-            QuantityType = InventoryQuantityType.OnHand,
+            QuantityType = new List<InventoryQuantityType>(){InventoryQuantityType.OnHand},
             Quantity = dto.ReceivedProductQuantity,
             Reason = "Hàng được nhập về",
             CreatedAt = DateTime.UtcNow
@@ -114,28 +114,29 @@ public class InventoryService : IInventoryService
     public async Task<StockResponseDto> AdjustStockAsync(
         AdjustInventoryDto dto)
     {
-        var productVariant =await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
+        var productVariant = await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
         if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
-        var warehouse =await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
+        var warehouse = await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
-        var stock =await _StockRepository.GetStockAsync(dto.ProductVariantID,dto.WarehouseID);
+        var stock = await _StockRepository.GetStockAsync(dto.ProductVariantID, dto.WarehouseID);
         if (stock == null)
         {
             throw new NotFoundException("Không tìm thấy tồn kho sản phẩm tại kho này.");
-        };
+        }
+        ;
 
         var newOnHand = stock.OnHand + dto.AdjustProductQuantity;
-        if(newOnHand<stock.ReservedQuantity) throw new BadRequestException("Không thể điều chỉnh OnHand thấp hơn số lượng đang Reserved.");
+        if (newOnHand < stock.ReservedQuantity) throw new BadRequestException("Không thể điều chỉnh OnHand thấp hơn số lượng đang Reserved.");
         stock.OnHand = newOnHand;
-        
+
         var adjustedQuantity = dto.AdjustProductQuantity;
-        
+
         //ghi reason và type vô InventoryTransaction
         var inventoryTransaction = new InventoryTransaction
         {
             Stock = stock,
             Type = InventoryTransactionType.Adjust,
-            QuantityType = InventoryQuantityType.OnHand,
+            QuantityType = new List<InventoryQuantityType>(){InventoryQuantityType.OnHand},
             Quantity = adjustedQuantity,
             Reason = dto.Reason,
             CreatedAt = DateTime.UtcNow
@@ -149,20 +150,20 @@ public class InventoryService : IInventoryService
 
     public async Task<StockResponseDto> ReserveStockAsync(ReserveInventoryDto dto)
     {
-       var productVariant =await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
+        var productVariant = await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
         if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
-        var warehouse =await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
+        var warehouse = await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
-        var stock =await _StockRepository.GetStockAsync(dto.ProductVariantID,dto.WarehouseID);
+        var stock = await _StockRepository.GetStockAsync(dto.ProductVariantID, dto.WarehouseID);
         if (stock == null) throw new NotFoundException("Không tìm thấy kho hàng của sản phẩm này.");
-        if(dto.ReservedProductQuantity > stock.Available) throw new BadRequestException("Không thể giữ trước số lượng hàng lớn hơn lượng hàng hiện có.");
+        if (dto.ReservedProductQuantity > stock.Available) throw new BadRequestException("Không thể giữ trước số lượng hàng lớn hơn lượng hàng hiện có.");
         stock.ReservedQuantity += dto.ReservedProductQuantity;
         //ghi reason và type vô InventoryTransaction
         var inventoryTransaction = new InventoryTransaction
         {
             Stock = stock,
             Type = InventoryTransactionType.Reserved,
-            QuantityType = InventoryQuantityType.Reserved,
+            QuantityType = new List<InventoryQuantityType>(){InventoryQuantityType.Reserved},
             Quantity = dto.ReservedProductQuantity,
             Reason = "Khách hàng đặt",
             CreatedAt = DateTime.UtcNow
@@ -175,21 +176,21 @@ public class InventoryService : IInventoryService
 
     public async Task<StockResponseDto> ReleaseStockAsync(ReleaseInventoryDto dto)
     {
-        var productVariant =await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
+        var productVariant = await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
         if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
-        var warehouse =await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
+        var warehouse = await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
-        var stock =await _StockRepository.GetStockAsync(dto.ProductVariantID,dto.WarehouseID);
+        var stock = await _StockRepository.GetStockAsync(dto.ProductVariantID, dto.WarehouseID);
         if (stock == null) throw new NotFoundException("Không tìm thấy kho hàng của sản phẩm này.");
-        if(dto.ReleasedProductQuantity > stock.ReservedQuantity) throw new BadRequestException("Số lượng release vượt quá số lượng đang reserved.");
+        if (dto.ReleasedProductQuantity > stock.ReservedQuantity) throw new BadRequestException("Số lượng release vượt quá số lượng đang reserved.");
         stock.ReservedQuantity -= dto.ReleasedProductQuantity;
-    
+
         //ghi reason và type vô InventoryTransaction
         var inventoryTransaction = new InventoryTransaction
         {
             Stock = stock,
             Type = InventoryTransactionType.Released,
-            QuantityType = InventoryQuantityType.Reserved,
+            QuantityType = new List<InventoryQuantityType>(){InventoryQuantityType.Reserved},
             Quantity = dto.ReleasedProductQuantity,
             Reason = "Khách hàng hủy đơn hoặc hoàn trả sản phẩm.",
             CreatedAt = DateTime.UtcNow
@@ -201,31 +202,31 @@ public class InventoryService : IInventoryService
         return _mapper.Map<StockResponseDto>(stock);
     }
 
-    //  public async Task<StockResponseDto> SaleStockAsync(SaleInventoryDto dto)
-    // {
-    //     var productVariant =await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
-    //     if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
-    //     var warehouse =await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
-    //     if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
-    //     var stock =await _StockRepository.GetStockAsync(dto.ProductVariantID,dto.WarehouseID);
-    //     if (stock == null) throw new NotFoundException("Không tìm thấy kho hàng của sản phẩm này.");
-    //     stock.ReservedQuantity -=dto.SaleProductQuantity;
-    //     stock.OnHand -= dto.SaleProductQuantity;
-    //      var inventoryTransaction = new InventoryTransaction
-    //     {
-    //         Stock = stock,
-    //         Type = InventoryTransactionType.Sale,
-    //         QuantityType = InventoryQuantityType.Reserved, InventoryQuantityType.OnHand,
-    //         Quantity = dto.SaleProductQuantity,
-    //         Reason = "Khách hàng hủy đơn hoặc hoàn trả sản phẩm.",
-    //         CreatedAt = DateTime.UtcNow
-    //     };
+    public async Task<StockResponseDto> SaleStockAsync(SaleInventoryDto dto)
+    {
+        var productVariant = await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
+        if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
+        var warehouse = await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
+        if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
+        var stock = await _StockRepository.GetStockAsync(dto.ProductVariantID, dto.WarehouseID);
+        if (stock == null) throw new NotFoundException("Không tìm thấy kho hàng của sản phẩm này.");
+        stock.ReservedQuantity -= dto.SaleProductQuantity;
+        stock.OnHand -= dto.SaleProductQuantity;
+        var inventoryTransaction = new InventoryTransaction
+        {
+            Stock = stock,
+            Type = InventoryTransactionType.Sale,
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand, InventoryQuantityType.Reserved },
+            Quantity = dto.SaleProductQuantity,
+            Reason = "Xuất sản phẩm khỏi kho và vận chuyển",
+            CreatedAt = DateTime.UtcNow
+        };
 
-    //     await _inventoryTransactionRepository
-    //         .AddAsync(inventoryTransaction);
-    //     await _unitOfWork.SaveChangesAsync();
-    //     return _mapper.Map<StockResponseDto>(stock);
-    // }
+        await _inventoryTransactionRepository
+            .AddAsync(inventoryTransaction);
+        await _unitOfWork.SaveChangesAsync();
+        return _mapper.Map<StockResponseDto>(stock);
+    }
 
 
 

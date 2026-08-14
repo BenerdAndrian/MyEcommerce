@@ -31,7 +31,7 @@ public interface IInventoryService
     Task<StockResponseDto> ReleaseStockAsync(
         ReleaseInventoryDto dto);
 
-    // Task<StockResponseDto> SaleStockAsync(SaleInventoryDto dto);
+    Task<StockResponseDto> SaleStockAsync(SaleInventoryDto dto);
 
     // Task<StockResponseDto> ReturnStockAsync(ReturnInventoryDto dto);
 }

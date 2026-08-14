@@ -9,8 +9,13 @@ using Microsoft.AspNetCore.Mvc;
 //Get api/me/Order
 //Get/api/Order/userId : get order by userId
 //Post api/Order
+//Patch api/Order/orderId/orderStatus/
 //put api/Order/orderId
 //delete api/Order/orderId : hủy order
+// POST /admin/orders/123/confirm
+// POST /admin/orders/123/cancel
+// POST /admin/orders/123/ship
+// POST /admin/orders/123/deliver
 public class OrderController : ControllerBase
 {
     private readonly IOrderService _OrderService;
@@ -19,7 +24,7 @@ public class OrderController : ControllerBase
     {
         _OrderService = OrderService;
     }
-    
+
     [Authorize(Roles = "Admin")]
     [HttpGet]
     public async Task<IActionResult> GetOrderesAsync()
@@ -37,13 +42,13 @@ public class OrderController : ControllerBase
     }
 
     [Authorize(Roles = "Admin")]
-    [HttpGet("userId")]
+    [HttpGet("{userId}")]
     public async Task<IActionResult> GetOrdersByUserIdAsync(int userId)
     {
         var Orderes = await _OrderService.GetOrdersByUserIdAsync(userId);
         return Ok(Orderes);
     }
-    
+
     [HttpPost]
     public async Task<IActionResult> AddOrderAsync(CreateOrderDto dto)
     {
@@ -51,17 +56,61 @@ public class OrderController : ControllerBase
         return Ok();
     }
 
-    
-    [HttpPut("orderId")]
-
-    public async Task<IActionResult> UpdateOrderByIdAsync(int orderId,UpdateOrderDto dto)
+    [Authorize(Roles = "Admin")]
+    [HttpPost("{orderId}/Confirmed")]
+    public async Task<IActionResult> ConfirmOrderAsync(int orderId)
     {
-        await _OrderService.UpdateOrderByIdAsync(orderId,dto);
+        await _OrderService.ConfirmOrderAsync(orderId);
+        return Ok();
+    }
+    [Authorize(Roles = "Admin")]
+    [HttpPost("{orderId}/Processing")]
+    public async Task<IActionResult> ProcessingOrderAsync(int orderId)
+    {
+        await _OrderService.ProcessingOrderAsync(orderId);
+        return Ok();
+    }
+    [Authorize(Roles = "Admin")]
+    [HttpPost("{orderId}/Shipping")]
+    public async Task<IActionResult> ShippingOrderAsync(int orderId)
+    {
+        await _OrderService.ShippingOrderAsync(orderId);
+        return Ok();
+    }
+    [Authorize(Roles = "Admin")]
+    [HttpPost("{orderId}/Delivered")]
+    public async Task<IActionResult> DeliverOrderAsync(int orderId)
+    {
+        await _OrderService.DeliverOrderAsync(orderId);
+        return Ok();
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("{orderId}/Canceled")]
+    public async Task<IActionResult> CancelOrderAsync(int orderId)
+    {
+        await _OrderService.CancelOrderAsync(orderId);
+        return Ok();
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("{orderId}/Returned")]
+    public async Task<IActionResult> ReturnOrderAsync(int orderId)
+    {
+        await _OrderService.ReturnOrderAsync(orderId);
+        return Ok();
+    }
+
+    [HttpPut("{orderId}")]
+
+    public async Task<IActionResult> UpdateOrderByIdAsync(int orderId, UpdateOrderDto dto)
+    {
+        await _OrderService.UpdateOrderByIdAsync(orderId, dto);
         return Ok("Cập nhật order thành công.");
     }
 
-    
-    [HttpDelete("orderId")]
+
+    [HttpDelete("{orderId}")]
 
     public async Task<IActionResult> DeleteOrderByIdAsync(int orderId)
     {
@@ -69,6 +118,19 @@ public class OrderController : ControllerBase
         return NoContent();
     }
 
+    [HttpDelete("order/{orderId}/{orderItemId}")]
+    public async Task<IActionResult> DeleteOrderItemByOrderItemIdAsync(int orderId, int orderItemId)
+    {
+        await _OrderService.DeleteOrderItemByOrderItemIdAsync(orderId, orderItemId);
+        return NoContent();
+    }
 
-   
+    [HttpPut("order/{orderId}/{orderItemId}/{quantity}")]
+    public async Task<IActionResult> UpdateOrderItemQuantityByOrderItemIdAsync(int orderId, int orderItemId, int quantity)
+    {
+        await _OrderService.UpdateOrderItemQuantityByOrderItemIdAsync(orderId, orderItemId, quantity);
+        return Ok();
+    }
+
+
 }

@@ -15,7 +15,7 @@ public class InventoryTransaction
 
     public InventoryTransactionType Type { get; set; }
 
-    public InventoryQuantityType QuantityType { get; set; }
+    public List<InventoryQuantityType> QuantityType { get; set; } = new();
 
     public int Quantity { get; set; }
 
