@@ -8,14 +8,20 @@ using Microsoft.IdentityModel.Tokens;
 
 public class AuthService : IAuthService
 {
-    private readonly AuthRepository _authRepository;
+    private readonly IAuthRepository _authRepository;
+    private readonly IUserRepository _userRepository;
     private readonly JwtSettings _jwtSettings;
+    private readonly IRoleRepository _roleRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public AuthService(AuthRepository authRepository,
-        IOptions<JwtSettings> jwtOptions)
+    public AuthService(IRoleRepository roleRepository, IAuthRepository authRepository, IUserRepository userRepository,
+        IOptions<JwtSettings> jwtOptions, IUnitOfWork unitOfWork)
     {
+        _userRepository = userRepository;
         _authRepository = authRepository;
         _jwtSettings = jwtOptions.Value;
+        _roleRepository = roleRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<RegisterResponseDto> RegisterAsync(RegisterRequestDto registerRequestDto)
@@ -27,15 +33,17 @@ public class AuthService : IAuthService
         var existedUsername = await _authRepository.GetUserByUsernameAsync(registerRequestDto.Username);
         if (existedUsername != null)
             throw new ConflictException("Tên đăng nhập đã tồn tại.");
-
         var HashedPassword = BCrypt.Net.BCrypt.HashPassword(registerRequestDto.Password);
         var user = new User
         {
             UserName = registerRequestDto.Username,
             Email = registerRequestDto.Email,
             HashedPassword = HashedPassword,
+            RoleID = 3,
         };
-        await _authRepository.AddAsync(user);
+
+        await _userRepository.AddAsync(user);
+        await _unitOfWork.SaveChangesAsync();
         return new RegisterResponseDto
         {
             Id = user.UserID,
@@ -47,6 +55,9 @@ public class AuthService : IAuthService
     public async Task<LoginResponseDto> LoginAsync(LoginRequestDto loginRequestDto)
     {
         var user = await _authRepository.GetUserByUsernameAsync(loginRequestDto.Username);
+        if(user == null) throw new NotFoundException("Invalid Username.");
+        var role = await _roleRepository.GetByIDAsync(user?.RoleID);
+        if (role == null) throw new NotFoundException("không tìm thấy role của user");
         if (user == null) throw new NotFoundException("Khong tim thay user");
         bool ok = BCrypt.Net.BCrypt.Verify(
             loginRequestDto.Password,
@@ -60,11 +71,14 @@ public class AuthService : IAuthService
             new Claim(ClaimTypes.NameIdentifier, user.UserID.ToString()),
             new Claim(ClaimTypes.Name, user.UserName),
             new Claim(ClaimTypes.Email,user.Email),
-            new Claim(ClaimTypes.Role, user.role.RoleName)
+            new Claim(ClaimTypes.Role, role.RoleName)
         };
-        var key = new SymmetricSecurityKey(
-        Encoding.UTF8.GetBytes(_jwtSettings.Key));
-
+        var keyBytes = Encoding.UTF8.GetBytes(_jwtSettings.Key);
+        if (keyBytes.Length < 32)
+        {
+            throw new InvalidOperationException("độ dài secret key chưa đủ 32 byte (256bit).");
+        }
+        var key = new SymmetricSecurityKey(keyBytes);
         var credentials = new SigningCredentials(
             key,
             SecurityAlgorithms.HmacSha256);

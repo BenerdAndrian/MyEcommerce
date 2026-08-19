@@ -22,7 +22,9 @@ public class CartController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetCartItemsAsync()
     {
+        System.Console.WriteLine($"đầu vào ");
         var cartItems = await _CartService.GetCartItemsAsync();
+        System.Console.WriteLine($"carItems : {cartItems}");
         return Ok(cartItems);
     }
 

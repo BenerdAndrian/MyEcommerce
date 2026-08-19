@@ -18,10 +18,9 @@ public class StockRepository
         return stock;
     }
 
-    public async Task<Stock?> GetStockByProductVariantIdAsync(int id)
+    public async Task<List<Stock?>> GetStockByProductVariantIdAsync(int id)
     {
-        var stock = await _dbSet.FirstOrDefaultAsync(x => x.ProductVariantID == id);
-        if (stock == null) return null;
+        var stock = await _dbSet.Where(x => x.ProductVariantID == id).ToListAsync();
         return stock;
     }
 
@@ -53,4 +52,6 @@ public class StockRepository
     {
         return await _dbSet.Where(x=>x.WarehouseID == warehouseId).ToListAsync();
     }
+
+  
 }

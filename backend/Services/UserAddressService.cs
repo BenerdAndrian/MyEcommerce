@@ -9,10 +9,10 @@ public class UserAddressService : IUserAddressService
     private readonly IProvinceRepository _provinceRepository;
     private readonly IBaseRepository<Countries> _countryRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly UnitOfWork _unitOfWork;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
-    public UserAddressService(IUserAddressRepository userAddressRepository, ICurrentUserService currentUserService, UnitOfWork unitOfWork, IMapper mapper)
+    public UserAddressService(IUserAddressRepository userAddressRepository, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IMapper mapper)
     {
         _userAddressRepository = userAddressRepository;
         _currentUserService = currentUserService;

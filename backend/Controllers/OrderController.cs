@@ -85,21 +85,21 @@ public class OrderController : ControllerBase
         return Ok();
     }
 
-    [Authorize(Roles = "Admin")]
-    [HttpPost("{orderId}/Canceled")]
-    public async Task<IActionResult> CancelOrderAsync(int orderId)
-    {
-        await _OrderService.CancelOrderAsync(orderId);
-        return Ok();
-    }
+    // [Authorize(Roles = "Admin")]
+    // [HttpPost("{orderId}/Canceled")]
+    // public async Task<IActionResult> CancelOrderAsync(int orderId)
+    // {
+    //     await _OrderService.CancelOrderAsync(orderId);
+    //     return Ok();
+    // }
 
-    [Authorize(Roles = "Admin")]
-    [HttpPost("{orderId}/Returned")]
-    public async Task<IActionResult> ReturnOrderAsync(int orderId)
-    {
-        await _OrderService.ReturnOrderAsync(orderId);
-        return Ok();
-    }
+    // [Authorize(Roles = "Admin")]
+    // [HttpPost("{orderId}/Returned")]
+    // public async Task<IActionResult> ReturnOrderAsync(int orderId)
+    // {
+    //     await _OrderService.ReturnOrderAsync(orderId);
+    //     return Ok();
+    // }
 
     [HttpPut("{orderId}")]
 

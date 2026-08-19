@@ -9,7 +9,7 @@ namespace es
         [Key]
         public int WardId{set;get;}
         public int ProvinceId{set;get;}
-        public Province Province{set;get;}=null!;
+        public virtual Province Province{set;get;}=null!;
         public string FullName{set;get;}=null!;
     }
 }

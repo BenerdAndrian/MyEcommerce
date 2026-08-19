@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 public class CategoryService : ICategoryService
 {
-    private readonly CategoryRepository _CategoryRepository;
+    private readonly ICategoryRepository _CategoryRepository;
     private readonly IMapper _mapper;
-    public CategoryService(CategoryRepository categoryRepository, IMapper mapper)
+    public CategoryService(ICategoryRepository categoryRepository, IMapper mapper)
     {
         _CategoryRepository = categoryRepository;
         _mapper = mapper;

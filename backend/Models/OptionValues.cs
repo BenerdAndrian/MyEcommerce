@@ -10,14 +10,14 @@ public class OptionValue
 
     [Required]
     public int ProductOptionID { set; get; }
-
-    public ProductOptions ProductOptions { set; get; }
+    [ForeignKey(nameof(ProductOptionID))]
+    public virtual ProductOptions ProductOptions { set; get; } = null!;
 
     [Required]
     [StringLength(100)]
     public string Value { set; get; } = null!;
 
-    public ICollection<ProductVariantValue> ProductVariantValues { get; set; }
+    public virtual ICollection<ProductVariantValue> ProductVariantValues { get; set; }
         = new List<ProductVariantValue>();
     // public ICollection<ProductOptions> ProductOptions{set;get;} = new List<ProductOptions>();
 }

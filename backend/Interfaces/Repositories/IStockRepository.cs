@@ -3,7 +3,7 @@ using es;
 public interface IStockRepository
     : IBaseRepository<Stock>
 {
-  public Task<Stock?> GetStockByProductVariantIdAsync(int id);
+  public Task<List<Stock?>> GetStockByProductVariantIdAsync(int id);
   public Task UpdateQuantityAsync(int stockId, int quantity);
   public Task UpdateReservedQuantityAsync(int stockId,int reservedQuantity);
 

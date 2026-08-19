@@ -6,6 +6,7 @@ namespace ef
 {
     public class StoreDbContext : DbContext
     {
+        public StoreDbContext(DbContextOptions<StoreDbContext> options):base(options){}
         //Ilogger
         public static ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
         {
@@ -43,7 +44,8 @@ namespace ef
         public DbSet<InventoryTransaction> InventoryTransactions { set; get; }
         public DbSet<Payment> Payments { set; get; }
         public DbSet<PaymentMethods> PaymentMethods { set; get; }
-        public DbSet<PaymentProvider> PaymentProvider { set; get; }
+        public DbSet<OrderAllocation> OrderAllocations { set; get; }
+
         public DbSet<PaymentTransaction> PaymentTransaction { set; get; }
         public DbSet<Shipment> Shipment { set; get; }
         public DbSet<ShipmentProvider> ShipmentProvider { set; get; }
@@ -51,24 +53,16 @@ namespace ef
         public DbSet<ShippingMethod> ShippingMethod { set; get; }
 
 
-        private const string connectionString = @"Data Source = localhost,1433; 
-        Initial Catalog=Store; 
-        User ID=SA;
-        Password=***REMOVED***;
-        TrustServerCertificate=True";
-
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             base.OnConfiguring(optionsBuilder);
-            optionsBuilder.UseLoggerFactory(loggerFactory);
-            optionsBuilder.UseSqlServer(connectionString);
-            optionsBuilder.UseLazyLoadingProxies();
         }
 
         //FluentAPI
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            SeedData.Seed(modelBuilder);
             // tạo chỉ mục để select query nhanh hơn và set unique để tránh race condition
             modelBuilder.Entity<User>().HasIndex(u => u.Email)
                                        .IsUnique();
@@ -86,6 +80,47 @@ namespace ef
                 .WithOne(x => x.Province)
                 .HasForeignKey(x => x.ProvinceId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Product -> ProductVariant
+            modelBuilder.Entity<ProductVariants>()
+                .HasOne(x => x.Product)
+                .WithMany(x => x.ProductVariants)
+                .HasForeignKey(x => x.ProductID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ProductVariant -> ProductImage
+            modelBuilder.Entity<ProductImage>()
+                .HasOne(x => x.ProductVariants)
+                .WithMany(x => x.ProductImages)
+                .HasForeignKey(x => x.ProductVariantID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Product -> ProductImage
+            modelBuilder.Entity<ProductImage>()
+                .HasOne(x => x.Product)
+                .WithMany(x => x.ProductImages)
+                .HasForeignKey(x => x.ProductID)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            //optionValue->productVariantValue
+            modelBuilder.Entity<ProductVariantValue>()
+                         .HasOne(x=>x.OptionValue)
+                         .WithMany(x=>x.ProductVariantValues)
+                         .HasForeignKey(x=>x.OptionValueID)
+                         .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<OrderAllocation>()
+                        .HasOne(x=>x.OrderItem)
+                        .WithMany()
+                        .HasForeignKey(x=>x.OrderItemId)
+                        .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<OrderAllocation>()
+                        .HasOne(x=>x.Warehouse)
+                        .WithMany()
+                        .HasForeignKey(x=>x.WarehouseId)
+                        .OnDelete(DeleteBehavior.NoAction);
+
         }
     }
 }

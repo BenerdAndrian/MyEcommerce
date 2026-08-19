@@ -12,14 +12,16 @@ namespace es
         [Key]
         public int PaymentId{set;get;}
         public int PaymentMethodId{set;get;}
-        public PaymentMethods PaymentMethods{set;get;} = null!;
+        [ForeignKey(nameof(PaymentMethodId))]
+        public virtual PaymentMethods PaymentMethods{set;get;} = null!;
         public string? ProviderTransactionId{set;get;} = null!;
         public PaymentStatus PaymentStatus{set;get;} 
         public int OrderId{set;get;}
-        public Order Orders{set;get;}=null!;
+        public virtual Order Orders{set;get;}=null!;
         public decimal Amount{set;get;}
         public DateTime? PaidAt{set;get;}
         public DateTime CreatedAt{set;get;}
+        
 
     }
 }

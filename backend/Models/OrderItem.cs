@@ -18,7 +18,7 @@ namespace es
         public virtual ProductVariants ProductVariants{set;get;} = null!;
         public int Quantity{set;get;}
         public int WarehouseId{set;get;}
-        public Warehouse Warehouse{set;get;} = null!;
+        public virtual Warehouse Warehouse{set;get;} = null!;
         public decimal UnitPrice{set;get;}
         
         public decimal TotalPrice => UnitPrice * Quantity;

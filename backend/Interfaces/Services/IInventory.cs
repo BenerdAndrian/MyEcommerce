@@ -1,3 +1,5 @@
+using es;
+
 public interface IInventoryService
 {
     // =========================
@@ -13,7 +15,8 @@ public interface IInventoryService
 
     Task<List<StockResponseDto>> GetByWarehouseIdAsync(
         int warehouseId);
-
+    Task<bool> isAvailableQuantityFullfill(int productVariantID,int quantity);
+    Task<List<OrderItemDto>> isAvailableQuantityFullfillForEachOrderItem(List<OrderItemDto> items);
 
     // =========================
     // INVENTORY OPERATIONS

@@ -16,11 +16,10 @@ namespace es
 
         public string HashedPassword{set;get;}= null!;
         public int RoleID{set;get;} = 1;
-
         [ForeignKey("RoleID")]
         public virtual Role Role{set;get;} = null!;
        
-        public ICollection<UserAddress> UserAddresses{set;get;} = new List<UserAddress>();
-        public ICollection<PaymentStatus> PaymentStatus{set;get;} = new List<PaymentStatus>();
+        public virtual ICollection<UserAddress> UserAddresses{set;get;} = new List<UserAddress>();
+        public virtual ICollection<PaymentStatus> PaymentStatus{set;get;} = new List<PaymentStatus>();
     }
 }

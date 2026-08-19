@@ -11,7 +11,7 @@ public class InventoryTransaction
     public int StockID { get; set; }
 
     [ForeignKey(nameof(StockID))]
-    public Stock Stock { get; set; } = null!;
+    public virtual Stock Stock { get; set; } = null!;
 
     public InventoryTransactionType Type { get; set; }
 

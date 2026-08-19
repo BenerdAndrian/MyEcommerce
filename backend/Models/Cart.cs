@@ -15,7 +15,7 @@ namespace es
 
         public DateTime CreatedAt{set;get;}
 
-        public ICollection<CartItem> CartItems{set;get;} = new List<CartItem>();
+        public virtual ICollection<CartItem> CartItems{set;get;} = new List<CartItem>();
        
     }
 }

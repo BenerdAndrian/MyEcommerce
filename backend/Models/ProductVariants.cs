@@ -17,8 +17,9 @@ public class ProductVariants
     [Required]
     public int ProductID { set; get; }
 
-    [NotNull]
-    public Product? Product { set; get; }
+    [Required]
+    [ForeignKey(nameof(ProductID))]
+    public virtual Product Product { set; get; } = null!;
 
     [Required]
     [StringLength(100)]
@@ -29,9 +30,9 @@ public class ProductVariants
     
     public int SoldQuantity {set;get;} = 0;
     
-    public ICollection<ProductVariantValue> ProductVariantValues{set;get;} 
+    public virtual ICollection<ProductVariantValue> ProductVariantValues{set;get;} 
     = new List<ProductVariantValue>();
-
-    public ICollection<Stock> Stock{set;get;}
+    public virtual ICollection<ProductImage> ProductImages{set;get;} = new List<ProductImage>();
+    public virtual ICollection<Stock> Stock{set;get;}
     = new List<Stock>();
 }

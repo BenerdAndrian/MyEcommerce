@@ -1,11 +1,13 @@
+using System.ComponentModel.DataAnnotations;
 using es;
 
 public class UserAddress
 {
+    [Key]
     public int AddressID { get; set; }
 
     public int UserID { get; set; }
-    public User User { get; set; } = null!;
+    public virtual User User { get; set; } = null!;
 
     public string ReceiverName { get; set; } = null!;
     public string ReceiverPhone { get; set; } = null!;
@@ -19,10 +21,10 @@ public class UserAddress
 
     // Dùng riêng cho Việt Nam
     public int? ProvinceID { get; set; }
-    public Province? Province { get; set; }
+    public virtual Province? Province { get; set; }
 
     public int? WardID { get; set; }
-    public Ward? Ward { get; set; }
+    public virtual Ward? Ward { get; set; }
 
     public string AddressDetail { get; set; } = null!;
 

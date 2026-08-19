@@ -8,6 +8,10 @@ public class ShipmentRepository
     public ShipmentRepository(StoreDbContext context)
         : base(context)
     {}
-        
+    
+    public async Task<List<Shipment>?> GetByOrderId(int orderId)
+    {
+        return await _dbSet.Where(x=>x.OrderId == orderId).ToListAsync();
+    }
     
 }

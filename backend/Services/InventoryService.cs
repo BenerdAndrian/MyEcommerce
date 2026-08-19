@@ -1,5 +1,6 @@
 using AutoMapper;
 using es;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 public class InventoryService : IInventoryService
@@ -147,7 +148,26 @@ public class InventoryService : IInventoryService
         await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<StockResponseDto>(stock);
     }
+    public async Task<bool> isAvailableQuantityFullfill(int productVariantId,int quantity)
+    {
+        var stocks = await _StockRepository.GetStockByProductVariantIdAsync(productVariantId);
+        if(stocks == null) throw new NotFoundException("không tìm thấy kho hàng của sản phẩm này, vui lòng bỏ đơn và đăt lại.");
+        var availableQuantity = stocks.Sum(x=>x.Available);
+        return quantity <= availableQuantity;
+    }
 
+    public async Task<List<OrderItemDto>> isAvailableQuantityFullfillForEachOrderItem(List<OrderItemDto> items)
+    {
+        var unFullfilledItems = new List<OrderItemDto>();
+        foreach(var item in items)
+        {
+           var isAvalable =await isAvailableQuantityFullfill(item.productVariantId,item.Quantity);
+           if(isAvalable) unFullfilledItems.Add(item);
+        };
+        return unFullfilledItems;
+        
+    }
+    
     public async Task<StockResponseDto> ReserveStockAsync(ReserveInventoryDto dto)
     {
         var productVariant = await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);

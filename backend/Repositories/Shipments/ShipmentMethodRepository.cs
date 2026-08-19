@@ -7,7 +7,7 @@ public class ShipmentMethodRepository
 {
     public ShipmentMethodRepository(StoreDbContext context)
         : base(context)
-    {}
-        
+    { }
+    
     
 }

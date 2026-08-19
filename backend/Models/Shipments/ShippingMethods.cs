@@ -4,7 +4,7 @@ using ef;
 using Microsoft.EntityFrameworkCore;
 
 //các cách thanh toán
-//   Standard = 1,      // Giao hàng tiêu chuẩn
+//     Standard = 1,      // Giao hàng tiêu chuẩn
 //     Express = 2,       // Giao hàng nhanh
 //     SameDay = 3,      // Giao trong ngày
 //     Pickup = 4         // Nhận tại cửa hàng

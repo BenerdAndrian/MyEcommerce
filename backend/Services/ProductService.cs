@@ -4,9 +4,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 public class ProductService : IProductService
 {
-    private readonly ProductRepository _ProductRepository;
+    private readonly IProductRepository _ProductRepository;
     private readonly IUnitOfWork _unitOfWork;
-    public ProductService(ProductRepository productRepository,IUnitOfWork unitOfWork)
+    public ProductService(IProductRepository productRepository, IUnitOfWork unitOfWork)
     {
         _ProductRepository = productRepository;
         _unitOfWork = unitOfWork;
@@ -15,13 +15,20 @@ public class ProductService : IProductService
     public async Task<List<ProductResponseDto>> GetAllProducts()
     {
         var products = await _ProductRepository.GetAllAsync();
-        return products.Select(product => new ProductResponseDto
+
+        Console.WriteLine($"PRODUCT COUNT: {products.Count}");
+
+        var result = products.Select(product => new ProductResponseDto
         {
             ProductID = product.ProductID,
             ProductName = product.ProductName,
-           CategoryID = product.CategoryID,
+            CategoryID = product.CategoryID,
             Description = product.Description
         }).ToList();
+
+        Console.WriteLine($"DTO COUNT: {result.Count}");
+
+        return result;
     }
 
     public async Task<ProductResponseDto> CreateProduct(CreateProductDto createProductDto)
@@ -35,13 +42,13 @@ public class ProductService : IProductService
         };
 
         await _ProductRepository.AddAsync(product);
-
+        await _unitOfWork.SaveChangesAsync();
         return new ProductResponseDto
         {
-           ProductID = product.ProductID,
-           ProductName = product.ProductName,
-           Description = product.Description,
-           CategoryID = product.CategoryID
+            ProductID = product.ProductID,
+            ProductName = product.ProductName,
+            Description = product.Description,
+            CategoryID = product.CategoryID
         };
 
     }
@@ -52,47 +59,47 @@ public class ProductService : IProductService
         var product = await _ProductRepository.GetByIDAsync(id);
         if (product == null) throw new NotFoundException("product không có thật.");
 
-         return new ProductResponseDto
+        return new ProductResponseDto
         {
-           ProductID = product.ProductID,
-           ProductName = product.ProductName,
-           CategoryID = product.CategoryID,
-           Description = product.Description
+            ProductID = product.ProductID,
+            ProductName = product.ProductName,
+            CategoryID = product.CategoryID,
+            Description = product.Description
         };
 
     }
 
-    public async Task<ProductResponseDto> UpdateProduct(int id, UpdateProductDto updateProductDto)
+    public async Task<ProductResponseDto> UpdateProduct(
+    int id,
+    UpdateProductDto updateProductDto)
     {
-        //mapping DTO -> Entity
-         var product = new Product
+        var product = await _ProductRepository.GetByIDAsync(id);
+
+        if (product == null)
+            throw new NotFoundException(
+                "product không tồn tại trong db."
+            );
+
+        product.ProductName = updateProductDto.ProductName;
+        product.Description = updateProductDto.Description;
+        product.CategoryID = updateProductDto.CategoryID;
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return new ProductResponseDto
         {
-            ProductID = id,
-            ProductName = updateProductDto.ProductName,
-            Description = updateProductDto.Description,
-            CategoryID = updateProductDto.CategoryID
+            ProductID = product.ProductID,
+            ProductName = product.ProductName,
+            CategoryID = product.CategoryID,
+            Description = product.Description
         };
-
-        var isProductExist = await _ProductRepository.ExistsAsync(id);
-        if (!isProductExist) throw new NotFoundException("product không tồn tại trong db.");
-        await _ProductRepository.UpdateAsync(product);
-
-         return new ProductResponseDto
-        {
-           ProductID = product.ProductID,
-           ProductName = product.ProductName,
-           CategoryID = product.CategoryID,
-           Description = product.Description
-        };
-
     }
-
     public async Task DeleteProductById(int id)
     {
 
         var isProductExist = await _ProductRepository.ExistsAsync(id);
         if (!isProductExist) throw new NotFoundException("product không tồn tại trong db.");
         await _ProductRepository.DeleteByIdAsync(id);
-
+        await _unitOfWork.SaveChangesAsync();
     }
 }

@@ -5,8 +5,8 @@ public class LoginRequestDto
 {
     [Required]
     [StringLength(100,MinimumLength = 1)]
-    public string Username{set;get;}
+    public string Username{set;get;} =null!;
     [Required]
-    public string Password{set;get;}
+    public string Password{set;get;} = null!;
    
 }

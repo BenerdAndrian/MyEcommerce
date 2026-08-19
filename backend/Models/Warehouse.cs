@@ -15,8 +15,10 @@ namespace es
         [Required]
         public string WarehouseAddress{set;get;}= null!; 
 
+        public bool IsActive{set;get;}
+
         public int? ProvinceId {set;get;}
 
-        public Province Provinces{set;get;}  = null!;     
+        public virtual Province Provinces{set;get;}  = null!;     
     }
 }

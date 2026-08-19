@@ -14,6 +14,6 @@ namespace es
         public string CategoryName{set;get;}
         [StringLength(200)]
         public string CategoryDescription{set;get;}
-        public ICollection<Product> Products { get; set; } = new List<Product>();
+        public virtual ICollection<Product> Products { get; set; } = new List<Product>();
     }
 }

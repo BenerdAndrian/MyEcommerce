@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using es;
 
@@ -5,13 +6,19 @@ using es;
 [Table("PaymentTransactions")]
 public class PaymentTransaction
 {
-    public int PaymentTransactionId{set;get;}
-    public int OrderId{set;get;}
-    public Order Order{set;get;} = null!;
-    public PaymentStatus PaymentStatus{set;get;}
-    public int PaymentMethodId{set;get;}
-    public PaymentMethods PaymentMethods{set;get;} = null!;
-    public decimal Amount{set;get;}
-    public string? ProviderTransactionId{set;get;} = null!;
-    public DateTime CreatedAt{set;get;}
+    [Key]
+    public int PaymentTransactionId { get; set; }
+
+    public int PaymentId { get; set; }
+
+    [ForeignKey(nameof(PaymentId))]
+    public virtual Payment Payment { get; set; } = null!;
+
+    public PaymentStatus PaymentStatus { get; set; }
+
+    public decimal Amount { get; set; }
+
+    public string? ProviderTransactionId { get; set; }
+
+    public DateTime CreatedAt { get; set; }
 }

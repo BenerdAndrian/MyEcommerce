@@ -13,7 +13,7 @@ public class PaymentController : ControllerBase
 {
     private readonly IPaymentService _PaymentService;
 
-    public OrderController(IPaymentService PaymentService)
+    public PaymentController(IPaymentService PaymentService)
     {
         _PaymentService = PaymentService;
     }
@@ -26,33 +26,55 @@ public class PaymentController : ControllerBase
         return Ok(payments);
     }
 
-    [HttpPut("{paymentId}/method")]
-    public async Task<IActionResult> UpdateOrderPayment(int paymentId)
+    [HttpPut("{paymentId}/{paymentMethodId}")]
+    public async Task<IActionResult> UpdateOrderPayment(int paymentId, int paymentMethodId)
     {
-        await _PaymentService.UpdateOrderPayment();
+        await _PaymentService.UpdateOrderPaymentMethod(paymentId,paymentMethodId);
         return Ok();
     }
+
+    [HttpPatch("{paymentMethodId}/active")]
+    public async Task<IActionResult> UpdatePaymentMethodStatusActive(int paymentMethodId)
+    {
+        await _PaymentService.SwitchPaymentMethodStatusActive(paymentMethodId);
+        return Ok();
+    }
+
+     [HttpPatch("{paymentMethodId}/deactive")]
+    public async Task<IActionResult> UpdatePaymentMethodStatusDeActive(int paymentMethodId)
+    {
+        await _PaymentService.SwitchPaymentMethodStatusDeActive(paymentMethodId);
+        return Ok();
+    }
+
+     [HttpGet("{paymentId}/transactions")]
+    public async Task<IActionResult> UpdatePaymentMethodStatus(int paymentId)
+    {
+        await _PaymentService.GetAllPaymentTransactionByPaymentId(paymentId);
+        return Ok();
+    }
+
     //khi user bấm order, fe sẽ gọi api tạo order + gọi api tạo payment là api này(gọi 2 api)
     //Tạo paymentUrl để redirect client đến trang thanh toán của provider: nó nói là tôi muốn thanh toán order này
-    [HttpPost("{paymentId}/checkout")]
+    // [HttpPost("{paymentId}/checkout")]
 
-    public async Task<IActionResult> CreateMockPaymentUrl(int paymentId)
-    {
-        var paymentCreationResult = await _PaymentService.InitiatePaymentAsync(paymentId);
-        //fe nhận result này chứa transactionId và url trang thanh toán, fe direct tới url này
-        return Ok(paymentCreationResult);
-    }
+    // public async Task<IActionResult> CreateMockPaymentUrl(int paymentId)
+    // {
+    //     var paymentCreationResult = await _PaymentService.InitiatePaymentAsync(paymentId);
+    //     //fe nhận result này chứa transactionId và url trang thanh toán, fe direct tới url này
+    //     return Ok(paymentCreationResult);
+    // }
 
 
     //api giả lập provider gửi data về khi user thanh toán success hay fail, api này do backend cung cấp cùng với khi gửi payment url
-    [HttpPost("callback/mock")]
-    public async Task<IActionResult> MockCallback(
-    MockPaymentCallbackRequest request)
-    {
-        await _PaymentService.HandleCallbackAsync(request);
+    // [HttpPost("callback/mock")]
+    // public async Task<IActionResult> MockCallback(
+    // MockPaymentCallbackRequest request)
+    // {
+    //     await _PaymentService.HandleCallbackAsync(request);
 
-        return Ok();
-    }
+    //     return Ok();
+    // }
 
 
 }

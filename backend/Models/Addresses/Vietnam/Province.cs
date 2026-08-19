@@ -8,10 +8,12 @@ namespace es
     {
         [Key]
         public int ProvinceId{set;get;}
+        
         public int CountryId{set;get;}
-        public Countries Countries{set;get;}=null!;
+        [ForeignKey(nameof(CountryId))]
+        public virtual Countries Countries{set;get;}=null!;
         public string FullName{set;get;}=null!;
         
-        public ICollection<Ward> Wards {set;get;} = new List<Ward>();
+        public virtual ICollection<Ward> Wards {set;get;} = new List<Ward>();
     }
 }

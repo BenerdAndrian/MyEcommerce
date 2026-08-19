@@ -5,48 +5,52 @@ using Microsoft.EntityFrameworkCore;
 
 public static class VietnamLocationSeeder
 {
-    public static async Task SeedAsync(StoreDbContext context)
+   public static async Task SeedAsync(StoreDbContext context)
+{
+    if (await context.Provinces.AnyAsync())
+        return;
+
+    var vietnam = await context.Countries
+        .FirstOrDefaultAsync(c => c.CountryName == "Vietnam");
+
+    if (vietnam == null)
+        throw new Exception("Không tìm thấy Việt Nam trong bảng Countries.");
+
+    var path = Path.Combine(
+        AppContext.BaseDirectory,
+        "Data",
+        "Seed",
+        "Vietnam",
+        "vietnam_locations.json"
+    );
+
+    var json = await File.ReadAllTextAsync(path);
+
+    var provinces =
+        JsonSerializer.Deserialize<List<ProvinceSeedDto>>(json);
+
+    if (provinces == null)
+        return;
+
+    foreach (var provinceDto in provinces)
     {
-        if (await context.Provinces.AnyAsync())
-            return;
-
-        var path = Path.Combine(
-            AppContext.BaseDirectory,
-            "Data",
-            "Vietnam",
-            "vietnam-locations.json"
-        );
-
-        var json = await File.ReadAllTextAsync(path);
-
-        var provinces =
-            JsonSerializer.Deserialize<List<ProvinceSeedDto>>(json);
-
-        if (provinces == null)
-            return;
-
-        foreach (var provinceDto in provinces)
+        var province = new Province
         {
-            var province = new Province
-            {
-                ProvinceId = int.Parse(provinceDto.Code),
-                FullName = provinceDto.FullName,
-                Wards = new List<Ward>()
-            };
+            CountryId = vietnam.CountryId,
+            FullName = provinceDto.FullName
+        };
 
-            foreach (var wardDto in provinceDto.Wards)
+        foreach (var wardDto in provinceDto.Wards)
+        {
+            province.Wards.Add(new Ward
             {
-                province.Wards.Add(new Ward
-                {
-                    WardId = int.Parse(wardDto.Code),
-                    FullName = wardDto.FullName,
-                    ProvinceId = wardDto.ProvinceCode
-                });
-            }
-
-            context.Provinces.Add(province);
+                FullName = wardDto.FullName
+            });
         }
 
-        await context.SaveChangesAsync();
+        context.Provinces.Add(province);
     }
+
+    await context.SaveChangesAsync();
+}
 }

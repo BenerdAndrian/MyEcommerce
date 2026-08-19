@@ -24,11 +24,12 @@ namespace es
         public string ReceiverName { get; set; } = null!;
         public string ReceiverPhone { get; set; } = null!;
         public string ShippingAddress { get; set; } = null!;
+        public int ShippingMethodId{set;get;}
         
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         
-        public ICollection<OrderItem> OrderItems { get; set; }
+        public virtual ICollection<OrderItem> OrderItems { get; set; }
             = new List<OrderItem>();
 
     }

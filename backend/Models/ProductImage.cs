@@ -15,7 +15,7 @@ namespace ef
         [ForeignKey(nameof(ProductID))]
         public virtual Product Product { get; set; } = null!;
         public int ProductVariantID{set;get;}
-        public ProductVariants ProductVariants{set;get;} = null!;
+        public virtual ProductVariants? ProductVariants{set;get;} = null!;
         
         [Required]
         [MaxLength(500)]

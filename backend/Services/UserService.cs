@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Mvc;
 
 public class UserService : IUserService
 {
-    private readonly UserRepository _userRepository;
-    private readonly UnitOfWork _unitOfWork;
-    public UserService(UserRepository userRepository,UnitOfWork unitOfWork)
+    private readonly IUserRepository _userRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    public UserService(IUserRepository userRepository,IUnitOfWork unitOfWork)
     {
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;

@@ -12,11 +12,11 @@ public class ProductOptions
     public int ProductID{set;get;}
     
     [Required]
-    public Product Product{set;get;} = null!; 
+    public virtual Product Product{set;get;} = null!; 
 
     [StringLength(50)]
     public string OptionName{set;get;} = null!;
 
-    public ICollection<OptionValue> OptionValues{set;get;}
+    public virtual ICollection<OptionValue> OptionValues{set;get;}
     = new List<OptionValue>();
 }

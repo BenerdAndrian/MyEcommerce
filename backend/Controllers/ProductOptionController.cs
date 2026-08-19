@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 [Route("api/[controller]")]
 public class ProductOptionController : ControllerBase
 {
-    private readonly ProductOptionService _productOptionService;
+    private readonly IProductOptionService _productOptionService;
     [HttpGet]
     public async Task<IActionResult> GetProductOptions(int productID)
     {

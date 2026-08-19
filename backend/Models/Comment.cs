@@ -15,10 +15,10 @@ namespace es
 
          public int ProductID{set;get;}
         [ForeignKey("ProductID")]
-        public virtual Product Product{set;get;}
+        public virtual Product Product{set;get;} = null!;
 
         [StringLength(200,MinimumLength = 1)]
-        public string Content{set;get;}
+        public string Content{set;get;} = null!;
 
         public DateTime CreatedAt{set;get;}
        
