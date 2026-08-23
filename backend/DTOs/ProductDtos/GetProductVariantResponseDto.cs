@@ -1,4 +1,5 @@
-public class ProductVariantResponseDto
+//lấy thông tin chung chung của productVariant (vd: lấy danh sách các productVariant của một productId)
+public class GetProductVariantResponseDto
 {
     public int ProductVariantID { get; set; }
 

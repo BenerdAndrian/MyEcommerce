@@ -13,6 +13,7 @@ public class UserAddressRepository : BaseRepository<UserAddress>, IUserAddressRe
     public async Task<List<UserAddress>> GetUserAddressesByUserIdAsync(int UserId)
     {
         var userAddresses = await _dbSet.Where(x=>x.UserID == UserId).ToListAsync();
+        if(!userAddresses.Any()) return [];
         return userAddresses;
     }
 

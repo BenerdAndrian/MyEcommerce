@@ -29,9 +29,9 @@ public class LocationService : ILocationService
         return _mapper.Map<List<FirstUnitLocationDto>>(firstUnitLocations);
     }
 
-    public async Task<List<SecondUnitLocationDto>> Get2ndLocations(int provinceId)
+    public async Task<List<SecondUnitLocationDto>> Get2ndLocations(int CountryId,int firstUnitId)
     {
-        var secondUnitLocations = await _secondLocationRepository.GetSecondLocationUnitByProvinceId(provinceId);
+        var secondUnitLocations = await _secondLocationRepository.GetSecondLocationUnitByProvinceId(CountryId,firstUnitId);
         return _mapper.Map<List<SecondUnitLocationDto>>(secondUnitLocations);
     }
 }

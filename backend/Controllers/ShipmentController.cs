@@ -41,14 +41,14 @@ public class ShipmentController : ControllerBase
     //     var shippingMethods = await _ShipmentService.SelectShippingMethod(shippingMethodId);
     //     return Ok(shippingMethods);
     // }
-
+    [Authorize(Roles = "Admin")]
     [HttpPatch("shippingMethod/{shippingMethodId}/active")]
     public async Task<IActionResult> UpdateShippingMethodActive(int shippingMethodId)
     {
         await _ShipmentService.UpdateShippingMethodActive(shippingMethodId);
         return Ok();
     }
-
+    [Authorize(Roles = "Admin")]
     [HttpPatch("shippingMethod/{shippingMethodId}/deactive")]
     public async Task<IActionResult> UpdateShippingMethodDeActive(int shippingMethodId)
     {
@@ -64,6 +64,7 @@ public class ShipmentController : ControllerBase
         return Ok(shippingProviders);
     }
 
+    [Authorize(Roles = "Customer,Admin")]
     [HttpGet("ShipmentTrackingEvents/{orderID}")]
     public async Task<IActionResult> GetShipmentTrackingEventsByOrderID(int orderID)
     {

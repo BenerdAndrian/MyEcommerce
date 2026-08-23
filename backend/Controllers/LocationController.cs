@@ -26,10 +26,10 @@ public class LocationController : ControllerBase
         return Ok(Locations);
     }
     
-     [HttpGet("{countryId}/1stUnitId/2ndUnit")]
-    public async Task<IActionResult> Get2ndLocations(int countryId)
+     [HttpGet("{countryId}/{firstUnitId}/2ndUnit")]
+    public async Task<IActionResult> Get2ndLocations(int countryId,int firstUnitId)
     {
-        var Locations = await _locationService.Get2ndLocations(countryId);
+        var Locations = await _locationService.Get2ndLocations(countryId,firstUnitId);
         return Ok(Locations);
     }
 

@@ -48,7 +48,7 @@ public class UserController : ControllerBase
         return Ok("xóa dữ liệu thành công");
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Customer")]
     [HttpPut("{id}")]
 
     public async Task<IActionResult> UpdateUserById(int id, UpdateUserDto dto)

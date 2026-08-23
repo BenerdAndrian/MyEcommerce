@@ -2,10 +2,12 @@ using System.Runtime.CompilerServices;
 using AutoMapper;
 using ef;
 using es;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 public class OrderService : IOrderService
 {
     private readonly IShipmentMethodRepository _shipmentMethodRepository;
+    private readonly ICartService _cartService;
     private readonly IPaymentMethodRepository _paymentMethodRepository;
     private readonly IUserAddressRepository _userAddressRepository;
     private readonly ICancelRequestRepository _cancelRequestRepository;
@@ -22,13 +24,17 @@ public class OrderService : IOrderService
     private readonly IShipmentRepository _shipmentRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IPaymentService _paymentService;
+    private readonly ICartRepository _cartRepository;
+    private readonly IProductRepository _productRepository;
+    private readonly IProductVariantRepository _productVariantRepository;
+    private readonly IOptionValueRepository _optionValueRespository;
     private readonly IOrderAllocationRepository _orderAllocationRepository;
     private readonly IShippingService _shippingService;
-    private readonly IShipmentItemService _shipmentItemService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
-    public OrderService(IShipmentMethodRepository shipmentMethodRepository
+    public OrderService(IShipmentMethodRepository shipmentMethodRepository,
+    ICartRepository cartRepository
     , IPaymentMethodRepository paymentMethodRepository
     , IOrderAllocationRepository orderAllocationRepository
     , IUserAddressRepository userAddressRepository
@@ -46,11 +52,15 @@ public class OrderService : IOrderService
     , IShipmentRepository shipmentRepository
     , ICurrentUserService currentUserService
     , IPaymentService paymentService
-    , IShippingService shippingService
+    , IShippingService shippingService,
+    ICartService cartService
     , IUnitOfWork unitOfWork
     , IMapper mapper
 )
     {
+        _cartService = cartService;
+        _cartRepository = cartRepository;
+        _productVariantRepository = productVartiantRepository;
         _orderAllocationRepository = orderAllocationRepository;
         _shipmentMethodRepository = shipmentMethodRepository;
         _paymentMethodRepository = paymentMethodRepository;
@@ -74,6 +84,92 @@ public class OrderService : IOrderService
         _mapper = mapper;
     }
 
+    //click order on specific product variant
+    public async Task OrderNowAsync(BuyNowDto dto)
+    {
+        var userId = _currentUserService.UserId;
+        System.Console.WriteLine($"userId: {userId}");
+        var productVariant = await _productVariantRepository.GetByIDAsync(dto.Item.productVariantId);
+        if (productVariant == null) throw new NotFoundException("sản phẩm ko có thật.");
+
+        //lấy shipping sau khi tính toán best option, hiện tại hardcode
+        var shippingMethods = await _shipmentMethodRepository.GetAllAsync();
+        var defaultShippingMethodId = shippingMethods[0].ShipmentMethodId;
+        //lấy paymentMethod
+        var paymentMethods = await _paymentMethodRepository.GetAllAsync();
+        var defaultPaymentMethod = paymentMethods[1].PaymentMethodId;
+        var userAddress = await _userAddressRepository.GetUserAddressesByUserIdAsync(userId);
+        if (!userAddress.Any()) throw new NotFoundException("Người dùng chưa có thông tin cá nhân nào, vui lòng thêm thông tin địa chỉ, số điện thoại, tên người nhận...");
+        var defaultAddress = userAddress.FirstOrDefault(x => x.IsDefault);
+        if (defaultAddress == null) throw new NotFoundException("hãy chọn một thông tin địa chỉ hiện có để nhận hàng.");
+
+        var item = new OrderItemCommand
+        {
+            productVariantId = dto.Item.productVariantId,
+            Quantity = dto.Item.Quantity
+        };
+        var items = new List<OrderItemCommand>
+        {
+            item
+        };
+
+        await AddOrderCoreAsync(
+           false,
+           defaultAddress.ReceiverName,
+           defaultAddress.ReceiverPhone,
+           defaultAddress.AddressDetail,
+           defaultAddress.CountryId,
+           defaultAddress.StateProvince,
+           defaultAddress.City,
+           defaultAddress.PostalCode,
+           defaultAddress.ProvinceID,
+           defaultAddress.WardID,
+           defaultPaymentMethod,
+           defaultShippingMethodId,
+           items
+           );
+
+    }
+
+    public async Task OrderMyCartAsync()
+    {
+        var userId = _currentUserService.UserId;
+        //lấy shipping sau khi tính toán best option, hiện tại hardcode
+        var shippingMethods = await _shipmentMethodRepository.GetAllAsync();
+        var defaultShippingMethodId = shippingMethods[0].ShipmentMethodId;
+        //lấy paymentMethod
+        var paymentMethods = await _paymentMethodRepository.GetAllAsync();
+        var defaultPaymentMethod = paymentMethods[1].PaymentMethodId;
+        var myCart = await _cartRepository.GetByUserIdAsync(userId);
+        if (myCart == null) throw new NotFoundException("Không tìm thấy giỏ hàng của bạn.");
+        if (!myCart.CartItems.Any()) throw new NotFoundException("Giỏ hàng của bạn đang trống.");
+        var userAddress = await _userAddressRepository.GetUserAddressesByUserIdAsync(userId);
+        if (!userAddress.Any()) throw new NotFoundException("Người dùng chưa có thông tin cá nhân nào, vui lòng thêm thông tin địa chỉ, số điện thoại, tên người nhận...");
+        var defaultAddress = userAddress.FirstOrDefault(x => x.IsDefault);
+        if (defaultAddress == null) throw new NotFoundException("hãy chọn một thông tin địa chỉ hiện có để nhận hàng.");
+        var items = myCart.CartItems.Select(x => new OrderItemCommand
+        {
+            productVariantId = x.ProductVariantID,
+            Quantity = x.Quantity
+        }).ToList();
+
+        await AddOrderCoreAsync(
+            true,
+            defaultAddress.ReceiverName,
+            defaultAddress.ReceiverPhone,
+            defaultAddress.AddressDetail,
+            defaultAddress.CountryId,
+            defaultAddress.StateProvince,
+            defaultAddress.City,
+            defaultAddress.PostalCode,
+            defaultAddress.ProvinceID,
+            defaultAddress.WardID,
+            defaultPaymentMethod,
+            defaultShippingMethodId,
+            items
+            );
+    }
+
     //update orderItem quantity when the order state is pending
     public async Task UpdateOrderItemQuantityByOrderItemIdAsync(int orderId, int orderItemId, int quantity)
     {
@@ -84,7 +180,7 @@ public class OrderService : IOrderService
         if (!isFullFill) throw new BadRequestException("Số lượng đặt vượt quá số hàng có thể cung cấp của hệ thống");
         //chỉnh lại reserve
         await _orderItemRepository.UpdateOrderItemQuantityByOrderItemIdAsync(orderItemId, quantity);
-
+        await _unitOfWork.SaveChangesAsync();
     }
     //delete orderItem when order state is pending
     public async Task DeleteOrderItemByOrderItemIdAsync(int orderId, int orderItemId)
@@ -95,46 +191,93 @@ public class OrderService : IOrderService
         var order = await _orderRepository.GetByIDAsync(orderId);
         if (order?.OrderItems.Count == 1) throw new BadRequestException("đơn hàng chỉ còn 1 mặt hàng, không thể xóa mặt hàng hiện tại.");
         await _orderItemRepository.DeleteByIdAsync(orderItemId);
+        await _unitOfWork.SaveChangesAsync();
     }
 
     //get all orders
     public async Task<List<OrderResponseDto>> GetOrdersAsync()
     {
-        var orders = await _orderRepository.GetAllAsync();
+        var orders = await _orderRepository.GetAllOrdersAsync();
         return _mapper.Map<List<OrderResponseDto>>(orders);
     }
+
     //get all of my current orders
     public async Task<List<OrderResponseDto>> GetMyOrdersAsync()
     {
+
         int userId = _currentUserService.UserId;
-        var myOrders = _orderRepository.GetOrdersByUserIdAsync(userId);
-        return _mapper.Map<List<OrderResponseDto>>(myOrders);
+        var orders = await _orderRepository.GetOrdersByUserIdAsync(userId);
+        var item = orders
+    .SelectMany(x => x.OrderItems)
+    .First(x => x.ProductVariantID == 9);
+
+var dto = _mapper.Map<OrderItemResponseDto>(item);
+
+Console.WriteLine($"Entity ProductID: {item.ProductVariants.ProductID}");
+Console.WriteLine($"DTO ProductId: {dto.ProductId}");
+Console.WriteLine($"DTO ProductName: {dto.ProductName}");
+        return _mapper.Map<List<OrderResponseDto>>(orders);
+
     }
+
     //get order by userID
     public async Task<List<OrderResponseDto>> GetOrdersByUserIdAsync(int userId)
     {
         var userOrders = await _orderRepository.GetOrdersByUserIdAsync(userId);
         return _mapper.Map<List<OrderResponseDto>>(userOrders);
     }
+
     public async Task DeleteOrderByIdAsync(int orderId)
     {
-        await _orderRepository.DeleteByIdAsync(orderId);
+        int userId = _currentUserService.UserId;
+        var order = await _orderRepository.GetByIDAsync(orderId);
+         if (order == null) throw new NotFoundException("Không tìm thấy đơn hàng này.");
+        if(order.OrderState == OrderStatus.Cancelled) return;
+        var payment = await _paymentRepository.GetPaymentByOrderId(orderId);
+        if (payment == null) throw new NotFoundException("không tìm thấy thông tin trạng thái thanh toán của đơn hàng (lỗi nghiệp vụ).");
+        var orderItems = await _orderItemRepository.GetOrderItemsByOrderIdAsync(orderId);
+        if (!orderItems.Any()) throw new NotFoundException("không tìm thấy sản phẩm trong order của khách hàng.");
+        if (order.OrderState == OrderStatus.Delivered) throw new BadRequestException("Hàng đã được giao đến bạn, không thể hủy đơn. Nếu hàng có vấn đề, vui lòng yêu cầu trả hàng. Xin cảm ơn khách yêu ạ.");
+        if(order.OrderState != OrderStatus.Pending) throw new BadRequestException("Trạng thái đơn hàng đã được xác nhận, vui lòng gửi request cancel cho nhà bán hàng.");
+        if(payment.PaymentStatus != PaymentStatus.Pending) throw new BadRequestException("Bạn đã thanh toán đơn hàng, nếu vẫn muốn hủy đơn, vui lòng gửi request cancel.");
+        if (order.OrderState == OrderStatus.Pending && payment.PaymentStatus != PaymentStatus.Paid) await DeleteOrderByOrderEntityAsync(order);
     }
-    private async Task<List<int>> GetAvailableWarehousesAsync(List<OrderItemDto> Items)
+
+    private async Task<List<int>> GetAvailableWarehousesAsync(List<OrderItemCommand> Items)
     {
         var itemIds = Items.Select(x => x.productVariantId).Distinct().ToList();
         var stocks = await _stockRepository.GetAllProductVariantStocks(itemIds);
-        var AvailableWarehouseId = new List<int>();
-
+        if (stocks.Any()) System.Console.WriteLine("Stock có gì ");
+      
         foreach (var warehouseStock in stocks.GroupBy(x => x.WarehouseID))
         {
+            foreach (var stock in warehouseStock)
+            {
+                System.Console.WriteLine($"stock: {stock.ProductVariantID},");
+            }
+        }
+        foreach (var item in Items)
+        {
+            System.Console.WriteLine($"item: {item.productVariantId}");
+        }
+        
+        var AvailableWarehouseId = new List<int>();
+        System.Console.WriteLine($"stocks");
+        foreach (var warehouseStock in stocks.GroupBy(x => x.WarehouseID))
+        {
+            System.Console.WriteLine($"warehouseStockKey: {warehouseStock.Key}");
             var isAvailable = true;
             foreach (var item in Items)
             {
+                System.Console.WriteLine($"stocks{item.productVariantId}- {warehouseStock.FirstOrDefault(x => x.ProductVariantID == item.productVariantId)}");
+                var ids = warehouseStock.Select(x => x.ProductVariantID).ToList();
+                System.Console.WriteLine($"item: {item.productVariantId}");
+                Console.WriteLine("warehouse: " + string.Join(", ", ids));
                 var stock = warehouseStock.FirstOrDefault(x => x.ProductVariantID == item.productVariantId);
-                if (stock == null || stock.OnHand - stock.ReservedQuantity < item.Quantity) { isAvailable = false; break; }
+                if (stock == null) { isAvailable = false; System.Console.WriteLine("hớ hơ"); break; }
+                if (stock.OnHand - stock.ReservedQuantity < item.Quantity) { isAvailable = false; break; }
             }
-            if (isAvailable) AvailableWarehouseId.Add(warehouseStock.Key);
+            if (isAvailable) { AvailableWarehouseId.Add(warehouseStock.Key); System.Console.WriteLine("numbat1"); }
         }
         return AvailableWarehouseId;
     }
@@ -156,66 +299,100 @@ public class OrderService : IOrderService
     }
     //phải có nghiệp vụ khi user chọn shipping method trong order thì nó gửi backend cùng các warehouse thỏa mãn và chọn ra ship tốt nhất hiển thị lên frontend trước khi user bấm đặt hàng
     //Nghiệp vụ tạo order
-    public async Task AddOrderAsync(CreateOrderDto dto)
+
+    private async Task AddOrderCoreAsync(
+    bool orderFromMyCart,
+    string ReceiverName,
+    string ReceiverPhone,
+    string ShippingAddress,
+    int CountryId,
+    string? StateProvince,
+    string? City,
+    string? PostalCode,
+    int? ProvinceID,
+    int? WardID,
+    int PaymentMethodId,
+    int ShippingMethodId,
+    List<OrderItemCommand> Items
+    )
+
     {
+
+        var CreateOrderCommand = new CreateOrderCommand
+        {
+            ReceiverName = ReceiverName,
+            ReceiverPhone = ReceiverPhone,
+            ShippingAddress = ShippingAddress,
+            CountryId = CountryId,
+            StateProvince = StateProvince,
+            City = City,
+            PostalCode = PostalCode,
+            ProvinceID = ProvinceID,
+            WardID = WardID,
+            PaymentMethodId = PaymentMethodId,
+            ShippingMethodId = ShippingMethodId,
+            Items = Items
+        };
+
         await _unitOfWork.BeginTransactionAsync();
         try
         {
-            if (dto.CountryName == null) throw new BadRequestException("trường quốc gia bắt buộc.");
-            var paymentMethod = await _paymentMethodRepository.GetByIDAsync(dto.PaymentMethodId);
+            var country = await _countryRepository.GetByIDAsync(CreateOrderCommand.CountryId);
+            if (country == null) throw new NotFoundException("Không tìm thấy thông tin tên quốc gia");
+            var paymentMethod = await _paymentMethodRepository.GetByIDAsync(CreateOrderCommand.PaymentMethodId);
             if (paymentMethod == null) throw new NotFoundException("phương thức thanh toán không tồn tại.");
             //kiểm tra có hàng nào có số lượng đặt vượt số lượng có sẵn ko
-            var unFullFilled = await _inventoryService.isAvailableQuantityFullfillForEachOrderItem(dto.Items);
+            var unFullFilled = await _inventoryService.isAvailableQuantityFullfillForEachOrderItem(CreateOrderCommand.Items);
 
             if (unFullFilled.Any())
             {
                 throw new BadRequestException($"Số lượng đặt của các mặt hàng có mã [{unFullFilled}] vượt quá số hàng có thể cung cấp của hệ thống");
             }
 
-            if (dto.CountryName == "Vietnam")
+            if (country.CountryName == "Vietnam")
             {
-                var province = await _provinceRepository.GetByIDAsync(dto.ProvinceID);
+                var province = await _provinceRepository.GetByIDAsync(CreateOrderCommand.ProvinceID);
 
                 if (province == null)
                     throw new BadRequestException("Tỉnh/thành phố không tồn tại.");
 
-                var ward = await _wardRepository.GetByIDAsync(dto.WardID);
+                var ward = await _wardRepository.GetByIDAsync(CreateOrderCommand.WardID);
 
                 if (ward == null)
                     throw new BadRequestException("Phường/xã không tồn tại.");
 
-                if (!await _wardRepository.IsValidWardAsync(dto.WardID, dto.ProvinceID))
+                if (!await _wardRepository.IsValidWardAsync(CreateOrderCommand.WardID, CreateOrderCommand.ProvinceID))
                     throw new BadRequestException(
                         "Phường/xã không thuộc tỉnh/thành phố đã chọn.");
             }
             else
             {
                 if (paymentMethod?.PaymentName == "COD") throw new BadRequestException("Khu vực của bạn không hỗ trợ thanh toán COD, vui lòng chọn phương thức thanh toán khác.");
-                if (string.IsNullOrWhiteSpace(dto.City))
+                if (string.IsNullOrWhiteSpace(CreateOrderCommand.City))
                     throw new BadRequestException("Thành phố là bắt buộc.");
 
-                if (string.IsNullOrWhiteSpace(dto.StateProvince))
+                if (string.IsNullOrWhiteSpace(CreateOrderCommand.StateProvince))
                     throw new BadRequestException("Thông tin bang/tỉnh là bắt buộc.");
 
-                if (string.IsNullOrWhiteSpace(dto.PostalCode))
+                if (string.IsNullOrWhiteSpace(CreateOrderCommand.PostalCode))
                     throw new BadRequestException("Mã bưu chính là bắt buộc.");
             }
 
-            var variantIds = dto.Items.Select(x => x.productVariantId).Distinct().ToList();
+            var variantIds = CreateOrderCommand.Items.Select(x => x.productVariantId).Distinct().ToList();
             var notExistedProduct = await _productVartiantRepository.GetNotExistedProductAsync(variantIds);
             if (notExistedProduct.Any()) throw new BadRequestException($"Có các sản phẩm [{string.Join(", ", notExistedProduct)}] " + "không còn được bán hoặc không còn tồn tại.");
             //check các warehouse đủ tồn kho
-            var availableStocks = await GetAvailableWarehousesAsync(dto.Items);
-            if (!availableStocks.Any()) throw new BadRequestException("store ko còn đủ hàng");
+            var availableStocks = await GetAvailableWarehousesAsync(CreateOrderCommand.Items);
+            if (!availableStocks.Any()) throw new BadRequestException("Số lượng hàng tồn trong kho hiện ko đáp ứng đc nhu cầu của bạn.");
             //khi tạo order thì gọi lại hàm xử lý shipping allocation vì trong lúc ở /checkout và lúc đặt order có thể warehouse stock đã thay đổi,gọi trả về rates cả warehouse ứng với từng orderitem để hiển thị item đó lấy từ kho nào
             //trả về shipping rates với warehouse group
-            var nearWarehouseId = await GetNearestAvailableWarehouseAsync(availableStocks, dto.ProvinceID);
+            var nearWarehouseId = await GetNearestAvailableWarehouseAsync(availableStocks, CreateOrderCommand.ProvinceID);
 
             //reserve stock, record inventory transaction của warehouse
             //ghi vô OrderAllocation
             // var orderAllocation = await _orderAllocationRepository.RecordOrderAllocation(nearWarehouseId);
             // if (orderAllocation == null) throw new BadRequestException("lỗi record orderAllocation");
-            foreach (var item in dto.Items)
+            foreach (var item in CreateOrderCommand.Items)
             {
                 await _inventoryService.ReserveStockAsync(new ReserveInventoryDto
                 {
@@ -227,10 +404,11 @@ public class OrderService : IOrderService
 
             //add stock
             var productVariants = await _productVartiantRepository.GetAllProductVariantByIdsAsync(variantIds);
-            var order = _mapper.Map<Order>(dto);
-
+            var userId = _currentUserService.UserId;
+            var order = _mapper.Map<Order>(CreateOrderCommand);
+            order.UserID = userId;
             var orderItems =
-                _mapper.Map<List<OrderItem>>(dto.Items);
+                _mapper.Map<List<OrderItem>>(CreateOrderCommand.Items);
             var productPriceDictionary = productVariants.ToDictionary(x => x.ProductVariantID, y => y.Price);
             foreach (var orderItem in orderItems)
             {
@@ -247,7 +425,8 @@ public class OrderService : IOrderService
                 CalculateTotalProductPrice(orderItems);
             order.OrderState = OrderStatus.Pending;
             order.ShippingFee = 0;
-            order.ShippingAddress = $"{dto.ShippingAddress}, {dto.WardID}, {dto.ProvinceID}, {dto.City}, {dto.PostalCode}, {dto.CountryName}";
+
+            order.ShippingAddress = $"{CreateOrderCommand.ShippingAddress}, {CreateOrderCommand.WardID}, {CreateOrderCommand.ProvinceID}, {CreateOrderCommand.City}, {CreateOrderCommand.PostalCode}, {country.CountryName}";
             order.OrderItems = orderItems;
             order.CreatedAt = DateTime.UtcNow;
             order.UpdatedAt = DateTime.UtcNow;
@@ -259,10 +438,10 @@ public class OrderService : IOrderService
                     new CreatePaymentRequest
                     {
                         OrderId = order.OrderID,
-                        PaymentMethodId = dto.PaymentMethodId,
+                        PaymentMethodId = CreateOrderCommand.PaymentMethodId,
                         Amount = order.TotalAmount
                     });
-
+            if(orderFromMyCart) await _cartService.DeleteAllCartItemsCore();
             await _unitOfWork.SaveChangesAsync();
             await _unitOfWork.CommitTransactionAsync();
         }
@@ -271,12 +450,14 @@ public class OrderService : IOrderService
             await _unitOfWork.RollbackTransactionAsync();
             throw;
         }
-
     }
+
+
     //Nghiệp vụ cập nhật thông tin chung của order
     public async Task UpdateOrderByIdAsync(
      int orderId,
      UpdateOrderDto dto)
+
     {
 
         var order = await _orderRepository.GetByIDAsync(orderId);
@@ -328,7 +509,7 @@ public class OrderService : IOrderService
 
             var province =
                 await _provinceRepository.GetByIDAsync(
-                    dto.ProvinceID.Value);
+                    dto.ProvinceID);
 
             if (province == null)
             {
@@ -395,7 +576,7 @@ public class OrderService : IOrderService
     }
 
     //hàm bổ trợ nghiệp vụ xóa order
-    private async Task DeleteOrderByIdAsync(Order order)
+    public async Task DeleteOrderByOrderEntityAsync(Order order)
     {
 
         foreach (var orderItem in order.OrderItems)
@@ -412,6 +593,7 @@ public class OrderService : IOrderService
         if (order.OrderState != OrderStatus.Pending)
         {
             var shipment = await _shipmentRepository.GetByOrderId(order.OrderID);
+            if (shipment == null) throw new NotFoundException("shipment này không tồn tại.");
             if (!shipment.Any()) throw new NotFoundException("Không tìm thấy thông tin shipment của đơn hàng này...Lỗi nghiệp vụ!.");
             shipment.ForEach(x => x.ShipmentStatus = ShipmentStatus.Cancelled);
         }
@@ -419,6 +601,7 @@ public class OrderService : IOrderService
         var payment = await _paymentRepository.GetPaymentByOrderId(order.OrderID);
         if (payment == null) throw new NotFoundException("Không tìm thấy thoogn tin trang thái thanh toán đơn hàng.");
         await _paymentRepository.DeleteByIdAsync(payment.PaymentId);
+        await _unitOfWork.SaveChangesAsync();
     }
 
 
@@ -427,19 +610,24 @@ public class OrderService : IOrderService
         var order = await _orderRepository.GetByIDAsync(orderId);
         if (order == null) throw new NotFoundException("Không tìm thấy đơn hàng này.");
         if (order.OrderState != OrderStatus.Pending) throw new BadRequestException("trạng thái đơn hàng phải đang chờ mới có thể xác nhận.");
+        System.Console.WriteLine("ohlala");
         var payment = await _paymentRepository.GetPaymentByOrderId(orderId);
         if (payment == null) throw new NotFoundException("không tìm thấy thông tin trạng thái thanh toán của đơn hàng (lỗi nghiệp vụ).");
+        System.Console.WriteLine("kiki");
         var paymentMethod = await _paymentMethodRepository.GetByIDAsync(payment.PaymentMethodId);
         if (paymentMethod?.PaymentName != "COD" && payment.PaymentStatus != PaymentStatus.Paid) throw new BadRequestException("đơn hàng phải được thanh toán trước nếu khách hàng chọn thanh toán online.");
+        System.Console.WriteLine("sú");
         order.OrderState = OrderStatus.Confirmed;
         var shipmentMethod = await _shipmentMethodRepository.GetByIDAsync(order.ShippingMethodId);
         var shipmentRecord = await _shipmentRepository.AddAsync(new Shipment
         {
             OrderId = orderId,
+            ShipmentProviderId = 1,
             ShippingMethodId = order.ShippingMethodId,
             ShipmentStatus = ShipmentStatus.Processing,
             CreatedAt = DateTime.UtcNow
         });
+        System.Console.WriteLine("mé");
         // var shipmentItems = await _shipmentItemRepository.GetAllShipmentItemsByShipmentId(shipmentRecord.shipmentId);
         // await _shipmentItemRepository.AddShipmentItem(shipmentItems);
 
@@ -462,6 +650,7 @@ public class OrderService : IOrderService
         order.OrderState = OrderStatus.Shipping;
         //chuyển trạng thái shipment
         var shipments = await _shipmentRepository.GetByOrderId(orderId);
+        if (shipments == null) throw new NotFoundException("shipment ko tồn tại.");
         if (!shipments.Any()) throw new NotFoundException("Không tìm thấy thông tin vận chuyển của đơn hàng.");
         shipments.ForEach(x =>
         {
@@ -507,72 +696,9 @@ public class OrderService : IOrderService
     }
     //----------
     //user request cancel order->order pending->cancel->else ->request
-    public async Task CancelOrderRequestAsync(int orderId, CancelOrderRequestDto dto)
-    {
-        int userId = _currentUserService.UserId;
-        var order = await _orderRepository.GetByIDAsync(orderId);
-        var payment = await _paymentRepository.GetPaymentByOrderId(orderId);
-        if (payment == null) throw new NotFoundException("không tìm thấy thông tin trạng thái thanh toán của đơn hàng (lỗi nghiệp vụ).");
-        if (order == null) throw new NotFoundException("Không tìm thấy đơn hàng này.");
-        var orderItems = await _orderItemRepository.GetOrderItemsByOrderIdAsync(orderId);
-        if (!orderItems.Any()) throw new NotFoundException("không tìm thấy sản phẩm trong order của khách hàng.");
-        if (order.OrderState == OrderStatus.Delivered) throw new BadRequestException("Hàng đã được giao đến bạn, không thể hủy đơn. Nếu hàng có vấn đề, vui lòng yêu cầu trả hàng. Xin cảm ơn khách yêu ạ.");
-        if (order.OrderState == OrderStatus.Pending && payment.PaymentStatus != PaymentStatus.Paid) await DeleteOrderByIdAsync(order);
-        if (dto.Reason == CancellationReasons.Other && String.IsNullOrEmpty(dto.Content)) throw new BadRequestException("Cần điền lý do hủy.");
-        var cancelRequest = _mapper.Map<CancellationRequest>(dto);
-        cancelRequest.OrderId = orderId;
-        cancelRequest.UserID = userId;
-        cancelRequest.RequestedAt = DateTime.UtcNow;
-        cancelRequest.CancellationRequestState = CancellationRequestStates.Pending;
-        await _cancelRequestRepository.AddAsync(cancelRequest);
-        await _unitOfWork.SaveChangesAsync();
+  
 
-    }
-
-    //admin approve cancel request
-    public async Task ApproveCancelRequest(int cancelRequestId)
-    {
-        await _unitOfWork.BeginTransactionAsync();
-        try
-        {
-            var cancelRequest = await _cancelRequestRepository.GetByIDAsync(cancelRequestId);
-            if (cancelRequest == null) throw new NotFoundException("Không tìm thấy cancel request này.");
-            var order = await _orderRepository.GetByIDAsync(cancelRequest.OrderId);
-            if (order == null) throw new NotFoundException("Không tìm thấy đơn hàng yêu cầu hủy.");
-            cancelRequest.CancellationRequestState = CancellationRequestStates.Approved;
-            var payment = await _paymentRepository.GetPaymentByOrderId(order.OrderID);
-            if (payment == null) throw new NotFoundException("không tìm thấy thông tin trạng thái thanh toán của đơn hàng (lỗi nghiệp vụ).");
-            await DeleteOrderByIdAsync(order);
-            var shipments = await _shipmentRepository.GetByOrderId(cancelRequest.OrderId);
-            if (!shipments.Any()) throw new NotFoundException("Không tìm thấy thông tin vận chuyển của đơn hàng.");
-            shipments.ForEach(x =>
-            {
-                if (x.OrderId != cancelRequest.OrderId) throw new BadRequestException("thông tin vận chuyển của đơn hàng không đúng.");
-                x.ShipmentStatus = ShipmentStatus.Cancelled;
-            });
-
-            if (payment.PaymentStatus == PaymentStatus.Paid) await _paymentService.Refund(order.UserID);
-            await _unitOfWork.SaveChangesAsync();
-            await _unitOfWork.CommitTransactionAsync();
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync();
-            throw;
-        }
-    }
-
-    //admin reject cancel request
-    public async Task RejectCancelRequest(int cancelRequestId)
-    {
-        var cancelRequest = await _cancelRequestRepository.GetByIDAsync(cancelRequestId);
-        if (cancelRequest == null) throw new NotFoundException("Không tìm thấy cancel request này.");
-        if (cancelRequest.CancellationRequestState == CancellationRequestStates.Approved) throw new BadRequestException("Trạng thái yêu cầu hủy đã được đồng ý, không thể từ chối.");
-        if (cancelRequest.CancellationRequestState == CancellationRequestStates.Rejected) throw new BadRequestException("Trạng thái yêu cầu hủy đã bị từ chối.");
-        cancelRequest.CancellationRequestState = CancellationRequestStates.Rejected;
-        await _unitOfWork.SaveChangesAsync();
-    }
-
+    
 
 
     //--------- tạm thời bỏ trạng thái return(return là 1 quy trình khác ko thuộc shipping)

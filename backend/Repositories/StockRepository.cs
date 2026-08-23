@@ -9,7 +9,6 @@ public class StockRepository
         : base(context)
     {
     }
-
     public async Task<Stock?> GetStockAsync(int productVariantId, int warehouseId)
     {
         var stock = await _dbSet.FirstOrDefaultAsync(x=>x.ProductVariantID == productVariantId 

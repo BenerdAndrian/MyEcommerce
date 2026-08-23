@@ -29,6 +29,8 @@ public class ProductVariantRepository
     {
         return await _dbSet
             .Where(x => x.ProductID == productId)
+            .Include(x=>x.ProductVariantValues)
+            .ThenInclude(x=>x.OptionValue)
             .ToListAsync();
     }
 

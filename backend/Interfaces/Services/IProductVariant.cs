@@ -1,16 +1,16 @@
 public interface IProductVariantService
 {
-    Task<ProductVariantResponseDto> CreateAsync(
+    Task<GetProductVariantResponseDto> CreateAsync(
         int productId,
         CreateProductVariantDto dto);
 
-    Task<List<ProductVariantResponseDto>> GetByProductIdAsync(
+    Task<List<GetProductVariantResponseDto>> GetByProductIdAsync(
         int productId);
 
-    Task<ProductVariantResponseDto> GetByIdAsync(
-        int id);
+    Task<GetProductVariantOptionValueResponseDto> GetProductVariantDetailByProductId(
+        int productVariantId);
 
-    Task<ProductVariantResponseDto> UpdateAsync(
+    Task<GetProductVariantResponseDto> UpdateAsync(
         int id,
         UpdateProductVariantDto dto);
 

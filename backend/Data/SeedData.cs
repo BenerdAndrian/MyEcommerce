@@ -123,7 +123,7 @@ public static class SeedData
                 ReceiverName = "Nguyễn Minh",
                 ReceiverPhone = "0900000001",
 
-                CountryName = "Vietnam",
+                CountryId = 243,
                 StateProvince = "Ho Chi Minh",
                 City = "Ho Chi Minh City",
                 PostalCode = "700000",
@@ -141,7 +141,7 @@ public static class SeedData
                 ReceiverName = "Nguyễn Minh",
                 ReceiverPhone = "0900000001",
 
-                CountryName = "Vietnam",
+                CountryId = 243,
                 StateProvince = "Ha Noi",
                 City = "Ha Noi",
                 PostalCode = "100000",

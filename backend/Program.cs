@@ -4,19 +4,40 @@ using ef;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 //add context for taking out current user
 builder.Services.AddHttpContextAccessor();
 //add swagger
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+
+//cấu hình swagger nhận token để test api cần authorize
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "JWT Authorization header using the Bearer scheme."
+    });
+
+    options.AddSecurityRequirement(document =>
+        new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+        });
+});
+
 //khai báo db connection, defaultConnection lấy trong appSetting
 builder.Services.AddDbContext<StoreDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")
     ));
-
+//đăng ký DI cho jwtSetting và cloudinary(ko phải lấy data trong appsetting ra)
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("CloudinarySettings"));
 builder.Services.AddControllers();
@@ -24,12 +45,16 @@ builder.Services.AddControllers();
 //Mapping
 builder.Services.AddAutoMapper(
     _ => { },
-    typeof(CategoryProfile).Assembly
+    typeof(CategoryProfile).Assembly,
+    typeof(OrderProfile).Assembly
 );
 
 // Repositories
 builder.Services.AddScoped<IWarehouseRepository,
     WarehouseRepository>();
+builder.Services.AddScoped<ICancelRequestRepository, CancelRequestRepository>();
+builder.Services.AddScoped<IProductVariantValueRepository, ProductVariantValueRepository>();
+builder.Services.AddScoped<IShipmentTrackingEventsRepository,ShipmentTrackingEventsRepository>();
 builder.Services.AddScoped<IAuthRepository, AuthRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IOptionValueRepository, OptionValueRepository>();
@@ -62,6 +87,7 @@ builder.Services.AddScoped<IWarehouseRepository, WarehouseRepository>();
 builder.Services.AddScoped<IOrderAllocationRepository, OrderAllocationRepository>();
 builder.Services.AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>));
 // Services
+builder.Services.AddScoped<ICancelRequestService, CancelRequestService>();
 builder.Services.AddScoped<IWarehouseService,
     WarehouseService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -90,6 +116,12 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+//lấy data trong appsetting.
+var jwtSettings = builder.Configuration
+    .GetSection("Jwt")
+    .Get<JwtSettings>();
+//nơi verify token (so sánh client token với key của server)
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .AddJwtBearer(options =>
         {
@@ -99,11 +131,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 ValidateAudience = true,
                 ValidateLifetime = true,
                 ValidateIssuerSigningKey = true,
-                ValidIssuer = "your_issuer",
-                ValidAudience = "your_audience",
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("your_secret_key"))
+                ValidIssuer = jwtSettings?.Issuer,
+                ValidAudience = jwtSettings?.Audience,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Key))
             };
         });
+
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
@@ -117,7 +150,10 @@ app.MapGet("/test", () => "Backend is working");
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options =>
+{
+    options.EnablePersistAuthorization();
+});
 }
 
 // Configure the HTTP request pipeline.

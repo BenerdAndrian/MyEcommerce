@@ -7,16 +7,16 @@ public interface IInventoryService
     // =========================
 
     Task<List<StockResponseDto>> GetAllAsync();
-
+    Task<int> GetTotalAvailableQuantityFromAllWarehousesAsync(int productVariantId);
     Task<StockResponseDto> GetByIdAsync(int stockId);
 
-    Task<StockResponseDto> GetByProductVariantIdAsync(
+    Task<List<StockResponseDto>> GetByProductVariantIdAsync(
         int productVariantId);
 
     Task<List<StockResponseDto>> GetByWarehouseIdAsync(
         int warehouseId);
     Task<bool> isAvailableQuantityFullfill(int productVariantID,int quantity);
-    Task<List<OrderItemDto>> isAvailableQuantityFullfillForEachOrderItem(List<OrderItemDto> items);
+    Task<List<OrderItemCommand>> isAvailableQuantityFullfillForEachOrderItem(List<OrderItemCommand> items);
 
     // =========================
     // INVENTORY OPERATIONS

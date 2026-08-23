@@ -33,13 +33,14 @@ public class AuthService : IAuthService
         var existedUsername = await _authRepository.GetUserByUsernameAsync(registerRequestDto.Username);
         if (existedUsername != null)
             throw new ConflictException("Tên đăng nhập đã tồn tại.");
+            
         var HashedPassword = BCrypt.Net.BCrypt.HashPassword(registerRequestDto.Password);
         var user = new User
         {
             UserName = registerRequestDto.Username,
             Email = registerRequestDto.Email,
             HashedPassword = HashedPassword,
-            RoleID = 3,
+            RoleID = 1,
         };
 
         await _userRepository.AddAsync(user);
@@ -95,7 +96,7 @@ public class AuthService : IAuthService
         var accessToken = new JwtSecurityTokenHandler().WriteToken(token);
         return new LoginResponseDto
         {
-            AccessToken = accessToken,
+            AccessToken =accessToken,
             ExpiresAt = expires
         };
     }

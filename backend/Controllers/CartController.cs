@@ -18,7 +18,7 @@ public class CartController : ControllerBase
         _CartService = CartService;
     }
 
-
+    [Authorize(Roles = "Customer")]
     [HttpGet]
     public async Task<IActionResult> GetCartItemsAsync()
     {
@@ -28,6 +28,7 @@ public class CartController : ControllerBase
         return Ok(cartItems);
     }
 
+    [Authorize(Roles = "Customer")]
     [HttpPost]
     public async Task<IActionResult> AddItemToCartAsync(AddToCartDto dto)
     {
@@ -35,19 +36,28 @@ public class CartController : ControllerBase
         return Ok(cartItems);
     }
 
-  
+    [Authorize(Roles = "Customer")]
     [HttpPut("{cartItemId}")]
-    public async Task<IActionResult> UpdateCartItemQuantityAsync(int cartItemId,UpdateCartItemQuantityDto dto)
+    public async Task<IActionResult> UpdateCartItemQuantityAsync(int cartItemId, UpdateCartItemQuantityDto dto)
     {
-        await _CartService.UpdateCartItemQuantityAsync(cartItemId,dto);
+        await _CartService.UpdateCartItemQuantityAsync(cartItemId, dto);
         return Ok();
     }
 
+    [Authorize(Roles = "Customer")]
     [HttpDelete("{cartItemId}")]
     public async Task<IActionResult> DeleteCartByIdAsync(int cartItemId)
     {
         await _CartService.DeleteCartItemByIdAsync(cartItemId);
-        return Ok("xóa Cart thành công");
+        return Ok("xóa CartItem thành công");
+    }
+
+    [Authorize(Roles = "Customer")]
+    [HttpDelete("cartItems/all")]
+    public async Task<IActionResult> DeleteAllCartItemsAsync()
+    {
+        await _CartService.DeleteAllCartItemsByIdAsync();
+        return Ok("clear cart thanh cong.");
     }
 
 }

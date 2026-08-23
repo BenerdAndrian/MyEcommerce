@@ -32,13 +32,10 @@ public class BaseRepository<T> : IBaseRepository<T> where T : class
     //adding
     public async Task<T> AddAsync(T entity)
 {
-    Console.WriteLine("xin chào");
 
     try
     {
         await _dbSet.AddAsync(entity);
-
-        Console.WriteLine("kết thúc");
 
         return entity;
     }

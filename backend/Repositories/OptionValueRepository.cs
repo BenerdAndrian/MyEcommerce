@@ -11,6 +11,14 @@ public class OptionValueRepository
     {
     }
 
+    public async Task <List<OptionValue>> GetByIdWithProductOptionsAsync(List<int> optionValueIds)
+    {
+        return await _dbSet.Include(x=>x.ProductOptions)
+        .Where(x=>optionValueIds
+        .Contains(x.OptionValueID))
+        .ToListAsync();
+    }
+
     public async Task<List<OptionValue>> GetByProductOptionIdAsync(
         int productOptionId)
     {
@@ -18,10 +26,11 @@ public class OptionValueRepository
             .Where(x => x.ProductOptionID == productOptionId)
             .ToListAsync();
     }
-    
+
+
     public async Task<List<OptionValue>> GetByIdsAsync(List<int> ids)
     {
-        return await _dbSet.Where(x=>ids.Contains(x.OptionValueID)).ToListAsync();
+        return await _dbSet.Include(x=>x.ProductOptions).Where(x=>ids.Contains(x.OptionValueID)).ToListAsync();
     }
     
     public async Task<bool> ExistsAsync(

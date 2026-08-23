@@ -2,9 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 public class UpdateUserAddressDto
 {
-    [Required]
-    [Range(1, int.MaxValue)]
-    public int AddressID { get; set; }
 
     [Required]
     [StringLength(100, MinimumLength = 2)]
@@ -16,8 +13,7 @@ public class UpdateUserAddressDto
     public string ReceiverPhone { get; set; } = null!;
 
     [Required]
-    [StringLength(2, MinimumLength = 2)]
-    public string CountryName { get; set; } = null!;
+    public int CountryId { get; set; }
 
     // Dùng cho quốc tế
     [StringLength(100)]

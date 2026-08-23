@@ -29,7 +29,16 @@ public class InventoryService : IInventoryService
         _unitOfWork = unitOfWork;
         _mapper = mapper;
     }
-
+   
+    public async Task<int> GetTotalAvailableQuantityFromAllWarehousesAsync(int productVariantId)
+    {
+        var productVariant = await _productVariantRepository.GetByIDAsync(productVariantId);
+        if(productVariant == null) throw new NotFoundException("Không tìm thấy sản phẩm này.");
+        var stocks = await _StockRepository.GetStockByProductVariantIdAsync(productVariantId);
+        if(!stocks.Any()) throw new NotFoundException("không tìm thấy dữ liệu hàng của sản phẩm này trong kho.");
+        var TotalavailableQuantity = stocks.Sum(x=>x.Available);
+        return TotalavailableQuantity;
+    }
     public async Task<List<StockResponseDto>> GetAllAsync()
     {
         var stocks = await _StockRepository.GetAllAsync();
@@ -43,12 +52,12 @@ public class InventoryService : IInventoryService
         return _mapper.Map<StockResponseDto>(stock);
     }
 
-    public async Task<StockResponseDto> GetByProductVariantIdAsync(
+    public async Task<List<StockResponseDto>> GetByProductVariantIdAsync(
         int productVariantId)
     {
         var stock = await _StockRepository.GetStockByProductVariantIdAsync(productVariantId);
         if (stock == null) throw new NotFoundException("product này ko tồn tại");
-        return _mapper.Map<StockResponseDto>(stock);
+        return _mapper.Map<List<StockResponseDto>>(stock);
     }
 
     public async Task<List<StockResponseDto>> GetByWarehouseIdAsync(int warehouseId)
@@ -86,8 +95,10 @@ public class InventoryService : IInventoryService
         if (stock == null)
         {
             stock = _mapper.Map<Stock>(dto);
+            System.Console.WriteLine("bàbabfbabafff");
 
             await _StockRepository.AddAsync(stock);
+            System.Console.WriteLine("add stock ròi đó");
         }
         else
         {
@@ -103,12 +114,10 @@ public class InventoryService : IInventoryService
             Reason = "Hàng được nhập về",
             CreatedAt = DateTime.UtcNow
         };
-
+        
         await _inventoryTransactionRepository
             .AddAsync(inventoryTransaction);
-
         await _unitOfWork.SaveChangesAsync();
-
         return _mapper.Map<StockResponseDto>(stock);
     }
 
@@ -127,6 +136,7 @@ public class InventoryService : IInventoryService
         ;
 
         var newOnHand = stock.OnHand + dto.AdjustProductQuantity;
+        //không nên để số lượng còn thấp hơn số lượng được giữ chỗ, nếu cho phép thì phải cần thêm một quy trình backOrder phía sau như chuyển warehouse khác, refulfil order 
         if (newOnHand < stock.ReservedQuantity) throw new BadRequestException("Không thể điều chỉnh OnHand thấp hơn số lượng đang Reserved.");
         stock.OnHand = newOnHand;
 
@@ -156,13 +166,14 @@ public class InventoryService : IInventoryService
         return quantity <= availableQuantity;
     }
 
-    public async Task<List<OrderItemDto>> isAvailableQuantityFullfillForEachOrderItem(List<OrderItemDto> items)
+    public async Task<List<OrderItemCommand>> isAvailableQuantityFullfillForEachOrderItem(List<OrderItemCommand> items)
     {
-        var unFullfilledItems = new List<OrderItemDto>();
+        var unFullfilledItems = new List<OrderItemCommand>();
         foreach(var item in items)
         {
+            System.Console.WriteLine($"item: {item.productVariantId} - {item.Quantity}");
            var isAvalable =await isAvailableQuantityFullfill(item.productVariantId,item.Quantity);
-           if(isAvalable) unFullfilledItems.Add(item);
+           if(!isAvalable) unFullfilledItems.Add(item);
         };
         return unFullfilledItems;
         
@@ -218,7 +229,6 @@ public class InventoryService : IInventoryService
 
         await _inventoryTransactionRepository
             .AddAsync(inventoryTransaction);
-        await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<StockResponseDto>(stock);
     }
 
@@ -244,7 +254,6 @@ public class InventoryService : IInventoryService
 
         await _inventoryTransactionRepository
             .AddAsync(inventoryTransaction);
-        await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<StockResponseDto>(stock);
     }
 

@@ -5,5 +5,6 @@ public interface ICartService
     Task<CartItemResponseDto> AddItemToCartAsync(AddToCartDto dto);
     Task<CartItemResponseDto> UpdateCartItemQuantityAsync(int cartItemId, UpdateCartItemQuantityDto dto);
     Task DeleteAllCartItemsByIdAsync();
+    Task DeleteAllCartItemsCore();
     Task DeleteCartItemByIdAsync(int cartItemId);
 }

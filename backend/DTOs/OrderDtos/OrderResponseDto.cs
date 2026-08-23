@@ -30,7 +30,10 @@ public class OrderItemResponseDto
 
     public int ProductVariantID { get; set; }
 
+    public int ProductId{set;get;}
+
     public string ProductName { get; set; } = null!;
+
 
     public string SKU { get; set; } = null!;
 
@@ -39,4 +42,5 @@ public class OrderItemResponseDto
     public decimal UnitPrice { get; set; }
 
     public decimal TotalPrice { get; set; }
+    public List<OptionValueResponseDto> OptionValues{set;get;} = null!;
 }

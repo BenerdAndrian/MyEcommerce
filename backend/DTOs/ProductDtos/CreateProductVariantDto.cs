@@ -2,9 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 public class CreateProductVariantDto
 {
-    [Required]
-    [Range(1, int.MaxValue, ErrorMessage = "ProductID không hợp lệ.")]
-    public int ProductID { get; set; }
 
     [Required(ErrorMessage = "SKU không được để trống.")]
     [StringLength(100, ErrorMessage = "SKU không được vượt quá 100 ký tự.")]

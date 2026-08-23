@@ -13,14 +13,33 @@ public class AuthController : ControllerBase
     {
         _authService = authService;
     }
+    [Authorize]
+    [HttpGet("debug")]
+    public IActionResult Debug()
+    {
+        return Ok(User.Claims.Select(c => new
+        {
+            c.Type,
+            c.Value
+        }));
+    }
+
+    // [HttpPost("admin/CreateAccount")]
+    // public async Task<IActionResult> CreateAccountForAdmin(AdminRegisterRequestDto AdminregisterRequestDto)
+    // {
+
+    //     var token = await _authService.CreateAccountForAdmin(registerRequestDto);
+    //     return Ok(new { accessToken = token });
+    // }
+
     [HttpPost("login")]
-    
+
     public async Task<IActionResult> Login(LoginRequestDto loginRequestDto)
     {
-        System.Console.WriteLine("loginnn");
         var token = await _authService.LoginAsync(loginRequestDto);
-        return Ok(new { accessToken = token });
+        return Ok(token);
     }
+
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequestDto registerRequestDto)
     {

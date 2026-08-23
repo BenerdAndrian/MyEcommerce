@@ -1,6 +1,7 @@
 public interface IUserAddressService
 {
-   Task<List<UserAddressResponseDto>> GetUserAddresses();
+   Task<List<UserAddressResponseDto>> GetMyAddresses();
+   Task <List<UserAddressResponseDto>> GetUserAddressesByUserIdAsync(int userId);
    Task<UserAddressResponseDto> AddUserAddressAsync(CreateUserAddressDto dto);
    Task ToggleUserAddressDefaultAsync(int addressId);
    Task UpdateUserAddressByIdAsync(int addressId,UpdateUserAddressDto dto);

@@ -12,7 +12,6 @@ public class CreateUserAddressDto
     public string ReceiverPhone { get; set; } = null!;
 
     [Required]
-    [StringLength(2, MinimumLength = 2)]
     public int CountryId { get; set; }
 
     // Dùng cho quốc tế

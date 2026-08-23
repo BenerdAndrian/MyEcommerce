@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -11,7 +12,7 @@ public class WarehouseController : ControllerBase
     {
         _warehouseService = warehouseService;
     }
-
+     [Authorize(Roles = "Admin")]
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -20,7 +21,7 @@ public class WarehouseController : ControllerBase
 
         return Ok(warehouses);
     }
-
+    [Authorize(Roles = "Admin")]
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -29,7 +30,7 @@ public class WarehouseController : ControllerBase
 
         return Ok(warehouse);
     }
-
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<IActionResult> Create(
         CreateWarehouseDto dto)
@@ -42,7 +43,7 @@ public class WarehouseController : ControllerBase
             new { id = warehouse.WarehouseID },
             warehouse);
     }
-
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(
         int id,
@@ -55,7 +56,7 @@ public class WarehouseController : ControllerBase
 
         return Ok(warehouse);
     }
-
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {

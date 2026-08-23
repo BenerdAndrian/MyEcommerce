@@ -32,6 +32,7 @@ public class CategoryController : ControllerBase
         var category = await _CategoryService.GetCategoryById(id);
         return Ok(category);
     }
+
     [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<IActionResult> CreateNewCategory(CreateCategoryDto createCategoryDto)
@@ -47,6 +48,7 @@ public class CategoryController : ControllerBase
         var category =await _CategoryService.UpdateCategory(id, updateCategoryDto);
         return Ok(category);
     }
+    
     [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteCategoryById(int id)

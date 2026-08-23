@@ -12,9 +12,28 @@ public class OrderRepository
 
     }
 
-    public async Task <List<Order>> GetOrdersByUserIdAsync(int userId)
+    public async Task<List<Order>> GetAllOrdersAsync()
     {
-        return await _dbSet.Include(x=>x.OrderItems).Where(x=>x.UserID == userId).ToListAsync();
+        return await _dbSet.Include(x => x.OrderItems)
+       .ThenInclude(x => x.ProductVariants)
+       .ThenInclude(x => x.ProductVariantValues)
+       .ThenInclude(x => x.OptionValue)
+       .ThenInclude(x => x.ProductOptions)
+       .ToListAsync();
+    }
+
+    public async Task<List<Order>> GetOrdersByUserIdAsync(int userId)
+    {
+        return await
+         _dbSet.Include(x => x.OrderItems)
+                    .ThenInclude(x => x.ProductVariants)
+                    .ThenInclude(x => x.Product)
+                    .Include(x => x.OrderItems)
+                    .ThenInclude(x => x.ProductVariants)
+                    .ThenInclude(x => x.ProductVariantValues)
+                    .ThenInclude(x => x.OptionValue)
+                    .ThenInclude(x => x.ProductOptions)
+                    .Where(x => x.UserID == userId).ToListAsync();
     }
 
     public async Task<Order?> GetByIdWithItemsAsync(int orderId)

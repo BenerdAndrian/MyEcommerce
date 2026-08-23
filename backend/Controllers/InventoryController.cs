@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -17,6 +18,8 @@ public class InventoryController : ControllerBase
     // =========================
 
     // Lấy tất cả Stock / Inventory
+
+    [Authorize(Roles = "Admin")]
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -26,6 +29,7 @@ public class InventoryController : ControllerBase
     }
 
     // Lấy Stock theo StockID
+    [Authorize(Roles = "Admin")]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -36,6 +40,7 @@ public class InventoryController : ControllerBase
 
     // Lấy tất cả Stock của một ProductVariant
     // GET /api/inventory/variants/5
+    [Authorize(Roles = "Admin")]
     [HttpGet("variants/{variantId:int}")]
     public async Task<IActionResult> GetByProductVariantId(int variantId)
     {
@@ -48,6 +53,7 @@ public class InventoryController : ControllerBase
 
     // Lấy tất cả Stock trong một Warehouse
     // GET /api/inventory/warehouses/2
+    [Authorize(Roles = "Admin")]
     [HttpGet("warehouses/{warehouseId:int}")]
     public async Task<IActionResult> GetByWarehouseId(int warehouseId)
     {
@@ -73,6 +79,7 @@ public class InventoryController : ControllerBase
     //     "warehouseID": 2,
     //     "quantity": 100
     // }
+    [Authorize(Roles = "Admin")]
     [HttpPost("receive")]
     public async Task<IActionResult> Receive(
         ReceiveInventoryDto dto)
@@ -97,6 +104,7 @@ public class InventoryController : ControllerBase
     //     "quantity": -5,
     //     "reason": "Hàng bị hỏng"
     // }
+    [Authorize(Roles = "Admin")]
     [HttpPost("adjust")]
     public async Task<IActionResult> Adjust(
         AdjustInventoryDto dto)
@@ -108,30 +116,8 @@ public class InventoryController : ControllerBase
     }
 
 
-    // Giữ hàng cho Order
-    //
-    // POST /api/inventory/reserve
-    [HttpPost("reserve")]
-    public async Task<IActionResult> Reserve(
-        ReserveInventoryDto dto)
-    {
-        var inventory =
-            await _inventoryService.ReserveStockAsync(dto);
-
-        return Ok(inventory);
-    }
+ 
 
 
-    // Hủy giữ hàng
-    //
-    // POST /api/inventory/release
-    [HttpPost("release")]
-    public async Task<IActionResult> Release(
-        ReleaseInventoryDto dto)
-    {
-        var inventory =
-            await _inventoryService.ReleaseStockAsync(dto);
-
-        return Ok(inventory);
-    }
+   
 }

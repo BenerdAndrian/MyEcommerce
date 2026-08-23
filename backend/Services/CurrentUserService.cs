@@ -13,7 +13,7 @@ public class CurrentUserService : ICurrentUserService
         get
         {
             var userId = _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if(String.IsNullOrEmpty(userId)) throw new UnauthorizedAccessException("chưa đăng nhập.");
+            if(String.IsNullOrEmpty(userId)) throw new UnauthorizedAccessException("sdchưa đăng nhập.");
             return int.Parse(userId);
         }
     }

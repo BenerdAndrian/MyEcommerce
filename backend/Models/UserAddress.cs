@@ -12,7 +12,7 @@ public class UserAddress
     public string ReceiverName { get; set; } = null!;
     public string ReceiverPhone { get; set; } = null!;
 
-    public string CountryName { get; set; } = null!;
+    public int CountryId { get; set; }
 
     // Dùng cho quốc tế
     public string? StateProvince { get; set; }

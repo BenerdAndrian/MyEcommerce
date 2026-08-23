@@ -51,7 +51,7 @@ namespace ef
         public DbSet<ShipmentProvider> ShipmentProvider { set; get; }
         public DbSet<ShipmentTrackingEvent> ShipmentTrackingEvent { set; get; }
         public DbSet<ShippingMethod> ShippingMethod { set; get; }
-
+        public DbSet<CancellationRequest> CancellcationRequest { set; get; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {

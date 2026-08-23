@@ -10,7 +10,10 @@ public class ProductOptionRepository
         : base(context)
     {
     }
-
+    public async Task<List<ProductOptions>>GetProductOptionByIdsAsync(List<int> optionIds)
+    {
+        return await _dbSet.Where(x=>optionIds.Contains(x.ProductOptionID)).ToListAsync();
+    }
     public async Task<List<ProductOptions>> GetByProductIdAsync(
         int productId)
     {

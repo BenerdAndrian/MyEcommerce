@@ -6,8 +6,10 @@ public class CategoryService : ICategoryService
 {
     private readonly ICategoryRepository _CategoryRepository;
     private readonly IMapper _mapper;
-    public CategoryService(ICategoryRepository categoryRepository, IMapper mapper)
+    private readonly IUnitOfWork _unitOfWork;
+    public CategoryService(IUnitOfWork unitOfWork,ICategoryRepository categoryRepository, IMapper mapper)
     {
+        _unitOfWork = unitOfWork;
         _CategoryRepository = categoryRepository;
         _mapper = mapper;
     }
@@ -20,25 +22,13 @@ public class CategoryService : ICategoryService
 
     public async Task<CategoryResponseDto> CreateCategory(CreateCategoryDto createCategoryDto)
     {
-        //mapping DTO -> Entity
-        // var category = new Category
-        // {
-        //     CategoryName = createCategoryDto.CategoryName,
-        //     CategoryDescription = createCategoryDto.CategoryDescription
-        // };
+        System.Console.WriteLine("category ls");
         var category = _mapper.Map<Category>(createCategoryDto);
-
+        System.Console.WriteLine($"categroy:{category.CategoryID} - {category.CategoryName} - {category.CategoryDescription}");
         var isCategoryExist = await _CategoryRepository.GetByNameAsync(category.CategoryName);
         if (isCategoryExist != null) throw new ConflictException("Category đã tồn tại.");
         await _CategoryRepository.AddAsync(category);
-
-        // return new CategoryResponseDto
-        // {
-        //     CategoryID = category.CategoryID,
-        //     CategoryName = category.CategoryName,
-        //     CategoryDescription = category.CategoryDescription
-        // };
-
+        await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<CategoryResponseDto>(category);
 
     }
@@ -62,7 +52,7 @@ public class CategoryService : ICategoryService
         var isCategoryExist = await _CategoryRepository.ExistsAsync(id);
         if (!isCategoryExist) throw new NotFoundException("Category không tồn tại trong db.");
         await _CategoryRepository.UpdateAsync(category);
-
+        await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<CategoryResponseDto>(category);
 
     }
@@ -72,6 +62,6 @@ public class CategoryService : ICategoryService
         var isCategoryExist = await _CategoryRepository.ExistsAsync(id);
         if (!isCategoryExist) throw new NotFoundException("Category không tồn tại trong db.");
         await _CategoryRepository.DeleteByIdAsync(id);
-
+        await _unitOfWork.SaveChangesAsync();
     }
 }

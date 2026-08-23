@@ -48,20 +48,17 @@ public class UserService : IUserService
         var user = await _userRepository.GetByIDAsync(id);
         if(user == null) throw new NotFoundException("không tìm thấy người dùng này.");
         await _userRepository.DeleteByIdAsync(id);
+        await _unitOfWork.SaveChangesAsync();
     }
 
      public async Task<UserResponseDto> UpdateUserById(int id, UpdateUserDto updateUserDto)
     {
         var user = await _userRepository.GetByIDAsync(id);
         if(user == null) throw new NotFoundException("Không tìm thấy user.");
-        //mapping
-        var updateData = new User
-        {
-            UserName = updateUserDto.UserName,
-            Email = updateUserDto.Email,
-            RoleID = updateUserDto.RoleID
-        };
-        await _userRepository.UpdateAsync(updateData);
+        user.Email = updateUserDto.Email;
+        user.UserName = updateUserDto.UserName;
+        user.RoleID = updateUserDto.RoleID;
+       
         await _unitOfWork.SaveChangesAsync();
         return new UserResponseDto
         {
