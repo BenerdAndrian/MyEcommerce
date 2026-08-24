@@ -1,0 +1,106 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace es.Controllers
+{
+    [ApiController]
+    [Route("api/coupons")]
+    public class CouponController : ControllerBase
+    {
+        private readonly ICouponService _couponService;
+
+        public CouponController(ICouponService couponService)
+        {
+            _couponService = couponService;
+        }
+
+
+        // =========================================================
+        // GET /api/coupons
+        // Lấy tất cả coupons
+        // =========================================================
+        [HttpGet]
+        public async Task<IActionResult> GetAllCoupons()
+        {
+            var coupons = await _couponService.GetAllCoupons();
+
+            return Ok(coupons);
+        }
+
+
+        // =========================================================
+        // GET /api/coupons/{id}
+        // Lấy coupon theo Id
+        // =========================================================
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetCouponById(int id)
+        {
+            var coupon = await _couponService.GetCouponById(id);
+
+            return Ok(coupon);
+        }
+
+
+        // =========================================================
+        // GET /api/coupons/{id}/orders
+        // Lấy các order đã sử dụng coupon
+        // =========================================================
+        [Authorize(Roles = "Admin")]
+        [HttpGet("{id}/orders")]
+        public async Task<IActionResult> GetCouponOrders(int id)
+        {
+            var orders = await _couponService.GetCouponOrders(id);
+
+            return Ok(orders);
+        }
+
+
+        // =========================================================
+        // POST /api/coupons
+        // Tạo coupon
+        // =========================================================
+        [Authorize(Roles = "Admin")]
+        [HttpPost]
+        public async Task<IActionResult> CreateCoupon(
+            CreateCouponDto dto)
+        {
+            var coupon = await _couponService.CreateCoupon(dto);
+
+            return CreatedAtAction(
+                nameof(GetCouponById),
+                new { id = coupon.CouponId },
+                coupon);
+        }
+
+
+        // =========================================================
+        // PATCH /api/coupons/{id}
+        // Cập nhật coupon
+        // =========================================================
+        [Authorize(Roles = "Admin")]
+        [HttpPatch("{id}")]
+        public async Task<IActionResult> UpdateCoupon(
+            int id,
+            UpdateCouponDto dto)
+        {
+            var coupon =
+                await _couponService.UpdateCoupon(id, dto);
+
+            return Ok(coupon);
+        }
+
+
+        // =========================================================
+        // DELETE /api/coupons/{id}
+        // Xóa coupon
+        // =========================================================
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteCoupon(int id)
+        {
+            await _couponService.DeleteCoupon(id);
+
+            return NoContent();
+        }
+    }
+}

@@ -1,11 +1,13 @@
 using System.Collections.Concurrent;
 using AutoMapper;
 using ef;
+using es;
 
 public class ImageService : IImageService
 {
     private readonly IProductImageRepository _productImageRepository;
     private readonly IProductRepository _productRepository;
+    private readonly ICommentImageRepository _commentImageRepository;
     private readonly ICloudStorageService _cloudStorageService;
     private readonly IUnitOfWork _unitOfWork;
 
@@ -51,40 +53,32 @@ public class ImageService : IImageService
 
         await _unitOfWork.SaveChangesAsync();
     }
-
-    public async Task<UploadProductImagesResponseDto> UploadProductImages(int productID, List<UploadProductImageDto> dto)
+    public async Task<ImageUploadCoreDto> UploadImagesCore(List<IFormFile> files,string folder)
     {
-        var isProductExist = await _productRepository.GetByIDAsync(productID);
-        if (isProductExist == null) throw new NotFoundException("Không tìm thấy sản phẩm có ID này.");
-        var failedRes = new ConcurrentBag<FailedUploadProductImageResDto>();
-        var productImages = new ConcurrentBag<ProductImage>();
-        var PublicIds = new ConcurrentBag<string>();
+        var failedRes = new ConcurrentBag<FailedRes>();
+        var imageUploads = new ConcurrentBag<ImageUploadDto>();
         using var semaphore = new SemaphoreSlim(4);
         // upload cloudinary
         //partial success
-        var tasks = dto.Select(async (file, index) =>
+        var tasks = files.Select(async (file, index) =>
         {
             await semaphore.WaitAsync();
             try
             {
-                var imageUploadResponse = await _cloudStorageService.UploadAsync(file.Image);
-                PublicIds.Add(imageUploadResponse.PublicId);
-                //mapping dto -> entity
-                var productImage = new ProductImage
+                var imageUploadResponse = await _cloudStorageService.UploadAsync(file,folder);
+                imageUploads.Add(new ImageUploadDto
                 {
-                    ProductID = productID,
+                    Index = index,
+                    FileName = file.FileName,
                     ImageUrl = imageUploadResponse.Url,
-                    PublicId = imageUploadResponse.PublicId,
-                    IsPrimary = index == 0,
-                    DisplayOrder = index
-                };
-                productImages.Add(productImage);
+                    PublicId = imageUploadResponse.PublicId
+                });
             }
             catch (Exception ex)
             {
-                failedRes.Add(new FailedUploadProductImageResDto
+                failedRes.Add(new FailedRes
                 {
-                    FileName = file.Image.FileName,
+                    FileName = file.FileName,
                     Message = ex.Message
                 });
             }
@@ -97,37 +91,175 @@ public class ImageService : IImageService
 
         await Task.WhenAll(tasks);
 
-        var uploadedSuccess = new List<SuccessUploadProductImageResDto>();
+        return new ImageUploadCoreDto
+        {
+            imageUploadDtos = imageUploads.OrderBy(x => x.Index).ToList(),
+            FailRes = failedRes.ToList()
+        };
+    }
 
+    public async Task DeleteCommentImage(int commentImageId, string publicId)
+    {
+        await _commentImageRepository.DeleteByIdAsync(commentImageId);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch
+        {
+            await _cloudStorageService
+                      .DeleteAsync(publicId);
+            throw;
+        }
+    }
+
+    public async Task<UploadCommentImagesResponseDto> UploadCommentImagesAsync(int commentId, List<IFormFile> files,string folder)
+    {
+        // 1. Upload Cloudinary
+        var imageUploadResults =
+            await UploadImagesCore(files,folder);
+
+        // 2. Những file upload Cloudinary thất bại
+        var failedRes = imageUploadResults.FailRes
+            .Select(x => new FailedUploadCommentImageResDto
+            {
+                FileName = x.FileName,
+                Message = x.Message
+            })
+            .ToList();
+
+        // 3. Mapping ảnh upload thành công -> ProductImage
+        var commentImages = imageUploadResults.imageUploadDtos
+            .OrderBy(x => x.Index)
+            .Select((image, index) => new CommentImage
+            {
+                CommentId = commentId,
+                ImageUrl = image.ImageUrl,
+                PublicId = image.PublicId,
+            })
+            .ToList();
+
+        // 4. Add vào DbContext
+        foreach (var image in commentImages)
+        {
+            await _commentImageRepository.AddAsync(image);
+        }
+
+        // 5. Save DB
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch
+        {
+            // DB thất bại
+            // → xóa các ảnh đã upload lên Cloudinary
+
+            foreach (var image in commentImages)
+            {
+                await _cloudStorageService
+                    .DeleteAsync(image.PublicId);
+            }
+
+            throw;
+        }
+
+        // 6. Chỉ tạo Uploaded sau khi DB save thành công
+        var uploadedSuccess = commentImages
+            .Select(image =>
+                _mapper.Map<SuccessUploadCommentImageResDto>(image))
+            .ToList();
+
+        return new UploadCommentImagesResponseDto
+        {
+            Uploaded = uploadedSuccess,
+            Failed = failedRes
+        };
+    }
+
+    public async Task<UploadProductImagesResponseDto> UploadProductImages(
+       int productID,
+       List<UploadProductImageDto> dto,
+       string folder)
+    {
+        var product = await _productRepository.GetByIDAsync(productID);
+
+        if (product == null)
+            throw new NotFoundException(
+                "Không tìm thấy sản phẩm có ID này.");
+
+        var images = dto
+            .Select(x => x.Image)
+            .ToList();
+
+        // 1. Upload Cloudinary
+        var imageUploadResults =
+            await UploadImagesCore(images,folder);
+
+        // 2. Những file upload Cloudinary thất bại
+        var failedRes = imageUploadResults.FailRes
+            .Select(x => new FailedUploadProductImageResDto
+            {
+                FileName = x.FileName,
+                Message = x.Message
+            })
+            .ToList();
+
+        // 3. Mapping ảnh upload thành công -> ProductImage
+        var productImages = imageUploadResults.imageUploadDtos
+            .OrderBy(x => x.Index)
+            .Select((image, index) => new ProductImage
+            {
+                ProductID = productID,
+                ImageUrl = image.ImageUrl,
+                PublicId = image.PublicId,
+
+                // Ảnh upload thành công đầu tiên
+                // sẽ là ảnh primary
+                IsPrimary = index == 0,
+
+                DisplayOrder = index
+            })
+            .ToList();
+
+        // 4. Add vào DbContext
         foreach (var image in productImages)
         {
-            try
-            {
-                await _productImageRepository.AddAsync(image);
-
-                uploadedSuccess.Add(_mapper.Map<SuccessUploadProductImageResDto>(image));
-            }
-            catch (Exception ex)
-            {
-                await _cloudStorageService.DeleteAsync(image.PublicId);
-
-                failedRes.Add(new FailedUploadProductImageResDto
-                {
-                    FileName = Path.GetFileName(image.ImageUrl),
-                    Message = "Lưu database thất bại."
-                });
-            }
+            await _productImageRepository.AddAsync(image);
         }
-        
-         await _unitOfWork.SaveChangesAsync();
+
+        // 5. Save DB
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch
+        {
+            // DB thất bại
+            // → xóa các ảnh đã upload lên Cloudinary
+
+            foreach (var image in productImages)
+            {
+                await _cloudStorageService
+                    .DeleteAsync(image.PublicId);
+            }
+
+            throw;
+        }
+
+        // 6. Chỉ tạo Uploaded sau khi DB save thành công
+        var uploadedSuccess = productImages
+            .Select(image =>
+                _mapper.Map<SuccessUploadProductImageResDto>(image))
+            .ToList();
 
         return new UploadProductImagesResponseDto
         {
             Uploaded = uploadedSuccess,
-
-            Failed = failedRes.ToList()
+            Failed = failedRes
         };
     }
+
 
     public async Task DeleteProductImage(int productImageID)
     {
@@ -135,8 +267,8 @@ public class ImageService : IImageService
         if (productImage == null) throw new NotFoundException("Không tìm thấy hình ảnh.");
         var publicID = productImage.PublicId;
         //delete img on cloudinary
-        if(publicID !=null)
-        await _cloudStorageService.DeleteAsync(publicID);
+        if (publicID != null)
+            await _cloudStorageService.DeleteAsync(publicID);
         //delete record in db
         await _productImageRepository.DeleteByIdAsync(productImageID);
         await _unitOfWork.SaveChangesAsync();

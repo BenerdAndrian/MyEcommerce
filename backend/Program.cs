@@ -48,7 +48,9 @@ builder.Services.AddAutoMapper(
     typeof(CategoryProfile).Assembly,
     typeof(OrderProfile).Assembly
 );
-
+//background service
+builder.Services.AddSingleton<IImageDeletionQueue, ImageDeletionQueue>();
+builder.Services.AddHostedService<ImageDeletionWorker>();
 // Repositories
 builder.Services.AddScoped<IWarehouseRepository,
     WarehouseRepository>();

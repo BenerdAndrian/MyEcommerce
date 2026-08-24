@@ -13,5 +13,6 @@ namespace es
         public int CommentId { set; get; }
         public virtual Comment Comment { set; get; } = null!;
         public string ImageUrl { set; get; } = null!;
+        public string PublicId{set;get;}=null!;
     }
 }

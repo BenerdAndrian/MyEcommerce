@@ -8,10 +8,10 @@ namespace es
     public class Comment
     {
         [Key]
-        public int CommentID{set;get;}
+        public int CommentId{set;get;}
 
-         public int ProductID{set;get;}
-        [ForeignKey("ProductID")]
+         public int ProductId{set;get;}
+        [ForeignKey("ProductId")]
         public virtual Product Product{set;get;} = null!;
 
         public int UserId{set;get;}
@@ -20,10 +20,14 @@ namespace es
         [StringLength(200,MinimumLength = 1)]
         public string Content{set;get;} = null!;
 
+        public int LikeCount{set;get;} = 0;
+
         public bool IsActive{set;get;} = true;
 
         public DateTime CreatedAt{set;get;}
-        public DateTime UpdatedAt{set;get;}
+        public DateTime? UpdatedAt{set;get;}
+
+        public ICollection<CommentImage> CommentImages{set;get;} = new List<CommentImage>();
        
     }
 }

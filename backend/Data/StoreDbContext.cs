@@ -69,6 +69,8 @@ namespace ef
         public DbSet<Tag> Tag { set; get; }
         public DbSet<UserRating> UserRating { set; get; }
         public DbSet<WishList> WishList { set; get; }
+        public DbSet<Rank> Rank { set; get; }
+        public DbSet<UserRank> UserRank { set; get; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {

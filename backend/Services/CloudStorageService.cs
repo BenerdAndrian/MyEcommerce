@@ -43,7 +43,7 @@ public class CloudStorageService : ICloudStorageService
      .Build();
     }
     
-    public async Task<UploadImageToCloudDto> UploadAsync(IFormFile file)
+    public async Task<UploadImageToCloudDto> UploadAsync(IFormFile file,string folder)
     {
         if (file.Length == 0)
             throw new BadRequestException("File rỗng.");
@@ -55,7 +55,7 @@ public class CloudStorageService : ICloudStorageService
             var uploadParams = new ImageUploadParams
             {
                 File = new FileDescription(file.FileName, stream),
-                Folder = "products"
+                Folder = folder
             };
 
             var result = await _cloudinary.UploadAsync(uploadParams);
