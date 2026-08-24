@@ -6,7 +6,7 @@ namespace ef
 {
     public class StoreDbContext : DbContext
     {
-        public StoreDbContext(DbContextOptions<StoreDbContext> options):base(options){}
+        public StoreDbContext(DbContextOptions<StoreDbContext> options) : base(options) { }
         //Ilogger
         public static ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
         {
@@ -52,6 +52,23 @@ namespace ef
         public DbSet<ShipmentTrackingEvent> ShipmentTrackingEvent { set; get; }
         public DbSet<ShippingMethod> ShippingMethod { set; get; }
         public DbSet<CancellationRequest> CancellcationRequest { set; get; }
+        public DbSet<OrderPromotionReward> OrderPromotionRewards { set; get; }
+        public DbSet<OrderPromotion> OrderPromotions { set; get; }
+        public DbSet<ProgramImage> ProgramImg { set; get; }
+        public DbSet<ProgramPromotion> ProgramPromotion { set; get; }
+        public DbSet<Program> Program { set; get; }
+        public DbSet<PromotionCoupon> PromotionCoupon { set; get; }
+        public DbSet<PromotionReward> PromotionReward { set; get; }
+        public DbSet<PromotionRule> PromotionRule { set; get; }
+        public DbSet<Promotion> Promotion { set; get; }
+        public DbSet<PromotionVoucher> PromotionVoucher { set; get; }
+        public DbSet<UserVoucher> UserVoucher { set; get; }
+        public DbSet<CommentImage> CommentImage { set; get; }
+        public DbSet<CommentLike> CommentLike { set; get; }
+        public DbSet<ProductTag> ProductTag { set; get; }
+        public DbSet<Tag> Tag { set; get; }
+        public DbSet<UserRating> UserRating { set; get; }
+        public DbSet<WishList> WishList { set; get; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -104,21 +121,21 @@ namespace ef
 
             //optionValue->productVariantValue
             modelBuilder.Entity<ProductVariantValue>()
-                         .HasOne(x=>x.OptionValue)
-                         .WithMany(x=>x.ProductVariantValues)
-                         .HasForeignKey(x=>x.OptionValueID)
+                         .HasOne(x => x.OptionValue)
+                         .WithMany(x => x.ProductVariantValues)
+                         .HasForeignKey(x => x.OptionValueID)
                          .OnDelete(DeleteBehavior.NoAction);
 
             modelBuilder.Entity<OrderAllocation>()
-                        .HasOne(x=>x.OrderItem)
+                        .HasOne(x => x.OrderItem)
                         .WithMany()
-                        .HasForeignKey(x=>x.OrderItemId)
+                        .HasForeignKey(x => x.OrderItemId)
                         .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<OrderAllocation>()
-                        .HasOne(x=>x.Warehouse)
+                        .HasOne(x => x.Warehouse)
                         .WithMany()
-                        .HasForeignKey(x=>x.WarehouseId)
+                        .HasForeignKey(x => x.WarehouseId)
                         .OnDelete(DeleteBehavior.NoAction);
 
         }
