@@ -12,9 +12,11 @@ namespace es
         public string TagCode{set;get;} = null!;
         public string? Title{set;get;}
         public string Description{set;get;} = null!;
-        public string ImageUrl{set;get;} = null!;
+        public string Slug{set;get;} = null!;
         public bool IsActive{set;get;}
         public DateTime CreatedAt{set;get;}
+
+        public ICollection<ProductTag> ProductTags{set;get;} = new List<ProductTag>();
 
     }
 }

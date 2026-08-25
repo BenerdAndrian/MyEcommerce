@@ -27,5 +27,7 @@ namespace ef
 
         public virtual ICollection<ProductImage> ProductImages { get; set; }
             = new List<ProductImage>();
+
+        public virtual ICollection<ProductTag> ProductTags{set;get;} = new List<ProductTag>();
     }
 }

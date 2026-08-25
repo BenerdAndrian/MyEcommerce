@@ -6,9 +6,14 @@ public class ProductRepository
     : BaseRepository<Product>,
       IProductRepository
 {
-     public ProductRepository(StoreDbContext context)
-        : base(context)
+    public ProductRepository(StoreDbContext context)
+       : base(context)
     {
+    }
+
+    public async Task<Product?> GetProductByIdAsync(int productId)
+    {
+        return await _dbSet.Include(x => x.ProductVariants).FirstOrDefaultAsync(x => x.ProductID == productId);
     }
 
     public async Task<Product?> GetByNameAsync(string productName)

@@ -1,0 +1,20 @@
+using ef;
+using es;
+using Microsoft.EntityFrameworkCore;
+
+public class ProductTagRepository : BaseRepository<ProductTag>, IProductTagRepository
+{
+    public ProductTagRepository(StoreDbContext _context) : base(_context)
+    {
+    }
+
+    public async Task<List<ProductTag>?> GetByProductId(int productId)
+    {
+        return await _dbSet.Where(x=>x.ProductId == productId).ToListAsync();
+    }
+
+    public async Task<ProductTag?>GetProductTagAsync(int productId, int tagId)
+    {
+        return await _dbSet.FirstOrDefaultAsync(x=>x.ProductId == productId && x.TagId == tagId);
+    }
+}

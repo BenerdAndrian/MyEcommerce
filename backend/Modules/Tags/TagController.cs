@@ -62,12 +62,9 @@ namespace es.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateTag(CreateTagDto dto)
         {
-            var tag = await _tagService.CreateTag(dto);
+            await _tagService.CreateTag(dto);
 
-            return CreatedAtAction(
-                nameof(GetTagById),
-                new { id = tag.TagId },
-                tag);
+           return Ok();
         }
 
 
@@ -81,9 +78,9 @@ namespace es.Controllers
             int id,
             UpdateTagDto dto)
         {
-            var tag = await _tagService.UpdateTag(id, dto);
+            await _tagService.UpdateTag(id, dto);
 
-            return Ok(tag);
+            return Ok();
         }
 
 
