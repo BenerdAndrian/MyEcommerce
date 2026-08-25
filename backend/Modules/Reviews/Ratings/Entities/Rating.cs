@@ -20,6 +20,8 @@ namespace es
         public int Score{set;get;}
 
         public DateTime CreatedAt{set;get;}
+
+        public DateTime? UpdatedAt{set;get;}
        
     }
 }

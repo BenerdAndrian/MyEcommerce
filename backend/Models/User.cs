@@ -15,6 +15,7 @@ namespace es
         public string Email{set;get;}= null!;
 
         public string HashedPassword{set;get;}= null!;
+        public string AvatarUrl{set;get;} = null!;
         public int RoleID{set;get;} = 1;
         [ForeignKey("RoleID")]
         public virtual Role Role{set;get;} = null!;

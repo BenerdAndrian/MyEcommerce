@@ -86,7 +86,7 @@ namespace es.Controllers
 
             return CreatedAtAction(
                 nameof(GetRatingById),
-                new { id = rating.RatingId },
+                new { id = rating.RatingID },
                 rating);
         }
 

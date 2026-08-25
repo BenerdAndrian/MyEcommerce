@@ -11,6 +11,13 @@ public class OrderRepository
     {
 
     }
+    
+    public async Task<bool> HasUserHasPurchasedProduct(int userId, int productId)
+    {
+        return await _dbSet.AnyAsync(x=>x.UserID == userId &&
+        ( x.OrderState == OrderStatus.Delivered || x.OrderState == OrderStatus.Returned || x.OrderState == OrderStatus.Completed)
+        && x.OrderItems.Any(x=>x.ProductVariants.ProductID == productId));
+    }
 
     public async Task<List<Order>> GetAllOrdersAsync()
     {

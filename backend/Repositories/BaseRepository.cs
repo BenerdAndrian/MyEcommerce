@@ -14,6 +14,11 @@ public class BaseRepository<T> : IBaseRepository<T> where T : class
         _dbSet = storeDbContext.Set<T>();
     }
 
+//xóa entity đang đc tracking
+    public void Delete(T entity)
+    {
+         _dbSet.Remove(entity);
+    }
     //getAll
     public async Task<List<T>> GetAllAsync()
     {

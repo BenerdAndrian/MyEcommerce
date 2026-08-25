@@ -6,5 +6,6 @@ public enum OrderStatus
     Shipping = 3,
     Delivered = 4,
     Cancelled = 5,
-    Returned = 6
+    Returned = 6,
+    Completed = 7
 }
