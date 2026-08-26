@@ -17,7 +17,7 @@ public class ProductImageController : ControllerBase
     [HttpPost("{productID}")]
     public async Task<IActionResult> UploadProductImages(int productID, List<UploadProductImageDto> productImageDto)
     {
-        var uploadImgDto = await _imageService.UploadProductImages(productID,productImageDto);
+        var uploadImgDto = await _imageService.UploadProductImages(productID,productImageDto,"products");
         return Ok(uploadImgDto);
     }
     
