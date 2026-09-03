@@ -14,4 +14,5 @@ public interface IProductVariantRepository
     Task<List<int>> GetNotExistedProductAsync(List<int> ids);
 
     Task<bool> ExistsSkuAsync(int id, string sku);
+    Task<List<PromotionProductVariantData>>GetPromotionDataByVariantIds(List<int> variantIds);
 }

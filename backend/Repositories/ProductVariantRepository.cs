@@ -10,6 +10,25 @@ public class ProductVariantRepository
        : base(context)
     {
     }
+    public async Task<List<PromotionProductVariantData>> GetPromotionDataByVariantIds(
+    List<int> variantIds)
+{
+    return await _dbSet
+        .AsNoTracking()
+        .Where(x => variantIds.Contains(x.ProductVariantID))
+        .Select(x => new PromotionProductVariantData
+        {
+            ProductVariantId = x.ProductVariantID,
+            ProductId = x.ProductID,
+            CategoryId = x.Product.CategoryID,
+            UnitPrice = x.Price,
+
+            TagIds = x.Product.ProductTags
+                .Select(pt => pt.TagId)
+                .ToList()
+        })
+        .ToListAsync();
+}
     public async Task<List<ProductVariants>> GetAllProductVariantByIdsAsync(List<int> ProductVariantIds)
     {
         return await _dbSet.Where(x => ProductVariantIds.Contains(x.ProductVariantID)).ToListAsync();

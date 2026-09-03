@@ -1,0 +1,30 @@
+Cases: 
+1/ auto promotion: hệ thống tự áp dụng promotion lên các đối tượng, user chỉ việc mua
+2/ áp dụng voucher: user chủ động sài voucher đã đc hệ thống phát để đc hưởng ưu đãi
+3/ áp dụng coupon: user chủ động sử dụng coupon hệ thống đang mở để hưởng ưu đãi
+------------------------------------------------------
+
+_Auto promotion: 
+1/ Giảm giá (% / Fixed) trên sản phẩm/phân loại/bộ sưu tập/Tag cụ thể (rule = null)
+2/ Tặng một cơ số sản phẩm X / một hoặc nhiều sản phẩm khác nhau khi mua hàng (rule = null)
+3/ Giảm giá (% / Fixed) sản phẩm/category/tag Y nếu mua mặt hàng X / sản phẩm thuộc category X/ tag X (rule = null)
+4/ Free shipping
+
+_ User applied promotion: tương tự promotion (có rule)
+-------------------------------------------------------
+
+_ cách admin tạo promotion: (cả auto và userApllied đều có thể có rule hoặc ko có rule)
+1/ select auto/userApplied
+2/select auto -> điền promotion info -> chọn option có điều kiện hoặc ko có điều kiện -> tạo các promotionReward cần -> chọn target áp dụng (product/category/tag/collection) có thể nhiều hơn 1 option
+3/ select userApplied -> điền promotionInfo -> chọn option có điều kiện -> tạo các promotion rule -> tạo các promotion reward 
+4/select userApplied -> điền promotionInfo -> chọn option không có điều kiện -> tạo các promotion reward 
+(userApplied promotion vẫn có thể ko có rule ví dụ nhập coupon bất kỳ hàng nào đều đc giảm 5k)
+
+
+_ cách admin tạo voucher: 
+1/ chọn userApplied promotion -> điền thông tin voucher -> chọn đối tượng phát voucher(có thể có các option sẵn: dựa trên userRank, UserPoint, newbie,numberOfSuccesfulOrders)->tạo
+_cách admin tạo coupon
+1/chọn userApplied promotion -> điền thông tin coupon->tạo
+-------------------------------------------------------
+
+_ Hiện tại rule có thể nối với nhau And/Or không so le, reward thì chỉ phục vụ And

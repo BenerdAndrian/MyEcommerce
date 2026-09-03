@@ -4,8 +4,8 @@ public interface IOrderService
 {
     Task<List<OrderResponseDto>> GetOrdersAsync();
     Task<List<OrderResponseDto>> GetMyOrdersAsync();
-    Task OrderMyCartAsync();
-    Task OrderNowAsync(BuyNowDto dto);
+    Task CheckoutMyCartAsync(List<OrderItemDto> productVariants);
+    Task CheckoutNowAsync(OrderItemDto dto);
     Task UpdateOrderByIdAsync(int orderId, UpdateOrderDto dto);
     Task ConfirmOrderAsync(int orderId);
     Task ProcessingOrderAsync(int orderId);

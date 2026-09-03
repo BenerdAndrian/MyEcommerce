@@ -1,4 +1,4 @@
-public class SuccessUploadCommentImageResDto
+public class SuccessUploadResDto
 {
     public int CommentImageId { get; set; }
 
@@ -7,16 +7,16 @@ public class SuccessUploadCommentImageResDto
 
 }
 
-public class FailedUploadCommentImageResDto
+public class FailedUploadResDto
 {
     public string FileName { get; set; } = "";
 
     public string Message { get; set; } = "";
 }
 
-public class UploadCommentImagesResponseDto
+public class UploadImagesResponseDto
 {
-    public List<SuccessUploadCommentImageResDto> Uploaded { get; set; } = [];
+    public List<SuccessUploadResDto> Uploaded { get; set; } = [];
 
-    public List<FailedUploadCommentImageResDto> Failed { get; set; } = [];
+    public List<FailedUploadResDto> Failed { get; set; } = [];
 }

@@ -53,7 +53,8 @@ public class ImageService : IImageService
 
         await _unitOfWork.SaveChangesAsync();
     }
-    public async Task<ImageUploadCoreDto> UploadImagesCore(List<IFormFile> files,string folder)
+
+    public async Task<ImageUploadCoreDto> UploadImagesCore(List<IFormFile> files, string folder)
     {
         var failedRes = new ConcurrentBag<FailedRes>();
         var imageUploads = new ConcurrentBag<ImageUploadDto>();
@@ -65,7 +66,7 @@ public class ImageService : IImageService
             await semaphore.WaitAsync();
             try
             {
-                var imageUploadResponse = await _cloudStorageService.UploadAsync(file,folder);
+                var imageUploadResponse = await _cloudStorageService.UploadAsync(file, folder);
                 imageUploads.Add(new ImageUploadDto
                 {
                     Index = index,
@@ -97,31 +98,236 @@ public class ImageService : IImageService
             FailRes = failedRes.ToList()
         };
     }
-
-    public async Task DeleteCommentImage(int commentImageId, string publicId)
+    public async Task<List<FailedDeleteImageOnStorage>> DeleteImagesCore(List<string> publicIds)
     {
+        var failedRes = new ConcurrentBag<FailedDeleteImageOnStorage>();
+        using var semaphore = new SemaphoreSlim(4);
+        // upload cloudinary
+        //partial success
+        var tasks = publicIds.Select(async (publicId, index) =>
+        {
+            await semaphore.WaitAsync();
+            try
+            {
+                await _cloudStorageService.DeleteAsync(publicId);
+            }
+            catch (Exception ex)
+            {
+                failedRes.Add(new FailedDeleteImageOnStorage
+                {
+                    PublicId = publicId,
+                    Message = ex.Message
+                });
+            }
+            finally
+            {
+                semaphore.Release();
+            }
+        });
+
+
+        await Task.WhenAll(tasks);
+
+        return failedRes.ToList();
+    }
+
+    public async Task DeleteCampaignImage(int campaignImageId)
+{
+    var campaignImage =
+        await _campaignImage.GetByIdAsync(campaignImageId);
+
+    if (campaignImage == null)
+        throw new NotFoundException("Không tìm thấy hình ảnh campaign.");
+
+   
+        await _unitOfWork.BeginTransactionAsync();
+
+    try
+    {
+        // 1. Xóa CampaignImage khỏi DB
+        await _campaignImageRepository
+            .DeleteImageByCampaignImageId(campaignImageId);
+
+        // 2. Tạo Outbox Job trong cùng transaction
+        var imageDeletionJob = new ImageDeletionJob
+        {
+            PublicId = campaignImage.PublicId,
+            CreatedAt = DateTime.UtcNow,
+            RetryCount = 0
+        };
+
+        await _imageDeletionJobRepository.AddAsync(imageDeletionJob);
+
+        // 3. Commit cả 2 thay đổi cùng lúc
+        await _unitOfWork.SaveChangesAsync();
+
+        await _unitOfWork.CommitTransactionAsync();
+    }
+    catch
+    {
+        await _unitOfWork.RollbackTransactionAsync();
+        throw;
+    }
+}
+
+    public async Task DeleteCampaignImages(
+    int campaignId,
+    List<string> publicIds)
+{
+    var campaign =
+        await _campaignRepository.GetById(campaignId);
+
+    if (campaign == null)
+        throw new NotFoundException("Không tìm thấy chiến dịch.");
+
+    
+        await _unitOfWork.BeginTransactionAsync();
+
+    try
+    {
+        // 1. Xóa toàn bộ CampaignImage
+        await _campaignImageRepository
+            .DeleteAllImageByCampaignId(campaignId);
+
+        // 2. Tạo Job cho từng ảnh
+        var imageDeletionJobs = publicIds.Select(publicId =>
+            new ImageDeletionJob
+            {
+                PublicId = publicId,
+                CreatedAt = DateTime.UtcNow,
+                RetryCount = 0
+            });
+
+        await _imageDeletionJobRepository
+            .AddRangeAsync(imageDeletionJobs);
+
+        // 3. Commit
+        await _unitOfWork.SaveChangesAsync();
+
+        await _unitOfWork.CommitTransactionAsync();
+    }
+    catch
+    {
+        await _unitOfWork.RollbackTransactionAsync();
+        throw;
+    }
+}
+
+    public async Task DeleteCommentImage(int commentImageId)
+{
+    var commentImage =
+        await _commentImageRepository.GetByIdAsync(commentImageId);
+
+    if (commentImage == null)
+        throw new NotFoundException("Không tìm thấy hình ảnh comment.");
+
+ 
+        await _unitOfWork.BeginTransactionAsync();
+
+    try
+    {
+        // 1. Xóa DB
         await _commentImageRepository.DeleteByIdAsync(commentImageId);
+
+        // 2. Tạo outbox job
+        var job = new ImageDeletionJob
+        {
+            PublicId = commentImage.PublicId,
+            CreatedAt = DateTime.UtcNow,
+            RetryCount = 0
+        };
+
+        await _imageDeletionJobRepository.AddAsync(job);
+
+        // 3. Commit cả hai
+        await _unitOfWork.SaveChangesAsync();
+        await _unitOfWork.CommitTransactionAsync();
+    }
+    catch
+    {
+        await _unitOfWork.RollbackTransactionAsync();
+        throw;
+    }
+}
+
+    public async Task<UploadImagesResponseDto> UploadCampaignImagesAsync(int CampaignId, IFormFile file, string folder)
+    {
+
+        var files = new List<IFormFile>()
+        {
+            file
+        };
+
+        // 1. Upload Cloudinary
+        var imageUploadResults =
+            await UploadImagesCore(files, folder);
+
+        // 2. Những file upload Cloudinary thất bại
+        var failedRes = imageUploadResults.FailRes
+            .Select(x => new FailedUploadResDto
+            {
+                FileName = x.FileName,
+                Message = x.Message
+            })
+            .ToList();
+
+        // 3. Mapping ảnh upload thành công -> ProductImage
+        var CampaignImage = imageUploadResults.imageUploadDtos
+            .OrderBy(x => x.Index)
+            .Select((image, index) => new CampaignImage
+            {
+                CampaignId = CampaignId,
+                ImageUrl = image.ImageUrl,
+                PublicId = image.PublicId,
+            })
+            .ToList();
+
+        // 4. Add vào DbContext
+        
+        await _campaignImageRepository.AddRangeAsync(CampaignImage);
+        
+
+        // 5. Save DB
         try
         {
             await _unitOfWork.SaveChangesAsync();
         }
         catch
         {
-            await _cloudStorageService
-                      .DeleteAsync(publicId);
+            // DB thất bại
+            // → xóa các ảnh đã upload lên Cloudinary
+
+            foreach (var image in CampaignImage)
+            {
+                await _cloudStorageService
+                    .DeleteAsync(image.PublicId);
+            }
+
             throw;
         }
+
+        // 6. Chỉ tạo Uploaded sau khi DB save thành công
+        var uploadedSuccess = CampaignImage
+            .Select(image =>
+                _mapper.Map<SuccessUploadResDto>(image))
+            .ToList();
+
+        return new UploadImagesResponseDto
+        {
+            Uploaded = uploadedSuccess,
+            Failed = failedRes
+        };
     }
 
-    public async Task<UploadCommentImagesResponseDto> UploadCommentImagesAsync(int commentId, List<IFormFile> files,string folder)
+    public async Task<UploadImagesResponseDto> UploadCommentImagesAsync(int commentId, List<IFormFile> files, string folder)
     {
         // 1. Upload Cloudinary
         var imageUploadResults =
-            await UploadImagesCore(files,folder);
+            await UploadImagesCore(files, folder);
 
         // 2. Những file upload Cloudinary thất bại
         var failedRes = imageUploadResults.FailRes
-            .Select(x => new FailedUploadCommentImageResDto
+            .Select(x => new FailedUploadResDto
             {
                 FileName = x.FileName,
                 Message = x.Message
@@ -167,10 +373,10 @@ public class ImageService : IImageService
         // 6. Chỉ tạo Uploaded sau khi DB save thành công
         var uploadedSuccess = commentImages
             .Select(image =>
-                _mapper.Map<SuccessUploadCommentImageResDto>(image))
+                _mapper.Map<SuccessUploadResDto>(image))
             .ToList();
 
-        return new UploadCommentImagesResponseDto
+        return new UploadImagesResponseDto
         {
             Uploaded = uploadedSuccess,
             Failed = failedRes
@@ -194,7 +400,7 @@ public class ImageService : IImageService
 
         // 1. Upload Cloudinary
         var imageUploadResults =
-            await UploadImagesCore(images,folder);
+            await UploadImagesCore(images, folder);
 
         // 2. Những file upload Cloudinary thất bại
         var failedRes = imageUploadResults.FailRes

@@ -7,7 +7,11 @@ public class ProductTagRepository : BaseRepository<ProductTag>, IProductTagRepos
     public ProductTagRepository(StoreDbContext _context) : base(_context)
     {
     }
-
+    public async Task<List<ProductTag>> GetAllTagsFromItemIds(List<int> productIds)
+    {
+        return await _dbSet.Include(x=>x.Product)
+                           .Where(x=>productIds.Contains(x.ProductId)).ToListAsync();
+    }
     public async Task<List<ProductTag>?> GetByProductId(int productId)
     {
         return await _dbSet.Where(x=>x.ProductId == productId).ToListAsync();

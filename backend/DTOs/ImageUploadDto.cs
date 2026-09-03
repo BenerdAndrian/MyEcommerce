@@ -11,6 +11,13 @@ public class ImageUploadCoreDto
     public List<ImageUploadDto> imageUploadDtos{set;get;} = null!;
     public List<FailedRes> FailRes{set;get;} = null!;
 }
+
+public class FailedDeleteImageOnStorage
+{
+    public string PublicId{set;get;} = null!;
+    public string Message{set;get;} = null!;
+}
+
 public class FailedRes
 {
      public string FileName { get; set; } = "";

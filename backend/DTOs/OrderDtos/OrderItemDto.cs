@@ -2,8 +2,9 @@ using System.ComponentModel.DataAnnotations;
 
 public class OrderItemDto
 {
+    [Range(1, int.MaxValue)]
+    public int ProductVariantId { get; set; }
 
-   public int productVariantId{set;get;}
-   [Range(1,int.MaxValue)]
-   public int Quantity{set;get;}
+    [Range(1, int.MaxValue)]
+    public int Quantity { get; set; }
 }

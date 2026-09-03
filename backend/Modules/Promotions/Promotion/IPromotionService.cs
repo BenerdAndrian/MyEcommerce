@@ -1,0 +1,38 @@
+public interface IPromotionService
+{
+    Task<PagedResult<PromotionResponseDto>>
+        GetAllPromotions(QueryPromotionDto dto);
+
+    Task<PromotionDetailResponseDto>
+        GetPromotionById(int id);
+
+    Task<PromotionResponseDto>
+        CreatePromotion(CreatePromotionDto dto);
+
+    Task<PromotionResponseDto>
+        UpdatePromotion(
+            int id,
+            UpdatePromotionDto dto);
+
+    Task DeletePromotion(int id);
+
+    Task ActivatePromotion(int id);
+
+    Task DeactivatePromotion(int id);
+
+    Task<IEnumerable<OrderResponseDto>>
+        GetPromotionOrders(int id);
+
+    Task<IEnumerable<VoucherResponseDto>>
+        GetPromotionVouchers(int id);
+
+    Task<IEnumerable<CouponResponseDto>>
+        GetPromotionCoupons(int id);
+    Task<List<PromotionCandidate>> GetPromotionCandidates(
+    List<PromotionTargetItem> items);
+    Task<PromotionContext> PreparePromotionContext(
+    List<OrderItemDto> items,
+    int userId);
+    Task<List<PromotionTargetItem>> PrepareTargetItems(
+    List<OrderItemDto> items);
+}

@@ -196,7 +196,9 @@ public class CommentService : ICommentService
         //background service
         await _imageDeletionQueue.EnqueueAsync(new ImageDeletionJob
         {
-            PublicId = publicId
+            PublicId = publicId,
+            CreatedAt = DateTime.UtcNow,
+            RetryCount=3,
         });
     }
 

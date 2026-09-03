@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 public class TagRepository : BaseRepository<Tag>, ITagRepository
 {
     public TagRepository(StoreDbContext _context):base(_context){}
+
+
+
     public async Task<Tag?> GetTagByIdAsync(int tagId)
     {
         return await _dbSet.Include(x=>x.ProductTags)

@@ -1,0 +1,204 @@
+using System.Data;
+using System.Linq.Expressions;
+using ef;
+using es;
+using Microsoft.EntityFrameworkCore;
+
+public class PromotionRepository
+    : BaseRepository<Promotion>,
+      IPromotionRepository
+{
+    public PromotionRepository(StoreDbContext context)
+        : base(context)
+    {
+    }
+ public async Task<List<Promotion>> GetCandidatePromotions(
+    List<PromotionTargetItem> items)
+{
+    var productIds = items
+        .Select(x => x.ProductId)
+        .Distinct()
+        .ToList();
+
+    var productVariantIds = items
+        .Select(x => x.ProductVariantId)
+        .Distinct()
+        .ToList();
+
+    var categoryIds = items
+        .Select(x => x.CategoryId)
+        .Distinct()
+        .ToList();
+
+    var tagIds = items
+        .SelectMany(x => x.TagIds)
+        .Distinct()
+        .ToList();
+
+    return await _dbSet
+        .AsNoTracking()
+        .Include(x => x.PromotionRules)
+        .Include(x => x.PromotionTargets)
+        .Where(promotion =>
+            !promotion.IsUserAppliedPromotion &&
+            promotion.PromotionTargets.Any(target =>
+                (target.TargetType == PromotionTargetType.Product &&
+                 target.ProductId.HasValue &&
+                 productIds.Contains(target.ProductId.Value))
+
+                ||
+
+                (target.TargetType == PromotionTargetType.ProductVariant &&
+                 target.ProductVariantId.HasValue &&
+                 productVariantIds.Contains(target.ProductVariantId.Value))
+
+                ||
+
+                (target.TargetType == PromotionTargetType.Category &&
+                 target.CategoryId.HasValue &&
+                 categoryIds.Contains(target.CategoryId.Value))
+
+                ||
+
+                (target.TargetType == PromotionTargetType.Tag &&
+                 target.TagId.HasValue &&
+                 tagIds.Contains(target.TagId.Value))
+            ))
+        .ToListAsync();
+}
+  public async Task<List<Promotion>> GetAutoPromotionsByTargetsAsync(
+    List<int> productIds,
+    List<int> productVariantIds,
+    List<int> categoryIds,
+    List<int> tagIds)
+{
+    return await _dbSet
+        .AsNoTracking()
+        .Include(x => x.PromotionRules)
+        .Include(x => x.PromotionTargets)
+        .Include(x => x.PromotionRewards)
+        .Where(x =>
+            !x.IsUserAppliedPromotion &&
+            x.PromotionTargets.Any(target =>
+                (target.ProductId.HasValue &&
+                 productIds.Contains(target.ProductId.Value))
+                ||
+                (target.ProductVariantId.HasValue &&
+                 productVariantIds.Contains(target.ProductVariantId.Value))
+                ||
+                (target.CategoryId.HasValue &&
+                 categoryIds.Contains(target.CategoryId.Value))
+                ||
+                (target.TagId.HasValue &&
+                 tagIds.Contains(target.TagId.Value))
+            ))
+        .ToListAsync();
+}
+    public async Task<Promotion?> GetPromotionById(int id)
+    {
+        return await _dbSet
+            .AsNoTracking()
+            .Include(x => x.PromotionRules)
+            .Include(x => x.PromotionRewards)
+            .Include(x => x.PromotionVouchers)
+                .ThenInclude(x => x.UserVouchers)
+            .Include(x => x.PromotionCoupons)
+            .FirstOrDefaultAsync(x =>
+                x.PromotionId == id);
+    }
+
+    public async Task<bool> PromotionNameExistsAsync(
+        string name,
+        int? excludePromotionId = null)
+    {
+        name = name.Trim();
+
+        return await _dbSet.AnyAsync(x =>
+            x.PromotionName == name &&
+            (!excludePromotionId.HasValue ||
+             x.PromotionId != excludePromotionId.Value));
+    }
+
+    public async Task<bool> PromotionCodeExistsAsync(
+        string code,
+        int? excludePromotionId = null)
+    {
+        code = code.Trim();
+
+        return await _dbSet.AnyAsync(x =>
+            x.PromotionCode == code &&
+            (!excludePromotionId.HasValue ||
+             x.PromotionId != excludePromotionId.Value));
+    }
+
+ public async Task<PagedResult<PromotionResponseDto>>
+    GetAllPromotions(QueryPromotionDto dto)
+{
+    IQueryable<Promotion> query =
+        _dbSet.AsNoTracking();
+
+    // FILTER
+    query = query.ApplyFilter(
+        true,
+        x => x.IsActive == dto.IsActive);
+
+    query = query.ApplyFilter(
+        dto.IsStackable.HasValue,
+        x => x.IsStackable == dto.IsStackable!.Value);
+
+    query = query.ApplyFilter(
+        dto.IsUserAppliedPromotion.HasValue,
+        x => x.IsUserAppliedPromotion ==
+             dto.IsUserAppliedPromotion!.Value);
+
+    // SEARCH
+    if (!string.IsNullOrWhiteSpace(dto.Search))
+    {
+        var search = dto.Search.Trim();
+
+        query = query.ApplyFilter(
+            true,
+            x =>
+                x.PromotionCode.Contains(search) ||
+                x.PromotionName.Contains(search) ||
+                (x.Description != null &&
+                 x.Description.Contains(search)));
+    }
+
+    // SORT
+    var sortBy = dto.SortBy?
+        .Trim()
+        .ToUpperInvariant();
+
+    query = query.ApplySort(
+        dto.Descending,
+        sortBy,
+        new Dictionary<string, Expression<Func<Promotion, object>>>
+        {
+            ["CREATEDAT"] = x => x.CreatedAt,
+            ["USEDCOUNT"] = x => x.UsedCount,
+            ["PROMOTIONNAME"] = x => x.PromotionName,
+            ["PROMOTIONCODE"] = x => x.PromotionCode,
+            ["PROMOTIONID"] = x => x.PromotionId
+        },x=>x.PromotionId);
+
+    // PROJECTION + PAGINATION
+    return await query
+        .Select(x => new PromotionResponseDto
+        {
+            PromotionId = x.PromotionId,
+            PromotionCode = x.PromotionCode,
+            PromotionName = x.PromotionName,
+            Description = x.Description,
+            UsedCount = x.UsedCount,
+            CreatedAt = x.CreatedAt
+        })
+        .ToPagedResultAsync(
+            dto.CurrentPage,
+            dto.PageSize);
+}
+public async Task<List<Promotion>> GetByIdsAsync(List<int> promotionIds)
+    {
+        return await _dbSet.Where(x=>promotionIds.Contains(x.PromotionId)).ToListAsync();
+    }
+}

@@ -27,6 +27,16 @@ IBaseRepository<Countries> countryRepository, IUserAddressRepository userAddress
         _unitOfWork = unitOfWork;
         _mapper = mapper;
     }
+    
+    public async Task<List<UserAddress>?> PrepareUserAddressData()
+    {
+        
+        var userId = _currentUserService.UserId;
+        var userAddresses = await _userAddressRepository.GetUserAddressesByUserIdAsync(userId);
+        if(userAddresses ==null || !userAddresses.Any()) return [];
+        return userAddresses;
+
+    }
 
     public async Task<List<UserAddressResponseDto>> GetUserAddressesByUserIdAsync(int userId)
     {

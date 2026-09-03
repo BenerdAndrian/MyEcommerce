@@ -85,11 +85,11 @@ public class OrderService : IOrderService
     }
 
     //click order on specific product variant
-    public async Task OrderNowAsync(BuyNowDto dto)
+    public async Task CheckoutNowAsync(OrderItemDto dto)
     {
         var userId = _currentUserService.UserId;
         System.Console.WriteLine($"userId: {userId}");
-        var productVariant = await _productVariantRepository.GetByIDAsync(dto.Item.productVariantId);
+        var productVariant = await _productVariantRepository.GetByIDAsync(dto.productVariantId);
         if (productVariant == null) throw new NotFoundException("sản phẩm ko có thật.");
 
         //lấy shipping sau khi tính toán best option, hiện tại hardcode
@@ -105,8 +105,8 @@ public class OrderService : IOrderService
 
         var item = new OrderItemCommand
         {
-            productVariantId = dto.Item.productVariantId,
-            Quantity = dto.Item.Quantity
+            productVariantId = dto.productVariantId,
+            Quantity = dto.Quantity
         };
         var items = new List<OrderItemCommand>
         {
@@ -299,7 +299,7 @@ Console.WriteLine($"DTO ProductName: {dto.ProductName}");
     }
     //phải có nghiệp vụ khi user chọn shipping method trong order thì nó gửi backend cùng các warehouse thỏa mãn và chọn ra ship tốt nhất hiển thị lên frontend trước khi user bấm đặt hàng
     //Nghiệp vụ tạo order
-
+    
     private async Task AddOrderCoreAsync(
     bool orderFromMyCart,
     string ReceiverName,

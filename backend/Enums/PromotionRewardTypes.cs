@@ -1,9 +1,9 @@
 public enum PromotionRewardTypes
 {
-    FixedDiscountOnTotal = 0,
-    PercentageDiscountOnTotal = 1,
-    FreeProduct = 2,
+    DiscountFixedPriceOnTotal = 0,
+    DiscountPercentageOnTotal = 1,
+    Gifting = 2,
     FreeShipping = 3,
-    FixedDiscountPerItem = 4,
-    PercentageDiscountPerItem = 5
+    DiscountFixedPriceOnSingle = 4,
+    discountPercentageOnSingle = 5
 }

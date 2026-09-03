@@ -29,4 +29,5 @@ public class UserAddress
     public string AddressDetail { get; set; } = null!;
 
     public bool IsDefault { get; set; }
+    
 }

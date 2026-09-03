@@ -50,12 +50,22 @@ public class OrderController : ControllerBase
     }
     
     [Authorize(Roles = "Customer")]
-    [HttpPost("buyNow")]
-    public async Task<IActionResult> CreateOrderOnInstantBoughtAsync(BuyNowDto dto)
+    [HttpPost("Item/Checkout")]
+    public async Task<IActionResult> CreateCheckoutOnInstantBoughtAsync(OrderItemDto dto)
     {
-        await _OrderService.OrderNowAsync(dto);
+        await _OrderService.CheckoutNowAsync(dto);
         return Ok();
     }
+ 
+    //checkout các product user chọn trong cart
+    [Authorize(Roles = "Customer")]
+    [HttpPost("CartItems/checkout")]
+    public async Task<IActionResult> CheckoutMyCart(List<OrderItemDto> OrderItems)
+    {
+        await _OrderService.CheckoutMyCartAsync(OrderItems);
+        return Ok();
+    }
+
 
     [Authorize(Roles = "Admin")]
     [HttpPost("{orderId}/Confirmed")]
@@ -72,14 +82,6 @@ public class OrderController : ControllerBase
         return Ok();
     }
 
-
-    [Authorize(Roles = "Customer")]
-    [HttpPost("myCart")]
-    public async Task<IActionResult> OrderMyCart()
-    {
-        await _OrderService.OrderMyCartAsync();
-        return Ok();
-    }
 
     [Authorize(Roles = "Admin")]
     [HttpPost("{orderId}/Shipping")]

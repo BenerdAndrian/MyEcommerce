@@ -1,0 +1,46 @@
+namespace es.Services
+{
+    public interface ICampaignService
+    {
+        // Campaign
+        Task<IEnumerable<CampaignResponseDto>> GetAllCampaigns(QueryCampaignDto dto);
+
+        Task<CampaignResponseDto> GetCampaignById(int id);
+
+        Task<CampaignResponseDto> CreateCampaign(
+            CreateCampaignDto dto);
+
+        Task<CampaignResponseDto> UpdateCampaign(
+            int id,
+            UpdateCampaignDto dto);
+
+        Task DeleteCampaign(int id);
+
+        Task ActivateCampaign(int id);
+
+        Task DeactivateCampaign(int id);
+
+
+        // Campaign Image
+        Task AddCampaignImage(
+            int id,
+            AddCampaignImageDto dto);
+
+        Task DeleteCampaignImage(
+            int id,
+            int imageId);
+
+
+        // Campaign Promotion
+        Task<IEnumerable<PromotionResponseDto>> GetCampaignPromotions(
+            int id);
+
+        Task AddPromotionToCampaign(
+            int id,
+            int promotionId);
+
+        Task RemovePromotionFromCampaign(
+            int id,
+            int promotionId);
+    }
+}
