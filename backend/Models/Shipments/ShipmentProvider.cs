@@ -4,10 +4,9 @@ using Microsoft.EntityFrameworkCore;
 
 [Index(nameof(ShipmentProviderCode),IsUnique = true)]
 [Table("ShipmentProviders")]
-public class ShipmentProvider
+public class ShipmentProvider : Entity
 {
-    [Key]
-    public int ShipmentProviderId{set;get;}
+   
     public string ShipmentProviderCode{set;get;} = null!;
     public string ShipmentProviderName{set;get;} = null!;
     public bool IsActive{set;get;}

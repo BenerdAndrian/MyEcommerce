@@ -2,9 +2,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 using es;
 
 [Table("UserReports")]
-public class UserReport
+public class UserReport : Entity
 {
-    public int UserReportId { get; set; }
+  
 
     public int UserId { get; set; }
     public virtual User User { get; set; } = null!;

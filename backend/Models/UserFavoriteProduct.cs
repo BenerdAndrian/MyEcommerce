@@ -5,9 +5,9 @@ using ef;
 namespace es
 {
     [Table("UserFavoriteProduct")]
-    public class UserFavoriteProduct
+    public class UserFavoriteProduct : Entity
     {
-        [Key]
+
         public int UserID { set; get; }
         [ForeignKey("UserID")]
         public virtual User user { set; get; }

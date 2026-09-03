@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations.Schema;
 
 [Table("ReportReasonTemplates")]
-public class ReportReasonTemplate
+public class ReportReasonTemplate : Entity
 {
-    public int ReportReasonTemplateId { get; set; }
+   
 
     public int ReportTargetId { get; set; }
     public ReportTarget ReportTarget { get; set; } = null!;

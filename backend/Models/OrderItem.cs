@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("OrderItem")]
-    public class OrderItem
+    public class OrderItem : Entity
     {
-        [Key]
-        public int OrderItemID{set;get;}
+      
         public int OrderID{set;get;}
         [ForeignKey("OrderID")]
         public virtual Order Order{set;get;} = null!;

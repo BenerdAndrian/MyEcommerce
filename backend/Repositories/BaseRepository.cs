@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Linq.Expressions;
 using ef;
 using Microsoft.EntityFrameworkCore;
 using Polly;
@@ -19,15 +20,28 @@ public class BaseRepository<T> : IBaseRepository<T> where T : class
     {
          _dbSet.Remove(entity);
     }
-    //getAll
-    public async Task<List<T>> GetAllAsync()
-    {
-        return await _dbSet.ToListAsync();
-    }
+    public async Task<List<T>> GetAllAsync(
+    Func<IQueryable<T>, IQueryable<T>>? queryModifier = null)
+{
+    IQueryable<T> query = _dbSet.AsNoTracking();
+
+    if (queryModifier != null)
+        query = queryModifier(query);
+
+    return await query.ToListAsync();
+}
     //GetByID
-    public async Task<T?> GetByIDAsync(int? id)
+   public async Task<T?> GetByIdAsync(
+        int id,
+        Func<IQueryable<T>, IQueryable<T>>? include = null)
     {
-        return await _dbSet.FindAsync(id); //tìm theo id primarykey
+        IQueryable<T> query = _dbSet
+            .AsNoTracking()
+            .ApplyIncludes(include);
+
+        return await query.FirstOrDefaultAsync(
+            x => EF.Property<int>(x, "Id") == id
+        );
     }
     //UpdateByID
     public async Task UpdateAsync(T entity)
@@ -64,5 +78,15 @@ public class BaseRepository<T> : IBaseRepository<T> where T : class
         _dbSet.Remove(entity);
     }
     
+ public async Task<List<T>> FindAsync(
+        Expression<Func<T, bool>> predicate,
+        Func<IQueryable<T>, IQueryable<T>>? include = null)
+    {
+        IQueryable<T> query = _dbSet
+            .AsNoTracking()
+            .Where(predicate)
+            .ApplyIncludes(include);
 
+        return await query.ToListAsync();
+    }
 }

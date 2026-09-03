@@ -4,11 +4,10 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace es
 {
     [Table("Roles")]
-    public class Role
+    public class Role : Entity 
     {
-        [Key]
-        public int RoleID{set;get;}
-        public string RoleName{set;get;}
+       
+        public string RoleName{set;get;} = null!;
        
     }
 }

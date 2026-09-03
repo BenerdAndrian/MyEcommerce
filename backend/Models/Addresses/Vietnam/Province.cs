@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace es
 {
     [Table("Provinces")]
-    public class Province
+    public class Province : Entity
     {
         [Key]
         public int ProvinceId{set;get;}

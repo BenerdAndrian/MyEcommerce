@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("Comment")]
-    public class Comment
+    public class Comment : BaseEntity
     {
-        [Key]
-        public int CommentId{set;get;}
+        
 
          public int ProductId{set;get;}
         [ForeignKey("ProductId")]
@@ -24,8 +23,7 @@ namespace es
 
         public bool IsActive{set;get;} = true;
 
-        public DateTime CreatedAt{set;get;}
-        public DateTime? UpdatedAt{set;get;}
+      
 
         public ICollection<CommentImage> CommentImages{set;get;} = new List<CommentImage>();
        

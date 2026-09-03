@@ -1,6 +1,7 @@
 using ef;
 using es;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
 
 public class ProductService : IProductService
 {
@@ -16,16 +17,22 @@ public class ProductService : IProductService
 
     public async Task<List<ProductResponseDto>> GetAllProducts()
     {
-        var products = await _ProductRepository.GetAllAsync();
+        var products = await _ProductRepository.GetAllAsync(x=>x.Include(p=>p.ProductImages).Include(x=>x.ProductVariants).ThenInclude(x=>x.Stock));
+       
 
         Console.WriteLine($"PRODUCT COUNT: {products.Count}");
 
         var result = products.Select(product => new ProductResponseDto
         {
-            ProductID = product.ProductID,
+            ProductID = product.Id,
+            PrimaryImageUrl = product.ProductImages.FirstOrDefault(x=>x.IsPrimary)?.ImageUrl,
+            MaxPrice = product.ProductVariants.Max(x=>x.Price),
+            MinPrice = product.ProductVariants.Min(x=>x.Price),
             ProductName = product.ProductName,
             CategoryID = product.CategoryID,
-            Description = product.Description
+            Description = product.Description,
+            SoldQuantity = product.ProductVariants.Sum(x=>x.SoldQuantity),
+            onStock = product.ProductVariants.Any(x=>x.Stock.Any(s=>s.Available > 1))
         }).ToList();
 
         Console.WriteLine($"DTO COUNT: {result.Count}");

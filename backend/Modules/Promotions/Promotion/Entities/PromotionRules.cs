@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("PromotionRules")]
-    public class PromotionRule
+    public class PromotionRule : Entity
     {
-        [Key]
-        public int PromotionRuleId { set; get; }
+       
         public int PromotionId{set;get;}
         public virtual Promotion Promotion{set;get;}=null!;
         public PromotionRuleType PromotionRuleType{set;get;}

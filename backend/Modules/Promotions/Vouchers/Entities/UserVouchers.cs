@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("UserVouchers")]
-    public class UserVoucher
+    public class UserVoucher : Entity
     {
-        [Key]
-        public int UserVoucherId { set; get; }
+      
         public int PromotionVoucherId{set;get;}
         public virtual PromotionVoucher PromotionVoucher{set;get;}=null!;
         public int UserId{set;get;}

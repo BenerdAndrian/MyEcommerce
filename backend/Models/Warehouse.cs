@@ -5,11 +5,9 @@ using ef;
 namespace es
 {
     [Table("Warehouse")]
-    public class Warehouse
+    public class Warehouse : Entity
     {
-        [Key]
-        public int WarehouseID{set;get;}
-
+       
         public string WarehouseName{set;get;}= null!; 
         
         [Required]

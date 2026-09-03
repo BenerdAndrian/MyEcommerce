@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("Campaigns")]
-    public class Campaign
+    public class Campaign : BaseEntity
     {
-        [Key]
-        public int CampaignId { set; get; }
+       
 
         public string Title { set; get; } = null!;
         //mô tả chiến dịch
@@ -18,7 +17,7 @@ namespace es
         public bool IsActive { set; get; }
         public DateTime? StartedAt { set; get; }
         public DateTime? EndedAt { set; get; }
-        public DateTime CreatedAt{set;get;}
+        
         public ICollection<CampaignPromotion> CampaignPromotions { get; set; }
     = new List<CampaignPromotion>();
     }

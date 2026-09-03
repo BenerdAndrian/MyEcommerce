@@ -6,9 +6,8 @@ namespace es
 {
     [Table("PromotionTargets")]
     //một promotionTarget chỉ đc có 1 loại target
-public class PromotionTarget
+public class PromotionTarget : Entity
 {
-    public int PromotionTargetId { get; set; }
 
     public int PromotionId { get; set; }
 

@@ -4,10 +4,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace es
 {
     [Table("Promotions")]
-    public class Promotion
+    public class Promotion : BaseEntity
     {
-        [Key]
-        public int PromotionId { get; set; }
+        
 
         [Required]
         [MaxLength(100)]
@@ -31,10 +30,6 @@ namespace es
         public bool IsStackable { get; set; }
 
         public bool IsActive { get; set; }
-
-        public DateTime CreatedAt { get; set; }
-
-        public DateTime? UpdatedAt { get; set; }
 
         public DateTime StartedAt { get; set; }
 

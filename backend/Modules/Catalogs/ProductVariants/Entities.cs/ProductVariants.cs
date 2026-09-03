@@ -9,10 +9,9 @@ using Microsoft.EntityFrameworkCore;
 //Jeans1 - color - white
 
 [Table("ProductVariants")]
-public class ProductVariants
+public class ProductVariants : Entity
 {
-    [Key]
-    public int ProductVariantID { set; get; }
+    
     
     [Required]
     public int ProductID { set; get; }

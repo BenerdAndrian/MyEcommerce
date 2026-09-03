@@ -1,6 +1,7 @@
 using System.Text;
 using AutoMapper;
 using ef;
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -11,7 +12,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHttpContextAccessor();
 //add swagger
 builder.Services.AddEndpointsApiExplorer();
-
+//dtoValidation
+builder.Services.AddValidatorsFromAssemblyContaining<CreateBrandValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<UpdateBrandValidator>();
 //cấu hình swagger nhận token để test api cần authorize
 builder.Services.AddSwaggerGen(options =>
 {

@@ -6,10 +6,9 @@ using Microsoft.EntityFrameworkCore;
 namespace ef
 {
     [Table("Product")]
-    public class Product
+    public class Product : Entity
     {
-        [Key]
-        public int ProductID { get; set; }
+       
 
         [Required]
         [StringLength(100)]
@@ -21,7 +20,8 @@ namespace ef
         [Required]
         [ForeignKey(nameof(CategoryID))]
         public virtual Category Category { get; set; } = null!;
-
+        public int? BrandId{set;get;}
+        public virtual Brand? Brand{set;get;}
         public virtual ICollection<ProductVariants> ProductVariants { get; set; }
             = new List<ProductVariants>();
 

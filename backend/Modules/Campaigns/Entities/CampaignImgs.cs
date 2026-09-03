@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("CampaignImages")]
-    public class CampaignImage
+    public class CampaignImage : Entity
     {
-        [Key]
-        public int CampaignImageId { set; get; }
+      
         public int CampaignId { set; get; }
         public virtual Campaign Campaign{set;get;} = null!;
         public string ImageUrl{set;get;} = null!;

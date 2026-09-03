@@ -3,10 +3,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 using ef;
 
 [Table("ProductOptions")]
-public class ProductOptions
+public class ProductOptions : Entity
 {
-    [Key]
-    public int ProductOptionID{set;get;}
+   
     
     [Required]
     public int ProductID{set;get;}

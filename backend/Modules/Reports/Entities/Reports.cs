@@ -1,9 +1,8 @@
 using System.ComponentModel.DataAnnotations.Schema;
 
 [Table("Reports")]
-public class Report
+public class Report : Entity
 {
-    public int ReportId { get; set; }
    
     // Lý do có sẵn mà user chọn
     public int? ReportReasonTemplateId { get; set; }

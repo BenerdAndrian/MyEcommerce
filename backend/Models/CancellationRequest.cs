@@ -4,10 +4,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace es
 {
     [Table("CancellationRequest")]
-    public class CancellationRequest
+    public class CancellationRequest : Entity
     {
-        [Key]
-        public int CancellationRequestId{set;get;}
+       
         public int UserID{set;get;}
         [ForeignKey("UserID")]
         public virtual User User{set;get;} = null!;

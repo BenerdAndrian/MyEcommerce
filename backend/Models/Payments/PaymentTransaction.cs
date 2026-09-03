@@ -4,10 +4,8 @@ using es;
 
 //lưu lịch sử thanh toán của 1 đơn hàng
 [Table("PaymentTransactions")]
-public class PaymentTransaction
+public class PaymentTransaction : Entity
 {
-    [Key]
-    public int PaymentTransactionId { get; set; }
 
     public int PaymentId { get; set; }
 

@@ -3,11 +3,8 @@ using System.ComponentModel.DataAnnotations.Schema;
 using es;
 //1 order có nhiều record shipment nếu phải split
 [Table("Shipments")]
-public class Shipment
+public class Shipment : BaseEntity
 {
-    [Key]
-    public int ShipmentId { get; set; }
-
     // Order
     public int OrderId { get; set; }
     //lưu warehouseid vì 1 order có thể split nhiều shipments
@@ -27,8 +24,6 @@ public class Shipment
     public ShipmentStatus ShipmentStatus { get; set; }
 
     public decimal ShippingFee { get; set; }
-
-    public DateTime CreatedAt { get; set; }
 
     public DateTime? PickedUpAt { get; set; }
 

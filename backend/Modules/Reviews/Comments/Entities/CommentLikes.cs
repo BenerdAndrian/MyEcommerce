@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("CommentLikes")]
-    public class CommentLike
+    public class CommentLike : Entity
     {
-        [Key]
-        public int CommentLikeId { set; get; }
+       
 
         public int CommentId { set; get; }
         public virtual Comment Comment { set; get; } = null!;

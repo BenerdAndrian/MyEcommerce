@@ -4,10 +4,8 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace es
 {
     [Table("Countries")]
-    public class Countries
+    public class Countries : Entity
     {
-        [Key]
-        public int CountryId{set;get;}
         public string CountryName{set;get;} = null!;
     }
 }

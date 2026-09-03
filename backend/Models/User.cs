@@ -5,10 +5,9 @@ using Microsoft.AspNetCore.Identity;
 namespace es
 {
     [Table("User")]
-    public class User
+    public class User : BaseEntity
     {
-        [Key]
-        public int UserID{set;get;}
+       
         [StringLength(100)]
         public string UserName{set;get;}= null!;
         [StringLength(100)]

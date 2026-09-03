@@ -4,10 +4,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ef
 {
     [Table("ProductImage")]
-    public class ProductImage
+    public class ProductImage : Entity
     {
-        [Key]
-        public int ProductImageID { get; set; }
+       
 
         [Required]
         public int ProductID { get; set; }

@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("CartItem")]
-    public class CartItem
+    public class CartItem : Entity
     {
-        [Key]
-        public int CartItemID{set;get;}
+      
         public int CartID{set;get;}
         [ForeignKey("CartID")]
         public virtual Cart cart{set;get;}

@@ -4,10 +4,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace es
 {
     [Table("Order")]
-    public class Order
+    public class Order : BaseEntity
     {
-        [Key]
-        public int OrderID { set; get; }
+    
         public int UserID { set; get; }
         [ForeignKey("UserID")]
         public virtual User user { set; get; }

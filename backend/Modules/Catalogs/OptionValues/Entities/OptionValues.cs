@@ -3,10 +3,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 using ef;
 
 [Table("OptionVariants")]
-public class OptionValue
+public class OptionValue : Entity
 {
-    [Key]
-    public int OptionValueID { set; get; }
+   
 
     [Required]
     public int ProductOptionID { set; get; }

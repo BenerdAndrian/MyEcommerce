@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using es;
 
-public class UserAddress
+public class UserAddress : BaseEntity
 {
     [Key]
     public int AddressID { get; set; }

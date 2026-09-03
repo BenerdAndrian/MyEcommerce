@@ -2,9 +2,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 using es;
 
 [Table("Notifications")]
-public class Notification
+public class Notification : Entity
 {
-    public int NotificationId{set;get;}
+    
     public string NotificationTitle{set;get;} = null!;
     public NotificationTypes NotificationType{set;get;} 
     public string Message{set;get;} = null!;

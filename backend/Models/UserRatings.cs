@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("UserRatings")]
-    public class UserRating
+    public class UserRating : BaseEntity
     {
-        [Key]
-        public int RatingId { set; get; }
+       
 
         public int UserId { set; get; }
         public virtual User User{set;get;} = null!;
@@ -16,8 +15,7 @@ namespace es
         public virtual Product Product {set;get;} = null!;
         public int RatingLevel { set; get; }
 
-        public DateTime CreateAt{set;get;}
-        public DateTime UpdateAt{set;get;}
+      
        
     }
 }

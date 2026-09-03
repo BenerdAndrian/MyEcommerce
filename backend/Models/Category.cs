@@ -5,15 +5,14 @@ using ef;
 namespace es
 {
     [Table("Category")]
-    public class Category
+    public class Category : BaseEntity
     {
-        [Key]
-        public int CategoryID{set;get;}
+        
         [Required]
         [StringLength(100)]
-        public string CategoryName{set;get;}
+        public string CategoryName{set;get;} = null!;
         [StringLength(200)]
-        public string CategoryDescription{set;get;}
+        public string? CategoryDescription{set;get;}
         public virtual ICollection<Product> Products { get; set; } = new List<Product>();
     }
 }

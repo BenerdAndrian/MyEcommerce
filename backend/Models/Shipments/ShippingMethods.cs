@@ -12,10 +12,9 @@ using Microsoft.EntityFrameworkCore;
 namespace es
 {
     [Table("ShippingMethods")]
-    public class ShippingMethod
+    public class ShippingMethod : Entity
     {
-        [Key]
-        public int ShipmentMethodId { set; get; }
+        
         [Required]
         [StringLength(100)]
         public string Name { set; get; } = null!;

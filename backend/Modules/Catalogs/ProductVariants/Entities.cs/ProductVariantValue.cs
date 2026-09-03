@@ -3,11 +3,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Diagnostics.CodeAnalysis;
 
 [Table("ProductVariantValues")]
-public class ProductVariantValue
+public class ProductVariantValue : Entity
 {
-    [Key]
-    public int ProductVariantValueId { set; get; }
-
+   
     public int ProductVariantID { set; get; }
 
     public virtual ProductVariants ProductVariant { set; get; } = null!;

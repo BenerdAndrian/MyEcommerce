@@ -6,10 +6,9 @@ using ef;
 namespace es
 {
     [Table("Stock")]
-    public class Stock
+    public class Stock : BaseEntity
     {
-        [Key]
-        public int StockID{set;get;}
+        
         public int ProductVariantID{set;get;}
         [ForeignKey("ProductVariantID")]
         public virtual ProductVariants ProductVariants{set;get;} = null!;

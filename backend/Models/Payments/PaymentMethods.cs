@@ -7,10 +7,9 @@ using ef;
 namespace es
 {
     [Table("PaymentMethods")]
-    public class PaymentMethods
+    public class PaymentMethods : Entity
     {
-        [Key]
-        public int PaymentMethodId{set;get;}
+        
         [Required]
         [StringLength(100)]
         public string PaymentName{set;get;} =null!;

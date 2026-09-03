@@ -7,10 +7,9 @@ namespace es
 {
    
     [Table("Payments")]
-    public class Payment
+    public class Payment : Entity
     {
-        [Key]
-        public int PaymentId{set;get;}
+       
         public int PaymentMethodId{set;get;}
         [ForeignKey(nameof(PaymentMethodId))]
         public virtual PaymentMethods PaymentMethods{set;get;} = null!;

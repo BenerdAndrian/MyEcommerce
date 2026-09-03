@@ -2,9 +2,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 using es;
 
 [Table("UserNotifications")]
-public class UserNotification
+public class UserNotification : Entity
 {
-    public int UserNotificationId{set;get;}
+   
     public int UserId{set;get;}
     public virtual User user{set;get;} = null!;
     public int NotificationId{set;get;}

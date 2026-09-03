@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("PromotionVouchers")]
-    public class PromotionVoucher
+    public class PromotionVoucher : BaseEntity
     {
-        [Key]
-        public int PromotionVoucherId { set; get; }
+       
         public int PromotionId{set;get;}
         public virtual Promotion Promotion{set;get;}=null!;
         public string VoucherName{set;get;}=null!;
@@ -17,7 +16,6 @@ namespace es
         public DateTime StartedAt{set;get;}
         public DateTime? EndedAt{set;get;}
         public TimeSpan? ValidTimeDays{set;get;}
-        public DateTime CreatedAt{set;get;}
         public bool IsActive{set;get;} = true;
         public int UsedCount{set;get;}
 

@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("WishLists")]
-    public class WishList
+    public class WishList : Entity
     {
-        [Key]
-        public int WishItemId { set; get; }
+       
         public int ProductId{set;get;}
         public virtual Product Product{set;get;}=null!;
         public int UserId{set;get;}

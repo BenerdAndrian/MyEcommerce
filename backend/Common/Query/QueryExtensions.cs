@@ -3,6 +3,16 @@ using Microsoft.EntityFrameworkCore;
 
 public static class QueryableExtensions
 {
+    public static IQueryable<T> ApplyIncludes<T>(
+    this IQueryable<T> query,
+    Func<IQueryable<T>, IQueryable<T>>? include = null)
+    where T : class
+{
+    return include == null
+        ? query
+        : include(query);
+}
+
     public static async Task<PagedResult<T>> ToPagedResultAsync<T>(
         this IQueryable<T> query,
         int page,

@@ -4,10 +4,9 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace es
 {
     [Table("Wards")]
-    public class Ward
+    public class Ward : Entity
     {
-        [Key]
-        public int WardId{set;get;}
+        
         public int ProvinceId{set;get;}
         public virtual Province Province{set;get;}=null!;
         public string FullName{set;get;}=null!;

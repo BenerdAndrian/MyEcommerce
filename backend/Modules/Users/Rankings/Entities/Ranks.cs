@@ -5,10 +5,9 @@ using ef;
 namespace es
 {
     [Table("Ranks")]
-    public class Rank
+    public class Rank : Entity
     {
-        [Key]
-        public int RankId { set; get; }
+        
         public string RankName{set;get;} = null!;
         public int RequiredPoints{set;get;}
         //nullable khi rank ko hết hạn

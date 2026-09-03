@@ -3,10 +3,8 @@ using System.ComponentModel.DataAnnotations.Schema;
 using es;
 
 [Table("InventoryTransaction")]
-public class InventoryTransaction
+public class InventoryTransaction : Entity
 {
-    [Key]
-    public int InventoryTransactionID { get; set; }
 
     public int StockID { get; set; }
 
