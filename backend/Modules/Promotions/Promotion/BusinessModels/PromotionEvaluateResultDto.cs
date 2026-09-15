@@ -1,6 +1,16 @@
 using es;
 
-public class PromotionEvaluateResultDto
+public class PromotionEvaluationResultDto
+{
+    public List<PromotionItemEvaluateResultDto> Items { get; set; } = [];
+    public OrderPromotionEvaluateResultDto Order { get; set; } = null!;
+    public decimal TotalDiscountAmount { get; set; }
+    public decimal DiscountOnShipping{set;get;}
+    public bool FreeShipping{set;get;}
+    public List<PromotionRewardResultDto>? OrderRewards{set;get;}
+}
+
+public class PromotionItemEvaluateResultDto
 {
     public int ProductVariantId { get; set; }
 
@@ -32,4 +42,13 @@ public class PromotionRewardResultDto
     public PromotionRewardTypes RewardType { get; set; }
 
     public decimal DiscountAmount { get; set; }
+    public ShippingPromotion? ShippingPromotion{set;get;}
+    public RewardResultDto? Gift { get; set; }
+}
+
+public class RewardResultDto
+{
+    public int ProductId { get; set; }
+
+    public int Quantity { get; set; }
 }

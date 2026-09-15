@@ -2,16 +2,48 @@ using System.Text;
 using AutoMapper;
 using ef;
 using FluentValidation;
+using InteractHub.Api.Infrastructure.Redis;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using StackExchange.Redis;
+using Infrastructure.Geocoding;
 
 var builder = WebApplication.CreateBuilder(args);
+//config easyPost api call
+builder.Services.AddHttpClient<EasyPostProvider>(client =>
+{
+    client.BaseAddress = new Uri("https://api.easypost.com/v2/");
+});
 //add context for taking out current user
 builder.Services.AddHttpContextAccessor();
 //add swagger
 builder.Services.AddEndpointsApiExplorer();
+//Add geocoding
+builder.Services.AddGeocoding(
+    builder.Configuration);
+
+//cấu hình rediscache
+var redisSettings =
+    builder.Configuration
+        .GetSection("RedisSettings")
+        .Get<RedisSettings>()!;
+
+var options = new ConfigurationOptions
+{
+    Password = redisSettings.Password,
+    AbortOnConnectFail = false
+};
+
+options.EndPoints.Add(
+    redisSettings.Host,
+    redisSettings.Port);
+
+builder.Services.AddSingleton<IConnectionMultiplexer>(
+    ConnectionMultiplexer.Connect(options));
+
+builder.Services.AddSingleton<IRedisService, RedisService>();
 //dtoValidation
 builder.Services.AddValidatorsFromAssemblyContaining<CreateBrandValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<UpdateBrandValidator>();

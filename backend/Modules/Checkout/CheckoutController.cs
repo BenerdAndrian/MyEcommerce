@@ -9,7 +9,7 @@ namespace es.Controllers
     {
         private readonly ICheckoutService _CheckoutService;
 
-        public CheckoutController(ICouponService CheckoutService)
+        public CheckoutController(ICheckoutService CheckoutService)
         {
             _CheckoutService = CheckoutService;
         }

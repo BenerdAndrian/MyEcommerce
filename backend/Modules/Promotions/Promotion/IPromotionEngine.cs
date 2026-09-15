@@ -1,4 +1,6 @@
 public interface IPromotionEngine
 {
-    Task EvaluateAsync(int orderId,int promotionId,int userId);
+    Task<PromotionEvaluationResultDto> EvaluateAsync(
+    List<OrderItemDto> items,
+    int userId);
 }

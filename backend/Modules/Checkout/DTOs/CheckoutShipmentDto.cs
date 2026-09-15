@@ -8,11 +8,5 @@ public class CheckoutShipmentDto
     public DateTime EstimatedMinDays{set;get;}
     public DateTime EstimatedMaxDays{set;get;}
 
-    public List<CheckoutShipmentItemDto> Items { get; set; } = [];
-}
-public class CheckoutShipmentItemDto
-{
-    public int ProductVariantId { get; set; }
-
-    public int Quantity { get; set; }
+    public List<ParcelResponseDto> Parcels { get; set; } = [];
 }

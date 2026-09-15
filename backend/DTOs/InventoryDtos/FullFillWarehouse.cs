@@ -1,6 +1,14 @@
 public class FullFillWarehouse
 {
-    public int WarehouseId{set;get;}
-    public List<OrderItemAvailable> OrderItemAvailables{set;get;}=null!;
+    public WarehouseResponseDto Warehouse{set;get;} = null!;
+    public List<OrderItemAvailable> OrderItemAvailables{set;get;}=[];
     
 }
+public class FullFillWarehouseWithUserAddressIntegrated
+{
+    public WarehouseResponseDto Warehouse{set;get;} = null!;
+    public UserAddressResponseDto UserAddress{set;get;} = null!;
+    public List<OrderItemAvailable> OrderItemAvailables{set;get;}=null!;
+    
+} 
+  

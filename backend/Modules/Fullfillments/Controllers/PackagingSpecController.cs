@@ -1,0 +1,95 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace es.Controllers
+{
+    [ApiController]
+    [Route("api/packaging-specs")]
+    [Authorize(Roles = "Admin")]
+    public class PackagingSpecController : ControllerBase
+    {
+        private readonly IPackagingSpecService _packagingSpecService;
+
+        public PackagingSpecController(
+            IPackagingSpecService packagingSpecService)
+        {
+            _packagingSpecService = packagingSpecService;
+        }
+
+        // ==========================================
+        // GET PRODUCT PACKAGING SPEC
+        // ==========================================
+
+        [HttpGet("products/{productId:int}")]
+        public async Task<IActionResult> GetProductPackagingSpec(
+            int productId)
+        {
+            var packagingSpec =
+                await _packagingSpecService
+                    .GetProductPackagingSpecAsync(productId);
+
+            return Ok(packagingSpec);
+        }
+
+        // ==========================================
+        // GET PRODUCT VARIANT PACKAGING SPEC
+        // ==========================================
+
+        [HttpGet("variants/{productVariantId:int}")]
+        public async Task<IActionResult> GetProductVariantPackagingSpec(
+            int productVariantId)
+        {
+            var packagingSpec =
+                await _packagingSpecService
+                    .GetProductVariantPackagingSpecsAsync(productVariantId);
+
+            return Ok(packagingSpec);
+        }
+
+        // ==========================================
+        // GET ALL
+        // ==========================================
+
+        [HttpGet]
+        public async Task<IActionResult> GetAllPackagingSpecsAsync()
+        {
+            var packagingSpecs =
+                await _packagingSpecService
+                    .GetAllPackagingSpecsAsync();
+
+            return Ok(packagingSpecs);
+        }
+
+        // ==========================================
+        // UPDATE PRODUCT VARIANT PACKAGING SPEC
+        // ==========================================
+
+        [HttpPut("variants/{productVariantId:int}")]
+        public async Task<IActionResult>
+            UpdateProductVariantPackagingSpecs(
+                int productVariantId,UpdatePackagingSpecDto dto)
+        {
+            await _packagingSpecService
+                .UpdateProductVariantPackagingSpecsAsync(
+                    productVariantId,dto);
+
+            return NoContent();
+        }
+
+        // ==========================================
+        // UPDATE PRODUCT PACKAGING SPEC
+        // ==========================================
+
+        [HttpPut("products/{productId:int}")]
+        public async Task<IActionResult>
+            UpdateProductPackagingSpecs(
+                int productId,UpdatePackagingSpecDto dto)
+        {
+            await _packagingSpecService
+                .UpdateProductPackagingSpecsAsync(
+                    productId,dto);
+
+            return NoContent();
+        }
+    }
+}

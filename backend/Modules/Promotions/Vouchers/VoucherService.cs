@@ -500,7 +500,37 @@ public class VoucherService : IVoucherService
         await _unitOfWork
             .SaveChangesAsync();
     }
+    //lúc order
+    public async Task UseVoucher(List<UserAppliedPromotionCache> Voucher)
+    {
 
+        var voucherIds = Voucher.Select(x => x.VoucherId).Where(x => x < 0).ToList();
+        if (voucherIds.Any()) throw new BadRequestException("một hoặc một vài voucher có id là sô âm ko hợp lệ.");
+        var vouchers = await _voucherRepository.GetVoucherByIdsAsync(voucherIds);
+        vouchers.Select(x =>
+        {
+            if (x == null) throw new NotFoundException("ko tìm thấy voucher.");
+            if (x.UsedCount >= x.UsageLimit) throw new BadRequestException("voucher đã hết lượt sử dụng.");
+            ValidateVoucherAgainstPromotion(x.StartedAt, x.EndedAt, x.ValidTimeDays, x.Promotion);
+            x.ReserveQuantity++;
+        });
+
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task ApplyVoucherToOrder(int voucherId)
+    {
+        var userId = _currentUser.UserId;
+        ValidateId(voucherId);
+        var voucher = await _voucherRepository.GetByIdAsync(voucherId);
+        if(voucher ==null) throw new NotFoundException("Không tìm thấy voucher.");
+        if (voucher.UsedCount >= voucher.UsageLimit) throw new BadRequestException("voucher đã hết lượt sử dụng.");
+        var userVoucher = await _userVoucherRepository.GetByUserIdAndVoucherIdAsync(userId,voucherId);
+        if(userVoucher == null) throw new NotFoundException("bạn hiện ko có voucher này.");
+        await _checkoutService.ApplyVoucherToCheckout(voucherId);
+        
+    }
+    
     // =========================================================
     // VALIDATION
     // =========================================================
@@ -775,5 +805,82 @@ public class VoucherService : IVoucherService
             throw new NotFoundException(
                 "Không tìm thấy voucher.");
         }
+    }
+
+public async Task<List<VoucherChange>> CheckoutReconcile(
+    List<VoucherReconcileInput> inputs)
+{
+    var changes = new List<VoucherChange>();
+
+    if (inputs.Count == 0)
+        return changes;
+
+    var voucherIds = inputs
+        .Select(x => x.VoucherId)
+        .Distinct()
+        .ToList();
+
+    var vouchers =
+        await _voucherRepository
+            .GetAllByIdsAsync(voucherIds);
+
+    var voucherDict = vouchers.ToDictionary(x => x.Id);
+
+    foreach (var input in inputs)
+    {
+        if (!voucherDict.TryGetValue(
+                input.VoucherId,
+                out var voucher))
+        {
+            changes.Add(new VoucherChange
+            {
+                Type = VoucherChangeType.NotFound,
+                VoucherId = input.VoucherId
+            });
+
+            continue;
+        }
+
+        if (!voucher.IsActive)
+        {
+            changes.Add(new VoucherChange
+            {
+                Type = VoucherChangeType.Inactive,
+                VoucherId = voucher.Id
+            });
+        }
+
+        if (voucher.Code != input.Code)
+        {
+            changes.Add(new VoucherChange
+            {
+                Type = VoucherChangeType.CodeChanged,
+                VoucherId = voucher.Id,
+                OldValue = input.Code,
+                NewValue = voucher.Code
+            });
+        }
+
+        if (voucher.PromotionId != input.PromotionId)
+        {
+            changes.Add(new VoucherChange
+            {
+                Type = VoucherChangeType.PromotionChanged,
+                VoucherId = voucher.Id,
+                OldValue = input.PromotionId.ToString(),
+                NewValue = voucher.PromotionId.ToString()
+            });
+        }
+    }
+
+    return changes;
+}
+public async Task<List<PromotionVoucher>> RecalculateCheckoutVouchersAsync(List<int> voucherIds, CheckoutSession session)
+    {
+        var vouchers = await _voucherRepository.GetAllByIdsAsync(voucherIds);
+        if(vouchers == null || !vouchers.Any()) return [];
+        var promotionVouchers = await _promotionRepository.GetByVoucherIds(voucherIds);
+        
+        //
     }
 }

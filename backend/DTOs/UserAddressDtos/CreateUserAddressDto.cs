@@ -1,9 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 
+namespace Application.Addresses.DTOs;
+
 public class CreateUserAddressDto
 {
     [Required]
-    [StringLength(100, MinimumLength = 2)]
     public string ReceiverName { get; set; } = null!;
 
     [Required]
@@ -14,7 +15,6 @@ public class CreateUserAddressDto
     [Required]
     public int CountryId { get; set; }
 
-    // Dùng cho quốc tế
     [StringLength(100)]
     public string? StateProvince { get; set; }
 
@@ -24,15 +24,17 @@ public class CreateUserAddressDto
     [StringLength(20)]
     public string? PostalCode { get; set; }
 
-    // Dùng riêng cho Việt Nam
-    public int? ProvinceID { get; set; }
-
-    public int? WardID { get; set; }
+    public int? ProvinceId { get; set; }
+    public int? WardId { get; set; }
 
     [Required]
     [StringLength(255, MinimumLength = 5)]
     public string AddressDetail { get; set; } = null!;
 
     public bool IsDefault { get; set; }
-}
 
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+
+    public Guid? GeocodingPreviewToken { get; set; }
+}

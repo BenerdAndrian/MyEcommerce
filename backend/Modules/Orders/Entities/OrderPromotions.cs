@@ -15,8 +15,10 @@ namespace es
         public int PromotionNameSnapshot{set;get;}
         public int? PromotionVoucherId{set;get;}
         public virtual PromotionVoucher? PromotionVoucher{set;get;}
+        public int? PromotionVoucherName{set;get;}
         public int? PromotionCouponId{set;get;}
         public virtual PromotionCoupon? PromotionCoupon{set;get;}
+        public int? PromotionCouponName{set;get;}
         public DateTime AppliedAt{set;get;}
         public List<OrderPromotionReward>? OrderPromotionReward{set;get;} = new List<OrderPromotionReward>();
     }

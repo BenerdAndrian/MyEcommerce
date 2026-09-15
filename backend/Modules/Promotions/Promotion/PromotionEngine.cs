@@ -5,11 +5,16 @@ using Newtonsoft.Json;
 using Azure.Core.Serialization;
 using System.Data;
 using Microsoft.IdentityModel.Tokens;
+using StackExchange.Redis;
 
 public class PromotionEngine : IPromotionEngine
 {
     private readonly IPromotionService _promotionService;
-    public PromotionEngine(List<CheckoutItem> items, List<>) { }
+    private readonly IProductVariantRepository _productVariantRepository;
+    public PromotionEngine(List<CheckoutItem> items)
+    {
+
+    }
 
 
     private bool Compare(
@@ -40,22 +45,28 @@ public class PromotionEngine : IPromotionEngine
             _ => false
         };
     }
+    //evaluations chứa các promotions đã thỏa
+    //AlignedAutoPromotion sẽ nói với các promotions thỏa đó thì mỗi cái sẽ có tác động lên những item nào trong checkout
     private List<AlignedPromotion> GetAlignedAutoPromotions(
-        PromotionContext context,
-        List<PromotionEvaluationResult> evaluations)
+     PromotionContext context,
+     List<PromotionEvaluationResult> evaluations)
     {
         var result = new List<AlignedPromotion>();
 
         foreach (var evaluation in evaluations)
         {
+            if (!evaluation.IsSatisfied)
+                continue;
+
             var promotion = evaluation.Promotion;
 
-            var matchedItems = context.Items
-                .Where(item =>
-                    promotion.PromotionTargets.Count == 0 ||
-                    promotion.PromotionTargets.Any(target =>
-                        IsTargetMatched(target, item)))
-                .ToList();
+            var matchedItems = promotion.Targets.Count > 0
+                ? context.Items
+                    .Where(item =>
+                        promotion.Targets.Any(target =>
+                            IsTargetMatched(target, item)))
+                    .ToList()
+                : [];
 
             result.Add(new AlignedPromotion
             {
@@ -66,216 +77,758 @@ public class PromotionEngine : IPromotionEngine
 
         return result;
     }
+
     private bool IsTargetMatched(
-        PromotionTarget target,
+        PromotionTargetData target,
         PromotionContextItem item)
     {
         return target.TargetType switch
         {
             PromotionTargetType.Product =>
-                target.ProductId == item.ProductId,
+                target.TargetId == item.ProductId,
 
             PromotionTargetType.ProductVariant =>
-                target.ProductVariantId == item.ProductVariantId,
+                target.TargetId == item.ProductVariantId,
 
             PromotionTargetType.Category =>
-                target.CategoryId == item.CategoryId,
+                target.TargetId == item.CategoryId,
 
             PromotionTargetType.Tag =>
-                target.TagId.HasValue &&
-                item.TagIds.Contains(target.TagId.Value),
+                item.TagIds.Contains(target.TargetId),
 
             _ => false
         };
     }
-    private List<AlignedPromotion> HandledConflictedPromotions(
+    //alignedPromotion có dạng: promotion 1 [a,b], promotion 2 [a,c]
+    private List<AlignedPromotion> HandleConflictedPromotions(
     List<AlignedPromotion> promotions)
     {
-        return promotions
-            .GroupBy(x => x.Items
-                .Select(i => i.ProductVariantId)
-                .OrderBy(id => id)
-                .FirstOrDefault())
-            .Select(group =>
-                group
-                    .OrderByDescending(x => x.Evaluation.Promotion.Priority)
-                    .ThenByDescending(x =>
-                        GetTargetSpecificity(
-                            x.Evaluation.Promotion))
-                    .ThenByDescending(x =>
-                        x.Evaluation.Promotion.PromotionId)
-                    .First())
+        var result = new Dictionary<int, AlignedPromotion>();
+        //Global promotion (promotion áp dụng toàn sàn)
+        var globalPromotions = promotions.Where(x =>
+        !HasOrderScopeRules(x) &&
+        !HasItemScopeRules(x) &&
+        !HasMatchedItemTargets(x)).ToList();
+
+        // ============================================
+        // 1. Phân loại promotion
+        // ============================================
+
+        // Chỉ có OrderScope:
+        // - OrderSubTotal / UserRank
+        // - Không có ItemScopeRules
+        // - Không có ItemTargets
+        //
+        // Ví dụ:
+        // Target = none
+        // Rule   = OrderSubTotal >= 500k
+        var orderOnlyPromotions = promotions
+            .Where(promotion =>
+                HasOrderScopeRules(promotion) &&
+                !HasItemScopeRules(promotion) &&
+                !HasMatchedItemTargets(promotion))
+            .ToList();
+
+
+        // Có ItemScopeRules hoặc có ItemTargets.
+        //
+        // Bao gồm:
+        // 1. Target + ItemRule
+        // 2. Target + OrderRule
+        // 3. Target + NoRule
+        // 4. NoTarget + ItemRule
+        //
+        // Ví dụ:
+        // Target = Product A
+        // Rule   = OrderSubTotal >= 500k
+        //
+        // Promotion vẫn thuộc itemPromotions vì
+        // reward có thể được áp dụng vào Product A.
+        var itemPromotions = promotions
+            .Where(promotion =>
+                HasItemScopeRules(promotion) ||
+                HasMatchedItemTargets(promotion))
+            .ToList();
+
+
+        // ============================================
+        // 2. Group item theo ProductVariantId
+        // ============================================
+
+        var itemGroups = itemPromotions
+            .SelectMany(promotion => promotion.Items)
+            .GroupBy(item => item.ProductVariantId);
+
+
+        // ============================================
+        // 3. Resolve stacking theo từng ProductVariant
+        // ============================================
+
+        foreach (var itemGroup in itemGroups)
+        {
+            var productVariantId = itemGroup.Key;
+
+            var applicablePromotions = itemPromotions
+                .Where(promotion =>
+                    promotion.Items.Any(item =>
+                        item.ProductVariantId == productVariantId))
+                .ToList();
+
+            var winners = ResolveStackingForItem(
+                applicablePromotions);
+
+
+            // ========================================
+            // 4. Đưa item vào promotion thắng
+            // ========================================
+
+            foreach (var winner in winners)
+            {
+                var promotionId =
+                    winner.Evaluation.Promotion.Id;
+
+                if (!result.TryGetValue(
+                        promotionId,
+                        out var alignedPromotion))
+                {
+                    alignedPromotion = new AlignedPromotion
+                    {
+                        Evaluation = winner.Evaluation,
+                        Items = []
+                    };
+
+                    result[promotionId] = alignedPromotion;
+                }
+
+                var item = winner.Items
+                    .First(item =>
+                        item.ProductVariantId == productVariantId);
+
+                alignedPromotion.Items.Add(item);
+            }
+        }
+
+
+        // ============================================
+        // 5. Thêm promotion chỉ có Order Scope
+        // ============================================
+
+        foreach (var promotion in orderOnlyPromotions)
+        {
+            var promotionId =
+                promotion.Evaluation.Promotion.Id;
+
+            result[promotionId] = promotion;
+        }
+
+        foreach (var promotion in globalPromotions)
+        {
+            var promotionId = promotion.Evaluation.Promotion.Id;
+            result[promotionId] = promotion;
+        }
+
+        return result.Values.ToList();
+    }
+
+    private bool HasOrderScopeRules(
+    AlignedPromotion promotion)
+    {
+        return promotion.Evaluation.RuleResults.Any(x =>
+            x.Rule?.RuleType == PromotionRuleType.OrderSubTotal ||
+            x.Rule?.RuleType == PromotionRuleType.UserRank);
+    }
+
+    private bool HasItemScopeRules(
+        AlignedPromotion promotion)
+    {
+        return promotion.Evaluation.RuleResults.Any(x =>
+            x.Rule?.RuleType == PromotionRuleType.Quantity ||
+            x.Rule?.RuleType == PromotionRuleType.Amount);
+    }
+
+    private bool HasMatchedItemTargets(AlignedPromotion promotion)
+    {
+        return promotion.Evaluation.TargetResults.Any(x =>
+           x.IsSatisFied);
+    }
+
+    private List<AlignedPromotion> ResolveStackingForItem(
+      List<AlignedPromotion> promotions)
+    {
+        var sorted = promotions
+            .OrderByDescending(x =>
+                x.Evaluation.Promotion.Priority)
+            .ThenByDescending(x =>
+                GetTargetSpecificity(
+                    x.Evaluation.Promotion))
+            .ThenByDescending(x =>
+                x.Evaluation.Promotion.Id)
+            .ToList();
+
+        if (sorted.Count == 0)
+            return [];
+
+        var highest = sorted[0];
+
+        // Promotion cao nhất không cho stack
+        // => chỉ promotion này được áp dụng
+        if (!highest.Evaluation.Promotion.IsStackable)
+            return [highest];
+
+        // Promotion cao nhất cho stack
+        // => chỉ lấy các promotion phía dưới cũng cho stack
+        return sorted
+            .Where(x =>
+                x.Evaluation.Promotion.IsStackable)
             .ToList();
     }
-    private int GetTargetSpecificity(Promotion promotion)
+
+    private int GetTargetSpecificity(PromotionData promotion)
     {
-        if (promotion.PromotionTargets.Any(x =>
+        if (promotion.Targets.Any(x =>
             x.TargetType == PromotionTargetType.ProductVariant))
             return 4;
 
-        if (promotion.PromotionTargets.Any(x =>
+        if (promotion.Targets.Any(x =>
             x.TargetType == PromotionTargetType.Product))
             return 3;
 
-        if (promotion.PromotionTargets.Any(x =>
+        if (promotion.Targets.Any(x =>
             x.TargetType == PromotionTargetType.Category))
             return 2;
 
-        if (promotion.PromotionTargets.Any(x =>
+        if (promotion.Targets.Any(x =>
             x.TargetType == PromotionTargetType.Tag))
             return 1;
 
         return 0;
     }
-    private List<PromotionEvaluateResultDto> AppliedPromotionCheckoutData(
-      List<AlignedPromotion> promotions,
-      List<OrderItemDto> items)
+    private async Task<PromotionEvaluationResultDto>
+      AppliedPromotionCheckoutData(
+          List<AlignedPromotion> promotions,
+          List<PromotionEvaluateItem> items)
     {
-        var result = new List<PromotionEvaluateResultDto>();
+        var result = new PromotionEvaluationResultDto();
 
+        /*
+         * ============================================================
+         * 1. BUILD ITEM PROMOTIONS
+         * ============================================================
+         *
+         * Với từng item trong checkout:
+         *
+         *      Item
+         *        ↓
+         *      Promotions
+         *        ↓
+         *      Promotion nào có item này?
+         *        ↓
+         *      Build các reward
+         *
+         * Các promotion có Items sẽ được xử lý ở đây.
+         */
         foreach (var item in items)
         {
-            var matchedContextItem = promotions
-                .SelectMany(x => x.Items)
-                .FirstOrDefault(x =>
-                    x.ProductVariantId == item.ProductVariantId);
-
-            if (matchedContextItem == null)
-            {
-                result.Add(new PromotionEvaluateResultDto
-                {
-                    ProductVariantId = item.ProductVariantId,
-                    Quantity = item.Quantity,
-                    OriginalAmount = 0,
-                    DiscountAmount = 0,
-                    FinalAmount = 0,
-                    Promotions = []
-                });
-
-                continue;
-            }
-
             var originalAmount =
-                matchedContextItem.UnitPrice * item.Quantity;
+                item.UnitPrice * item.Quantity;
 
             var discountAmount = 0m;
 
-            var appliedPromotions = new List<PromotionResultDto>();
+            var appliedPromotions =
+                new List<PromotionResultDto>();
 
             foreach (var promotion in promotions)
             {
-                var isMatched = promotion.Items.Any(x =>
-                    x.ProductVariantId == item.ProductVariantId);
+                /*
+                 * Promotion có áp dụng lên item này không?
+                 *
+                 * Nếu promotion có item context thì tìm
+                 * item tương ứng trong promotion.
+                 */
+                var matchedContextItem =
+                    promotion.Items.FirstOrDefault(x =>
+                        x.ProductVariantId ==
+                        item.ProductVariantId);
 
-                if (!isMatched)
+                if (matchedContextItem == null)
                     continue;
 
                 var promotionDiscount = 0m;
 
-                var rewardResults = new List<PromotionRewardResultDto>();
+                var rewardResults =
+                    new List<PromotionRewardResultDto>();
 
-                foreach (var reward in promotion.Evaluation.Promotion.PromotionRewards)
+                foreach (var reward in
+                    promotion.Evaluation.Promotion.Rewards)
                 {
-                    var discount = CalculateReward(
-                        reward,
-                        matchedContextItem,
-                        item.Quantity);
+                    var rewardResult =
+                        BuildRewardResult(
+                            reward,
+                            matchedContextItem,
+                            item.Quantity);
 
-                    promotionDiscount += discount;
+                    /*
+                     * Chỉ cộng monetary discount.
+                     *
+                     * Shipping reward:
+                     *      DiscountAmount = 0
+                     *
+                     * Gift:
+                     *      DiscountAmount = 0
+                     *
+                     * Vì vậy chúng không ảnh hưởng
+                     * đến tổng tiền discount của item.
+                     */
+                    promotionDiscount +=
+                        rewardResult.DiscountAmount;
 
-                    rewardResults.Add(new PromotionRewardResultDto
+                    /*
+                     * Reward vẫn được giữ lại vì nó có thể là:
+                     *
+                     * - Gift
+                     * - FreeShipping
+                     * - Discount shipping
+                     * - Discount tiền
+                     */
+                    if (IsMeaningfulReward(rewardResult))
                     {
-                        PromotionRewardId = reward.PromotionRewardId,
-                        RewardType = reward.PromotionRewardTypes,
-                        DiscountAmount = discount
-                    });
+                        rewardResults.Add(rewardResult);
+                    }
                 }
 
-                discountAmount += promotionDiscount;
-
-                appliedPromotions.Add(new PromotionResultDto
+                /*
+                 * Promotion không tạo ra bất kỳ reward thực tế nào
+                 * thì bỏ qua.
+                 */
+                if (promotionDiscount <= 0 &&
+                    rewardResults.Count == 0)
                 {
-                    PromotionId =
-                        promotion.Evaluation.Promotion.PromotionId,
+                    continue;
+                }
 
-                    PromotionName =
-                        promotion.Evaluation.Promotion.PromotionName,
+                /*
+                 * Một promotion không thể giảm quá giá trị item.
+                 */
+                promotionDiscount =
+                    Math.Min(
+                        promotionDiscount,
+                        originalAmount);
 
-                    DiscountAmount = promotionDiscount,
+                discountAmount +=
+                    promotionDiscount;
 
-                    Rewards = rewardResults
-                });
+                appliedPromotions.Add(
+                    new PromotionResultDto
+                    {
+                        PromotionId =
+                            promotion.Evaluation.Promotion.Id,
+
+                        PromotionName =
+                            promotion.Evaluation.Promotion.Name,
+
+                        DiscountAmount =
+                            promotionDiscount,
+
+                        Rewards =
+                            rewardResults
+                    });
             }
 
-            discountAmount = Math.Min(
-                discountAmount,
-                originalAmount);
+            /*
+             * Tổng tất cả promotion trên item
+             * không được vượt quá giá trị item.
+             */
+            discountAmount =
+                Math.Min(
+                    discountAmount,
+                    originalAmount);
 
-            result.Add(new PromotionEvaluateResultDto
+            result.Items.Add(
+                new PromotionItemEvaluateResultDto
+                {
+                    ProductVariantId =
+                        item.ProductVariantId,
+
+                    Quantity =
+                        item.Quantity,
+
+                    OriginalAmount =
+                        originalAmount,
+
+                    DiscountAmount =
+                        discountAmount,
+
+                    FinalAmount =
+                        originalAmount -
+                        discountAmount,
+
+                    Promotions =
+                        appliedPromotions
+                });
+        }
+
+
+        /*
+         * ============================================================
+         * 2. BUILD ORDER PROMOTIONS
+         * ============================================================
+         *
+         * Các promotion không có Items sẽ được xử lý ở cấp Order.
+         *
+         * Bao gồm:
+         *
+         * - Order promotion
+         * - Global promotion
+         *
+         * Hai loại này không cần tách riêng trong calculation.
+         */
+        var orderOriginalAmount =
+            result.Items.Sum(x =>
+                x.OriginalAmount);
+
+        var orderDiscountAmount = 0m;
+
+        var orderPromotions =
+            new List<PromotionResultDto>();
+
+        foreach (var promotion in promotions)
+        {
+            /*
+             * Promotion đã có item context
+             * thì đã được xử lý ở phần Item.
+             */
+            if (promotion.Items.Count > 0)
+                continue;
+
+            var promotionDiscount = 0m;
+
+            var rewardResults =
+                new List<PromotionRewardResultDto>();
+
+            foreach (var reward in
+                promotion.Evaluation.Promotion.Rewards)
             {
-                ProductVariantId = item.ProductVariantId,
-                Quantity = item.Quantity,
+                var rewardResult =
+                    BuildOrderRewardResult(
+                        reward,
+                        orderOriginalAmount);
 
-                OriginalAmount = originalAmount,
+                /*
+                 * Shipping reward không tạo discount tiền
+                 * ở Promotion module.
+                 */
+                promotionDiscount +=
+                    rewardResult.DiscountAmount;
 
-                DiscountAmount = discountAmount,
+                if (IsMeaningfulReward(rewardResult))
+                {
+                    rewardResults.Add(rewardResult);
+                }
+            }
+
+            /*
+             * Không có monetary discount
+             * và cũng không có reward thực tế.
+             */
+            if (promotionDiscount <= 0 &&
+                rewardResults.Count == 0)
+            {
+                continue;
+            }
+
+            /*
+             * Một promotion cấp Order không được
+             * giảm quá giá trị Order.
+             */
+            promotionDiscount =
+                Math.Min(
+                    promotionDiscount,
+                    orderOriginalAmount);
+
+            orderDiscountAmount +=
+                promotionDiscount;
+
+            orderPromotions.Add(
+                new PromotionResultDto
+                {
+                    PromotionId =
+                        promotion.Evaluation.Promotion.Id,
+
+                    PromotionName =
+                        promotion.Evaluation.Promotion.Name,
+
+                    DiscountAmount =
+                        promotionDiscount,
+
+                    Rewards =
+                        rewardResults
+                });
+        }
+
+        /*
+         * Tổng các Order promotion không được
+         * vượt quá giá trị Order.
+         */
+        orderDiscountAmount =
+            Math.Min(
+                orderDiscountAmount,
+                orderOriginalAmount);
+
+
+        /*
+         * ============================================================
+         * 3. BUILD ORDER RESULT
+         * ============================================================
+         */
+        result.Order =
+            new OrderPromotionEvaluateResultDto
+            {
+                OriginalAmount =
+                    orderOriginalAmount,
+
+                DiscountAmount =
+                    orderDiscountAmount,
 
                 FinalAmount =
-                    originalAmount - discountAmount,
+                    orderOriginalAmount -
+                    orderDiscountAmount,
 
-                Promotions = appliedPromotions
-            });
+                Promotions =
+                    orderPromotions
+            };
+
+
+        /*
+         * ============================================================
+         * 4. TOTAL DISCOUNT
+         * ============================================================
+         *
+         * Chỉ tính monetary discount.
+         *
+         * Shipping discount chưa được tính ở đây vì
+         * chưa có shipping rate.
+         */
+        result.TotalDiscountAmount =
+            result.Items.Sum(x =>
+                x.DiscountAmount)
+            + result.Order.DiscountAmount;
+
+        return result;
+    }
+
+    private PromotionRewardResultDto BuildOrderRewardResult(
+        PromotionRewardData reward,
+        decimal orderOriginalAmount)
+    {
+        var result = new PromotionRewardResultDto
+        {
+            PromotionRewardId = reward.Id,
+            RewardType = reward.RewardType
+        };
+
+        result.DiscountAmount =
+            CalculateOrderReward(
+                reward,
+                orderOriginalAmount);
+        //lấy promotion shipping
+        if (
+     reward.RewardType == PromotionRewardTypes.FreeShipping ||
+     reward.RewardType == PromotionRewardTypes.DiscountPercentageOnShipping ||
+     reward.RewardType == PromotionRewardTypes.DiscountFixedPriceOnShipping
+ )
+        {
+            result.ShippingPromotion = reward.ShippingPromotion;
+        }
+
+        if (reward.RewardType ==
+            PromotionRewardTypes.Gifting)
+        {
+            result.Gift = new RewardResultDto
+            {
+                ProductId = reward.Gift.ProductId,
+                Quantity = reward.Gift.Quantity
+            };
         }
 
         return result;
     }
-    private decimal CalculateReward(
-        PromotionReward reward,
-        PromotionContextItem item,
+    private decimal CalculateOrderReward(
+        PromotionRewardData reward,
+        decimal orderOriginalAmount)
+    {
+        return reward.RewardType switch
+        {
+            PromotionRewardTypes.DiscountPercentage =>
+            ApplyMaxDiscount(orderOriginalAmount *
+                reward.Value /
+                100m, reward.MaxDiscountValue),
+
+
+            PromotionRewardTypes.DiscountFixedPrice =>
+                Math.Min(
+                    orderOriginalAmount,
+                    reward.Value),
+
+            _ => 0m
+        };
+    }
+    private bool IsMeaningfulReward(
+    PromotionRewardResultDto reward)
+    {
+        return
+            reward.DiscountAmount > 0 ||
+            reward.Gift != null ||
+            reward.ShippingPromotion != null;
+    }
+    private PromotionRewardResultDto BuildRewardResult(
+        PromotionRewardData reward,
+        PromotionContextItem? item,
         int quantity)
     {
-        var amount = item.UnitPrice * quantity;
-        var value = (decimal)reward.Value;
-
-        return reward.PromotionRewardTypes switch
+        var result = new PromotionRewardResultDto
         {
-            PromotionRewardTypes.discountPercentageOnSingle =>
-                amount * value / 100m,
+            PromotionRewardId = reward.Id,
+            RewardType = reward.RewardType
+        };
 
-            PromotionRewardTypes.DiscountFixedPriceOnSingle =>
-                Math.Min(amount, value),
+        if (reward.RewardType ==
+            PromotionRewardTypes.Gifting)
+        {
+            result.Gift = new RewardResultDto
+            {
+                ProductId = reward.Gift.ProductId,
+                Quantity = reward.Gift.Quantity
+            };
 
-            PromotionRewardTypes.DiscountPercentageOnTotal =>
-                amount * value / 100m,
+            return result;
+        }
+        //kiểm tra reward freeship, discountOnShipping
+        if (
+        reward.RewardType == PromotionRewardTypes.FreeShipping ||
+        reward.RewardType == PromotionRewardTypes.DiscountPercentageOnShipping ||
+        reward.RewardType == PromotionRewardTypes.DiscountFixedPriceOnShipping
+    )
+        {
+            result.ShippingPromotion = reward.ShippingPromotion;
+            return result;
+        }
 
-            PromotionRewardTypes.DiscountFixedPriceOnTotal =>
-                Math.Min(amount, value),
+
+        if (item != null)
+        {
+            result.DiscountAmount =
+                CalculateReward(
+                    reward,
+                    item,
+                    quantity);
+        }
+
+        return result;
+    }
+    // m là hậu tố đại diện cho kiểu decimal giống 100f là float
+    //tính discountValue 
+    private decimal CalculateReward(
+     PromotionRewardData reward,
+     PromotionContextItem item,
+     int quantity)
+    {
+        var value = reward.Value;
+
+        return (reward.RewardType, reward.RewardApplicationScope) switch
+        {
+            (
+                PromotionRewardTypes.DiscountPercentage,
+                RewardApplicationScope.PerUnit
+            ) =>
+                ApplyMaxDiscount(
+                    (item.UnitPrice * value / 100m) * quantity,
+                    reward.MaxDiscountValue
+                ),
+
+            (
+                PromotionRewardTypes.DiscountFixedPrice,
+                RewardApplicationScope.PerUnit
+            ) =>
+                ApplyMaxDiscount(
+                    value * quantity,
+                    reward.MaxDiscountValue
+                ),
+            (
+               PromotionRewardTypes.DiscountFixedPrice,
+               RewardApplicationScope.Total
+           ) => Math.Min(
+        value,
+        item.UnitPrice * quantity),
+
+            (
+               PromotionRewardTypes.DiscountPercentage,
+               RewardApplicationScope.Total
+           ) => ApplyMaxDiscount((item.UnitPrice * quantity) * value / 100m, reward.MaxDiscountValue),
 
             _ => 0m
         };
     }
 
-    public async Task<List<PromotionEvaluateResultDto>> EvaluateAsync(
-      List<OrderItemDto> items,
-      int userId)
+    private decimal ApplyMaxDiscount(
+        decimal discount,
+        decimal? maxDiscount)
     {
-        // 1. Prepare context
+        return maxDiscount.HasValue
+            ? Math.Min(discount, maxDiscount.Value)
+            : discount;
+    }
+
+    public async Task<PromotionEvaluationResultDto> EvaluateAsync(
+    List<OrderItemDto> items,
+    int userId)
+    {
+        // 1. Load ProductVariant một lần
+        var productVariantIds = items
+            .Select(x => x.ProductVariantId)
+            .Distinct()
+            .ToList();
+
+        var productVariants =
+            await _productVariantRepository.GetAllProductVariantByIdsAsync(
+                productVariantIds);
+
+        // 2. Build PromotionEvaluateItem
+
+        var promotionEvaluateItems = productVariants
+            .Select(productVariant =>
+            {
+                var checkoutItem = items.First(x =>
+                    x.ProductVariantId == productVariant.Id);
+
+                return new PromotionEvaluateItem
+                {
+                    ProductVariantId = productVariant.Id,
+                    ProductId = productVariant.ProductID,
+                    CategoryId = productVariant.Product.CategoryID,
+                    TagIds = productVariant.Product.ProductTags.Select(x => x.TagId).ToList(),
+                    UnitPrice = productVariant.Price,
+                    Quantity = checkoutItem.Quantity
+                };
+            })
+            .ToList();
+
+        // 3. Prepare promotion context
         var promotionContext =
             await _promotionService.PreparePromotionContext(
-                items,
+                promotionEvaluateItems,
                 userId);
 
-        // 2. Prepare target information
+        // 4. Prepare target information
         var targetItems =
             await _promotionService.PrepareTargetItems(
-                items);
+                promotionEvaluateItems);
 
-        // 3. Find candidates
+        // 5. Find candidate promotions
         var promotionCandidates =
             await _promotionService.GetPromotionCandidates(
                 targetItems);
 
-        // 4. Evaluate rules
+        // 6. Evaluate promotion rules
         var evaluations = promotionCandidates
             .Select(candidate =>
                 EvaluatePromotion(
@@ -284,22 +837,23 @@ public class PromotionEngine : IPromotionEngine
             .Where(result => result.IsSatisfied)
             .ToList();
 
-        // 5. Align promotion -> checkout items
+        // 7. Align promotion -> items
         var alignedPromotions =
             GetAlignedAutoPromotions(
                 promotionContext,
                 evaluations);
 
-        // 6. Resolve conflicts
+        // 8. Resolve stacking / conflicts
         var handledConflictedPromotions =
-            HandledConflictedPromotions(
+            HandleConflictedPromotions(
                 alignedPromotions);
 
-        // 7. Apply rewards
-        return AppliedPromotionCheckoutData(
+        // 9. Calculate applied promotion results
+        return await AppliedPromotionCheckoutData(
             handledConflictedPromotions,
-            items);
+            promotionEvaluateItems);
     }
+
     private bool EvaluateLogicalOperator(
         RuleLogicalOperator? logicalOperator,
         IEnumerable<bool> results)
@@ -320,16 +874,30 @@ public class PromotionEngine : IPromotionEngine
     }
 
     private PromotionEvaluationResult EvaluatePromotion(
-    PromotionContext context,
-    PromotionCandidate candidate)
+      PromotionContext context,
+      PromotionCandidate candidate)
     {
-        
         var promotion = candidate.Promotion;
 
-        // Promotion không có target
+        // ==========================================
+        // 1. Promotion không có target
+        // ==========================================
         if (candidate.MatchedTargets.Count == 0)
         {
-            var ruleResults = promotion.PromotionRules
+            // Không có rule
+            // => mặc định promotion thỏa mãn
+            if (promotion.Rules.Count == 0)
+            {
+                return new PromotionEvaluationResult
+                {
+                    Promotion = promotion,
+                    IsSatisfied = true,
+                    RuleResults = [],
+                    TargetResults = []
+                };
+            }
+
+            var ruleResults = promotion.Rules
                 .Select(rule =>
                     EvaluateRule(
                         rule,
@@ -338,9 +906,9 @@ public class PromotionEngine : IPromotionEngine
                 .ToList();
 
             var isSatisfied =
-      EvaluateLogicalOperator(
-          promotion.LogicalOperator,
-          ruleResults.Select(x => x.IsSatisfied));
+                EvaluateLogicalOperator(
+                    promotion.RuleLogicalOperator,
+                    ruleResults.Select(x => x.IsSatisfied));
 
             return new PromotionEvaluationResult
             {
@@ -351,7 +919,9 @@ public class PromotionEngine : IPromotionEngine
             };
         }
 
-        // Promotion có target
+        // ==========================================
+        // 2. Promotion có target
+        // ==========================================
         var targetResults = candidate.MatchedTargets
             .Select(target =>
                 EvaluateTarget(
@@ -360,7 +930,6 @@ public class PromotionEngine : IPromotionEngine
                     target))
             .ToList();
 
-        // Chỉ cần một target match và thỏa rule
         var isPromotionSatisfied =
             targetResults.Any(x => x.IsSatisFied);
 
@@ -375,10 +944,20 @@ public class PromotionEngine : IPromotionEngine
 
     private PromotionTargetEvaluationResult EvaluateTarget(
      PromotionContext context,
-     Promotion promotion,
-     PromotionTarget target)
+     PromotionData promotion,
+     PromotionTargetData target)
     {
-        var ruleResults = promotion.PromotionRules
+        if (promotion.Rules.Count == 0)
+        {
+            return new PromotionTargetEvaluationResult
+            {
+                Target = target,
+                IsSatisFied = true,
+                RuleResults = []
+            };
+        }
+
+        var ruleResults = promotion.Rules
             .Select(rule =>
                 EvaluateRule(
                     rule,
@@ -388,7 +967,7 @@ public class PromotionEngine : IPromotionEngine
 
         var isSatisfied =
             EvaluateLogicalOperator(
-                promotion.LogicalOperator,
+                promotion.RuleLogicalOperator,
                 ruleResults.Select(x => x.IsSatisfied));
 
         return new PromotionTargetEvaluationResult
@@ -399,26 +978,11 @@ public class PromotionEngine : IPromotionEngine
         };
     }
 
-    private bool EvaluateLogicalOperator(
-        RuleLogicalOperator logicalOperator,
-        IEnumerable<bool> results)
-    {
-        return logicalOperator switch
-        {
-            RuleLogicalOperator.And =>
-                results.All(x => x),
-
-            RuleLogicalOperator.Or =>
-                results.Any(x => x),
-
-            _ => false
-        };
-    }
 
     private PromotionRuleEvaluationResult EvaluateRule(
-    PromotionRule rule,
+    PromotionRuleData rule,
     PromotionContext context,
-    PromotionTarget? target)
+    PromotionTargetData? target)
     {
         var actualValue =
             InterpretRule(
@@ -446,7 +1010,7 @@ public class PromotionEngine : IPromotionEngine
 
         var isSatisfied = Compare(
             actualValue.Value,
-            rule.PromotionOperator,
+            rule.Operator,
             expectedValue);
 
         return new PromotionRuleEvaluationResult
@@ -456,94 +1020,74 @@ public class PromotionEngine : IPromotionEngine
             IsSatisfied = isSatisfied
         };
     }
-    
-    private decimal GetProductVariantQuantity(
+
+    private decimal GetTargetQuantity(
+      PromotionContext context,
+      PromotionTargetData target)
+    {
+        return target.TargetType switch
+        {
+            PromotionTargetType.Product =>
+                context.Items
+                    .Where(x => x.ProductId == target.TargetId)
+                    .Sum(x => x.Quantity),
+
+            PromotionTargetType.ProductVariant =>
+                context.Items
+                    .Where(x => x.ProductVariantId == target.TargetId)
+                    .Sum(x => x.Quantity),
+
+            PromotionTargetType.Category =>
+                context.Items
+                    .Where(x => x.CategoryId == target.TargetId)
+                    .Sum(x => x.Quantity),
+
+            PromotionTargetType.Tag =>
+                context.Items
+                    .Where(x => x.TagIds.Contains(target.TargetId))
+                    .Sum(x => x.Quantity),
+
+            _ => 0
+        };
+    }
+
+    private decimal GetTargetAmount(
         PromotionContext context,
-        PromotionTarget target)
+        PromotionTargetData target)
     {
-        if (!target.ProductVariantId.HasValue)
-            return 0;
+        return target.TargetType switch
+        {
+            PromotionTargetType.Product =>
+                context.Items
+                    .Where(x => x.ProductId == target.TargetId)
+                    .Sum(x => x.Quantity * x.UnitPrice),
 
-        return context.Items
-            .Where(x =>
-                x.ProductVariantId ==
-                target.ProductVariantId.Value)
-            .Sum(x => x.Quantity);
-    }
-    private decimal GetProductVariantAmount(
-        PromotionContext context,
-        PromotionTarget target)
-    {
-        if (!target.ProductVariantId.HasValue)
-            return 0;
+            PromotionTargetType.ProductVariant =>
+                context.Items
+                    .Where(x => x.ProductVariantId == target.TargetId)
+                    .Sum(x => x.Quantity * x.UnitPrice),
 
-        return context.Items
-            .Where(x =>
-                x.ProductVariantId ==
-                target.ProductVariantId.Value)
-            .Sum(x => x.Quantity * x.UnitPrice);
-    }
+            PromotionTargetType.Category =>
+                context.Items
+                    .Where(x => x.CategoryId == target.TargetId)
+                    .Sum(x => x.Quantity * x.UnitPrice),
 
-    private decimal GetProductQuantity(
-     PromotionContext context,
-     PromotionTarget target)
-    {
-        if (!target.ProductId.HasValue)
-            return 0;
+            PromotionTargetType.Tag =>
+                context.Items
+                    .Where(x => x.TagIds.Contains(target.TargetId))
+                    .Sum(x => x.Quantity * x.UnitPrice),
 
-        return context.Items
-            .Where(x =>
-                x.ProductId == target.ProductId.Value)
-            .Sum(x => x.Quantity);
-    }
-
-    private decimal GetProductAmount(
-     PromotionContext context,
-     PromotionTarget target)
-    {
-        if (!target.ProductId.HasValue)
-            return 0;
-
-        return context.Items
-            .Where(x =>
-                x.ProductId == target.ProductId.Value)
-            .Sum(x =>
-                x.Quantity * x.UnitPrice);
-    }
-
-    private decimal GetCategoryQuantity(
-     PromotionContext context,
-     PromotionTarget target)
-    {
-        if (!target.CategoryId.HasValue)
-            return 0;
-
-        return context.Items
-            .Where(x =>
-                x.CategoryId == target.CategoryId.Value)
-            .Sum(x => x.Quantity);
-    }
-
-    private decimal GetCategoryAmount(
-     PromotionContext context,
-     PromotionTarget target)
-    {
-        if (!target.CategoryId.HasValue)
-            return 0;
-
-        return context.Items
-            .Where(x =>
-                x.CategoryId == target.CategoryId.Value)
-            .Sum(x =>
-                x.Quantity * x.UnitPrice);
+            _ => 0
+        };
     }
 
     private decimal? InterpretRule(
-      PromotionContext context,
-      PromotionRule rule,
-      PromotionTarget? target)
+     PromotionContext context,
+     PromotionRuleData rule,
+     PromotionTargetData? target)
     {
-        return rule.PromotionRuleType switch
+        if (rule == null) return null;
+        return rule.RuleType switch
         {
             PromotionRuleType.OrderSubTotal =>
                 context.OrderSubtotal,
@@ -551,29 +1095,13 @@ public class PromotionEngine : IPromotionEngine
             PromotionRuleType.UserRank =>
                 context.UserRank,
 
-            PromotionRuleType.ProductQuantity
+            PromotionRuleType.Quantity
                 when target != null =>
-                    GetProductQuantity(context, target),
+                    GetTargetQuantity(context, target),
 
-            PromotionRuleType.ProductAmount
+            PromotionRuleType.Amount
                 when target != null =>
-                    GetProductAmount(context, target),
-
-            PromotionRuleType.ProductVariantQuantity
-                when target != null =>
-                    GetProductVariantQuantity(context, target),
-
-            PromotionRuleType.ProductVariantAmount
-                when target != null =>
-                    GetProductVariantAmount(context, target),
-
-            PromotionRuleType.CategoryQuantity
-                when target != null =>
-                    GetCategoryQuantity(context, target),
-
-            PromotionRuleType.CategoryAmount
-                when target != null =>
-                    GetCategoryAmount(context, target),
+                    GetTargetAmount(context, target),
 
             _ => null
         };

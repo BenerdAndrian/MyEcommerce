@@ -1,0 +1,92 @@
+USER NHẬP / SỬA ĐỊA CHỈ
+        │
+        ▼
+FE gửi thông tin địa chỉ
+(AddressNumber, Street, Ward, Province, City, Country...)
+        │
+        ▼
+POST /addresses/preview
+        │
+        ▼
+BACKEND
+  ├─ Validate Country / Province / Ward
+  ├─ Lấy tên địa phương từ DB
+  ├─ Build GeoCodingAddress
+  │
+  ▼
+IGeocodingService
+  │
+  ▼
+Mapbox
+  │
+  ▼
+Lat/Lng + Confidence + Accuracy
+  │
+  ▼
+Backend đánh giá kết quả
+  │
+  ├──────────── Reliable ──────────────┐
+  │                                    │
+  │                             Not Reliable
+  │                                    │
+  ▼                                    ▼
+Lưu kết quả vào Redis             Lưu kết quả vào Redis
++ PreviewToken                    + PreviewToken
+  │                                    │
+  └────────────────┬───────────────────┘
+                   ▼
+              FE nhận Preview
+                   │
+          ┌────────┴─────────┐
+          │                  │
+      Reliable          Not Reliable
+          │                  │
+          ▼                  ▼
+    Không cần map       Hiển thị map
+                             │
+                       User chọn marker
+                             │
+                             ▼
+                       User có Lat/Lng
+          │                  │
+          └────────┬─────────┘
+                   ▼
+             USER BẤM SAVE
+                   │
+                   ▼
+        POST /addresses
+        hoặc PUT /addresses/{id}
+                   │
+                   ▼
+              BACKEND
+                   │
+                   ├─ Validate DTO
+                   │
+                   ├─ Lấy PreviewToken
+                   │
+                   ▼
+                 Redis
+                   │
+                   ▼
+          PreviewGeocodingData
+                   │
+          ┌────────┴──────────┐
+          │                   │
+       Reliable          Not Reliable
+          │                   │
+          ▼                   ▼
+   Dùng Lat/Lng Redis    Dùng Lat/Lng FE
+   IGNORE Lat/Lng FE     + validate tọa độ
+          │                   │
+          └────────┬──────────┘
+                   ▼
+             Map vào Address
+                   │
+                   ▼
+              SaveChanges
+                   │
+                   ▼
+          Xóa Preview khỏi Redis
+                   │
+                   ▼
+             Address đã lưu

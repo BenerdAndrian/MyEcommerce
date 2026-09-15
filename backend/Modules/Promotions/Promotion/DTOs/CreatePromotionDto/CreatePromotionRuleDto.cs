@@ -6,7 +6,4 @@ public class CreatePromotionRuleDto
 
     public decimal Value { get; set; }
 
-    public int? ProductId { get; set; }
-
-    public int? CategoryId { get; set; }
 }

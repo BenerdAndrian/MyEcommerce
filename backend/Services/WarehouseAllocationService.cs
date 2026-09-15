@@ -11,15 +11,15 @@ public class WarehouseAllocationService : IWarehouseAllocationService
     IShippingService shippingService,
     IShipmentMethodRepository shipmentMethodRepository)
     {
-         _stockRepository = stockRepository;
-         _shippingService = shippingService;
-         _shipmentMethodRepository = shipmentMethodRepository;
- 
+        _stockRepository = stockRepository;
+        _shippingService = shippingService;
+        _shipmentMethodRepository = shipmentMethodRepository;
+
     }
     //hàm tìm warehouse đủ toàn bộ(lý tưởng)
     public async Task<List<List<FullFillWarehouse>>> FindWarehousesWithFullStockAsync(List<OrderItemDto> Items)
     {
-        var itemIds = Items.Select(x => x.productVariantId).Distinct().ToList();
+        var itemIds = Items.Select(x => x.ProductVariantId).Distinct().ToList();
         var stocks = await _stockRepository.GetAllProductVariantStocks(itemIds);
         var AvailableWarehouseId = new List<int>();
         var orderItemAvailables = new List<OrderItemAvailable>();
@@ -28,33 +28,35 @@ public class WarehouseAllocationService : IWarehouseAllocationService
         foreach (var warehouseStock in stocks.GroupBy(x => x.WarehouseID))
         {
             var isAvailable = true;
-            var orderItemAvailable = new OrderItemAvailable{};
+            var orderItemAvailable = new OrderItemAvailable { };
             foreach (var item in Items)
             {
-                var stock = warehouseStock.FirstOrDefault(x => x.ProductVariantID == item.productVariantId);
+                var stock = warehouseStock.FirstOrDefault(x => x.ProductVariantID == item.ProductVariantId);
                 if (stock == null || stock.OnHand - stock.ReservedQuantity < item.Quantity) { isAvailable = false; break; }
-                orderItemAvailable = new OrderItemAvailable
+                orderItemAvailables.Add(new OrderItemAvailable
                 {
-                    productVariantId = item.productVariantId,
-                    AvailableQuantity = stock.Available
-                };
+                    productVariantId = item.ProductVariantId,
+                    Quantity = item.Quantity
+                });
             }
 
             if (isAvailable)
             {
-                orderItemAvailables.Add(orderItemAvailable);
+                var warehouse = await _warehouseRepository.GetByWarehouseId(warehouseStock.Key);
                 availalbleWarehouses.Add(new FullFillWarehouse
                 {
-                    WarehouseId = warehouseStock.Key,
-                     OrderItemAvailables = orderItemAvailables
+                    Warehouse = warehouse,
+                    OrderItemAvailables = orderItemAvailables
                 });
                 FullFillWarehouseList.Add(availalbleWarehouses);
                 AvailableWarehouseId.Add(warehouseStock.Key);
             }
-            
+           
+
         }
         return FullFillWarehouseList;
     }
+
     //hàm tìm các warehouse có đủ 1 phần
     public async Task<List<FullFillWarehouse>> FindWarehouseWithPartialStockAsync(List<OrderItemDto> Items)
     {
@@ -99,9 +101,6 @@ public class WarehouseAllocationService : IWarehouseAllocationService
         {
             var newGroup = new List<FullFillWarehouse>(currentGroup);
             newGroup.Add(warehouses[i]);
-
-            if (newGroup.Count > 2)
-                continue;
 
             result.Add(newGroup);
 
@@ -154,12 +153,35 @@ public class WarehouseAllocationService : IWarehouseAllocationService
         if (!fullfillmentPlan.Any())
         {
             var partialStockWarehouses = await FindWarehouseWithPartialStockAsync(items);
-            if(!partialStockWarehouses.Any()) throw new BadRequestException("Hiện số lượng hàng trong kho chưa thể đáp ứng với order của bạn.");
+            if (!partialStockWarehouses.Any()) throw new BadRequestException("Hiện số lượng hàng trong kho chưa thể đáp ứng với order của bạn.");
             fullfillmentPlan = partialStockWarehouseGroup(partialStockWarehouses, items);
+            //lấy số lượng các group thôi vì lấy nhiều gửi easy post dễ bị coi là spam/vượt rate limit
+            fullfillmentPlan = GetShipmentSplitCandidates(fullfillmentPlan, 3, 5);
         }
 
         return fullfillmentPlan;
     }
-    
-  
+    //lọc bớt số shipment đc phép chia
+    private List<List<FullFillWarehouse>> GetShipmentSplitCandidates(
+     List<List<FullFillWarehouse>> fulfillmentPlans,
+     int preferredShipmentSplits,
+     int maximumShipmentSplits)
+    {
+        var preferredPlans = fulfillmentPlans
+            .Where(x => x.Count <= preferredShipmentSplits)
+            .ToList();
+
+        if (preferredPlans.Count > 0)
+            return preferredPlans;
+
+        var fallbackPlans = fulfillmentPlans
+            .Where(x => x.Count <= maximumShipmentSplits)
+            .ToList();
+
+        if (fallbackPlans.Count > 0)
+            return fallbackPlans;
+
+        else return fulfillmentPlans;
+    }
+
 }

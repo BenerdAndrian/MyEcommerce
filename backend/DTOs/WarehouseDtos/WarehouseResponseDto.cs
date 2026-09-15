@@ -8,8 +8,13 @@ public class WarehouseResponseDto
 
     public string CountryName{set;get;} = null!;
 
+    //tỉnh/thành
     public string? FirstUnitLocationName{set;get;}
+    //phường
     public string? SecondUnitLocationName{set;get;}
 
+    public string? PostalCode{set;get;}
+
+    //địa chỉ + tên đường
     public string WarehouseAddress { get; set; } = null!;
 }

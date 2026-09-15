@@ -16,4 +16,6 @@ public interface ICouponService
         UpdateCouponDto dto);
 
     Task DeleteCoupon(int id);
+    Task<List<CouponChange>> CheckoutReconcile(
+    List<CouponReconcileInput> inputs);
 }

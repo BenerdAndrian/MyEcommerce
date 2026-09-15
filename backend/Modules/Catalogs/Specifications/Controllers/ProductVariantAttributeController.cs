@@ -1,0 +1,60 @@
+using Microsoft.AspNetCore.Mvc;
+
+[ApiController]
+[Route("api")]
+public class ProductVariantSpecificationController
+    : ControllerBase
+{
+    private readonly IProductVariantSpecificationService _service;
+
+    public ProductVariantSpecificationController(
+        IProductVariantSpecificationService service)
+    {
+        _service = service;
+    }
+
+    [HttpPost(
+        "product-variants/{productVariantId:int}/specifications")]
+    public async Task<IActionResult> Create(
+        int productVariantId,
+        CreateProductVariantSpecificationDto dto)
+    {
+        var result =
+            await _service.CreateAsync(
+                productVariantId,
+                dto);
+
+        return Ok(result);
+    }
+
+    [HttpGet(
+        "product-variants/{productVariantId:int}/specifications")]
+    public async Task<IActionResult> GetAll(
+        int productVariantId)
+    {
+        var result =
+            await _service.GetByProductVariantIdAsync(
+                productVariantId);
+
+        return Ok(result);
+    }
+
+    [HttpGet(
+        "product-variant-specifications/{id:int}")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var result =
+            await _service.GetByIdAsync(id);
+
+        return Ok(result);
+    }
+
+    [HttpDelete(
+        "product-variant-specifications/{id:int}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        await _service.DeleteAsync(id);
+
+        return NoContent();
+    }
+}

@@ -11,14 +11,13 @@ namespace es
         public int PromotionId{set;get;}
         public virtual Promotion Promotion{set;get;}=null!;
         public PromotionRewardTypes PromotionRewardTypes{set;get;}
+        public RewardApplicationScope? RewardApplicationScope{set;get;}
         public decimal? Value{set;get;}
-        public int? MaxDiscountAmount{set;get;}
+        public decimal? MaxDiscountAmount{set;get;}
         //id product tặng kèm
         public int? ProductId{set;get;}
         public Product? Product{set;get;}
-        public int? CategoryId{set;get;}
-        public Category? Category{set;get;}
-        public int? ProductQuantity{set;get;}
+        public int? Quantity{set;get;}
 
     }
 }

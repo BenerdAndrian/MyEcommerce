@@ -249,7 +249,46 @@ public class ImageService : IImageService
         throw;
     }
 }
+public async Task DeleteCoreAsync<T>(
+    IBaseRepository<T> repository,
+    int imageId
+) where T : class, IImageEntity
+{
+    var image = await repository.GetByIdAsync(imageId);
 
+    if (image == null)
+        throw new NotFoundException("Không tìm thấy hình ảnh.");
+
+    if (string.IsNullOrWhiteSpace(image.PublicId))
+        throw new InvalidOperationException("Hình ảnh không có PublicId.");
+
+    await _unitOfWork.BeginTransactionAsync();
+
+    try
+    {
+        // 1. Xóa record image khỏi DB
+        await repository.DeleteByIdAsync(imageId);
+
+        // 2. Tạo outbox job để xóa Cloudinary
+        var job = new ImageDeletionJob
+        {
+            PublicId = image.PublicId,
+            CreatedAt = DateTime.UtcNow,
+            RetryCount = 0
+        };
+
+        await _imageDeletionJobRepository.AddAsync(job);
+
+        // 3. Commit DB transaction
+        await _unitOfWork.SaveChangesAsync();
+        await _unitOfWork.CommitTransactionAsync();
+    }
+    catch
+    {
+        await _unitOfWork.RollbackTransactionAsync();
+        throw;
+    }
+}
     public async Task<UploadImagesResponseDto> UploadCampaignImagesAsync(int CampaignId, IFormFile file, string folder)
     {
 

@@ -3,8 +3,30 @@ using System.ComponentModel.DataAnnotations;
 public class CreateWarehouseDto
 {
     [Required]
+    [StringLength(150)]
     public string WarehouseName { get; set; } = null!;
 
     [Required]
-    public string WarehouseAddress { get; set; } = null!;
+    [StringLength(255, MinimumLength = 5)]
+    public string AddressDetail { get; set; } = null!;
+
+    // International
+    [StringLength(100)]
+    public string? StateProvince { get; set; }
+
+    [StringLength(100)]
+    public string? City { get; set; }
+
+    [StringLength(20)]
+    public string? PostalCode { get; set; }
+
+    // Vietnam
+    public int? ProvinceId { get; set; }
+
+    public int? WardId { get; set; }
+
+    [Required]
+    public int CountryId { get; set; }
+
+    public bool IsActive { get; set; }
 }

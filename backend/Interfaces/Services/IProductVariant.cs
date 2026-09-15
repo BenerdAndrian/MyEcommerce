@@ -15,4 +15,7 @@ public interface IProductVariantService
         UpdateProductVariantDto dto);
 
     Task DeleteAsync(int id);
+
+    Task<List<ProductVariantChange>> CheckReconcile(
+      List<ProductReconcileInput> inputs);
 }

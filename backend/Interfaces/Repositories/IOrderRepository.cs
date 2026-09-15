@@ -2,6 +2,7 @@ using es;
 
 public interface IOrderRepository : IBaseRepository<Order>
 {
+    Task<List<Order>> GetOrdersByPromotionId(int promotionId);
     Task <List<Order>> GetOrdersByUserIdAsync(int userId);
     Task<List<Order>> GetAllOrdersAsync();
     //

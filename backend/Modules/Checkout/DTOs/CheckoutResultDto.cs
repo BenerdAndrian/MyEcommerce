@@ -3,6 +3,7 @@ using es;
 
 public class CheckoutResultDto
 {
+    public Guid CheckoutSessionId{set;get;}
     public UserAddressResponseDto? UserAddress { get; set; }
 
     public List<CheckoutItem> CheckoutItems { get; set; } = [];
@@ -38,12 +39,15 @@ public class CheckoutItem
     public int ProductId{set;get;}
     public int ProductVariantId { set; get; }
     public string ProductName { set; get; } = null!;
+    public string SKU{set;get;} =null!;
+
     public List<OptionValueDto> OptionValues { set; get; } = new();
     public int Quantity { set; get; }
     public string PrimaryProductImage { set; get; } = null!;
     public decimal UnitPrice { set; get; }
     public decimal SubTotal  => Quantity * UnitPrice;
-    public List<PromotionResponseDto>? Promotions{set;get;}
+    public bool IsRequiredSeparateParcel{set;get;}
+    public List<PromotionResultDto>? Promotions{set;get;}
     public decimal? DiscountAmount  { set; get; }
     public decimal? PromotionTotalUnitPrice { set; get; }
     public List<GiftedItem>? CheckoutItemGifted { set; get; }

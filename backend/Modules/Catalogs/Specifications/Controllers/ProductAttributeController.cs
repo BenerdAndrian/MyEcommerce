@@ -1,0 +1,56 @@
+using Microsoft.AspNetCore.Mvc;
+
+[ApiController]
+[Route("api/products/{productId:int}/attributes")]
+public class ProductAttributeController : ControllerBase
+{
+    private readonly IProductAttributeService _service;
+
+    public ProductAttributeController(
+        IProductAttributeService service)
+    {
+        _service = service;
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create(
+        int productId,
+        CreateProductAttributeDto dto)
+    {
+        var result =
+            await _service.CreateAsync(productId, dto);
+
+        return Ok(result);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetAll(
+        int productId)
+    {
+        var result =
+            await _service.GetByProductIdAsync(productId);
+
+        return Ok(result);
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(
+        int productId,
+        int id)
+    {
+        var result =
+            await _service.GetByIdAsync(productId, id);
+
+        return Ok(result);
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(
+        int productId,
+        int id)
+    {
+        await _service.DeleteAsync(productId, id);
+
+        return NoContent();
+    }
+}

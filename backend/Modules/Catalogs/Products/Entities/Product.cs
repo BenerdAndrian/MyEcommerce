@@ -8,7 +8,7 @@ namespace ef
     [Table("Product")]
     public class Product : Entity
     {
-       
+
 
         [Required]
         [StringLength(100)]
@@ -20,14 +20,18 @@ namespace ef
         [Required]
         [ForeignKey(nameof(CategoryID))]
         public virtual Category Category { get; set; } = null!;
-        public int? BrandId{set;get;}
-        public virtual Brand? Brand{set;get;}
+        public int? BrandId { set; get; }
+        public virtual Brand? Brand { set; get; }
+        public bool IsActive{set;get;}
+        public virtual PackagingSpec PackagingSpec{set;get;} =null!;
         public virtual ICollection<ProductVariants> ProductVariants { get; set; }
             = new List<ProductVariants>();
 
         public virtual ICollection<ProductImage> ProductImages { get; set; }
             = new List<ProductImage>();
+        public virtual ICollection<ProductAttribute> ProductAttributes { get; set; }
+                  = new List<ProductAttribute>();
+        public virtual ICollection<ProductTag> ProductTags { set; get; } = new List<ProductTag>();
 
-        public virtual ICollection<ProductTag> ProductTags{set;get;} = new List<ProductTag>();
     }
 }

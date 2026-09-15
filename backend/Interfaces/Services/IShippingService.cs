@@ -2,7 +2,7 @@ using es;
 
 public interface IShippingService
 {
-    Task GetShippingRatesAsync(List<List<PartialFullFillWarehouse>> fullfillMentPlan, string shippingMethod, string shippingAddress);
+    Task<List<List<FulfillmentShipments>>> GetShippingRatesAsync(List<List<FulfillmentShipments>> fullfillPackage, UserAddress ToAddress);
     // Task SelectShippingMethod(int methodId);
     Task<List<ShippingMethodResponseDto>> GetAllShippingMethods() ;
     // Task UpdateOrderShipment(int ShipmentId) ;

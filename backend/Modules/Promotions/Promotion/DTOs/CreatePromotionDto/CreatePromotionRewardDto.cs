@@ -1,6 +1,7 @@
 public class CreatePromotionRewardDto
 {
     public PromotionRewardTypes PromotionRewardTypes { get; set; }
+    public RewardApplicationScope RewardApplicationScope{set;get;}
 
     public decimal? Value { get; set; }
 
@@ -8,7 +9,5 @@ public class CreatePromotionRewardDto
 
     public int? ProductId { get; set; }
 
-    public int? CategoryId { get; set; }
-
-    public int? ProductQuantity { get; set; }
+    public int? Quantity { get; set; }
 }

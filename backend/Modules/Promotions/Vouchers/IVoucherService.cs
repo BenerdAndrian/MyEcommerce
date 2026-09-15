@@ -29,4 +29,6 @@ public interface IVoucherService
     Task RemoveVoucherFromUser(
         int userId,
         int voucherId);
+    Task<List<VoucherChange>> CheckoutReconcile(
+    List<VoucherReconcileInput> inputs);
 }

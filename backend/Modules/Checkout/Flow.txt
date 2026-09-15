@@ -1,0 +1,51 @@
+USER CHECKOUT
+      │
+      ▼
+CheckoutSession
+      │
+      │ Redis
+      ▼
+┌─────────────────────┐
+│ User changes cart   │
+│ voucher             │
+│ coupon              │
+│ address             │
+│ shipping            │
+│ payment             │
+└─────────┬───────────┘
+          │
+          ▼
+     User clicks
+       ORDER
+          │
+          ▼
+   ┌───────────────┐
+   │   RECONCILE   │
+   └───────┬───────┘
+           │
+           ▼
+     CheckoutChange[]
+           │
+           ▼
+   Any changes?
+      /       \
+    YES        NO
+     │          │
+     ▼          ▼
+Resolve       BEGIN
+Impact       TRANSACTION
+     │          │
+     ▼          ├── Reserve Inventory
+Rebuild        ├── Reserve Voucher
+Pipeline       ├── Reserve Promotion
+     │          ├── Create Order
+     │          ├── Create Snapshot
+     │          ├── Create Shipment
+     │          ├── Create Payment
+     │          │
+     ▼          ▼
+Save Redis    COMMIT
+     │          │
+     ▼          ▼
+Return        Return
+Changed       Success

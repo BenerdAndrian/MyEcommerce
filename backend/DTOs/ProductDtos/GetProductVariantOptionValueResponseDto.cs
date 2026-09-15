@@ -8,6 +8,7 @@ public class GetProductVariantOptionValueResponseDto
 }
 public class OptionValueDto
 {
+    public int OptionId{set;get;}
     public int OptionValueID{set;get;}
     public string? OptionName{set;get;} = null!;
     public string OptionValueName{set;get;} = null!;

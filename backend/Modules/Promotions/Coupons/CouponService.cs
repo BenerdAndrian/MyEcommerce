@@ -194,4 +194,62 @@ public class CouponService : ICouponService
             if (endedAt > promotion.EndedAt) throw new BadRequestException("Thời gian kết thúc của coupon không được lớn hơn promotion.");
         }
     }
+
+    public async Task<List<CouponChange>> CheckoutReconcile(
+    List<CouponReconcileInput> inputs)
+{
+    var changes = new List<CouponChange>();
+
+    if (inputs.Count == 0)
+        return changes;
+
+    var couponIds = inputs
+        .Select(x => x.CouponId)
+        .Distinct()
+        .ToList();
+
+    var coupons =
+        await _couponRepository
+            .GetAllByIdsAsync(couponIds);
+
+    var couponDict = coupons.ToDictionary(x => x.Id);
+
+    foreach (var input in inputs)
+    {
+        if (!couponDict.TryGetValue(
+                input.CouponId,
+                out var coupon))
+        {
+            changes.Add(new CouponChange
+            {
+                Type = CouponChangeType.NotFound,
+                CouponId = input.CouponId
+            });
+
+            continue;
+        }
+
+        if (!coupon.IsActive)
+        {
+            changes.Add(new CouponChange
+            {
+                Type = CouponChangeType.Inactive,
+                CouponId = coupon.Id
+            });
+        }
+
+        if (coupon.Code != input.Code)
+        {
+            changes.Add(new CouponChange
+            {
+                Type = CouponChangeType.CodeChanged,
+                CouponId = coupon.Id,
+                OldValue = input.Code,
+                NewValue = coupon.Code
+            });
+        }
+    }
+
+    return changes;
+}
 }

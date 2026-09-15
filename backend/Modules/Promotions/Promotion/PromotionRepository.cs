@@ -40,32 +40,52 @@ public class PromotionRepository
         .Include(x => x.PromotionRules)
         .Include(x => x.PromotionTargets)
         .Where(promotion =>
-            !promotion.IsUserAppliedPromotion &&
-            promotion.PromotionTargets.Any(target =>
-                (target.TargetType == PromotionTargetType.Product &&
-                 target.ProductId.HasValue &&
-                 productIds.Contains(target.ProductId.Value))
+            !promotion.IsUserAppliedPromotion
+            &&
+            (
+                // Item scope
+                promotion.PromotionTargets.Any(target =>
+                    (target.TargetType == PromotionTargetType.Product &&
+                     target.ProductId.HasValue &&
+                     productIds.Contains(target.ProductId.Value))
+
+                    ||
+
+                    (target.TargetType == PromotionTargetType.ProductVariant &&
+                     target.ProductVariantId.HasValue &&
+                     productVariantIds.Contains(target.ProductVariantId.Value))
+
+                    ||
+
+                    (target.TargetType == PromotionTargetType.Category &&
+                     target.CategoryId.HasValue &&
+                     categoryIds.Contains(target.CategoryId.Value))
+
+                    ||
+
+                    (target.TargetType == PromotionTargetType.Tag &&
+                     target.TagId.HasValue &&
+                     tagIds.Contains(target.TagId.Value))
+                )
 
                 ||
 
-                (target.TargetType == PromotionTargetType.ProductVariant &&
-                 target.ProductVariantId.HasValue &&
-                 productVariantIds.Contains(target.ProductVariantId.Value))
+                // Order scope
+                promotion.PromotionRules.Any(rule =>
+                    rule.PromotionRuleType ==
+                    PromotionRuleType.OrderSubTotal)
 
                 ||
 
-                (target.TargetType == PromotionTargetType.Category &&
-                 target.CategoryId.HasValue &&
-                 categoryIds.Contains(target.CategoryId.Value))
-
-                ||
-
-                (target.TargetType == PromotionTargetType.Tag &&
-                 target.TagId.HasValue &&
-                 tagIds.Contains(target.TagId.Value))
-            ))
+                // User scope
+                promotion.PromotionRules.Any(rule =>
+                    rule.PromotionRuleType ==
+                    PromotionRuleType.UserRank)
+            )
+        )
         .ToListAsync();
 }
+
   public async Task<List<Promotion>> GetAutoPromotionsByTargetsAsync(
     List<int> productIds,
     List<int> productVariantIds,
@@ -104,7 +124,7 @@ public class PromotionRepository
                 .ThenInclude(x => x.UserVouchers)
             .Include(x => x.PromotionCoupons)
             .FirstOrDefaultAsync(x =>
-                x.PromotionId == id);
+                x.Id == id);
     }
 
     public async Task<bool> PromotionNameExistsAsync(
@@ -116,7 +136,7 @@ public class PromotionRepository
         return await _dbSet.AnyAsync(x =>
             x.PromotionName == name &&
             (!excludePromotionId.HasValue ||
-             x.PromotionId != excludePromotionId.Value));
+             x.Id != excludePromotionId.Value));
     }
 
     public async Task<bool> PromotionCodeExistsAsync(
@@ -128,7 +148,7 @@ public class PromotionRepository
         return await _dbSet.AnyAsync(x =>
             x.PromotionCode == code &&
             (!excludePromotionId.HasValue ||
-             x.PromotionId != excludePromotionId.Value));
+             x.Id != excludePromotionId.Value));
     }
 
  public async Task<PagedResult<PromotionResponseDto>>
@@ -179,14 +199,14 @@ public class PromotionRepository
             ["USEDCOUNT"] = x => x.UsedCount,
             ["PROMOTIONNAME"] = x => x.PromotionName,
             ["PROMOTIONCODE"] = x => x.PromotionCode,
-            ["PROMOTIONID"] = x => x.PromotionId
-        },x=>x.PromotionId);
+            ["PROMOTIONID"] = x => x.Id
+        },x=>x.Id);
 
     // PROJECTION + PAGINATION
     return await query
         .Select(x => new PromotionResponseDto
         {
-            PromotionId = x.PromotionId,
+            PromotionId = x.Id,
             PromotionCode = x.PromotionCode,
             PromotionName = x.PromotionName,
             Description = x.Description,
@@ -199,6 +219,6 @@ public class PromotionRepository
 }
 public async Task<List<Promotion>> GetByIdsAsync(List<int> promotionIds)
     {
-        return await _dbSet.Where(x=>promotionIds.Contains(x.PromotionId)).ToListAsync();
+        return await _dbSet.Where(x=>promotionIds.Contains(x.Id)).ToListAsync();
     }
 }

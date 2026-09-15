@@ -81,234 +81,234 @@ public class PromotionService : IPromotionService
     // CREATE
     // =====================================================
 
-    public async Task<PromotionResponseDto>
-        CreatePromotion(CreatePromotionDto dto)
+   public async Task<PromotionResponseDto>
+    CreatePromotion(CreatePromotionDto dto)
+{
+    Normalize(dto);
+
+    ValidatePromotionInfo(
+        dto.UsageLimit,
+        dto.Priority,
+        dto.IsUnlimitedValidationTime,
+        dto.StartedAt,
+        dto.EndedAt);
+
+    ValidateTargets(
+        dto.PromotionTargets);
+
+    ValidateRules(
+        dto.PromotionRules,
+        dto.PromotionTargets,
+        dto.LogicalOperator);
+
+    ValidateRewards(
+        dto.PromotionRewards);
+
+    if (await _promotionRepository
+        .PromotionCodeExistsAsync(
+            dto.PromotionCode))
     {
-        Normalize(dto);
-
-        ValidatePromotionInfo(
-            dto.UsageLimit,
-            dto.Priority,
-            dto.IsUnlimitedValidationTime,
-            dto.StartedAt,
-            dto.EndedAt);
-
-        ValidateRules(
-            dto.PromotionRules,
-            dto.LogicalOperator);
-
-        ValidateRewards(
-            dto.PromotionRewards);
-
-        ValidateTargets(
-            dto.PromotionTargets);
-
-        if (await _promotionRepository
-            .PromotionCodeExistsAsync(
-                dto.PromotionCode))
-        {
-            throw new BadRequestException(
-                "Promotion code đã tồn tại.");
-        }
-
-        if (await _promotionRepository
-            .PromotionNameExistsAsync(
-                dto.PromotionName))
-        {
-            throw new BadRequestException(
-                "Tên Promotion đã tồn tại.");
-        }
-
-        var promotion =
-            _mapper.Map<Promotion>(dto);
-
-        promotion.CreatedAt =
-            DateTime.UtcNow;
-
-        promotion.UpdatedAt = null;
-
-        promotion.UsedCount = 0;
-
-        promotion.PromotionRules =
-            _mapper.Map<List<PromotionRule>>(
-                dto.PromotionRules);
-
-        promotion.PromotionRewards =
-            _mapper.Map<List<PromotionReward>>(
-                dto.PromotionRewards);
-
-        promotion.PromotionTargets =
-            _mapper.Map<List<PromotionTarget>>(
-                dto.PromotionTargets);
-
-        await _promotionRepository
-            .AddAsync(promotion);
-
-        await _unitOfWork
-            .SaveChangesAsync();
-
-        return _mapper.Map<PromotionResponseDto>(
-            promotion);
+        throw new BadRequestException(
+            "Promotion code đã tồn tại.");
     }
 
+    if (await _promotionRepository
+        .PromotionNameExistsAsync(
+            dto.PromotionName))
+    {
+        throw new BadRequestException(
+            "Tên Promotion đã tồn tại.");
+    }
+
+    var promotion =
+        _mapper.Map<Promotion>(dto);
+
+    promotion.CreatedAt =
+        DateTime.UtcNow;
+
+    promotion.UpdatedAt = null;
+
+    promotion.UsedCount = 0;
+
+    promotion.PromotionRules =
+        _mapper.Map<List<PromotionRule>>(
+            dto.PromotionRules);
+
+    promotion.PromotionRewards =
+        _mapper.Map<List<PromotionReward>>(
+            dto.PromotionRewards);
+
+    promotion.PromotionTargets =
+        _mapper.Map<List<PromotionTarget>>(
+            dto.PromotionTargets);
+
+    await _promotionRepository
+        .AddAsync(promotion);
+
+    await _unitOfWork
+        .SaveChangesAsync();
+
+    return _mapper.Map<PromotionResponseDto>(
+        promotion);
+}
     // =====================================================
     // UPDATE
     // =====================================================
 
-    public async Task<PromotionResponseDto>
-        UpdatePromotion(
-            int id,
-            UpdatePromotionDto dto)
+  public async Task<PromotionResponseDto>
+    UpdatePromotion(
+        int id,
+        UpdatePromotionDto dto)
+{
+    ValidateId(id);
+
+    Normalize(dto);
+
+    var promotion =
+        await _promotionRepository
+            .GetPromotionById(id);
+
+    if (promotion == null)
     {
-        ValidateId(id);
-
-        Normalize(dto);
-
-        var promotion =
-            await _promotionRepository
-                .GetPromotionById(id);
-
-        if (promotion == null)
-        {
-            throw new NotFoundException(
-                "Không tìm thấy promotion.");
-        }
-
-        ValidatePromotionInfo(
-            dto.UsageLimit,
-            dto.Priority,
-            dto.IsUnlimitedValidationTime,
-            dto.StartedAt,
-            dto.EndedAt);
-
-        ValidateRules(
-            dto.PromotionRules,
-            dto.LogicalOperator);
-
-        ValidateRewards(
-            dto.PromotionRewards);
-
-        ValidateTargets(
-            dto.PromotionTargets);
-
-        if (await _promotionRepository
-            .PromotionCodeExistsAsync(
-                dto.PromotionCode,
-                id))
-        {
-            throw new BadRequestException(
-                "Promotion code đã tồn tại.");
-        }
-
-        if (await _promotionRepository
-            .PromotionNameExistsAsync(
-                dto.PromotionName,
-                id))
-        {
-            throw new BadRequestException(
-                "Tên Promotion đã tồn tại.");
-        }
-
-        if (dto.UsageLimit.HasValue &&
-            dto.UsageLimit.Value <
-            promotion.UsedCount)
-        {
-            throw new BadRequestException(
-                "UsageLimit không thể nhỏ hơn UsedCount hiện tại.");
-        }
-
-        // =============================================
-        // UPDATE PROMOTION
-        // =============================================
-
-        promotion.PromotionCode =
-            dto.PromotionCode;
-
-        promotion.PromotionName =
-            dto.PromotionName;
-
-        promotion.Description =
-            dto.Description;
-
-        promotion.UsageLimit =
-            dto.UsageLimit;
-
-        promotion.Priority =
-            dto.Priority;
-
-        promotion.IsStackable =
-            dto.IsStackable;
-
-        promotion.IsActive =
-            dto.IsActive;
-
-        promotion.StartedAt =
-            dto.StartedAt;
-
-        promotion.EndedAt =
-            dto.EndedAt;
-
-        promotion.IsUnlimitedValidationTime =
-            dto.IsUnlimitedValidationTime;
-
-        promotion.LogicalOperator =
-            dto.LogicalOperator;
-
-        // =============================================
-        // REPLACE RULES
-        // =============================================
-
-        promotion.PromotionRules.Clear();
-
-        foreach (var ruleDto in dto.PromotionRules)
-        {
-            var rule =
-                _mapper.Map<PromotionRule>(
-                    ruleDto);
-
-            promotion.PromotionRules.Add(rule);
-        }
-
-        // =============================================
-        // REPLACE REWARDS
-        // =============================================
-
-        promotion.PromotionRewards.Clear();
-
-        foreach (var rewardDto in dto.PromotionRewards)
-        {
-            var reward =
-                _mapper.Map<PromotionReward>(
-                    rewardDto);
-
-            promotion.PromotionRewards.Add(reward);
-        }
-
-        // =============================================
-        // REPLACE TARGETS
-        // =============================================
-
-        promotion.PromotionTargets.Clear();
-
-        foreach (var targetDto in dto.PromotionTargets)
-        {
-            var target =
-                _mapper.Map<PromotionTarget>(
-                    targetDto);
-
-            promotion.PromotionTargets.Add(target);
-        }
-
-        promotion.UpdatedAt =
-            DateTime.UtcNow;
-
-        await _unitOfWork
-            .SaveChangesAsync();
-
-        return _mapper.Map<PromotionResponseDto>(
-            promotion);
+        throw new NotFoundException(
+            "Không tìm thấy promotion.");
     }
 
+    ValidatePromotionInfo(
+        dto.UsageLimit,
+        dto.Priority,
+        dto.IsUnlimitedValidationTime,
+        dto.StartedAt,
+        dto.EndedAt);
+
+    ValidateTargets(
+        dto.PromotionTargets);
+
+    ValidateRules(
+        dto.PromotionRules,
+        dto.PromotionTargets,
+        dto.LogicalOperator);
+
+    ValidateRewards(
+        dto.PromotionRewards);
+
+    if (await _promotionRepository
+        .PromotionCodeExistsAsync(
+            dto.PromotionCode,
+            id))
+    {
+        throw new BadRequestException(
+            "Promotion code đã tồn tại.");
+    }
+
+    if (await _promotionRepository
+        .PromotionNameExistsAsync(
+            dto.PromotionName,
+            id))
+    {
+        throw new BadRequestException(
+            "Tên Promotion đã tồn tại.");
+    }
+
+    if (dto.UsageLimit.HasValue &&
+        dto.UsageLimit.Value <
+        promotion.UsedCount)
+    {
+        throw new BadRequestException(
+            "UsageLimit không thể nhỏ hơn UsedCount hiện tại.");
+    }
+
+    // =============================================
+    // UPDATE PROMOTION
+    // =============================================
+
+    promotion.PromotionCode =
+        dto.PromotionCode;
+
+    promotion.PromotionName =
+        dto.PromotionName;
+
+    promotion.Description =
+        dto.Description;
+
+    promotion.UsageLimit =
+        dto.UsageLimit;
+
+    promotion.Priority =
+        dto.Priority;
+
+    promotion.IsStackable =
+        dto.IsStackable;
+
+    promotion.IsActive =
+        dto.IsActive;
+
+    promotion.StartedAt =
+        dto.StartedAt;
+
+    promotion.EndedAt =
+        dto.EndedAt;
+
+    promotion.IsUnlimitedValidationTime =
+        dto.IsUnlimitedValidationTime;
+
+    promotion.RuleLogicalOperator =
+        dto.LogicalOperator;
+
+    // =============================================
+    // REPLACE RULES
+    // =============================================
+
+    promotion.PromotionRules.Clear();
+
+    foreach (var ruleDto in dto.PromotionRules)
+    {
+        var rule =
+            _mapper.Map<PromotionRule>(
+                ruleDto);
+
+        promotion.PromotionRules.Add(rule);
+    }
+
+    // =============================================
+    // REPLACE REWARDS
+    // =============================================
+
+    promotion.PromotionRewards.Clear();
+
+    foreach (var rewardDto in dto.PromotionRewards)
+    {
+        var reward =
+            _mapper.Map<PromotionReward>(
+                rewardDto);
+
+        promotion.PromotionRewards.Add(reward);
+    }
+
+    // =============================================
+    // REPLACE TARGETS
+    // =============================================
+
+    promotion.PromotionTargets.Clear();
+
+    foreach (var targetDto in dto.PromotionTargets)
+    {
+        var target =
+            _mapper.Map<PromotionTarget>(
+                targetDto);
+
+        promotion.PromotionTargets.Add(target);
+    }
+
+    promotion.UpdatedAt =
+        DateTime.UtcNow;
+
+    await _unitOfWork
+        .SaveChangesAsync();
+
+    return _mapper.Map<PromotionResponseDto>(
+        promotion);
+}
     // =====================================================
     // DELETE
     // =====================================================
@@ -319,7 +319,7 @@ public class PromotionService : IPromotionService
 
         var promotion =
             await _promotionRepository
-                .GetByIDAsync(id);
+                .GetByIdAsync(id);
 
         if (promotion == null)
         {
@@ -350,7 +350,7 @@ public class PromotionService : IPromotionService
 
         var promotion =
             await _promotionRepository
-                .GetByIDAsync(id);
+                .GetByIdAsync(id);
 
         if (promotion == null)
         {
@@ -397,7 +397,7 @@ public class PromotionService : IPromotionService
 
         var promotion =
             await _promotionRepository
-                .GetByIDAsync(id);
+                .GetByIdAsync(id);
 
         if (promotion == null)
         {
@@ -456,36 +456,6 @@ public class PromotionService : IPromotionService
     // COUPONS
     // =====================================================
 
-    public async Task<IEnumerable<CouponResponseDto>>
-        GetPromotionCoupons(int id)
-    {
-        await EnsureExists(id);
-
-        var coupons =
-            await _couponRepository
-                .GetCouponByPromotionId(id);
-
-        return _mapper.Map<List<CouponResponseDto>>(
-            coupons);
-    }
-    public async Task ValidateRulesOnApplying(int orderId, int promotionId,int userId)
-    {
-        //Check orderSubtotal
-        
-
-
-
-        //    OrderSubTotal = 0,
-        //check userRank
-        //check ProductQuantity
-        //check productAmount
-        //categoryAmount
-        //categoryQuantity
-        //product: đối tượng có nằm trong promotion ko?
-
-        //category: đối tượng có nằm trong promotion ko?
-  
-    }
     // =====================================================
     // VALIDATION
     // =====================================================
@@ -540,105 +510,57 @@ public class PromotionService : IPromotionService
         }
     }
 
-    private static void ValidateRules(
-        List<CreatePromotionRuleDto> rules,
-        RuleLogicalOperator? logicalOperator)
+   private static void ValidateRules(
+    List<CreatePromotionRuleDto> rules,
+    List<CreatePromotionTargetDto> targets,
+    RuleLogicalOperator? logicalOperator)
+{
+    // 0 rule → OK
+    // 1 rule → OK
+    // >= 2 rule → bắt buộc LogicalOperator
+
+    if (rules.Count >= 2 &&
+        !logicalOperator.HasValue)
     {
-        // 0 rule → OK
-        // 1 rule → OK
-        // >= 2 → bắt buộc operator
-
-        if (rules.Count >= 2 &&
-            !logicalOperator.HasValue)
-        {
-            throw new BadRequestException(
-                "Promotion có từ 2 rule trở lên phải có LogicalOperator.");
-        }
-
-        if (rules.Count <= 1 &&
-            logicalOperator.HasValue)
-        {
-            throw new BadRequestException(
-                "LogicalOperator chỉ được sử dụng khi promotion có ít nhất 2 rule.");
-        }
-
-        foreach (var rule in rules)
-        {
-            ValidateRule(rule);
-        }
+        throw new BadRequestException(
+            "Promotion có từ 2 rule trở lên phải có LogicalOperator.");
     }
 
-    private static void ValidateRule(
-        CreatePromotionRuleDto rule)
+    if (rules.Count <= 1 &&
+        logicalOperator.HasValue)
     {
-        if (rule.Value < 0)
-        {
-            throw new BadRequestException(
-                "Rule Value không được nhỏ hơn 0.");
-        }
-
-        if (rule.ProductId.HasValue &&
-            rule.ProductId <= 0)
-        {
-            throw new BadRequestException(
-                "ProductId không hợp lệ.");
-        }
-
-        if (rule.CategoryId.HasValue &&
-            rule.CategoryId <= 0)
-        {
-            throw new BadRequestException(
-                "CategoryId không hợp lệ.");
-        }
-
-        switch (rule.PromotionRuleType)
-        {
-            case PromotionRuleType.ProductQuantity:
-            case PromotionRuleType.ProductAmount:
-
-                if (!rule.ProductId.HasValue)
-                {
-                    throw new BadRequestException(
-                        "Product rule phải có ProductId.");
-                }
-
-                if (rule.CategoryId.HasValue)
-                {
-                    throw new BadRequestException(
-                        "Product rule không được có CategoryId.");
-                }
-
-                break;
-
-            case PromotionRuleType.CategoryQuantity:
-            case PromotionRuleType.CategoryAmount:
-
-                if (!rule.CategoryId.HasValue)
-                {
-                    throw new BadRequestException(
-                        "Category rule phải có CategoryId.");
-                }
-
-                if (rule.ProductId.HasValue)
-                {
-                    throw new BadRequestException(
-                        "Category rule không được có ProductId.");
-                }
-
-                break;
-
-            case PromotionRuleType.OrderSubTotal:
-
-                if (rule.ProductId.HasValue ||
-                    rule.CategoryId.HasValue)
-                {
-                    throw new BadRequestException(
-                        "OrderSubTotal không được có ProductId hoặc CategoryId.");
-                }
-
-                break;
-        }
+        throw new BadRequestException(
+            "LogicalOperator chỉ được sử dụng khi promotion có ít nhất 2 rule.");
     }
+
+    foreach (var rule in rules)
+    {
+        ValidateRule(rule);
+    }
+}
+
+private static void ValidateRule(
+    CreatePromotionRuleDto rule)
+{
+    switch (rule.PromotionRuleType)
+    {
+        case PromotionRuleType.Quantity:
+        case PromotionRuleType.Amount:
+
+        case PromotionRuleType.OrderSubTotal:
+        case PromotionRuleType.UserRank:
+
+            break;
+
+        default:
+            throw new BadRequestException(
+                $"PromotionRuleType '{rule.PromotionRuleType}' không được hỗ trợ.");
+    }
+}
+
+
+
+   
 
     private static void ValidateRewards(
         List<CreatePromotionRewardDto> rewards)
@@ -665,20 +587,6 @@ public class PromotionService : IPromotionService
                 "ProductId không hợp lệ.");
         }
 
-        if (reward.CategoryId.HasValue &&
-            reward.CategoryId <= 0)
-        {
-            throw new BadRequestException(
-                "CategoryId không hợp lệ.");
-        }
-
-        if (reward.ProductId.HasValue &&
-            reward.CategoryId.HasValue)
-        {
-            throw new BadRequestException(
-                "Reward không thể đồng thời có ProductId và CategoryId.");
-        }
-
         if (reward.Value.HasValue &&
             reward.Value.Value < 0)
         {
@@ -693,17 +601,15 @@ public class PromotionService : IPromotionService
                 "MaxDiscountAmount phải lớn hơn 0.");
         }
 
-        if (reward.ProductQuantity.HasValue &&
-            reward.ProductQuantity.Value <= 0)
+        if (reward.Quantity.HasValue &&
+            reward.Quantity.Value <= 0)
         {
             throw new BadRequestException(
                 "ProductQuantity phải lớn hơn 0.");
         }
 
         if (reward.PromotionRewardTypes
-            == PromotionRewardTypes.DiscountPercentageOnTotal ||
-            reward.PromotionRewardTypes
-            == PromotionRewardTypes.discountPercentageOnSingle)
+            == PromotionRewardTypes.DiscountPercentage)
         {
             if (!reward.Value.HasValue ||
                 reward.Value <= 0 ||
@@ -715,9 +621,7 @@ public class PromotionService : IPromotionService
         }
 
         if (reward.PromotionRewardTypes
-            == PromotionRewardTypes.DiscountFixedPriceOnTotal ||
-            reward.PromotionRewardTypes
-            == PromotionRewardTypes.DiscountFixedPriceOnSingle)
+            == PromotionRewardTypes.DiscountFixedPrice)
         {
             if (!reward.Value.HasValue ||
                 reward.Value <= 0)
@@ -731,9 +635,7 @@ public class PromotionService : IPromotionService
             == PromotionRewardTypes.FreeShipping)
         {
             if (reward.Value.HasValue ||
-                reward.ProductId.HasValue ||
-                reward.CategoryId.HasValue ||
-                reward.ProductQuantity.HasValue)
+                reward.ProductId.HasValue)
             {
                 throw new BadRequestException(
                     "FreeShipping không được có Value, ProductId, CategoryId hoặc ProductQuantity.");
@@ -749,12 +651,16 @@ public class PromotionService : IPromotionService
                     "Gifting phải có ProductId.");
             }
 
-            if (!reward.ProductQuantity.HasValue ||
-                reward.ProductQuantity <= 0)
+            if (!reward.Quantity.HasValue ||
+                reward.Quantity <= 0)
             {
                 throw new BadRequestException(
                     "Gifting phải có ProductQuantity lớn hơn 0.");
             }
+        }
+        if(reward.RewardApplicationScope == RewardApplicationScope.Total && reward.PromotionRewardTypes == PromotionRewardTypes.DiscountFixedPrice && reward.MaxDiscountAmount.HasValue)
+        {
+            throw new BadRequestException("giảm giá total scope đã có value, không cần MaxDiscount làm gì nữa.");
         }
     }
 
@@ -876,7 +782,7 @@ public class PromotionService : IPromotionService
 
         var exists =
             await _promotionRepository
-                .GetByIDAsync(id);
+                .GetByIdAsync(id);
 
         if (exists == null)
         {
@@ -885,59 +791,46 @@ public class PromotionService : IPromotionService
         }
     }
     private bool IsTargetMatched(
-    PromotionTarget target,
+    PromotionTargetData target,
     List<PromotionTargetItem> items)
 {
     return target.TargetType switch
     {
         PromotionTargetType.Product =>
-            target.ProductId.HasValue &&
             items.Any(x =>
-                x.ProductId == target.ProductId.Value),
+                x.ProductId == target.TargetId),
 
         PromotionTargetType.ProductVariant =>
-            target.ProductVariantId.HasValue &&
             items.Any(x =>
-                x.ProductVariantId == target.ProductVariantId.Value),
+                x.ProductVariantId == target.TargetId),
 
         PromotionTargetType.Category =>
-            target.CategoryId.HasValue &&
             items.Any(x =>
-                x.CategoryId == target.CategoryId.Value),
+                x.CategoryId == target.TargetId),
 
         PromotionTargetType.Tag =>
-            target.TagId.HasValue &&
             items.Any(x =>
-                x.TagIds.Contains(target.TagId.Value)),
+                x.TagIds.Contains(target.TargetId)),
 
         _ => false
     };
 }
 
     public async Task<List<PromotionTargetItem>> PrepareTargetItems(
-    List<OrderItemDto> items)
+    List<PromotionEvaluateItem> items)
 {
-    var variantIds = items
-        .Select(x => x.ProductVariantId)
-        .Distinct()
-        .ToList();
-
-    var variants =
-        await _productVariantRepository.GetPromotionDataByVariantIds(
-            variantIds);
+  
 
     return items.Select(item =>
     {
-        var variant = variants.First(x =>
-            x.ProductVariantId == item.ProductVariantId);
 
         return new PromotionTargetItem
         {
-            ProductId = variant.ProductId,
-            ProductVariantId = variant.ProductVariantId,
-            CategoryId = variant.CategoryId,
+            ProductId = item.ProductId,
+            ProductVariantId = item.ProductVariantId,
+            CategoryId = item.CategoryId,
             Quantity = item.Quantity,
-            TagIds = variant.TagIds
+            TagIds = item.TagIds
         };
     }).ToList();
 }
@@ -946,47 +839,159 @@ public class PromotionService : IPromotionService
     List<PromotionTargetItem> items)
 {
     var promotions =
-        await _promotionRepository.GetCandidatePromotions(items);
+        await _promotionRepository
+            .GetCandidatePromotions(items);
 
     return promotions
-        .Select(promotion => new PromotionCandidate
+        .Select(promotion =>
         {
-            Promotion = promotion,
+            var promotionData = new PromotionData
+            {
+                Id = promotion.Id,
 
-            MatchedTargets = promotion.PromotionTargets
-                .Where(target =>
-                    IsTargetMatched(target, items))
-                .ToList()
+                Name = promotion.PromotionName,
+
+                Priority = promotion.Priority,
+
+                IsStackable = promotion.IsStackable,
+
+                RuleLogicalOperator =
+                    promotion.RuleLogicalOperator
+                    ?? RuleLogicalOperator.And,
+
+                Targets = promotion.PromotionTargets
+                    .Select(target => new PromotionTargetData
+                    {
+                        PromotionTargetId = target.Id,
+
+                        TargetType = target.TargetType,
+
+                        TargetId = target.TargetType switch
+                        {
+                            PromotionTargetType.Product =>
+                                target.ProductId!.Value,
+
+                            PromotionTargetType.ProductVariant =>
+                                target.ProductVariantId!.Value,
+
+                            PromotionTargetType.Category =>
+                                target.CategoryId!.Value,
+
+                            PromotionTargetType.Tag =>
+                                target.TagId!.Value,
+
+                            _ => throw new ArgumentOutOfRangeException(
+                                nameof(target.TargetType),
+                                target.TargetType,
+                                "Unsupported promotion target type.")
+                        }
+                    })
+                    .ToList(),
+
+                Rules = promotion.PromotionRules
+                    .Select(rule => new PromotionRuleData
+                    {
+                        Id = rule.Id,
+
+                        RuleType = rule.PromotionRuleType,
+
+                        Operator = rule.PromotionOperator,
+
+                        Value = rule.Value
+                    })
+                    .ToList(),
+
+                Rewards = promotion.PromotionRewards
+                    .Select(reward => new PromotionRewardData
+                    {
+                        Id = reward.Id,
+
+                        RewardType =
+                            reward.PromotionRewardTypes,
+
+                        Value =
+                            reward.Value ?? 0,
+
+                        MaxDiscountValue =
+                            reward.MaxDiscountAmount,
+
+                        RewardApplicationScope =
+                            reward.RewardApplicationScope,
+
+                        ShippingPromotion =
+                            new ShippingPromotion
+                            {
+                                IsFreeShipping =
+                                    reward.PromotionRewardTypes ==
+                                    PromotionRewardTypes.FreeShipping,
+
+                                // Chưa gọi shipping provider
+                                // nên chưa có shipping fee thực tế.
+                                ShippingFee = null,
+
+                                CalculatedShippingFee = null,
+                              
+                                // Đây chỉ là giá trị cấu hình
+                                // của shipping reward, chưa phải
+                                // số tiền discount thực tế.
+                                DiscountOnShippingFee =
+                                    reward.PromotionRewardTypes is
+                                        PromotionRewardTypes.DiscountFixedPriceOnShipping
+                                        or PromotionRewardTypes.DiscountPercentageOnShipping
+                                            ? reward.Value
+                                            : null,
+                                            
+                                MaxDiscountShippingFee = reward.MaxDiscountAmount,
+                            },
+
+                        Gift =
+                            reward.ProductId.HasValue
+                                ? new Reward
+                                {
+                                    ProductId =
+                                        reward.ProductId.Value,
+
+                                    Quantity =
+                                        reward.Quantity ?? 0
+                                }
+                                : null
+                    })
+                    .ToList()
+            };
+
+            var matchedTargets =
+                promotionData.Targets
+                    .Where(target =>
+                        IsTargetMatched(
+                            target,
+                            items))
+                    .ToList();
+
+            return new PromotionCandidate
+            {
+                Promotion = promotionData,
+
+                MatchedTargets = matchedTargets
+            };
         })
         .ToList();
 }
-
 public async Task<PromotionContext> PreparePromotionContext(
-    List<OrderItemDto> items,
+    List<PromotionEvaluateItem> items,
     int userId)
 {
-    var variantIds = items
-        .Select(x => x.ProductVariantId)
-        .Distinct()
-        .ToList();
-
-    var variants =
-        await _productVariantRepository
-            .GetPromotionDataByVariantIds(variantIds);
 
     var contextItems = items.Select(item =>
     {
-        var variant = variants.First(x =>
-            x.ProductVariantId == item.ProductVariantId);
 
         return new PromotionContextItem
         {
-            ProductId = variant.ProductId,
-            ProductVariantId = variant.ProductVariantId,
-            CategoryId = variant.CategoryId,
+            ProductId = item.ProductId,
+            ProductVariantId = item.ProductVariantId,
+            CategoryId = item.CategoryId,
             Quantity = item.Quantity,
-            UnitPrice = variant.UnitPrice,
-            TagIds = variant.TagIds
+            UnitPrice = item.UnitPrice,
+            TagIds = item.TagIds
         };
     }).ToList();
 
@@ -1002,5 +1007,81 @@ public async Task<PromotionContext> PreparePromotionContext(
 
         UserRank = userRank
     };
+}
+
+public async Task<List<PromotionChange>> CheckoutReconcile(
+    List<PromotionReconcileInput> inputs)
+{
+    var changes = new List<PromotionChange>();
+
+    if (inputs.Count == 0)
+        return changes;
+
+    var promotionIds = inputs
+        .Select(x => x.PromotionId)
+        .Distinct()
+        .ToList();
+
+    var promotions =
+        await _promotionRepository
+            .GetByIdsAsync(promotionIds);
+
+    var promotionDict = promotions
+        .ToDictionary(x => x.Id);
+
+    var now = DateTime.UtcNow;
+
+    foreach (var input in inputs)
+    {
+        if (!promotionDict.TryGetValue(
+                input.PromotionId,
+                out var promotion))
+        {
+            changes.Add(new PromotionChange
+            {
+                Type = PromotionChangeType.NotFound,
+                PromotionId = input.PromotionId
+            });
+
+            continue;
+        }
+
+        if (!promotion.IsActive)
+        {
+            changes.Add(new PromotionChange
+            {
+                Type = PromotionChangeType.Inactive,
+                PromotionId = promotion.Id
+            });
+
+            continue;
+        }
+
+        if (promotion.EndedAt<now)
+        {
+            changes.Add(new PromotionChange
+            {
+                Type = PromotionChangeType.Expired,
+                PromotionId = promotion.Id
+            });
+
+            continue;
+        }
+
+        if (promotion.UsageLimit.HasValue &&
+            promotion.UsedCount + promotion.Reserve
+                >= promotion.UsageLimit.Value)
+        {
+            changes.Add(new PromotionChange
+            {
+                Type = PromotionChangeType.UsageLimitReached,
+                PromotionId = promotion.Id
+            });
+
+            continue;
+        }
+    }
+
+    return changes;
 }
 }

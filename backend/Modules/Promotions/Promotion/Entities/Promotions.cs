@@ -6,8 +6,6 @@ namespace es
     [Table("Promotions")]
     public class Promotion : BaseEntity
     {
-        
-
         [Required]
         [MaxLength(100)]
         public string PromotionCode { get; set; } = null!;
@@ -23,7 +21,10 @@ namespace es
 
         public int UsedCount { get; set; }
 
-        public RuleLogicalOperator? LogicalOperator { get; set; }
+        public int Reserve{set;get;}
+        
+
+        public RuleLogicalOperator? RuleLogicalOperator { get; set; }
 
         public int Priority { get; set; }
 

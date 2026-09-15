@@ -7,6 +7,7 @@ public class UserAddressResponseDto
     public string? FirstUnitName{set;get;}
     public string? SecondUnitName{set;get;}
     
+    //số nhà + tên đường
     public string AddressDetail { get; set; } = null!;
     public string? PostalCode{set;get;}
     public bool IsDefault { get; set; }

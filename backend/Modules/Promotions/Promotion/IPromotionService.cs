@@ -31,8 +31,11 @@ public interface IPromotionService
     Task<List<PromotionCandidate>> GetPromotionCandidates(
     List<PromotionTargetItem> items);
     Task<PromotionContext> PreparePromotionContext(
-    List<OrderItemDto> items,
+    List<PromotionEvaluateItem> items,
     int userId);
     Task<List<PromotionTargetItem>> PrepareTargetItems(
-    List<OrderItemDto> items);
+    List<PromotionEvaluateItem> items);
+
+    Task<List<PromotionChange>> CheckoutReconcile(
+    List<PromotionReconcileInput> inputs);
 }

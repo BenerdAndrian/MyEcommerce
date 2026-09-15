@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 public class WarehouseController : ControllerBase
 {
     private readonly IWarehouseService _warehouseService;
-
+    private readonly IAddressGeoCodingService _addressGeoCodingService;
     public WarehouseController(
         IWarehouseService warehouseService)
     {
@@ -63,5 +63,43 @@ public class WarehouseController : ControllerBase
         await _warehouseService.DeleteAsync(id);
 
         return NoContent();
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("preview")]
+    public async Task<IActionResult> Preview(
+        [FromBody] PreviewAddressDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(
+            await _addressGeoCodingService.PreviewAsync(
+                dto,
+                cancellationToken));
+    }
+    
+    [Authorize(Roles = "Admin")]
+    [HttpPost]
+    public async Task<IActionResult> Create(
+        [FromBody] CreateWarehouseDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(
+            await _warehouseService.CreateAsync(
+                dto,
+                cancellationToken));
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(
+        int id,
+        [FromBody] UpdateWarehouseDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(
+            await _warehouseService.UpdateAsync(
+                id,
+                dto,
+                cancellationToken));
     }
 }

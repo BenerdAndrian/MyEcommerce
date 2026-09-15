@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using Application.Addresses.DTOs;
 using es;
+using Infrastructure.Geocoding.Preview;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,7 +15,7 @@ using Microsoft.AspNetCore.Mvc;
 public class UserAddressController : ControllerBase
 {
     private readonly IUserAddressService _userAddressService;
-
+    private readonly IAddressGeoCodingService _addressGeoCodingService;
     public UserAddressController(IUserAddressService userAddressService)
     {
         _userAddressService = userAddressService;
@@ -35,15 +37,6 @@ public class UserAddressController : ControllerBase
         return Ok(userAddresses);
     }
 
-    [Authorize(Roles = "Customer")]
-    [HttpPost]
-    public async Task<IActionResult> AddUserAddressAsync(CreateUserAddressDto dto)
-    {
-        System.Console.WriteLine("ohlafe");
-        var userAddresses = await _userAddressService.AddUserAddressAsync(dto);
-        System.Console.WriteLine("saoke");
-        return Ok(userAddresses);
-    }
     [Authorize(Roles = "Customer")]
     [HttpPatch("addressId/default")]
     public async Task<IActionResult> ToggleUserAddressDefaultAsync(int addressId)
@@ -69,7 +62,38 @@ public class UserAddressController : ControllerBase
         await _userAddressService.DeleteUserAddressByIdAsync(addressId);
         return NoContent();
     }
+    
+     [HttpPost("preview")]
+    public async Task<IActionResult> Preview(
+        [FromBody] PreviewAddressDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _addressGeoCodingService.PreviewAsync(
+            dto,
+            cancellationToken));
+    }
 
+    [HttpPost]
+    public async Task<IActionResult> Create(
+        [FromBody] CreateUserAddressDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _userAddressService.CreateAsync(
+            dto,
+            cancellationToken));
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(
+        int id,
+        [FromBody] UpdateUserAddressDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _userAddressService.UpdateAsync(
+            id,
+            dto,
+            cancellationToken));
+    }
 
    
 }

@@ -18,7 +18,8 @@ namespace es
         public TimeSpan? ValidTimeDays{set;get;}
         public bool IsActive{set;get;} = true;
         public int UsedCount{set;get;}
-
+        public int ReserveQuantity{set;get;}
+        public int UsageLimit{set;get;}
         public ICollection<UserVoucher> UserVouchers = new List<UserVoucher>();
     }
 }
