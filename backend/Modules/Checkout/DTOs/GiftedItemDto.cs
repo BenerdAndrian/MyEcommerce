@@ -1,5 +1,6 @@
 public class GiftedItem
 {
-    public int ProductVariantId { set; get; }
+    public int ProductId { set; get; }
+    public string? PrimaryImageUrl{set;get;} 
     public int Quantity { set; get; }
 }

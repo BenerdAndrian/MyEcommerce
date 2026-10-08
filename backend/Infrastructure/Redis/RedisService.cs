@@ -61,5 +61,22 @@ public class RedisService : IRedisService
             key,
             expiry);
     }
+   
 }
+ public static class RedisKeys
+{
+    public static string ShipmentManagement(int shipmentId)
+        => $"shipment-management:{shipmentId}";
+        
+//user đưa hàng trả về nơi sản xuất
+    public static string logisticReturnShipmentData(int afterSaleId)
+        => $"aftersale-management:{afterSaleId}-return";
 
+    //dành cho exchange, gửi hàng exchange lại cho user
+     public static string logisticDeliveryShipmentData(int afterSaleId)
+        => $"aftersale-management:{afterSaleId}-Delivery";
+
+    //lấy lại hàng về vì bị reject
+    public static string logisticDeliveryShipmentDataForUser(int afterSaleId)
+        => $"aftersale-management:{afterSaleId}-DeliveryBack";
+}

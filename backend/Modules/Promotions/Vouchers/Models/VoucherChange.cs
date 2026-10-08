@@ -1,8 +1,8 @@
 public class VoucherChange
 {
-    public CheckoutChangeType Type { get; set; }
+    public VoucherChangeType Type { get; set; }
 
-    public int VoucherId { get; set; }
+    public int PromotionVoucherId { get; set; }
 
     public int PromotionId { get; set; }
 

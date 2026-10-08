@@ -8,10 +8,11 @@ public class ProductVariantInOrder
 
     public decimal Price { get; set; }
 
+    public ParcelClassification Classifications{set;get;}
+
     public PackagingSpec? PackagingSpec { get; set; }
 
     public bool IsRequiredSeparateParcel { get; set; }
 
     public int Quantity { get; set; }
-    public Opted
 }

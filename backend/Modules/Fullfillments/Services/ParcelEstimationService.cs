@@ -62,6 +62,8 @@ public class ParcelEstimationService
 
                         Quantity =
                             orderItem.Quantity,
+                        
+                         Classifications= orderItem.Classification,
 
                         IsRequiredSeparateParcel =
                             variant.IsRequiredSeparateParcel,
@@ -78,8 +80,5 @@ public class ParcelEstimationService
             productVariantInOrders);
     }
     
-   public async IsMultiParcels()
-    {
-        
-    }
+   
 }

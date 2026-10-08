@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AutoMapper;
 using es;
 using Microsoft.AspNetCore.Http.Features;
@@ -29,14 +30,14 @@ public class InventoryService : IInventoryService
         _unitOfWork = unitOfWork;
         _mapper = mapper;
     }
-   
+
     public async Task<int> GetTotalAvailableQuantityFromAllWarehousesAsync(int productVariantId)
     {
         var productVariant = await _productVariantRepository.GetByIDAsync(productVariantId);
-        if(productVariant == null) throw new NotFoundException("Không tìm thấy sản phẩm này.");
+        if (productVariant == null) throw new NotFoundException("Không tìm thấy sản phẩm này.");
         var stocks = await _StockRepository.GetStockByProductVariantIdAsync(productVariantId);
-        if(!stocks.Any()) throw new NotFoundException("không tìm thấy dữ liệu hàng của sản phẩm này trong kho.");
-        var TotalavailableQuantity = stocks.Sum(x=>x.Available);
+        if (!stocks.Any()) throw new NotFoundException("không tìm thấy dữ liệu hàng của sản phẩm này trong kho.");
+        var TotalavailableQuantity = stocks.Sum(x => x.Available);
         return TotalavailableQuantity;
     }
     public async Task<List<StockResponseDto>> GetAllAsync()
@@ -109,12 +110,12 @@ public class InventoryService : IInventoryService
         {
             Stock = stock,
             Type = InventoryTransactionType.Received,
-            QuantityType = new List<InventoryQuantityType>(){InventoryQuantityType.OnHand},
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
             Quantity = dto.ReceivedProductQuantity,
             Reason = "Hàng được nhập về",
             CreatedAt = DateTime.UtcNow
         };
-        
+
         await _inventoryTransactionRepository
             .AddAsync(inventoryTransaction);
         await _unitOfWork.SaveChangesAsync();
@@ -147,7 +148,7 @@ public class InventoryService : IInventoryService
         {
             Stock = stock,
             Type = InventoryTransactionType.Adjust,
-            QuantityType = new List<InventoryQuantityType>(){InventoryQuantityType.OnHand},
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
             Quantity = adjustedQuantity,
             Reason = dto.Reason,
             CreatedAt = DateTime.UtcNow
@@ -158,27 +159,28 @@ public class InventoryService : IInventoryService
         await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<StockResponseDto>(stock);
     }
-    public async Task<bool> isAvailableQuantityFullfill(int productVariantId,int quantity)
+    public async Task<bool> isAvailableQuantityFullfill(int productVariantId, int quantity)
     {
         var stocks = await _StockRepository.GetStockByProductVariantIdAsync(productVariantId);
-        if(stocks == null) throw new NotFoundException("không tìm thấy kho hàng của sản phẩm này, vui lòng bỏ đơn và đăt lại.");
-        var availableQuantity = stocks.Sum(x=>x.Available);
+        if (stocks == null) throw new NotFoundException("không tìm thấy kho hàng của sản phẩm này, vui lòng bỏ đơn và đăt lại.");
+        var availableQuantity = stocks.Sum(x => x.Available);
         return quantity <= availableQuantity;
     }
 
     public async Task<List<OrderItemCommand>> isAvailableQuantityFullfillForEachOrderItem(List<OrderItemCommand> items)
     {
         var unFullfilledItems = new List<OrderItemCommand>();
-        foreach(var item in items)
+        foreach (var item in items)
         {
             System.Console.WriteLine($"item: {item.productVariantId} - {item.Quantity}");
-           var isAvalable =await isAvailableQuantityFullfill(item.productVariantId,item.Quantity);
-           if(!isAvalable) unFullfilledItems.Add(item);
-        };
+            var isAvalable = await isAvailableQuantityFullfill(item.productVariantId, item.Quantity);
+            if (!isAvalable) unFullfilledItems.Add(item);
+        }
+        ;
         return unFullfilledItems;
-        
+
     }
-    
+
     public async Task<StockResponseDto> ReserveStockAsync(ReserveInventoryDto dto)
     {
         var productVariant = await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
@@ -194,7 +196,7 @@ public class InventoryService : IInventoryService
         {
             Stock = stock,
             Type = InventoryTransactionType.Reserved,
-            QuantityType = new List<InventoryQuantityType>(){InventoryQuantityType.Reserved},
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.Reserved },
             Quantity = dto.ReservedProductQuantity,
             Reason = "Khách hàng đặt",
             CreatedAt = DateTime.UtcNow
@@ -221,7 +223,7 @@ public class InventoryService : IInventoryService
         {
             Stock = stock,
             Type = InventoryTransactionType.Released,
-            QuantityType = new List<InventoryQuantityType>(){InventoryQuantityType.Reserved},
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.Reserved },
             Quantity = dto.ReleasedProductQuantity,
             Reason = "Khách hàng hủy đơn hoặc hoàn trả sản phẩm.",
             CreatedAt = DateTime.UtcNow
@@ -257,65 +259,247 @@ public class InventoryService : IInventoryService
         return _mapper.Map<StockResponseDto>(stock);
     }
 
-public async Task<List<InventoryChange>> CheckoutReconcile(
-    List<InventoryReconcileInput> inputs)
-{
-    var changes = new List<InventoryChange>();
-
-    if (inputs.Count == 0)
-        return changes;
-
-    var variantIds = inputs
-        .Select(x => x.ProductVariantId)
-        .Distinct()
-        .ToList();
-
-    var warehouseIds = inputs
-        .Select(x => x.WarehouseId)
-        .Distinct()
-        .ToList();
-
-    var inventories =
-        await _inventoryRepository
-            .GetByVariantAndWarehouseAsync(
-                variantIds,
-                warehouseIds);
-
-    foreach (var input in inputs)
+    public async Task<List<InventoryChange>>
+           CheckoutReconcile(
+               List<InventoryReconcileInput> inputs)
     {
-        var inventory = inventories.FirstOrDefault(x =>
-            x.ProductVariantId == input.ProductVariantId &&
-            x.WarehouseId == input.WarehouseId);
-
-        if (inventory is null)
+        if (inputs.Count == 0)
         {
-            changes.Add(new InventoryChange
-            {
-                Type = InventoryChangeType.NotFound,
-                ProductVariantId = input.ProductVariantId,
-                WarehouseId = input.WarehouseId,
-                Message = "Inventory record no longer exists."
-            });
-
-            continue;
+            return [];
         }
 
-        if (inventory.Available < input.Quantity)
+        var keys = inputs
+            .Select(x => (
+                x.ProductVariantId,
+                x.WarehouseId))
+            .Distinct()
+            .ToList();
+
+        var inventories =
+            await _inventoryRepository
+                .GetByProductVariantAndWarehouseAsync(
+                    keys);
+
+        var inventoryDictionary =
+            inventories.ToDictionary(
+                x => (
+                    x.ProductVariantId,
+                    x.WarehouseId));
+
+        var changes =
+            new List<InventoryChange>();
+
+        foreach (var input in inputs)
         {
-            changes.Add(new InventoryChange
+            var key = (
+                input.ProductVariantId,
+                input.WarehouseId);
+
+            // =====================================================
+            // NOT FOUND
+            // =====================================================
+
+            if (!inventoryDictionary.TryGetValue(
+                    key,
+                    out var inventory))
             {
-                Type = InventoryChangeType.InsufficientStock,
-                ProductVariantId = input.ProductVariantId,
-                WarehouseId = input.WarehouseId,
-                OldAvailable = input.Quantity,
-                NewAvailable = inventory.Available
-            });
+                changes.Add(new InventoryChange
+                {
+                    Type =
+                        InventoryChangeType.NotFound,
+
+                    ProductVariantId =
+                        input.ProductVariantId,
+
+                    WarehouseId =
+                        input.WarehouseId,
+
+                    OldValue =
+                        CreateSnapshot(input),
+
+                    NewValue = null,
+
+                    Message =
+                        $"Inventory for ProductVariant " +
+                        $"{input.ProductVariantId} " +
+                        $"at Warehouse " +
+                        $"{input.WarehouseId} " +
+                        $"was not found."
+                });
+
+                continue;
+            }
+
+            // =====================================================
+            // UNAVAILABLE
+            // =====================================================
+
+            if (!inventory.IsActive)
+            {
+                changes.Add(new InventoryChange
+                {
+                    Type =
+                        InventoryChangeType.Unavailable,
+
+                    ProductVariantId =
+                        input.ProductVariantId,
+
+                    WarehouseId =
+                        input.WarehouseId,
+
+                    OldValue =
+                        CreateSnapshot(input),
+
+                    NewValue =
+                        CreateSnapshot(inventory),
+
+                    Message =
+                        $"Inventory for ProductVariant " +
+                        $"{input.ProductVariantId} " +
+                        $"at Warehouse " +
+                        $"{input.WarehouseId} " +
+                        $"is no longer available."
+                });
+
+                continue;
+            }
+
+            // =====================================================
+            // STOCK CHANGED
+            // =====================================================
+
+            var oldSnapshot =
+                CreateSnapshot(input);
+
+            var newSnapshot =
+                CreateSnapshot(inventory);
+
+            if (!IsSame(
+                    oldSnapshot,
+                    newSnapshot))
+            {
+                changes.Add(new InventoryChange
+                {
+                    Type =
+                        InventoryChangeType.StockChanged,
+
+                    ProductVariantId =
+                        input.ProductVariantId,
+
+                    WarehouseId =
+                        input.WarehouseId,
+
+                    OldValue =
+                        oldSnapshot,
+
+                    NewValue =
+                        newSnapshot,
+
+                    Message =
+                        BuildStockChangeMessage(
+        input,
+        newSnapshot)
+                });
+            }
         }
+
+        return changes;
     }
 
-    return changes;
-}
+    // =========================================================
+    // SNAPSHOT FROM CHECKOUT
+    // =========================================================
 
-    //---------
+    private static InventorySnapshot CreateSnapshot(
+        InventoryReconcileInput input)
+    {
+        return new InventorySnapshot
+        {
+            ProductVariantId =
+                input.ProductVariantId,
 
+            WarehouseId =
+                input.WarehouseId,
+
+            OnHand =
+                input.OnHand,
+
+            Reserved =
+                input.Reserved,
+
+            Available =
+                input.Available
+        };
+    }
+
+    // =========================================================
+    // SNAPSHOT FROM DATABASE
+    // =========================================================
+
+    private static InventorySnapshot CreateSnapshot(
+        Inventory inventory)
+    {
+        return new InventorySnapshot
+        {
+            ProductVariantId =
+                inventory.ProductVariantId,
+
+            WarehouseId =
+                inventory.WarehouseId,
+
+            OnHand =
+                inventory.OnHand,
+
+            Reserved =
+                inventory.Reserved,
+
+            Available =
+                inventory.Available
+        };
+    }
+
+    // =========================================================
+    // COMPARE
+    // =========================================================
+
+    private static bool IsSame(
+        InventorySnapshot oldValue,
+        InventorySnapshot newValue)
+    {
+        return
+            oldValue.ProductVariantId ==
+                newValue.ProductVariantId &&
+
+            oldValue.WarehouseId ==
+                newValue.WarehouseId &&
+
+            oldValue.OnHand ==
+                newValue.OnHand &&
+
+            oldValue.Reserved ==
+                newValue.Reserved &&
+
+            oldValue.Available ==
+                newValue.Available;
+    }
+    private static string BuildStockChangeMessage(
+    InventoryReconcileInput input,
+    InventorySnapshot current)
+    {
+        if (current.Available < input.Quantity)
+        {
+            return
+                $"ProductVariant {input.ProductVariantId} " +
+                $"at Warehouse {input.WarehouseId} " +
+                $"does not have enough stock. " +
+                $"Required: {input.Quantity}, " +
+                $"Available: {current.Available}.";
+        }
+
+        return
+            $"Inventory for ProductVariant " +
+            $"{input.ProductVariantId} " +
+            $"at Warehouse {input.WarehouseId} " +
+            $"has changed.";
+    }
 }

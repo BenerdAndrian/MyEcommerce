@@ -1,0 +1,171 @@
+using es;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "Customer")]
+public class CartController : ControllerBase
+{
+    private readonly ICartService _cartService;
+
+    public CartController(ICartService cartService)
+    {
+        _cartService = cartService;
+    }
+
+    // ============================================================
+    // GET: api/cart
+    // Lấy toàn bộ CartItem của user hiện tại
+    // ============================================================
+
+    [HttpGet]
+    public async Task<IActionResult> GetCartItemsAsync()
+    {
+        var result =
+            await _cartService.GetCartItemsAsync();
+
+        return Ok(result);
+    }
+
+
+    // ============================================================
+    // POST: api/cart/items
+    // Thêm sản phẩm vào cart
+    // ============================================================
+
+    [HttpPost("items")]
+    public async Task<IActionResult> AddItemToCartAsync(
+        [FromBody] AddToCartDto dto)
+    {
+        var result =
+            await _cartService.AddItemToCartAsync(dto);
+
+        return Ok(result);
+    }
+
+
+    // ============================================================
+    // PUT: api/cart/items/{cartItemId}
+    // Update quantity của CartItem
+    //
+    // Nếu CartItem selected:
+    //     → update DB
+    //     → recalculate promotion
+    //     → update Redis
+    //
+    // Nếu CartItem không selected:
+    //     → chỉ update DB
+    // ============================================================
+
+    [HttpPut("items/{cartItemId}")]
+    public async Task<IActionResult> UpdateCartItemQuantityAsync(
+        int cartItemId,
+        [FromBody] UpdateCartItemQuantityRequest request)
+    {
+        var result =
+            await _cartService.UpdateCartItemQuantityAsync(
+                cartItemId,
+                request,
+                request.Implementations);
+
+        if (result == null)
+        {
+            return NoContent();
+        }
+
+        return Ok(result);
+    }
+
+
+    // ============================================================
+    // DELETE: api/cart/items/{cartItemId}
+    // Xóa một CartItem
+    //
+    // Nếu CartItem selected:
+    //     → delete DB
+    //     → recalculate promotion
+    //     → update Redis
+    //
+    // Nếu CartItem không selected:
+    //     → chỉ delete DB
+    // ============================================================
+
+    [HttpDelete("items/{cartItemId}")]
+    public async Task<IActionResult> RemoveCartItemAsync(
+        int cartItemId,
+        [FromBody] RemoveCartItemRequest request)
+    {
+        var result =
+            await _cartService.RemoveCartItemAsync(
+                cartItemId,
+                request.SelectedCartItemIds,
+                request.Implementations);
+
+        if (result == null)
+        {
+            return NoContent();
+        }
+
+        return Ok(result);
+    }
+
+
+    // ============================================================
+    // DELETE: api/cart/items
+    // Xóa toàn bộ CartItem
+    // ============================================================
+
+    [HttpDelete("items")]
+    public async Task<IActionResult> DeleteAllCartItemsAsync()
+    {
+        await _cartService.DeleteAllCartItemsByIdAsync();
+
+        return Ok("Clear cart thành công.");
+    }
+
+
+    // ============================================================
+    // POST: api/cart/select
+    // Select / Deselect CartItem
+    //
+    // → Recalculate Auto Promotion
+    // → Recalculate User Applied Promotion
+    // → Update Redis
+    // ============================================================
+
+    [HttpPost("select")]
+    public async Task<IActionResult> SelectCartItemAsync(
+        [FromBody] SelectCartItemsRequest request)
+    {
+        var result =
+            await _cartService.SelectCartItem(
+                request.Items,
+                request.Implementations);
+
+        return Ok(result);
+    }
+
+
+    // ============================================================
+    // POST: api/cart/promotions/apply
+    // Apply Voucher / Coupon
+    //
+    // → Lấy AutoPromotion từ Redis
+    // → Không evaluate lại AutoPromotion
+    // → Evaluate User Applied Promotion mới
+    // → Update Redis
+    // ============================================================
+
+    [HttpPost("promotions/apply")]
+    public async Task<IActionResult> ApplyVoucherOrCouponAsync(
+        [FromBody] ApplyVoucherOrCouponRequest request)
+    {
+        var result =
+            await _cartService.ApplyVoucherOrCouponAsync(
+                request.Implementations,
+                request.NewImplementation);
+
+        return Ok(result);
+    }
+}

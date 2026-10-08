@@ -1,0 +1,30 @@
+public class WarehouseResponseDto
+{
+    public int WarehouseID { get; set; }
+
+    public string WarehouseName { get; set; } = null!;
+
+    public string AddressDetail { get; set; } = null!;
+
+    public string? StateProvince { get; set; }
+
+    public string? City { get; set; }
+
+    public string? PostalCode { get; set; }
+
+    public int? ProvinceId { get; set; }
+
+    public string? ProvinceName { get; set; }
+
+    public int? WardId { get; set; }
+
+    public string? WardName { get; set; }
+
+    public int CountryId { get; set; }
+
+    public string? CountryName { get; set; }
+
+    public double? Latitude { get; set; }
+
+    public double? Longitude { get; set; }
+}

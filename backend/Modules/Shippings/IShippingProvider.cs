@@ -1,7 +1,11 @@
 public interface IShippingProvider
 {
     public string ShippingCode{get;}
-    Task<List<ShippingRateResult>> GetShippingRatesAsync(CreateShippingRateDto dto);
-    Task<List<ShippingRateResult>> GetMultiParcelShippingRatesAsync(
+    Task<ShippingRateResponse> GetShippingRatesAsync(
     CreateShippingRateDto request);
+    Task<ShippingRateResponse> GetMultiParcelShippingRatesAsync(
+    CreateShippingRateDto request);
+    Task<VoidShippingPurchaseResult> VoidShippingPurchaseAsync(
+        OrderWarehouseShipment shipment,
+        CancellationToken cancellationToken = default);
 }

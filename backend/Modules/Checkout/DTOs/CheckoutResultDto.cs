@@ -3,35 +3,36 @@ using es;
 
 public class CheckoutResultDto
 {
-    public Guid CheckoutSessionId{set;get;}
-    public UserAddressResponseDto? UserAddress { get; set; }
+    public Guid CheckoutSessionId { get; set; }
+
+    public UserAddressResponseDto UserAddress { get; set; } = null!;
 
     public List<CheckoutItem> CheckoutItems { get; set; } = [];
 
-    public List<CheckoutShipmentDto> Shipments { get; set; } = [];
-
-    public int ShippingMethodId { get; set; }
-    public string ShippingMethodName { get; set; } = null!;
+    public List<CheckoutShipmentCache> Shipments { get; set; } = [];
 
     public int PaymentMethodId { get; set; }
+
     public string PaymentMethodName { get; set; } = null!;
 
     public decimal TotalShippingFee { get; set; }
+
     public decimal DiscountShippingFee { get; set; }
 
     public decimal DiscountOnTotal { get; set; }
 
-    public List<Promotion>? Promotions{set;get;}
+    public List<CheckoutPromotionCache> Promotions { get; set; } = [];
 
-    public List<GiftedItem>? OrderGifted { get; set; }
+    public bool IsFreeShipping { get; set; }
 
-    public List<CheckoutPaymentMethodDto> PaymentMethods{set;get;}=null!;
-    public List<CheckoutShipmentMethodDto> ShipmentMethods{set;get;} =null!;
-    
-    public decimal TotalOrderSubtotal{set;get;}
+    public List<GiftedItem> OrderGifted { get; set; } = [];
+
+    public List<CheckoutPaymentMethodDto> PaymentMethods { get; set; } = [];
+
+    public decimal TotalOrderSubtotal { get; set; }
+
     public decimal TotalPromotionAppliedOrderPrice { get; set; }
 }
-
 
 public class CheckoutItem
 {
@@ -49,6 +50,7 @@ public class CheckoutItem
     public bool IsRequiredSeparateParcel{set;get;}
     public List<PromotionResultDto>? Promotions{set;get;}
     public decimal? DiscountAmount  { set; get; }
+    public PackagingSpec PackagingSpec{set;get;} = null!;
     public decimal? PromotionTotalUnitPrice { set; get; }
     public List<GiftedItem>? CheckoutItemGifted { set; get; }
 

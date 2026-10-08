@@ -1,8 +1,8 @@
 public class CouponChange
 {
-    public CheckoutChangeType Type { get; set; }
+    public CouponChangeType Type { get; set; }
 
-    public int CouponId { get; set; }
+    public int PromotionCouponId { get; set; }
 
     public int PromotionId { get; set; }
 

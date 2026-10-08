@@ -23,5 +23,6 @@ namespace es
         public int? MaxDeliveryDates{set;get;} 
         public int? MaxDistance{set;get;} //km
         public bool IsActive{set;get;}
+        public bool IsDefault{set;get;}
         }
     }

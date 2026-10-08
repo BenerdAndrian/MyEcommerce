@@ -16,6 +16,7 @@ builder.Services.AddHttpClient<EasyPostProvider>(client =>
 {
     client.BaseAddress = new Uri("https://api.easypost.com/v2/");
 });
+
 //add context for taking out current user
 builder.Services.AddHttpContextAccessor();
 //add swagger

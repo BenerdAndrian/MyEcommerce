@@ -807,80 +807,311 @@ public class VoucherService : IVoucherService
         }
     }
 
-public async Task<List<VoucherChange>> CheckoutReconcile(
-    List<VoucherReconcileInput> inputs)
+public async Task<List<VoucherChange>>
+    CheckoutReconcile(
+        List<VoucherReconcileInput> inputs)
 {
-    var changes = new List<VoucherChange>();
-
     if (inputs.Count == 0)
-        return changes;
+    {
+        return [];
+    }
 
-    var voucherIds = inputs
-        .Select(x => x.VoucherId)
-        .Distinct()
-        .ToList();
+    var voucherIds =
+        inputs
+            .Select(x => x.PromotionVoucherId)
+            .Distinct()
+            .ToList();
 
     var vouchers =
-        await _voucherRepository
-            .GetAllByIdsAsync(voucherIds);
+        await _promotionVoucherRepository
+            .GetForCheckoutReconcileAsync(
+                voucherIds);
 
-    var voucherDict = vouchers.ToDictionary(x => x.Id);
+    var voucherDictionary =
+        vouchers.ToDictionary(x => x.Id);
+
+    var changes =
+        new List<VoucherChange>();
+
+    var now = DateTime.UtcNow;
 
     foreach (var input in inputs)
     {
-        if (!voucherDict.TryGetValue(
-                input.VoucherId,
+        // =========================
+        // NOT FOUND
+        // =========================
+
+        if (!voucherDictionary.TryGetValue(
+                input.PromotionVoucherId,
                 out var voucher))
         {
             changes.Add(new VoucherChange
             {
-                Type = VoucherChangeType.NotFound,
-                VoucherId = input.VoucherId
+                Type =
+                    VoucherChangeType.NotFound,
+
+                PromotionVoucherId =
+                    input.PromotionVoucherId,
+
+                PromotionId =
+                    input.PromotionId,
+
+                Message =
+                    "Voucher no longer exists."
             });
 
             continue;
         }
 
+        // =========================
+        // PROMOTION CHANGED
+        // =========================
+
+        if (voucher.PromotionId !=
+            input.PromotionId)
+        {
+            changes.Add(new VoucherChange
+            {
+                Type =
+                    VoucherChangeType.PromotionChanged,
+
+                PromotionVoucherId =
+                    voucher.Id,
+
+                PromotionId =
+                    voucher.PromotionId,
+
+                OldValue =
+                    input.PromotionId.ToString(),
+
+                NewValue =
+                    voucher.PromotionId.ToString(),
+
+                Message =
+                    "Voucher promotion has changed."
+            });
+
+            continue;
+        }
+
+        // =========================
+        // INACTIVE
+        // =========================
+
         if (!voucher.IsActive)
         {
             changes.Add(new VoucherChange
             {
-                Type = VoucherChangeType.Inactive,
-                VoucherId = voucher.Id
+                Type =
+                    VoucherChangeType.Inactive,
+
+                PromotionVoucherId =
+                    voucher.Id,
+
+                PromotionId =
+                    voucher.PromotionId,
+
+                OldValue =
+                    "Active",
+
+                NewValue =
+                    "Inactive",
+
+                Message =
+                    "Voucher is inactive."
             });
+
+            continue;
         }
 
-        if (voucher.Code != input.Code)
+        // =========================
+        // PROMOTION INACTIVE
+        // =========================
+
+        if (!voucher.Promotion.IsActive)
         {
             changes.Add(new VoucherChange
             {
-                Type = VoucherChangeType.CodeChanged,
-                VoucherId = voucher.Id,
-                OldValue = input.Code,
-                NewValue = voucher.Code
+                Type =
+                    VoucherChangeType.PromotionChanged,
+
+                PromotionVoucherId =
+                    voucher.Id,
+
+                PromotionId =
+                    voucher.PromotionId,
+
+                OldValue =
+                    "Active",
+
+                NewValue =
+                    "Inactive",
+
+                Message =
+                    "Voucher promotion is inactive."
             });
+
+            continue;
         }
 
-        if (voucher.PromotionId != input.PromotionId)
+        // =========================
+        // NOT STARTED
+        // =========================
+
+        if (voucher.StartedAt > now)
         {
             changes.Add(new VoucherChange
             {
-                Type = VoucherChangeType.PromotionChanged,
-                VoucherId = voucher.Id,
-                OldValue = input.PromotionId.ToString(),
-                NewValue = voucher.PromotionId.ToString()
+                Type =
+                    VoucherChangeType.NotStarted,
+
+                PromotionVoucherId =
+                    voucher.Id,
+
+                PromotionId =
+                    voucher.PromotionId,
+
+                OldValue =
+                    input.StartedAt.ToString("O"),
+
+                NewValue =
+                    voucher.StartedAt.ToString("O"),
+
+                Message =
+                    "Voucher has not started yet."
+            });
+
+            continue;
+        }
+
+        // =========================
+        // EXPIRED
+        // =========================
+
+        if (IsExpired(voucher, now))
+        {
+            changes.Add(new VoucherChange
+            {
+                Type =
+                    VoucherChangeType.Expired,
+
+                PromotionVoucherId =
+                    voucher.Id,
+
+                PromotionId =
+                    voucher.PromotionId,
+
+                OldValue =
+                    GetExpirationValue(input),
+
+                NewValue =
+                    GetExpirationValue(voucher),
+
+                Message =
+                    "Voucher has expired."
+            });
+
+            continue;
+        }
+
+        // =========================
+        // USAGE LIMIT
+        // =========================
+
+        if (voucher.UsageLimit > 0 &&
+            voucher.UsedCount +
+                voucher.ReserveQuantity >=
+                voucher.UsageLimit)
+        {
+            changes.Add(new VoucherChange
+            {
+                Type =
+                    VoucherChangeType.UsageLimitReached,
+
+                PromotionVoucherId =
+                    voucher.Id,
+
+                PromotionId =
+                    voucher.PromotionId,
+
+                OldValue =
+                    $"{input.UsedCount + input.ReserveQuantity}/{input.UsageLimit}",
+
+                NewValue =
+                    $"{voucher.UsedCount + voucher.ReserveQuantity}/{voucher.UsageLimit}",
+
+                Message =
+                    "Voucher usage limit has been reached."
             });
         }
     }
 
     return changes;
 }
-public async Task<List<PromotionVoucher>> RecalculateCheckoutVouchersAsync(List<int> voucherIds, CheckoutSession session)
+private static bool IsExpired(
+    PromotionVoucher voucher,
+    DateTime now)
+{
+    if (voucher.EndedAt.HasValue &&
+        voucher.EndedAt.Value < now)
     {
-        var vouchers = await _voucherRepository.GetAllByIdsAsync(voucherIds);
-        if(vouchers == null || !vouchers.Any()) return [];
-        var promotionVouchers = await _promotionRepository.GetByVoucherIds(voucherIds);
-        
-        //
+        return true;
     }
+
+    if (voucher.ValidTimeDays.HasValue)
+    {
+        var validUntil =
+            voucher.StartedAt +
+            voucher.ValidTimeDays.Value;
+
+        if (validUntil < now)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+private static string
+    GetExpirationValue(
+        PromotionVoucher voucher)
+{
+    if (voucher.EndedAt.HasValue)
+    {
+        return voucher.EndedAt
+            .Value
+            .ToString("O");
+    }
+
+    if (voucher.ValidTimeDays.HasValue)
+    {
+        return (
+            voucher.StartedAt +
+            voucher.ValidTimeDays.Value)
+            .ToString("O");
+    }
+
+    return "Unlimited";
+}
+private static string
+    GetExpirationValue(
+        VoucherReconcileInput input)
+{
+    if (input.EndedAt.HasValue)
+    {
+        return input.EndedAt
+            .Value
+            .ToString("O");
+    }
+
+    if (input.ValidTimeDays.HasValue)
+    {
+        return (
+            input.StartedAt +
+            input.ValidTimeDays.Value)
+            .ToString("O");
+    }
+
+    return "Unlimited";
+}
 }

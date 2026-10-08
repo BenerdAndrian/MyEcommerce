@@ -1,0 +1,40 @@
+public class AfterSaleDetailDto
+{
+    public int AfterSaleId{set;get;}
+    public int OrderId { get; set; }
+
+    public AfterSaleType AfterSaleType { get; set; }
+
+    public ReturnReason? ReturnReason { get; set; }
+
+    public ExchangeReason? ExchangeReason { get; set; }
+    public DateTime RequestedAt{set;get;}
+    public DateTime? InspectedAt{set;get;}
+    public string? Note{set;get;}
+
+    public AfterSaleItemDto AfterSaleItems{set;get;}
+    public AfterSaleExchangeItemDto AfterSaleExchangeItems{set;get;}
+
+    public InspectionStatus InspectionStatus{set;get;}
+    public InspectionReason InspectionReason{set;get;}
+    public bool? IsPriceGapPaid{set;get;}
+    public bool? IsShipmentPaid{set;get;}
+    public DeliveryStatus? DeliveryStatus{set;get;}
+    public AfterSaleRequestStatus AfterSaleRequestStatus{set;get;}
+    public AfterSaleAddressSnapshotDto PickUpAddress{set;get;}
+    public AfterSaleAddressSnapshotDto DeliveryAddress{set;get;}
+    
+}
+
+public class AfterSaleItemDto
+{
+    public int OrderItemId{set;get;}
+    public int ProductVariantId{set;get;}
+    public int ReturnQuantity{set;get;}
+}
+
+public class AfterSaleExchangeItemDto
+{
+    public int ProductVariantId{set;get;}
+    public int ExchangeQuantity{set;get;}
+}

@@ -1,11 +1,25 @@
 public class ProductReconcileInput
 {
-    public int ProductId { set; get; }
-    public int ProductVariantId { set; get; }
-    public string ProductName { set; get; } = null!;
-    public string SKU{set;get;} = null!;
-    public List<OptionValueDto> OptionValues { set; get; } = new();
-    public decimal UnitPrice { set; get; }
-    public bool IsRequireSeparateParcel{set;get;}
+    public int ProductVariantId { get; set; }
 
+    public int ProductId { get; set; }
+
+    public decimal UnitPrice { get; set; }
+
+    public string SKU { get; set; } = null!;
+
+    public List<OptionValueSnapshot> OptionValues { get; set; } = [];
+
+    public bool IsRequiredSeparateParcel { get; set; }
+}
+
+public class OptionValueSnapshot
+{
+    public int OptionId { get; set; }
+
+    public int OptionValueId { get; set; }
+
+    public string OptionName { get; set; } = null!;
+
+    public string OptionValueName { get; set; } = null!;
 }

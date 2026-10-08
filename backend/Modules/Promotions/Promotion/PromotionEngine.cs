@@ -10,7 +10,8 @@ using StackExchange.Redis;
 public class PromotionEngine : IPromotionEngine
 {
     private readonly IPromotionService _promotionService;
-    private readonly IProductVariantRepository _productVariantRepository;
+    private readonly IProductVariantRepository _productVariantRepository;\
+    
     public PromotionEngine(List<CheckoutItem> items)
     {
 
@@ -47,7 +48,7 @@ public class PromotionEngine : IPromotionEngine
     }
     //evaluations chứa các promotions đã thỏa
     //AlignedAutoPromotion sẽ nói với các promotions thỏa đó thì mỗi cái sẽ có tác động lên những item nào trong checkout
-    private List<AlignedPromotion> GetAlignedAutoPromotions(
+    private List<AlignedPromotion> GetAlignedPromotions(
      PromotionContext context,
      List<PromotionEvaluationResult> evaluations)
     {
@@ -778,81 +779,705 @@ public class PromotionEngine : IPromotionEngine
             : discount;
     }
 
-    public async Task<PromotionEvaluationResultDto> EvaluateAsync(
-    List<OrderItemDto> items,
-    int userId)
+
+    // ============================================================
+    // MAIN EVALUATION
+    // ============================================================
+
+
+    //chỉ evaluatePromotion auto, ko apply change
+    private async Task<List<AlignedPromotion>>
+        EvaluateAutoPromotionsAsync(
+            PromotionContext promotionContext,
+            List<PromotionEvaluateItem> promotionEvaluateItems)
     {
-        // 1. Load ProductVariant một lần
-        var productVariantIds = items
-            .Select(x => x.ProductVariantId)
+        // ============================================================
+        // 1. PREPARE TARGET ITEMS
+        // ============================================================
+
+        var targetItems =
+            await _promotionService.PrepareTargetItems(
+                promotionEvaluateItems);
+
+
+        // ============================================================
+        // 2. GET AUTO PROMOTION CANDIDATES
+        // ============================================================
+
+        var promotionCandidates =
+            await _promotionService.GetPromotionCandidates(
+                targetItems);
+
+
+        // ============================================================
+        // 3. EVALUATE AUTO PROMOTIONS
+        // ============================================================
+
+        var evaluations =
+            promotionCandidates
+                .Select(candidate =>
+                    EvaluatePromotion(
+                        promotionContext,
+                        candidate))
+                .Where(result => result.IsSatisfied)
+                .ToList();
+
+
+        // ============================================================
+        // 4. ALIGN PROMOTIONS TO ITEMS
+        // ============================================================
+
+        var alignedPromotions =
+            AlignPromotionsToItems(
+                promotionContext,
+                evaluations);
+
+
+        // ============================================================
+        // 5. RESOLVE AUTO PROMOTION CONFLICTS
+        // ============================================================
+
+        var finalAutoPromotions =
+            HandleConflictedPromotions(
+                alignedPromotions);
+
+
+        return finalAutoPromotions;
+    }
+
+    // ============================================================
+    // LOAD USER APPLIED PROMOTIONS
+    // ============================================================
+
+    private async Task<List<Promotion>>
+        GetUserAppliedPromotionsAsync(
+            List<PromotionImplementation> implementations)
+    {
+        var promotions = new List<Promotion>();
+
+
+        // ------------------------------------------------------------
+        // Voucher IDs
+        // ------------------------------------------------------------
+
+        var voucherIds = implementations
+            .Where(x => x.VoucherId.HasValue)
+            .Select(x => x.VoucherId!.Value)
             .Distinct()
             .ToList();
 
-        var productVariants =
-            await _productVariantRepository.GetAllProductVariantByIdsAsync(
-                productVariantIds);
 
-        // 2. Build PromotionEvaluateItem
+        // ------------------------------------------------------------
+        // Coupon IDs
+        // ------------------------------------------------------------
 
-        var promotionEvaluateItems = productVariants
-            .Select(productVariant =>
-            {
-                var checkoutItem = items.First(x =>
-                    x.ProductVariantId == productVariant.Id);
-
-                return new PromotionEvaluateItem
-                {
-                    ProductVariantId = productVariant.Id,
-                    ProductId = productVariant.ProductID,
-                    CategoryId = productVariant.Product.CategoryID,
-                    TagIds = productVariant.Product.ProductTags.Select(x => x.TagId).ToList(),
-                    UnitPrice = productVariant.Price,
-                    Quantity = checkoutItem.Quantity
-                };
-            })
+        var couponIds = implementations
+            .Where(x => x.CouponId.HasValue)
+            .Select(x => x.CouponId!.Value)
+            .Distinct()
             .ToList();
 
-        // 3. Prepare promotion context
+
+        // ------------------------------------------------------------
+        // Load Voucher Promotions
+        // ------------------------------------------------------------
+
+        if (voucherIds.Count > 0)
+        {
+            var promotionVouchers =
+                await _promotionVoucherRepository
+                    .GetByVoucherIdsAsync(voucherIds);
+
+            promotions.AddRange(
+                promotionVouchers
+                    .Select(x => x.Promotion));
+        }
+
+
+        // ------------------------------------------------------------
+        // Load Coupon Promotions
+        // ------------------------------------------------------------
+
+        if (couponIds.Count > 0)
+        {
+            var promotionCoupons =
+                await _promotionCouponRepository
+                    .GetByCouponIdsAsync(couponIds);
+
+            promotions.AddRange(
+                promotionCoupons
+                    .Select(x => x.Promotion));
+        }
+
+
+        // ------------------------------------------------------------
+        // Remove duplicate promotion
+        // ------------------------------------------------------------
+
+        return promotions
+            .GroupBy(x => x.Id)
+            .Select(x => x.First())
+            .ToList();
+    }
+    //lấy autopromotion làm nền, apply thêm userAppliedPromotion, ko tính apply result
+    private async Task<UserAppliedPromotionResolutionResult>
+     EvaluateUserAppliedPromotionsAsync(
+         PromotionContext promotionContext,
+         List<PromotionTargetItem> targetItems,
+         List<AlignedPromotion> autoPromotions,
+         List<PromotionImplementation> existingImplementations)
+    {
+        var userAppliedPromotions =
+            await GetUserAppliedPromotionsAsync(
+                existingImplementations);
+
+        var userAppliedCandidates =
+            _promotionService.GetUserAppliedPromotionCandidates(
+                userAppliedPromotions,
+                targetItems);
+
+        var userAppliedEvaluations =
+            userAppliedCandidates
+                .Select(candidate =>
+                    EvaluatePromotion(
+                        promotionContext,
+                        candidate))
+                .Where(result => result.IsSatisfied)
+                .ToList();
+
+        var alignedUserAppliedPromotions =
+            AlignPromotionsToItems(
+                promotionContext,
+                userAppliedEvaluations);
+
+        var userAppliedResolution =
+            ResolveUserAppliedPromotionConflicts(
+                alignedUserAppliedPromotions);
+
+        var finalPromotions =
+            autoPromotions
+                .Concat(userAppliedResolution.ActiveUserPromotions)
+                .ToList();
+
+        return new UserAppliedPromotionResolutionResult
+        {
+            FinalPromotions = finalPromotions,
+
+            RemovedPromotions =
+                userAppliedResolution.RemovedPromotions,
+
+            ActiveUserPromotions =
+                userAppliedResolution.ActiveUserPromotions
+        };
+    }
+
+    //evaluate autopromotion + apply result
+    public async Task<PromotionEvaluationResultDto>
+        EvaluateAsync(
+            List<OrderItemDto> items,
+            int userId)
+    {
+        // ============================================================
+        // 1. BUILD PROMOTION CONTEXT
+        // ============================================================
+
+        var productVariantIds =
+            items
+                .Select(x => x.ProductVariantId)
+                .Distinct()
+                .ToList();
+
+        var productVariants =
+            await _productVariantRepository
+                .GetAllProductVariantByIdsAsync(
+                    productVariantIds);
+
+        var promotionEvaluateItems =
+            productVariants
+                .Select(productVariant =>
+                {
+                    var checkoutItem =
+                        items.First(
+                            x => x.ProductVariantId ==
+                                 productVariant.Id);
+
+                    return new PromotionEvaluateItem
+                    {
+                        ProductVariantId =
+                            productVariant.Id,
+
+                        ProductId =
+                            productVariant.ProductID,
+
+                        CategoryId =
+                            productVariant.Product.CategoryID,
+
+                        TagIds =
+                            productVariant.Product.ProductTags
+                                .Select(x => x.TagId)
+                                .ToList(),
+
+                        UnitPrice =
+                            productVariant.Price,
+
+                        Quantity =
+                            checkoutItem.Quantity
+                    };
+                })
+                .ToList();
+
         var promotionContext =
             await _promotionService.PreparePromotionContext(
                 promotionEvaluateItems,
                 userId);
 
-        // 4. Prepare target information
+
+        // ============================================================
+        // 2. EVALUATE AUTO PROMOTIONS
+        // ============================================================
+
+        var autoPromotions =
+            await EvaluateAutoPromotionsAsync(
+                promotionContext,
+                promotionEvaluateItems);
+
+
+        // ============================================================
+        // 3. APPLY PROMOTION REWARDS
+        // ============================================================
+
+        return await AppliedPromotionCheckoutData(
+            autoPromotions,
+            promotionEvaluateItems);
+    }
+
+    //hàm tổng: tính lại autoPromotion,userAppliedPromotion + apply result
+    public async Task<UserAppliedPromotionEvaluationResult>
+    EvaluateUserAppliedPromotionAsync(
+        List<OrderItemDto> items,
+        List<PromotionImplementation> existingImplementations,
+        PromotionImplementation newImplementation,
+        int userId)
+{
+    // ============================================================
+    // 1. BUILD PROMOTION CONTEXT
+    // ============================================================
+
+    var promotionEvaluateItems =
+        await BuildPromotionEvaluateItemsAsync(items);
+
+    var promotionContext =
+        await _promotionService.PreparePromotionContext(
+            promotionEvaluateItems,
+            userId);
+
+    var targetItems =
+        await _promotionService.PrepareTargetItems(
+            promotionEvaluateItems);
+
+
+    // ============================================================
+    // 2. EVALUATE AUTO PROMOTIONS
+    // ============================================================
+
+    var autoPromotions =
+        await EvaluateAutoPromotionsAsync(
+            promotionContext,
+            promotionEvaluateItems);
+
+
+    // ============================================================
+    // 3. EVALUATE USER APPLIED PROMOTIONS
+    // ============================================================
+
+    var userAppliedResult =
+        await EvaluateUserAppliedPromotionsAsync(
+            promotionContext,
+            targetItems,
+            autoPromotions,
+            existingImplementations);
+
+
+    // ============================================================
+    // 4. APPLY FINAL PROMOTION REWARDS
+    // ============================================================
+
+    var evaluationResult =
+        await AppliedPromotionCheckoutData(
+            userAppliedResult.FinalPromotions,
+            promotionEvaluateItems);
+
+
+    // ============================================================
+    // 5. RETURN
+    // ============================================================
+
+    return new UserAppliedPromotionEvaluationResult
+    {
+        Evaluation =
+            evaluationResult,
+
+        // Giữ lại Auto Promotions để lưu Redis
+        // và reuse khi Apply Voucher/Coupon.
+        AutoPromotions =
+            autoPromotions,
+
+        RemovedPromotions =
+            userAppliedResult.RemovedPromotions,
+
+        ActiveUserPromotions =
+            userAppliedResult.ActiveUserPromotions
+    };
+}
+    
+
+    //tính auto + userAppliedPromotion cho case quantity/item cart thay đổi
+    // Cart thay đổi
+    public async Task<UserAppliedPromotionEvaluationResult>
+        RecalculatePromotionsAsync(
+            List<OrderItemDto> items,
+            List<PromotionImplementation> existingImplementations,
+            int userId)
+    {
+        var promotionEvaluateItems =
+            await BuildPromotionEvaluateItemsAsync(items);
+
+        var promotionContext =
+            await _promotionService.PreparePromotionContext(
+                promotionEvaluateItems,
+                userId);
+
         var targetItems =
             await _promotionService.PrepareTargetItems(
                 promotionEvaluateItems);
 
-        // 5. Find candidate promotions
-        var promotionCandidates =
-            await _promotionService.GetPromotionCandidates(
-                targetItems);
-
-        // 6. Evaluate promotion rules
-        var evaluations = promotionCandidates
-            .Select(candidate =>
-                EvaluatePromotion(
-                    promotionContext,
-                    candidate))
-            .Where(result => result.IsSatisfied)
-            .ToList();
-
-        // 7. Align promotion -> items
-        var alignedPromotions =
-            GetAlignedAutoPromotions(
+        // Auto phải evaluate lại
+        var autoPromotions =
+            await EvaluateAutoPromotionsAsync(
                 promotionContext,
-                evaluations);
+                promotionEvaluateItems);
 
-        // 8. Resolve stacking / conflicts
-        var handledConflictedPromotions =
-            HandleConflictedPromotions(
-                alignedPromotions);
+        // Existing User Applied cũng phải evaluate lại
+        var userAppliedResult =
+            await EvaluateUserAppliedPromotionsAsync(
+                promotionContext,
+                targetItems,
+                autoPromotions,
+                existingImplementations);
 
-        // 9. Calculate applied promotion results
-        return await AppliedPromotionCheckoutData(
-            handledConflictedPromotions,
-            promotionEvaluateItems);
+        var evaluationResult =
+            await AppliedPromotionCheckoutData(
+                userAppliedResult.FinalPromotions,
+                promotionEvaluateItems);
+
+        return new UserAppliedPromotionEvaluationResult
+        {
+            Evaluation = evaluationResult,
+            RemovedPromotions =
+                userAppliedResult.RemovedPromotions,
+            AutoPromotions =autoPromotions,
+            ActiveUserPromotions =
+                userAppliedResult.ActiveUserPromotions
+        };
     }
+
+    //tính userAppliedPromotion trên nền autoPromotion có trả về result đã applied vô
+    public async Task<UserAppliedPromotionEvaluationResult>
+        ApplyUserPromotionAsync(
+            List<OrderItemDto> items,
+            List<AlignedPromotion> autoPromotions,
+            List<PromotionImplementation> existingImplementations,
+            PromotionImplementation newImplementation,
+            int userId)
+    {
+        // Build context
+
+        var promotionEvaluateItems =
+    await BuildPromotionEvaluateItemsAsync(items);
+
+
+        var promotionContext =
+            await _promotionService.PreparePromotionContext(
+                promotionEvaluateItems,
+                userId);
+
+        var targetItems =
+            await _promotionService.PrepareTargetItems(
+                promotionEvaluateItems);
+
+        var allImplementations =
+      existingImplementations
+          .Append(newImplementation)
+          .ToList();
+
+        // Chỉ xử lý UserApplied
+        var userAppliedResult =
+            await EvaluateUserAppliedPromotionsAsync(
+                promotionContext,
+                targetItems,
+                autoPromotions,
+                allImplementations);
+
+        // Tính lại reward trên tập promotion cuối cùng
+        var evaluationResult =
+            await AppliedPromotionCheckoutData(
+                userAppliedResult.FinalPromotions,
+                promotionEvaluateItems);
+
+        return new UserAppliedPromotionEvaluationResult
+        {
+            Evaluation = evaluationResult,
+            AutoPromotions = autoPromotions,
+            RemovedPromotions = userAppliedResult.RemovedPromotions,
+            ActiveUserPromotions = userAppliedResult.ActiveUserPromotions
+        };
+    }
+
+    // ============================================================
+    // ALIGN PROMOTIONS TO ITEMS
+    // ============================================================
+
+    private List<AlignedPromotion>
+        AlignPromotionsToItems(
+            PromotionContext context,
+            List<PromotionEvaluationResult> evaluations)
+    {
+        var result = new List<AlignedPromotion>();
+
+        foreach (var evaluation in evaluations)
+        {
+            if (!evaluation.IsSatisfied)
+                continue;
+
+            var promotion =
+                evaluation.Promotion;
+
+            var matchedItems =
+                promotion.Targets.Count > 0
+                    ? context.Items
+                        .Where(item =>
+                            promotion.Targets.Any(target =>
+                                IsTargetMatched(
+                                    target,
+                                    item)))
+                        .ToList()
+                    : [];
+
+            result.Add(
+                new AlignedPromotion
+                {
+                    Evaluation = evaluation,
+
+                    Items = matchedItems
+                });
+        }
+
+        return result;
+    }
+
+
+    // ============================================================
+    // RESOLVE USER APPLIED PROMOTIONS
+    // ============================================================
+
+    private UserAppliedPromotionResolutionResult
+        ResolveUserAppliedPromotionConflicts(
+            List<AlignedPromotion> userAppliedPromotions)
+    {
+        var activePromotions =
+            new List<AlignedPromotion>();
+
+        var removedPromotions =
+            new List<PromotionConflictResult>();
+
+        foreach (var promotion in userAppliedPromotions
+            .OrderByDescending(
+                x => x.Evaluation.Promotion.Priority))
+        {
+            var conflictingPromotion =
+                activePromotions.FirstOrDefault(
+                    active =>
+                        HasPromotionConflict(
+                            active,
+                            promotion));
+
+            // Không conflict → giữ promotion
+            if (conflictingPromotion == null)
+            {
+                activePromotions.Add(promotion);
+                continue;
+            }
+
+            // Vì đã sort Priority giảm dần,
+            // conflictingPromotion luôn có Priority >= promotion.
+            removedPromotions.Add(
+                CreatePromotionConflictResult(
+                    promotion,
+                    "Conflicted with an existing higher-priority promotion."));
+        }
+
+        return new UserAppliedPromotionResolutionResult
+        {
+            ActiveUserPromotions =
+                activePromotions,
+
+            RemovedPromotions =
+                removedPromotions,
+
+            FinalPromotions =
+                activePromotions
+        };
+    }
+
+    private PromotionConflictResult CreatePromotionConflictResult(
+        AlignedPromotion removedPromotion,
+        string reason)
+    {
+        return new PromotionConflictResult
+        {
+            PromotionId =
+                removedPromotion.Evaluation.PromotionId,
+
+            PromotionName =
+                removedPromotion.Evaluation.Promotion.Name,
+
+            Reason = reason
+        };
+    }
+
+    private bool HasPromotionConflict(
+        AlignedPromotion first,
+        AlignedPromotion second)
+    {
+        // Nếu cả hai promotion đều cho phép stack
+        // thì không conflict.
+        if (first.Evaluation.Promotion.IsStackable &&
+            second.Evaluation.Promotion.IsStackable)
+        {
+            return false;
+        }
+
+        // Không có item nào bị tác động chung
+        // thì không conflict.
+        var hasCommonItem =
+            first.Items.Any(firstItem =>
+                second.Items.Any(secondItem =>
+                    firstItem.ProductVariantId ==
+                    secondItem.ProductVariantId));
+
+        return hasCommonItem;
+    }
+
+    // ============================================================
+    // CHECK PROMOTION CONFLICT
+    // ============================================================
+
+    private bool ArePromotionsConflicting(
+        AlignedPromotion existingPromotion,
+        AlignedPromotion newPromotion)
+    {
+        var existing =
+            existingPromotion.Evaluation.Promotion;
+
+        var @new =
+            newPromotion.Evaluation.Promotion;
+
+
+        // ------------------------------------------------------------
+        // If both are stackable -> no conflict
+        // ------------------------------------------------------------
+
+        if (existing.IsStackable &&
+            @new.IsStackable)
+        {
+            return false;
+        }
+
+
+        // ------------------------------------------------------------
+        // If either promotion is non-stackable,
+        // check whether they affect the same scope.
+        // ------------------------------------------------------------
+
+        var existingItems =
+            existingPromotion.Items
+                .Select(x => x.ProductVariantId)
+                .ToHashSet();
+
+        var newItems =
+            newPromotion.Items
+                .Select(x => x.ProductVariantId)
+                .ToHashSet();
+
+
+        // ------------------------------------------------------------
+        // Order-level promotion
+        // ------------------------------------------------------------
+
+        if (existingItems.Count == 0 ||
+            newItems.Count == 0)
+        {
+            return true;
+        }
+
+
+        // ------------------------------------------------------------
+        // Item-level promotion
+        // ------------------------------------------------------------
+
+        return existingItems
+            .Overlaps(newItems);
+    }
+
+
+    // ============================================================
+    // CALCULATE FINAL PROMOTION RESULT
+    // ============================================================
+
+    private async Task<PromotionEvaluationResultDto>
+        CalculatePromotionResult(
+            List<AlignedPromotion> promotions,
+            List<PromotionEvaluateItem> items)
+    {
+        return await AppliedPromotionCheckoutData(
+            promotions,
+            items);
+    }
+
+
+    // ============================================================
+    // GET PROMOTION ID FROM IMPLEMENTATION
+    // ============================================================
+
+    private int GetPromotionIdFromImplementation(
+        PromotionImplementation implementation)
+    {
+        if (implementation.VoucherId.HasValue)
+        {
+            // This assumes PromotionImplementation has already
+            // resolved PromotionId.
+            //
+            // If it doesn't, this method should be changed to
+            // use the loaded Promotion entity instead.
+        }
+
+        throw new InvalidOperationException(
+            "PromotionImplementation must provide PromotionId " +
+            "or the promotion must be resolved before conflict handling.");
+    }
+
+
+    // ============================================================
+    // RESOLUTION RESULT
+    // ============================================================
+
+    private class PromotionResolutionResult
+    {
+        public List<AlignedPromotion> FinalPromotions { get; set; } = [];
+
+        public List<PromotionConflictResult> Conflicts { get; set; } = [];
+    }
+
 
     private bool EvaluateLogicalOperator(
         RuleLogicalOperator? logicalOperator,
@@ -1081,6 +1706,54 @@ public class PromotionEngine : IPromotionEngine
         };
     }
 
+    private async Task<List<PromotionEvaluateItem>>
+    BuildPromotionEvaluateItemsAsync(
+        List<OrderItemDto> items)
+    {
+        var productVariantIds =
+            items
+                .Select(x => x.ProductVariantId)
+                .Distinct()
+                .ToList();
+
+        var productVariants =
+            await _productVariantRepository
+                .GetAllProductVariantByIdsAsync(
+                    productVariantIds);
+
+        return productVariants
+            .Select(productVariant =>
+            {
+                var checkoutItem =
+                    items.First(
+                        x => x.ProductVariantId ==
+                             productVariant.Id);
+
+                return new PromotionEvaluateItem
+                {
+                    ProductVariantId =
+                        productVariant.Id,
+
+                    ProductId =
+                        productVariant.ProductID,
+
+                    CategoryId =
+                        productVariant.Product.CategoryID,
+
+                    TagIds =
+                        productVariant.Product.ProductTags
+                            .Select(x => x.TagId)
+                            .ToList(),
+
+                    UnitPrice =
+                        productVariant.Price,
+
+                    Quantity =
+                        checkoutItem.Quantity
+                };
+            })
+            .ToList();
+    }
     private decimal? InterpretRule(
      PromotionContext context,
      PromotionRuleData rule,

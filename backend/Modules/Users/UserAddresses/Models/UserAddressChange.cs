@@ -1,10 +1,11 @@
-public class AddressChange
+public class UserAddressChange
 {
-    public CheckoutChangeType Type { get; set; }
+    public UserAddressChangeType Type { get; set; }
 
     public int UserAddressId { get; set; }
 
     public string? OldValue { get; set; }
+
     public string? NewValue { get; set; }
 
     public string? Message { get; set; }

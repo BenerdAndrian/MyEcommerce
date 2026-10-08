@@ -16,9 +16,11 @@ public class OrderShippingSnapshot : Entity
     public virtual Order Order{ set; get; } =null!;
     public int WarehouseId{set;get;}
     public virtual Warehouse Warehouse{set;get;} =null!;
+    public int ShipmentId{set;get;}
+    public virtual Shipment Shipment{set;get;}=null!;
     public decimal ShippingRate { set; get; }
     public int ShippingMethodId { set; get; }
     public virtual ShippingMethod ShippingMethod { set; get; } = null!;
-     public double? WarehouseLatitude { get; set; }
+    public double? WarehouseLatitude { get; set; }
     public double? WarehouseLongitude { get; set; }
 }

@@ -1,6 +1,6 @@
 public class ProductVariantChange
 {
-    public CheckoutChangeType Type { get; set; }
+    public ProductVariantChangeType Type { get; set; }
 
     public int ProductVariantId { get; set; }
 

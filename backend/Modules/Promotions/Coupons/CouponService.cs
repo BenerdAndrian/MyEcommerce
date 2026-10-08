@@ -195,57 +195,243 @@ public class CouponService : ICouponService
         }
     }
 
-    public async Task<List<CouponChange>> CheckoutReconcile(
-    List<CouponReconcileInput> inputs)
+   public async Task<List<CouponChange>>
+    CheckoutReconcile(
+        List<CouponReconcileInput> inputs)
 {
-    var changes = new List<CouponChange>();
-
     if (inputs.Count == 0)
-        return changes;
+    {
+        return [];
+    }
 
-    var couponIds = inputs
-        .Select(x => x.CouponId)
-        .Distinct()
-        .ToList();
+    var couponIds =
+        inputs
+            .Select(x => x.PromotionCouponId)
+            .Distinct()
+            .ToList();
 
     var coupons =
-        await _couponRepository
-            .GetAllByIdsAsync(couponIds);
+        await _promotionCouponRepository
+            .GetForCheckoutReconcileAsync(
+                couponIds);
 
-    var couponDict = coupons.ToDictionary(x => x.Id);
+    var couponDictionary =
+        coupons.ToDictionary(x => x.Id);
+
+    var changes =
+        new List<CouponChange>();
+
+    var now = DateTime.UtcNow;
 
     foreach (var input in inputs)
     {
-        if (!couponDict.TryGetValue(
-                input.CouponId,
+        // =========================
+        // NOT FOUND
+        // =========================
+
+        if (!couponDictionary.TryGetValue(
+                input.PromotionCouponId,
                 out var coupon))
         {
             changes.Add(new CouponChange
             {
-                Type = CouponChangeType.NotFound,
-                CouponId = input.CouponId
+                Type =
+                    CouponChangeType.NotFound,
+
+                PromotionCouponId =
+                    input.PromotionCouponId,
+
+                PromotionId =
+                    input.PromotionId,
+
+                Message =
+                    "Coupon no longer exists."
             });
 
             continue;
         }
 
+        // =========================
+        // PROMOTION CHANGED
+        // =========================
+
+        if (coupon.PromotionId !=
+            input.PromotionId)
+        {
+            changes.Add(new CouponChange
+            {
+                Type =
+                    CouponChangeType.PromotionChanged,
+
+                PromotionCouponId =
+                    coupon.Id,
+
+                PromotionId =
+                    coupon.PromotionId,
+
+                OldValue =
+                    input.PromotionId.ToString(),
+
+                NewValue =
+                    coupon.PromotionId.ToString(),
+
+                Message =
+                    "Coupon promotion has changed."
+            });
+
+            continue;
+        }
+
+        // =========================
+        // COUPON INACTIVE
+        // =========================
+
         if (!coupon.IsActive)
         {
             changes.Add(new CouponChange
             {
-                Type = CouponChangeType.Inactive,
-                CouponId = coupon.Id
+                Type =
+                    CouponChangeType.Inactive,
+
+                PromotionCouponId =
+                    coupon.Id,
+
+                PromotionId =
+                    coupon.PromotionId,
+
+                OldValue =
+                    "Active",
+
+                NewValue =
+                    "Inactive",
+
+                Message =
+                    "Coupon is inactive."
             });
+
+            continue;
         }
 
-        if (coupon.Code != input.Code)
+        // =========================
+        // PROMOTION INACTIVE
+        // =========================
+
+        if (!coupon.Promotion.IsActive)
         {
             changes.Add(new CouponChange
             {
-                Type = CouponChangeType.CodeChanged,
-                CouponId = coupon.Id,
-                OldValue = input.Code,
-                NewValue = coupon.Code
+                Type =
+                    CouponChangeType.PromotionChanged,
+
+                PromotionCouponId =
+                    coupon.Id,
+
+                PromotionId =
+                    coupon.PromotionId,
+
+                OldValue =
+                    "Active",
+
+                NewValue =
+                    "Inactive",
+
+                Message =
+                    "Coupon promotion is inactive."
+            });
+
+            continue;
+        }
+
+        // =========================
+        // NOT STARTED
+        // =========================
+
+        if (coupon.StartedAt > now)
+        {
+            changes.Add(new CouponChange
+            {
+                Type =
+                    CouponChangeType.NotStarted,
+
+                PromotionCouponId =
+                    coupon.Id,
+
+                PromotionId =
+                    coupon.PromotionId,
+
+                OldValue =
+                    input.StartedAt.ToString("O"),
+
+                NewValue =
+                    coupon.StartedAt.ToString("O"),
+
+                Message =
+                    "Coupon has not started yet."
+            });
+
+            continue;
+        }
+
+        // =========================
+        // EXPIRED
+        // =========================
+
+        if (coupon.EndedAt.HasValue &&
+            coupon.EndedAt.Value < now)
+        {
+            changes.Add(new CouponChange
+            {
+                Type =
+                    CouponChangeType.Expired,
+
+                PromotionCouponId =
+                    coupon.Id,
+
+                PromotionId =
+                    coupon.PromotionId,
+
+                OldValue =
+                    input.EndedAt?
+                        .ToString("O"),
+
+                NewValue =
+                    coupon.EndedAt?
+                        .ToString("O"),
+
+                Message =
+                    "Coupon has expired."
+            });
+
+            continue;
+        }
+
+        // =========================
+        // USAGE LIMIT
+        // =========================
+
+        if (coupon.UsageLimit.HasValue &&
+            coupon.UsedCount >=
+                coupon.UsageLimit.Value)
+        {
+            changes.Add(new CouponChange
+            {
+                Type =
+                    CouponChangeType.UsageLimitReached,
+
+                PromotionCouponId =
+                    coupon.Id,
+
+                PromotionId =
+                    coupon.PromotionId,
+
+                OldValue =
+                    $"{input.UsedCount}/{input.UsageLimit}",
+
+                NewValue =
+                    $"{coupon.UsedCount}/{coupon.UsageLimit}",
+
+                Message =
+                    "Coupon usage limit has been reached."
             });
         }
     }

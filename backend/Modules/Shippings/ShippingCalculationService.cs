@@ -1,3 +1,5 @@
+using es;
+
 public class ShippingCalculationService
 {
     private readonly ShippingProviderFactory _providerFactory;
@@ -8,130 +10,259 @@ public class ShippingCalculationService
         _providerFactory = providerFactory;
     }
 
-    public async Task<List<ShippingRateResult>> GetShippingRatesAsync(
-        CreateShippingRateDto request,
-        string shippingCode)
-    {
-        var provider =
-            _providerFactory.Get(shippingCode);
-        
-        if(request.ParcelSpec.Count ==1) return await provider.GetShippingRatesAsync(request);
-        return await provider.GetMultiParcelShippingRatesAsync(request);
+  public async Task<ShippingRateResponse> GetShippingRatesAsync(
+    CreateShippingRateDto request,
+    string shippingCode)
+{
+    var provider =
+        _providerFactory.Get(shippingCode);
 
-        
+    if (request.ParcelSpec.Count == 1)
+        return await provider.GetShippingRatesAsync(request);
+
+    return await provider.GetMultiParcelShippingRatesAsync(request);
+}
+
+//buy
+public async Task<LabelBoughtResult> BuyLabelAsync(
+    int shipmentId,
+    CancellationToken cancellationToken)
+{
+    var shipment =
+        await _orderWarehouseShipmentRepository.GetByShipmentId(
+            shipmentId,
+            cancellationToken);
+
+    ValidateCanBuyLabel(shipment);
+
+// trả về kiểu BuyLabelRequest
+    var shippingData =
+        await _checkoutCacheService.GetShippingDataAsync(
+            shipmentId,
+            cancellationToken);
+
+    ValidateShippingData(shippingData);
+
+    var provider =
+        _providerFactory.Get(shipment.ShippingCode);
+
+    if (shipment.Parcels.Count == 1)
+    {
+        return await provider.BuyLabelAsync(
+            shippingData,
+            cancellationToken);
     }
 
-    private List<WarehouseAllocationEvaluation> EvaluateAllocations(
-    List<List<FulfillmentShipments>> allocations)
-{
-    var result = new List<WarehouseAllocationEvaluation>();
+    return await provider.BuyMultiParcelLabelAsync(
+        shippingData,
+        cancellationToken);
+}
 
-    foreach (var allocationGroup in allocations)
+private void ValidateCanBuyLabel(
+    OrderWarehouseShipment shipment)
+{
+    if (shipment == null)
+        throw new NotFoundException(
+            "Shipment không tồn tại.");
+
+    if (shipment.Status != OrderWarehouseShipmentStatus.Packed)
+        throw new BusinessException(
+            "Shipment chưa được packing hoàn tất.");
+
+    if (shipment.Parcels == null || !shipment.Parcels.Any())
+        throw new BusinessException(
+            "Shipment chưa có parcel.");
+
+    foreach (var parcel in shipment.Parcels)
     {
-        var totalShippingCost = allocationGroup.Sum(
-            allocation => allocation.FulfillmentParcels.Sum(
-                parcel => parcel.ShippingRates
-                    .First(rate => rate.Method == ShippingMethodType.Economy)
-                    .Rate
-            )
+        if (parcel.Items == null || !parcel.Items.Any())
+        {
+            throw new BusinessException(
+                $"Parcel {parcel.Id} chưa có item.");
+        }
+    }
+}
+
+
+    //Hàm này tính tổng tiền ship, ngày giao muộn nhất và số shipment của từng tổ hợp warehouse
+    private List<WarehouseAllocationEvaluation> EvaluateAllocations(
+     List<List<FulfillmentShipments>> allocations,
+     ShippingMethodType shippingMethod)
+    {
+        var result = new List<WarehouseAllocationEvaluation>();
+
+        foreach (var allocationGroup in allocations)
+        {
+            var rates = allocationGroup
+                .SelectMany(x => x.FulfillmentParcels)
+                .SelectMany(x => x.ShippingRates)
+                .Where(x => x.Method == shippingMethod)
+                .ToList();
+
+            // Allocation này không có đủ rate cho shipping method
+            if (rates.Count != allocationGroup.Sum(x => x.FulfillmentParcels.Count))
+                continue;
+
+            var totalShippingCost = rates.Sum(x => x.Rate);
+
+            var maxDeliveryDays = rates.Max(x => x.DeliveryDays);
+
+            var shipmentCount = allocationGroup.Sum(
+                allocation => allocation.FulfillmentParcels.Count
+            );
+
+            result.Add(new WarehouseAllocationEvaluation
+            {
+                FulfillmentShipments = allocationGroup,
+                TotalShippingCost = totalShippingCost,
+                MaxDeliveryDays = maxDeliveryDays,
+                ShipmentCount = shipmentCount
+            });
+        }
+
+        return result;
+    }
+
+    private BestWarehouseAllocation FindCheapestAllocation(
+        List<List<FulfillmentShipments>> allocations)
+    {
+        var evaluations = EvaluateAllocations(
+            allocations,
+            ShippingMethodType.Economy
         );
 
-        var maxDeliveryDate = allocationGroup
-            .SelectMany(x => x.FulfillmentParcels)
-            .SelectMany(x => x.ShippingRates)
-            .Where(x => x.Method == ShippingMethodType.Economy)
-            .Max(x => x.DeliveryDateGuaranteed);
+        var best = evaluations
+            .OrderBy(x => x.TotalShippingCost)
+            .ThenBy(x => x.ShipmentCount)
+            .ThenBy(x => x.MaxDeliveryDays)
+            .First();
 
-        result.Add(new WarehouseAllocationEvaluation
+        return new BestWarehouseAllocation
         {
-            FulfillmentShipments = allocationGroup,
-            TotalShippingCost = totalShippingCost,
-            MaxDeliveryDate = maxDeliveryDate,
-            ShipmentCount = allocationGroup.Sum(allocation=>allocation.FulfillmentParcels.Count)
-        });
+            OptimizeType = ShippingOptimizationType.Economical,
+            FulfillmentShipments = best.FulfillmentShipments
+        };
     }
 
-    return result;
-}
-
-private BestWarehouseAllocation FindCheapestAllocation(
-    List<WarehouseAllocationEvaluation> evaluations)
-{
-    var best = evaluations
-        .OrderBy(x => x.TotalShippingCost)
-        .ThenBy(x => x.ShipmentCount)
-        .ThenBy(x => x.MaxDeliveryDate)
-        .First();
-
-    return new BestWarehouseAllocation
+    private BestWarehouseAllocation FindFastestAllocation(
+        List<List<FulfillmentShipments>> allocations)
     {
-        ShippingMethodType = ShippingOptimizationType.Economical,
-        FulfillmentShipments = best.FulfillmentShipments
-    };
-}
-private BestWarehouseAllocation FindFastestAllocation(
-    List<WarehouseAllocationEvaluation> evaluations)
-{
-    var best = evaluations
-        .OrderBy(x => x.MaxDeliveryDate)
-        .ThenBy(x => x.TotalShippingCost)
-        .ThenBy(x => x.ShipmentCount)
-        .First();
+        var evaluations = EvaluateAllocations(
+            allocations,
+            ShippingMethodType.Fastest
+        );
 
-    return new BestWarehouseAllocation
+        var best = evaluations
+            .OrderBy(x => x.MaxDeliveryDays)
+            .ThenBy(x => x.TotalShippingCost)
+            .ThenBy(x => x.ShipmentCount)
+            .First();
+
+        return new BestWarehouseAllocation
+        {
+            OptimizeType = ShippingOptimizationType.Fastest,
+            FulfillmentShipments = best.FulfillmentShipments
+        };
+    }
+
+    public List<BestWarehouseAllocation> GetBestAllocation(
+        List<List<FulfillmentShipments>> allocations)
     {
-        ShippingMethodType = ShippingOptimizationType.Fastest,
-        FulfillmentShipments = best.FulfillmentShipments
-    };
-}
 
-public List<BestWarehouseAllocation> GetBestAllocation(
-    List<List<FulfillmentShipments>> allocations)
-{
-    var evaluations = EvaluateAllocations(allocations);
+        var cheapest = FindCheapestAllocation(allocations);
 
-    var cheapest = FindCheapestAllocation(evaluations);
+        var fastest = FindFastestAllocation(allocations);
 
-    var fastest = FindFastestAllocation(evaluations);
-
-    return new List<BestWarehouseAllocation>
+        return new List<BestWarehouseAllocation>
     {
         cheapest,
         fastest
     };
+    }
+
+   public ShippingRateResult? OptimizeEconomicalShipping(
+    List<ShippingRateResult> rates)
+{
+    var rate = rates
+        .Where(x => x.Method == ShippingMethodType.NotClassiFied)
+        .OrderBy(x => x.Rate)
+        .ThenBy(x => x.DeliveryDays)
+        .FirstOrDefault();
+
+    if (rate == null)
+        return null;
+
+    return new ShippingRateResult
+    {
+        RateId = rate.RateId,
+        Rate = rate.Rate,
+        Currency = rate.Currency,
+        Carrier = rate.Carrier,
+        Service = rate.Service,
+        DeliveryDays = rate.DeliveryDays,
+        DeliveryDateGuaranteed = rate.DeliveryDateGuaranteed,
+        Method = ShippingMethodType.Economy
+    };
 }
 
-    public void OptimizeEconomicalShipping(List<List<FulfillmentShipments>> rates)
-    {
-        foreach(var warehouseGroup in rates)
-        {
-            foreach(var warehouse in warehouseGroup)
-            {
-                foreach(var shipment in warehouse.FulfillmentParcels)
-                {
-                   var cheapestShippingRate = shipment.ShippingRates.MinBy(x=>x.Rate);
-                   cheapestShippingRate.Method = ShippingMethodType.Economy;
-                   shipment.ShippingRates.Add(cheapestShippingRate);
-                }
-            }
-        }
-    }
 
-    public void OptimizeSpeedShipping(List<List<FulfillmentShipments>> rates)
+public ShippingRateResult? OptimizeSpeedShipping(
+    List<ShippingRateResult> rates)
+{
+    var fastestRate = rates
+        .Where(x => x.Method == ShippingMethodType.NotClassiFied)
+        .OrderBy(x => x.DeliveryDays)
+        .ThenBy(x => x.Rate)
+        .FirstOrDefault();
+
+    if (fastestRate == null)
+        return null;
+
+    return new ShippingRateResult
     {
-          foreach(var warehouseGroup in rates)
-        {
-            foreach(var warehouse in warehouseGroup)
-            {
-                foreach(var shipment in warehouse.FulfillmentParcels)
-                {
-                   var fastestRate = shipment.ShippingRates.MinBy(x=>x.DeliveryDateGuaranteed);
-                   fastestRate.Method = ShippingMethodType.Fastest;
-                   shipment.ShippingRates.Add(fastestRate);
-                }
-            }
-        }
-    }
+        RateId = fastestRate.RateId,
+        Rate = fastestRate.Rate,
+        Currency = fastestRate.Currency,
+        Carrier = fastestRate.Carrier,
+        Service = fastestRate.Service,
+        DeliveryDays = fastestRate.DeliveryDays,
+        DeliveryDateGuaranteed = fastestRate.DeliveryDateGuaranteed,
+        Method = ShippingMethodType.Fastest
+    };
+}
+
+
+
+    public ShippingRateResult? FindSuperFastShipping(
+    List<ShippingRateResult> rates,
+    UserAddress userAddress,
+    WarehouseResponseDto warehouse,
+    ShippingMethod method)
+{
+    var distance = GeoDistanceCalculator.HaversineDistanceKm(
+        warehouse.Latitude,
+        warehouse.Longitude,
+        userAddress.Latitude,
+        userAddress.Longitude);
+
+    if (distance > method.MaxDistance)
+        return null;
+
+    var superFastRate = rates
+        .Where(x => x.Method == ShippingMethodType.NotClassiFied)
+        .Where(x => x.DeliveryDays <= method.MaxDeliveryDates)
+        .OrderBy(x => x.DeliveryDays)
+        .ThenBy(x => x.Rate)
+        .FirstOrDefault();
+
+    if (superFastRate == null)
+        return null;
+
+    superFastRate.Method = ShippingMethodType.Superfast;
+
+    return superFastRate;
+}
+
 
     public decimal CalculateTotalWeight(List<ParcelFullfillment> parcels)
     {

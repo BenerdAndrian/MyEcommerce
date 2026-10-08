@@ -1,10 +1,14 @@
+using es;
+
 public interface IShippingCalculationService
 {
-        Task<List<ShippingRateResult>> GetShippingRatesAsync(CreateShippingRateDto request,
+       void FindSuperFastShipping(List<List<FulfillmentShipments>> rates,UserAddress userAddress,ShippingMethod method);
+        Task<ShippingRateResponse> GetShippingRatesAsync(CreateShippingRateDto request,
         string shippingCode);
+        //kết quả trả ra là tổ hợp warehouse ứng với economical và fastest
         List<BestWarehouseAllocation> GetBestAllocation(List<List<FulfillmentShipments>> allocations);
-        Task<ShippingRateResult>OptimizeEconomicalShipping(List<List<FulfillmentShipments>> rates);
-        Task<ShippingRateResult>OptimizeSpeedShipping(List<List<FulfillmentShipments>> rates);
+        Task<ShippingRateResultClassified>OptimizeEconomicalShipping(List<ShippingRateResultClassified> rates);
+        Task<ShippingRateResultClassified>OptimizeSpeedShipping(List<ShippingRateResultClassified> rates);
         decimal CalculateTotalWeight(List<ParcelFullfillment> parcels);
         decimal CalculateTotalHeight(List<ParcelFullfillment> parcels);
         decimal CalculateWidth(List<ParcelFullfillment> parcels);

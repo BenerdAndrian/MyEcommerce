@@ -1,0 +1,576 @@
+using System.IdentityModel.Tokens.Jwt;
+using AutoMapper;
+using es;
+using InteractHub.Api.Infrastructure.Redis;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
+using Microsoft.VisualBasic;
+
+public class CartService : ICartService
+{
+    private readonly ICartRepository _cartRepository;
+    private readonly IProductVariantRepository _productVariantRepository;
+    private readonly ICartItemRepository _cartItemRepository;
+    private readonly IInventoryService _inventoryService;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IStockRepository _stockRepository;
+    private readonly IPromotionEngine _promotionEngine;
+    private readonly IRedisService _redisService;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMapper _mapper;
+
+    public CartService(IInventoryService inventoryService,IStockRepository stockRepository,ICartRepository cartRepository, ICartItemRepository cartItemRepository, IMapper mapper, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IProductVariantRepository productVariantRepository)
+    {
+        _cartRepository = cartRepository;
+        _inventoryService = inventoryService;
+        _cartItemRepository = cartItemRepository;
+        _stockRepository = stockRepository;
+        _productVariantRepository = productVariantRepository;
+        _mapper = mapper;
+        _unitOfWork = unitOfWork;
+        _currentUserService = currentUserService;
+    }
+
+    public async Task<List<CartItemResponseDto>> GetCartItemsAsync()
+    {
+        var userId = _currentUserService.UserId;
+        System.Console.WriteLine($"kết đây userId: {userId}");
+        var cart = await _cartRepository.GetByUserIdAsync(userId);
+        if (cart == null) return [];
+        var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.CartID);
+        return _mapper.Map<List<CartItemResponseDto>>(cartItems);
+
+    }
+
+//update quantity
+public async Task<CartCalculationResponseDto?>
+    UpdateCartItemQuantityAsync(
+        int cartItemId,
+        UpdateCartItemQuantityRequest request,
+        List<PromotionImplementation> implementations)
+{
+    var userId =
+        _currentUserService.UserId;
+
+    var cart =
+        await _cartRepository.GetByUserIdAsync(userId);
+
+    if (cart == null)
+    {
+        throw new NotFoundException(
+            "Không tìm thấy giỏ hàng của người dùng hiện tại.");
+    }
+
+    var cartItem =
+        await _cartItemRepository
+            .GetByCartIdAndIdAsync(
+                cart.Id,
+                cartItemId);
+
+    if (cartItem == null)
+    {
+        throw new NotFoundException(
+            "Sản phẩm cần cập nhật số lượng không tồn tại " +
+            "trong giỏ hàng hiện tại.");
+    }
+
+    // ============================================================
+    // 1. VALIDATE + UPDATE QUANTITY
+    // ============================================================
+
+    await UpdateQuantityAsync(
+        cartItem,
+        request.Quantity);
+
+    cart.UpdatedAt =
+        DateTime.UtcNow;
+
+    await _unitOfWork.SaveChangesAsync();
+
+
+    // ============================================================
+    // 2. CHECK SELECTED
+    // ============================================================
+
+    var isSelected =
+        request.SelectedCartItemIds
+            .Contains(cartItemId);
+
+    // Item không được selected
+    // → chỉ update DB, không recalculate promotion
+    if (!isSelected)
+        return null;
+
+
+    // ============================================================
+    // 3. GET SELECTED CART ITEMS
+    // ============================================================
+
+    var selectedItems =
+        await _cartItemRepository
+            .GetCartItemsByIdsAsync(
+                cart.Id,
+                request.SelectedCartItemIds);
+
+    selectedItems =
+        selectedItems
+            .Where(x => x.Quantity > 0)
+            .ToList();
+
+
+    // ============================================================
+    // 4. RECALCULATE
+    // ============================================================
+
+    return await SelectCartItem(
+        selectedItems,
+        implementations);
+}
+
+//update quantity(khi item ko đc chọn)
+private async Task<CartItem> UpdateQuantityAsync(
+    CartItem cartItem,
+    int quantity)
+{
+    var totalAvailableQuantity =
+        await _inventoryService
+            .GetTotalAvailableQuantityFromAllWarehousesAsync(
+                cartItem.ProductVariantID);
+
+    if (quantity > totalAvailableQuantity)
+    {
+        throw new BadRequestException(
+            $"Số lượng sản phẩm không được vượt quá số lượng tồn kho. " +
+            $"Tối đa {totalAvailableQuantity}.");
+    }
+
+    cartItem.Quantity = quantity;
+
+    return cartItem;
+}
+
+//hàm apply voucher/coupon cho cartitem đã chọn
+    public async Task<CartCalculationResponseDto>
+    ApplyVoucherOrCouponAsync( List<PromotionImplementation> implementations,
+        PromotionImplementation newImplementation)
+{
+    var userId = _currentUserService.UserId;
+
+    var cacheKey =
+        GetCartCalculationCacheKey(userId);
+
+    var cache =
+        await _redisService.GetAsync<CartCalculationCache>(
+            cacheKey);
+
+    if (cache == null)
+    {
+        throw new BadRequestException(
+            "Giỏ hàng chưa được tính toán.");
+    }
+
+    if (cache.Items.Count == 0)
+    {
+        throw new BadRequestException(
+            "Không có sản phẩm nào được chọn.");
+    }
+
+    var orderItems =
+        cache.Items
+            .Select(x => new OrderItemDto
+            {
+                ProductVariantId = x.ProductVariantId,
+                Quantity = x.Quantity
+            })
+            .ToList();
+
+   
+
+    var promotionResult =
+        await _promotionEngine.ApplyUserPromotionAsync(
+            orderItems,
+            cache.AutoPromotions,
+            implementations,
+            newImplementation,
+            userId);
+
+    var evaluation =
+        promotionResult.Evaluation;
+
+    var updatedCache =
+        new CartCalculationCache
+        {
+            UserId = userId,
+
+            // QUAN TRỌNG:
+            // Auto promotion cũ được giữ nguyên,
+            // không evaluate lại.
+            AutoPromotions =
+                cache.AutoPromotions,
+
+            Items =
+                evaluation.Items,
+
+            Order =
+                evaluation.Order,
+
+            TotalDiscountAmount =
+                evaluation.TotalDiscountAmount,
+
+            DiscountOnShipping =
+                evaluation.DiscountOnShipping,
+
+            FreeShipping =
+                evaluation.FreeShipping,
+
+            OrderRewards =
+                evaluation.OrderRewards,
+
+            CalculatedAt =
+                DateTime.UtcNow
+        };
+
+    await _redisService.SetAsync(
+        cacheKey,
+        updatedCache,
+        TimeSpan.FromMinutes(30));
+
+    return MapCartCalculationResponse(updatedCache);
+}
+    public async Task<CartItemResponseDto> AddItemToCartAsync(
+     AddToCartDto dto)
+    {
+        var userId = _currentUserService.UserId;
+
+        // 1. Kiểm tra ProductVariant tồn tại
+        var productVariant =
+            await _productVariantRepository.GetByIdAsync(
+                dto.ProductVariantId);
+
+        if (productVariant == null)
+            throw new NotFoundException(
+                "Không tìm thấy sản phẩm.");
+        
+        var totalAvailableQuantity = await _inventoryService.GetTotalAvailableQuantityFromAllWarehousesAsync(dto.ProductVariantId);
+        if(dto.Quantity>totalAvailableQuantity) throw new BadRequestException("Số lượng sản phẩm phải nhỏ hơn hoặc bằng số lượng còn tồn trong kho.");
+        // 2. Lấy Cart của user
+        var cart =
+            await _cartRepository.GetByUserIdAsync(userId);
+
+        // 3. Nếu chưa có Cart thì tạo
+        if (cart == null)
+        {
+            
+            cart = new Cart
+            {
+                UserID = userId,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            await _cartRepository.AddAsync(cart);
+
+            // Cần CartID để tìm/tạo CartItem
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+
+        // 4. Kiểm tra ProductVariant đã có trong Cart chưa
+        var cartItem =
+            await _cartItemRepository
+                .GetByCartIdAndProductVariantIdAsync(
+                    cart.CartID,
+                    dto.ProductVariantId);
+
+        // 5. Chưa có → tạo CartItem
+        if (cartItem == null)
+        {
+            
+            cartItem = new CartItem
+            {
+                CartID = cart.CartID,
+                ProductVariantID = dto.ProductVariantId,
+                Quantity = dto.Quantity
+            };
+
+            await _cartItemRepository.AddAsync(cartItem);
+        }
+        // 6. Có rồi → cộng thêm quantity
+        else
+        {
+            if(cartItem.Quantity + dto.Quantity > totalAvailableQuantity) throw new BadRequestException($"Hiện trong giỏ hàng của bạn đã có {cartItem.Quantity} sản phẩm, bạn chỉ có thể thêm tối đa {totalAvailableQuantity - cartItem.Quantity} sản phẩm nữa.");
+            cartItem.Quantity += dto.Quantity;
+        }
+
+        // 7. Cart có thay đổi
+        cart.UpdatedAt = DateTime.UtcNow;
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return _mapper.Map<CartItemResponseDto>(cartItem);
+    }
+
+public async Task<CartCalculationResponseDto>
+    SelectCartItem(
+        List<CartItem> items,
+        List<PromotionImplementation> implementations)
+{
+    var userId = _currentUserService.UserId;
+
+    var cacheKey =
+        GetCartCalculationCacheKey(userId);
+
+    // Không có sản phẩm được chọn
+    if (items == null || items.Count == 0)
+    {
+        await _redisService.DeleteAsync(cacheKey);
+
+        return new CartCalculationResponseDto();
+    }
+
+    // Chỉ lấy những item thực sự có số lượng > 0
+    var selectedItems =
+        items
+            .Where(x => x.Quantity > 0)
+            .ToList();
+
+    // Không còn item hợp lệ
+    if (selectedItems.Count == 0)
+    {
+        await _redisService.DeleteAsync(cacheKey);
+
+        return new CartCalculationResponseDto();
+    }
+
+    // CartItem -> OrderItemDto
+    var orderItems =
+        selectedItems
+            .Select(x => new OrderItemDto
+            {
+                ProductVariantId = x.ProductVariantID,
+                Quantity = x.Quantity
+            })
+            .ToList();
+
+    // Recalculate:
+    // - Evaluate Auto Promotions
+    // - Evaluate existing User Applied Promotions
+    // - Resolve User Applied Promotion conflicts
+    // - Calculate final promotion result
+    var promotionResult =
+        await _promotionEngine.RecalculateAsync(
+            orderItems,
+            implementations,
+            userId);
+
+    var evaluation =
+        promotionResult.Evaluation;
+
+    // Tạo snapshot calculation để lưu Redis
+    var cache =
+        new CartCalculationCache
+        {
+            UserId = userId,
+
+            // Lưu lại Auto Promotions để dùng lại
+            // khi user Apply Voucher/Coupon.
+            AutoPromotions =
+                promotionResult.AutoPromotions,
+
+            Items =
+                evaluation.Items,
+
+            Order =
+                evaluation.Order,
+
+            TotalDiscountAmount =
+                evaluation.TotalDiscountAmount,
+
+            DiscountOnShipping =
+                evaluation.DiscountOnShipping,
+
+            FreeShipping =
+                evaluation.FreeShipping,
+
+            OrderRewards =
+                evaluation.OrderRewards,
+
+            CalculatedAt =
+                DateTime.UtcNow
+        };
+
+    // Lưu calculation result vào Redis
+    await _redisService.SetAsync(
+        cacheKey,
+        cache,
+        TimeSpan.FromMinutes(30));
+
+    // Trả dữ liệu dành cho frontend
+    return MapCartCalculationResponse(cache);
+}
+
+   
+
+  public async Task<CartCalculationResponseDto?>
+    RemoveCartItemAsync(
+        int cartItemId,
+        List<int> selectedCartItemIds,
+        List<PromotionImplementation> implementations)
+{
+    var userId =
+        _currentUserService.UserId;
+
+    var cart =
+        await _cartRepository.GetByUserIdAsync(userId);
+
+    if (cart == null)
+    {
+        throw new NotFoundException(
+            "Không tìm thấy giỏ hàng của người dùng hiện tại.");
+    }
+
+    var cartItem =
+        await _cartItemRepository
+            .GetByCartIdAndIdAsync(
+                cart.Id,
+                cartItemId);
+
+    if (cartItem == null)
+    {
+        throw new NotFoundException(
+            "Sản phẩm cần xóa không tồn tại " +
+            "trong giỏ hàng hiện tại.");
+    }
+
+    // ============================================================
+    // 1. CHECK SELECTED TRƯỚC KHI XÓA
+    // ============================================================
+
+    var isSelected =
+        selectedCartItemIds.Contains(cartItemId);
+
+
+    // ============================================================
+    // 2. DELETE CART ITEM
+    // ============================================================
+
+    await _cartItemRepository.DeleteByIdAsync(
+        cartItemId);
+
+    cart.UpdatedAt =
+        DateTime.UtcNow;
+
+    await _unitOfWork.SaveChangesAsync();
+
+
+    // ============================================================
+    // 3. KHÔNG SELECTED
+    // ============================================================
+
+    if (!isSelected)
+        return null;
+
+
+    // ============================================================
+    // 4. SELECTED → LẤY LẠI CÁC SELECTED ITEMS
+    // ============================================================
+
+    var remainingSelectedItemIds =
+        selectedCartItemIds
+            .Where(id => id != cartItemId)
+            .ToList();
+
+    // Không còn selected item
+    if (remainingSelectedItemIds.Count == 0)
+    {
+        var cacheKey =
+            GetCartCalculationCacheKey(userId);
+
+        await _redisService.DeleteAsync(cacheKey);
+
+        return new CartCalculationResponseDto();
+    }
+
+    var selectedItems =
+        await _cartItemRepository
+            .GetCartItemsByIdsAsync(
+                cart.Id,
+                remainingSelectedItemIds);
+
+    selectedItems =
+        selectedItems
+            .Where(x => x.Quantity > 0)
+            .ToList();
+
+
+    // ============================================================
+    // 5. RECALCULATE
+    // ============================================================
+
+    if (selectedItems.Count == 0)
+    {
+        var cacheKey =
+            GetCartCalculationCacheKey(userId);
+
+        await _redisService.DeleteAsync(cacheKey);
+
+        return new CartCalculationResponseDto();
+    }
+
+    return await SelectCartItem(
+        selectedItems,
+        implementations);
+}
+
+     public async Task DeleteAllCartItemsCore()
+    {
+        var userId = _currentUserService.UserId;
+        var cart = await _cartRepository.GetByUserIdAsync(userId);
+        if (cart == null) throw new NotFoundException("Không tìm thấy giỏ hàng của người dùng hiện tại.");
+        var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.CartID);
+        if (cartItems == null) return;
+        await _cartItemRepository.DeleteByCartIdAsync(cart.CartID);
+        cart.UpdatedAt = DateTime.UtcNow;
+    }
+    
+    public async Task DeleteAllCartItemsByIdAsync()
+    {
+        await DeleteAllCartItemsCore();
+        await _unitOfWork.SaveChangesAsync();
+    }
+   
+    public async Task ApplyPromotionsOnCartItems()
+    {
+        
+    }
+private static string GetCartCalculationCacheKey(int userId)
+{
+    return $"cart:calculation:{userId}";
+}
+
+private CartCalculationResponseDto
+    MapCartCalculationResponse(
+        CartCalculationCache cache)
+{
+    return new CartCalculationResponseDto
+    {
+        Items = cache.Items,
+
+        Order = cache.Order,
+
+        TotalDiscountAmount =
+            cache.TotalDiscountAmount,
+
+        DiscountOnShipping =
+            cache.DiscountOnShipping,
+
+        FreeShipping =
+            cache.FreeShipping,
+
+        OrderRewards =
+            cache.OrderRewards ?? [],
+
+        CalculatedAt =
+            cache.CalculatedAt
+    };
+}
+}

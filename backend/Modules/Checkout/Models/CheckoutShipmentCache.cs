@@ -2,13 +2,15 @@ using es;
 
 public class CheckoutShipmentCache
 {
-    public int WarehouseId { get; set; }
-    public string WarehouseName { get; set; } = null!;
-    public WarehouseLocationCache WarehouseLocations{set;get;} =null!;
-    public decimal ShippingFee { get; set; }
+     public int ProductVariantId { get; set; }
 
-    public DateTime EstimatedMinDays{set;get;}
-    public DateTime EstimatedMaxDays{set;get;}
+    public int Quantity { get; set; }
 
-    public List<ParcelCache> Parcels { get; set; } = [];
+    public bool IsSplitShipment { get; set; }
+    
+    //sp bị chia ra theo các shipment của một wh
+    public List<ItemShipmentDto> Shipments { get; set; } = [];
+
+    //shipment tổng hợp của 1 sp ở 1 warehouse
+    public List<ItemShippingMethodDto> ShippingMethods { get; set; } = [];
 }

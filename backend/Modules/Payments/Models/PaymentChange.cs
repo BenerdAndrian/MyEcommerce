@@ -1,6 +1,6 @@
 public class PaymentChange
 {
-    public CheckoutChangeType Type { get; set; }
+    public PaymentChangeType Type { get; set; }
 
     public int PaymentMethodId { get; set; }
 

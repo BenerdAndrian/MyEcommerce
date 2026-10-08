@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using AutoMapper;
 using es.Controllers;
 using StackExchange.Redis;
@@ -263,98 +264,77 @@ public class ProductVariantService : IProductVariantService
         await _unitOfWork.SaveChangesAsync();
     }
 
-  public async Task<List<ProductVariantChange>> CheckReconcile(
-    List<ProductReconcileInput> inputs)
-{
-    var changes = new List<ProductVariantChange>();
-
-    var productVariantIds = inputs
-        .Select(x => x.ProductVariantId)
-        .Distinct()
-        .ToList();
-
-    var productInputDict = inputs
-        .ToDictionary(x => x.ProductVariantId);
-
-    var productVariants =
-        await _productVariantRepository
-            .GetAllProductVariantByIdsAsync(productVariantIds);
-
-    var productVariantDict = productVariants
-        .ToDictionary(x => x.Id);
-
-    // 1. ProductVariant không tồn tại hoặc inactive
-    foreach (var input in inputs)
+  public async Task<List<ProductVariantChange>>
+        CheckoutReconcile(
+            List<ProductReconcileInput> inputs)
     {
-        if (!productVariantDict.TryGetValue(
-                input.ProductVariantId,
-                out var productVariant))
-        {
-            changes.Add(new ProductVariantChange
-            {
-                Type = ProductVariantChangeType.NotFound,
-                ProductVariantId = input.ProductVariantId,
-                Message = "Sản phẩm ko còn tồn tại."
-            });
+        if (inputs is null || inputs.Count == 0)
+            return [];
 
-            continue;
+        var productVariantIds =
+            inputs
+                .Select(x => x.ProductVariantId)
+                .Distinct()
+                .ToList();
+
+        var currentVariants =
+            await _productVariantRepository
+                .GetCheckoutReconcileDataAsync(
+                    productVariantIds);
+
+        var variantDictionary =
+            currentVariants.ToDictionary(
+                x => x.Id);
+
+        var changes =
+            new List<ProductVariantChange>();
+
+        foreach (var input in inputs)
+        {
+            // 1. NOT FOUND
+            if (!variantDictionary.TryGetValue(
+                    input.ProductVariantId,
+                    out var currentVariant))
+            {
+                changes.Add(
+                    BuildNotFoundChange(input));
+
+                continue;
+            }
+
+            // 2. UNAVAILABLE
+            ReconcileAvailability(
+                input,
+                currentVariant,
+                changes);
+
+            // 3. PRICE
+            ReconcilePrice(
+                input,
+                currentVariant,
+                changes);
+
+            // 4. SKU
+            ReconcileSKU(
+                input,
+                currentVariant,
+                changes);
+
+            // 5. OPTION VALUES
+            ReconcileOptionValues(
+                input,
+                currentVariant,
+                changes);
+
+            // 6. REQUIRED SEPARATE PARCEL
+            ReconcileRequiredSeparateParcel(
+                input,
+                currentVariant,
+                changes);
         }
 
-        if (!productVariant.IsActive)
-        {
-            changes.Add(new ProductVariantChange
-            {
-                Type = ProductVariantChangeType.Unavailable,
-                ProductVariantId = productVariant.Id,
-                Message = "Sản phẩm không còn tồn tại"
-            });
-
-            continue;
-        }
-
-        // 2. Price changed
-        if (productVariant.Price != input.UnitPrice)
-        {
-            changes.Add(new ProductVariantChange
-            {
-                Type = ProductVariantChangeType.PriceChanged,
-                ProductVariantId = productVariant.Id,
-                OldValue = input.UnitPrice.ToString(),
-                NewValue = productVariant.Price.ToString(),
-                Message = "Giá sản phẩm này đã bị thay đổi"
-            });
-        }
-
-        // 3. SKU changed
-        if (productVariant.SKU != input.SKU)
-        {
-            changes.Add(new ProductVariantChange
-            {
-                Type = ProductVariantChangeType.SKUChanged,
-                ProductVariantId = productVariant.Id,
-                OldValue = input.SKU,
-                NewValue = productVariant.SKU,
-                Message = "thông tin SKU đã bị thay đổi trong quá trình bạn checkout"
-            });
-        }
-
-        // 4. Required separate parcel changed
-        if (productVariant.IsRequiredSeparateParcel
-            != input.IsRequiredSeparateParcel)
-        {
-            changes.Add(new ProductVariantChange
-            {
-                Type = ProductVariantChangeType.RequiredSeparateParcelChanged,
-                ProductVariantId = productVariant.Id,
-                OldValue = input.IsRequiredSeparateParcel.ToString(),
-                NewValue = productVariant.IsRequiredSeparateParcel.ToString(),
-                Message = "thuộc tính require separate parcel bị thay đổi"
-            });
-        }
+        return changes;
     }
-
-    return changes;
-}
 
 public async Task<List<CheckoutProductUpdate>>
     GetCheckoutProductUpdatesAsync(
@@ -387,4 +367,262 @@ public async Task<List<CheckoutProductUpdate>>
         .ToList();
 }
 
+private ProductVariantChange
+    BuildNotFoundChange(
+        ProductReconcileInput input)
+{
+    return new ProductVariantChange
+    {
+        Type =
+            ProductVariantChangeType.NotFound,
+
+        ProductVariantId =
+            input.ProductVariantId,
+
+        ProductId =
+            input.ProductId,
+
+        OldValue =
+            true,
+
+        NewValue =
+            false,
+
+        Message =
+            $"Product variant " +
+            $"{input.ProductVariantId} " +
+            $"was not found."
+    };
+}
+
+private void ReconcileAvailability(
+    ProductReconcileInput input,
+    ProductVariant currentVariant,
+    List<ProductVariantChange> changes)
+{
+    var isAvailable =
+        currentVariant.IsActive &&
+        currentVariant.Product.IsActive;
+
+    if (isAvailable)
+        return;
+
+    changes.Add(
+        new ProductVariantChange
+        {
+            Type =
+                ProductVariantChangeType.Unavailable,
+
+            ProductVariantId =
+                input.ProductVariantId,
+
+            ProductId =
+                currentVariant.ProductId,
+
+            OldValue = true,
+
+            NewValue = false,
+
+            Message =
+                $"Product variant " +
+                $"{input.ProductVariantId} " +
+                $"is unavailable."
+        });
+}
+
+private void ReconcilePrice(
+    ProductReconcileInput input,
+    ProductVariant currentVariant,
+    List<ProductVariantChange> changes)
+{
+    if (input.UnitPrice ==
+        currentVariant.Price)
+    {
+        return;
+    }
+
+    changes.Add(
+        new ProductVariantChange
+        {
+            Type =
+                ProductVariantChangeType.PriceChanged,
+
+            ProductVariantId =
+                input.ProductVariantId,
+
+            ProductId =
+                currentVariant.ProductId,
+
+            OldValue =
+                input.UnitPrice,
+
+            NewValue =
+                currentVariant.Price,
+
+            Message =
+                $"Product variant price " +
+                $"changed from " +
+                $"{input.UnitPrice} to " +
+                $"{currentVariant.Price}."
+        });
+}
+private void ReconcileSKU(
+    ProductReconcileInput input,
+    ProductVariant currentVariant,
+    List<ProductVariantChange> changes)
+{
+    if (string.Equals(
+            input.SKU,
+            currentVariant.SKU,
+            StringComparison.Ordinal))
+    {
+        return;
+    }
+
+    changes.Add(
+        new ProductVariantChange
+        {
+            Type =
+                ProductVariantChangeType.SKUChanged,
+
+            ProductVariantId =
+                input.ProductVariantId,
+
+            ProductId =
+                currentVariant.ProductId,
+
+            OldValue =
+                input.SKU,
+
+            NewValue =
+                currentVariant.SKU,
+
+            Message =
+                $"Product variant SKU " +
+                $"changed from " +
+                $"{input.SKU} to " +
+                $"{currentVariant.SKU}."
+        });
+}
+private void ReconcileOptionValues(
+    ProductReconcileInput input,
+    ProductVariant currentVariant,
+    List<ProductVariantChange> changes)
+{
+    var oldOptionValueIds =
+        input.OptionValues
+            .Select(x => x.OptionValueId)
+            .OrderBy(x => x)
+            .ToList();
+
+    var newOptionValueIds =
+        currentVariant.OptionValues
+            .Select(x => x.Id)
+            .OrderBy(x => x)
+            .ToList();
+
+    if (oldOptionValueIds.SequenceEqual(
+            newOptionValueIds))
+    {
+        return;
+    }
+
+    changes.Add(
+        new ProductVariantChange
+        {
+            Type =
+                ProductVariantChangeType
+                    .OptionValuesChanged,
+
+            ProductVariantId =
+                input.ProductVariantId,
+
+            ProductId =
+                currentVariant.ProductId,
+
+            OldValue =
+                input.OptionValues,
+
+            NewValue =
+                currentVariant.OptionValues
+                    .Select(x => new OptionValueSnapshot
+                    {
+                        OptionId =
+                            x.OptionId,
+
+                        OptionValueId =
+                            x.Id,
+
+                        OptionName =
+                            x.Option.OptionName,
+
+                        OptionValueName =
+                            x.Value
+                    })
+                    .ToList(),
+
+            Message =
+                $"Option values of product " +
+                $"variant " +
+                $"{input.ProductVariantId} " +
+                $"have changed."
+        });
+}
+
+private void ReconcileRequiredSeparateParcel(
+    ProductReconcileInput input,
+    ProductVariant currentVariant,
+    List<ProductVariantChange> changes)
+{
+    if (input.IsRequiredSeparateParcel ==
+        currentVariant.IsRequiredSeparateParcel)
+    {
+        return;
+    }
+
+    changes.Add(
+        new ProductVariantChange
+        {
+            Type =
+                ProductVariantChangeType
+                    .RequiredSeparateParcelChanged,
+
+            ProductVariantId =
+                input.ProductVariantId,
+
+            ProductId =
+                currentVariant.ProductId,
+
+            OldValue =
+                input.IsRequiredSeparateParcel,
+
+            NewValue =
+                currentVariant.IsRequiredSeparateParcel,
+
+            Message =
+                $"Required separate parcel " +
+                $"setting changed from " +
+                $"{input.IsRequiredSeparateParcel} " +
+                $"to " +
+                $"{currentVariant.IsRequiredSeparateParcel}."
+        });
+}
+private static bool AreOptionValuesEqual(
+    List<OptionValueDto> left,
+    List<OptionValueDto> right)
+{
+    if (left.Count != right.Count)
+        return false;
+
+    for (var i = 0; i < left.Count; i++)
+    {
+        if (left[i].OptionId != right[i].OptionId)
+            return false;
+
+        if (left[i].OptionValueID != right[i].OptionValueID)
+            return false;
+    }
+
+    return true;
+}
 }

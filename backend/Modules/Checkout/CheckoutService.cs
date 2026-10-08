@@ -34,7 +34,7 @@ namespace Checkout
             IPromotionRepository promotionRepository,
             IPaymentMethodRepository paymentMethodRepository,
             IShipmentMethodRepository shipmentMethodRepository,
-            IUserCurrentService userCurrentService,
+            ICurrentUserService userCurrentService,
             IMapper mapper)
         {
             _unitOfWork = unitOfWork;
@@ -56,80 +56,6 @@ namespace Checkout
         }
 
 
-        private CheckoutSession BuildCheckoutSession(
-            CheckoutCoreResult core,
-            UserAddress userAddress,
-            List<CheckoutItem> checkoutItems,
-            PromotionResultDto promotion)
-        {
-            var defaultPayment =
-                GetDefaultPaymentMethod(core.PaymentMethods);
-
-            var subtotal =
-                checkoutItems.Sum(x =>
-                    x.UnitPrice * x.Quantity);
-
-            return new CheckoutSession
-            {
-                CheckoutSessionId =
-                    Guid.NewGuid(),
-
-                AddressId =
-                    userAddress.Id,
-
-                CheckoutItems =
-                    checkoutItems,
-
-                Shipments =
-                    MapShipmentToCache(core.Shipments),
-
-                ShippingMethodId =
-                    core.ShippingMethodId,
-
-                ShippingMethodName =
-                    core.ShippingMethodName,
-
-                PaymentMethodId =
-                    defaultPayment.PaymentMethodId,
-
-                PaymentMethodName =
-                    defaultPayment.Name,
-
-                TotalShippingFee =
-                    core.TotalShippingFee,
-
-                DiscountShippingFee =
-                    promotion.DiscountShippingFee,
-
-                DiscountOnTotal =
-                    promotion.DiscountOnTotal,
-
-                Promotions =
-                    promotion.Promotions,
-
-                OrderGifted =
-                    promotion.GiftedItems?
-                        .Select(x => new GiftedItem
-                        {
-                            ProductVariantId =
-                                x.ProductVariantId,
-
-                            Quantity =
-                                x.Quantity
-                        })
-                        .ToList(),
-
-                TotalOrderSubtotal =
-                    subtotal,
-
-                TotalPromotionAppliedOrderPrice =
-                    subtotal
-                    - promotion.DiscountOnTotal
-                    - promotion.DiscountShippingFee
-                    + core.TotalShippingFee
-            };
-        }
-
         //nhận orderItem
         //validate order null, quantity =0
         // flow: nhận các item muốn mua -> validate các thứ -> tính toán allocation(warehouse allocation,gọi rates,với shipping method đã chọn
@@ -137,323 +63,422 @@ namespace Checkout
         //-> trả về danh sách các parcel,shipments,warehouse phục vụ cho vận chuyển item
         //-> tính toán autoPromotion -> trả về toàn bộ data checkoutSession để lưu cache
         //-> map qua checkoutResultDto để trả cho client hiển thị
-        public async Task<CheckoutResultDto> CheckoutMyCartAsync(
-          List<OrderItemDto> dto)
+   public async Task<CheckoutResultDto> CheckoutMyCartAsync()
+{
+    var userId = _userCurrentService.UserId;
+
+    var cartCacheKey =
+        GetCartCalculationCacheKey(userId);
+
+    var cartCache =
+        await _redisService.GetAsync<CartCalculationCache>(
+            cartCacheKey);
+
+    if (cartCache == null)
+    {
+        throw new BadRequestException(
+            "Giỏ hàng chưa được tính toán. Vui lòng chọn sản phẩm trước khi checkout.");
+    }
+
+    if (cartCache.Items == null ||
+        cartCache.Items.Count == 0)
+    {
+        throw new BadRequestException(
+            "Không có sản phẩm nào được chọn.");
+    }
+
+    // ============================================================
+    // 1. Lấy UserAppliedPromotion hiện tại
+    // ============================================================
+
+    var implementations =
+        cartCache.UserAppliedImplementations
+        ?? [];
+
+    // ============================================================
+    // 2. Build checkout từ CartCalculationCache
+    // ============================================================
+
+    var result =
+        await BuildCheckoutFromCartAsync(
+            cartCache,
+            implementations);
+
+    // ============================================================
+    // 3. Cart calculation cache không còn cần nữa
+    // ============================================================
+
+    await _redisService.DeleteAsync(
+        cartCacheKey);
+
+    return result;
+}
+
+//hàm core update checkoutData theo userAppliedPromotions(dùng chung cho hàm lần đầu checkout và cả khi user apply promotion)
+private async Task<CheckoutResultDto> BuildCheckoutFromCartAsync(
+    CartCalculationCache cartCache,
+    List<PromotionImplementation> implementations)
+{
+    var orderItems =
+        cartCache.Items
+            .Select(x => new OrderItemDto
+            {
+                ProductVariantId = x.ProductVariantId,
+                Quantity = x.Quantity
+            })
+            .ToList();
+
+    if (orderItems.Count == 0)
+    {
+        throw new BadRequestException(
+            "Không có sản phẩm nào để checkout.");
+    }
+
+    var userId = _userCurrentService.UserId;
+
+    // Cart đã có AutoPromotion từ CartCalculationCache.
+    // Chỉ xử lý UserAppliedPromotion.
+    var promotionResult =
+        await _promotionEngine.ApplyUserPromotionAsync(
+            orderItems,
+            cartCache.AutoPromotions,
+            implementations,
+            implementations.LastOrDefault(),
+            userId);
+
+    return await BuildCheckoutAsync(
+        orderItems,
+        promotionResult,
+        userId);
+}
+private async Task<CheckoutResultDto> BuildCheckoutAsync(
+    List<OrderItemDto> orderItems,
+    UserAppliedPromotionEvaluationResult promotionResult,
+    int userId)
+{
+    // ============================================================
+    // 1. Promotion evaluation
+    // ============================================================
+
+    var promotion =
+        promotionResult.Evaluation;
+
+    // ============================================================
+    // 2. Get ProductVariants
+    // ============================================================
+
+    var productVariantIds =
+        orderItems
+            .Select(x => x.ProductVariantId)
+            .Distinct()
+            .ToList();
+
+    var productVariants =
+        await _productVariantRepository
+            .GetAllProductVariantByIdsAsync(
+                productVariantIds);
+
+    if (productVariants == null ||
+        productVariants.Count() != productVariantIds.Count)
+    {
+        throw new BadRequestException(
+            "Một hoặc một vài sản phẩm không tồn tại.");
+    }
+
+    var productVariantDict =
+        productVariants.ToDictionary(
+            x => x.Id);
+
+    // ============================================================
+    // 3. Shipping config
+    // ============================================================
+
+    var shippingSystemConfig =
+        await _shippingSystemConfigRepository
+            .GetAsync();
+
+    if (shippingSystemConfig == null)
+    {
+        throw new NotFoundException(
+            "Không tìm thấy cấu hình shipping system.");
+    }
+
+    var parcelSystemConfig =
+        await _parcelSystemConfigRepository
+            .GetAsync();
+
+    if (parcelSystemConfig == null)
+    {
+        throw new NotFoundException(
+            "Không tìm thấy cấu hình parcel system.");
+    }
+
+    // ============================================================
+    // 4. Config snapshot
+    // ============================================================
+
+    var shippingSystemConfigSnapshot =
+        new ShippingSystemConfigSnapshot
         {
-            // =========================================================
-            // 1. Validate request
-            // =========================================================
+            Version =
+                shippingSystemConfig.Version
+        };
 
-            if (dto == null || dto.Count == 0)
+    var parcelSystemConfigSnapshot =
+        new ParcelSystemConfigSnapshot
+        {
+            Version =
+                parcelSystemConfig.Version
+        };
+
+    // ============================================================
+    // 5. Address
+    // ============================================================
+
+    var userAddress =
+        await GetCheckoutAddressAsync();
+
+    // ============================================================
+    // 6. Build CheckoutItems
+    // ============================================================
+
+    var checkoutItems =
+        orderItems
+            .Select(item =>
             {
-                throw new BadRequestException(
-                    "Bạn chưa chọn sản phẩm để checkout.");
-            }
+                var productVariant =
+                    productVariantDict[
+                        item.ProductVariantId];
 
-            // =========================================================
-            // 2. Get product variants
-            // =========================================================
+                var itemPromotion =
+                    promotion.Items.FirstOrDefault(
+                        x =>
+                            x.ProductVariantId ==
+                            item.ProductVariantId);
 
-            var productVariantIds =
-                dto.Select(x => x.ProductVariantId)
-                    .Distinct()
-                    .ToList();
+                var discountAmount =
+                    itemPromotion?.DiscountAmount ?? 0m;
 
-            var productVariants =
-                await _productVariantRepository
-                    .GetAllProductVariantByIdsAsync(productVariantIds);
+                var primaryImage =
+                    productVariant.ProductImages
+                        .FirstOrDefault(
+                            x => x.IsPrimary);
 
-            if (productVariants.ToList().Count != productVariantIds.Count)
-            {
-                throw new BadRequestException(
-                    "Một hoặc một vài sản phẩm không tồn tại.");
-            }
+                var optionValues =
+                    productVariant.ProductVariantValues
+                        .Select(x => new OptionValueDto
+                        {
+                            OptionValueID =
+                                x.OptionValueID,
 
-            var productVariantDict =
-                productVariants.ToDictionary(x => x.Id);
+                            OptionName =
+                                x.OptionValue
+                                    .ProductOptions
+                                    .OptionName,
 
-            // =========================================================
-            // 3. Get cart
-            // =========================================================
+                            OptionValueName =
+                                x.OptionValue
+                                    .Value
+                        })
+                        .ToList();
 
-            var userId =
-                _userCurrentService.UserId;
+                var giftedItems =
+                    itemPromotion?.Promotions
+                        .SelectMany(x => x.Rewards)
+                        .Where(x => x.Gift != null)
+                        .Select(x => new GiftedItem
+                        {
+                            ProductId =
+                                x.Gift!.ProductId,
 
-            var userCart =
-                await _cartRepository
-                    .GetByUserIdAsync(userId);
+                            PrimaryImageUrl =
+                                x.Gift.PrimaryImageUrl,
 
-            if (userCart == null)
-            {
-                throw new NotFoundException(
-                    "Bạn chưa tạo giỏ hàng.");
-            }
+                            Quantity =
+                                x.Gift.Quantity
+                        })
+                        .ToList()
+                    ?? [];
 
-            var cartItems =
-                await _cartItemRepository
-                    .GetCartItemsByCartId(userCart.Id);
-
-            if (cartItems == null || !cartItems.Any())
-            {
-                throw new BadRequestException(
-                    "Giỏ hàng của bạn đang trống.");
-            }
-
-            // =========================================================
-            // 4. Validate selected items
-            // =========================================================
-
-            var hasProductNotInCart =
-                await HasProductNotInCart(
-                    dto,
-                    cartItems);
-
-            if (hasProductNotInCart)
-            {
-                throw new BadRequestException(
-                    "Trong danh sách sản phẩm bạn chọn có sản phẩm không tồn tại trong giỏ hàng.");
-            }
-
-            // =========================================================
-            // 5. Get address
-            // =========================================================
-
-            var userAddress =
-                await GetCheckoutAddressAsync();
-
-            // =========================================================
-            // 6. Evaluate promotions
-            // =========================================================
-
-            var promotion =
-                await _promotionEngine
-                    .EvaluateAsync(
-                        dto,
-                        userId);
-
-            // =========================================================
-            // 7. Build checkout items
-            // =========================================================
-
-            var checkoutItems =
-                dto.Select(item =>
-                {
-                    var productVariant =
-                        productVariantDict[
-                            item.ProductVariantId];
-
-                    var itemPromotion =
-                        promotion.Items.FirstOrDefault(
-                            x =>
-                                x.ProductVariantId ==
-                                item.ProductVariantId);
-
-                    // =====================================================
-                    // Discount
-                    // =====================================================
-
-                    var discountAmount =
-                        itemPromotion?.DiscountAmount ?? 0m;
-
-                    // =====================================================
-                    // Primary image
-                    // =====================================================
-
-                    var primaryImage =
-                        productVariant.ProductImages
-                            .FirstOrDefault(x => x.IsPrimary);
-
-                    // =====================================================
-                    // Options
-                    // =====================================================
-
-                    var optionValues =
-                        productVariant.ProductVariantValues
-                            .Select(x => new OptionValueDto
-                            {
-                                OptionValueID =
-                                    x.OptionValueID,
-
-                                OptionName =
-                                    x.OptionValue
-                                        .ProductOptions
-                                        .OptionName,
-
-                                OptionValueName =
-                                    x.OptionValue.Value
-                            })
-                            .ToList();
-
-                    // =====================================================
-                    // Gifts
-                    // =====================================================
-
-                    var giftedItems =
-                        itemPromotion?.Promotions
-                            .SelectMany(x => x.Rewards)
-                            .Select(y => y.Gift)
-                            .Select(gift => new GiftedItem
-                            {
-                                ProductVariantId =
-                                    gift.ProductId,
-
-                                Quantity =
-                                    gift.Quantity
-                            })
-                            .ToList()
-                        ?? new List<GiftedItem>();
-
-                    // =====================================================
-                    // Checkout item
-                    // =====================================================
-
-                    return new CheckoutItem
-                    {
-                        ProductVariantId =
-                            productVariant.Id,
-
-                        ProductName =
-                            productVariant.Product.ProductName,
-
-                        OptionValues =
-                            optionValues,
-
-                        Quantity =
-                            item.Quantity,
-
-                        PrimaryProductImage =
-                            primaryImage?.ImageUrl,
-
-                        UnitPrice =
-                            productVariant.Price,
-
-                        DiscountAmount =
-                            discountAmount,
-
-                        Promotions =
-                            itemPromotion?.Promotions
-                            ?? new List<PromotionResultDto>(),
-
-                        CheckoutItemGifted =
-                            giftedItems,
-
-                        PromotionTotalUnitPrice =
-                            productVariant.Price *
-                            item.Quantity -
-                            discountAmount
-                    };
-                })
-                .ToList();
-
-            // =========================================================
-            // 8. Build order items
-            // =========================================================
-
-            var orderItems =
-                dto.Select(x => new OrderItemCommand
+                return new CheckoutItem
                 {
                     ProductVariantId =
-                        x.ProductVariantId,
+                        productVariant.Id,
+
+                    ProductName =
+                        productVariant.Product.ProductName,
+
+                    OptionValues =
+                        optionValues,
 
                     Quantity =
-                        x.Quantity
-                })
-                .ToList();
+                        item.Quantity,
 
-            // =========================================================
-            // 9. Checkout core
-            // =========================================================
+                    PrimaryProductImage =
+                        primaryImage?.ImageUrl,
 
-            var core =
-                await CheckoutCoreAsync(
-                    orderItems,
-                    userAddress);
+                    UnitPrice =
+                        productVariant.Price,
 
-            // =========================================================
-            // 10. Build session
-            // =========================================================
+                    DiscountAmount =
+                        discountAmount,
 
-            var session =
-                BuildCheckoutSession(
-                    userAddress,
-                    checkoutItems,
-                    core,
-                    promotion);
+                    Promotions =
+                        itemPromotion?.Promotions
+                        ?? [],
 
-            // =========================================================
-            // 11. Save Redis
-            // =========================================================
+                    CheckoutItemGifted =
+                        giftedItems,
 
-            await _redisService.SetAsync(
-                $"key{userId}-{session.CheckoutSessionId}",
-                session);
+                    PackagingSpec =
+                        productVariant.PackagingSpec,
 
-            // =========================================================
-            // 12. Return
-            // =========================================================
-            /// 
-            /// {
-            ///  ...userAddress
-            ///  ...OptedShipment
-            ///  ...OptedPayment
-            ///  ...ShipmentMethods
-            ///  ...PaymentMethods
-            ///  CheckoutItems{
-            ///  product1{
-            ///  Warehouses Allocations
-            ///  Parcel Allocations
-            ///  Shipment Allocations
-            ///  ... ProductVariants,
-            ///  Message
-            ///  ShippingInfo
-            ///  ...Promotions
-            ///  Gifts
-            ///  TotalPrice
-            ///  TotalPriceAppliedPromotion
-            /// }
-            /// product2{
-            /// Warehouses Allocations
-            ///  Parcel Allocations
-            ///  Shipment Allocations
-            ///  ... ProductVariants,
-            ///  Message
-            ///  ShippingInfo
-            ///  ...Promotions
-            ///  Gifts
-            ///  TotalPrice
-            ///  TotalPriceAppliedPromotion
-            /// }
-            /// }
-            /// UserAppliedPromotions:{
-            ///  Vouchers: {
-            ///   ...Voucher1,
-            ///   ...Voucher2
-            /// }
-            ///  Coupons: {
-            ///   ...Coupon1,
-            ///   ...Coupon2
-            /// }
-            /// 
-            /// ...PaymentDetailInfos
-            /// TotalPayment: 999k
-            /// }
-            ///  
-            /// }
-            /// }
-            /// 
-            /// </summary>
-            /// <param name="session"></param>
-            /// <param name="userAddress"></param>
-            /// <param name="core"></param>
-            /// <param name="promotion.IsFreeShipping"></param>
-            /// <returns></returns>
-            return BuildCheckoutResult(
-                session,
-                userAddress,
-                core,
-                promotion.IsFreeShipping);
-        }
+                    PromotionTotalUnitPrice =
+                        productVariant.Price *
+                        item.Quantity -
+                        discountAmount
+                };
+            })
+            .ToList();
 
+    // ============================================================
+    // 7. OrderItemCommand
+    // ============================================================
+
+    var orderItemCommands =
+        orderItems
+            .Select(x => new OrderItemCommand
+            {
+                ProductVariantId =
+                    x.ProductVariantId,
+
+                Quantity =
+                    x.Quantity
+            })
+            .ToList();
+
+    // ============================================================
+    // 8. Fulfillment + Shipping
+    // ============================================================
+
+    var core =
+        await CheckoutCoreAsync(
+            orderItemCommands,
+            userAddress,
+            shippingSystemConfig,
+            parcelSystemConfig);
+
+    // ============================================================
+    // 9. Apply promotion lên shipping
+    // ============================================================
+
+    ApplyShippingPromotions(
+        core.ItemShippingOptions,
+        promotion);
+
+    // ============================================================
+    // 10. Shipment methods
+    // ============================================================
+
+    var shipmentMethods =
+        await _shipmentMethodRepository
+            .GetAllAsync();
+
+    if (shipmentMethods == null ||
+        !shipmentMethods.Any())
+    {
+        throw new NotFoundException(
+            "Không tìm thấy shipment method nào.");
+    }
+
+    // ============================================================
+    // 11. Default shipping method
+    // ============================================================
+
+    ApplyDefaultShippingMethods(
+        core.ItemShippingOptions,
+        shipmentMethods);
+
+    // ============================================================
+    // 12. Calculate shipping
+    // ============================================================
+
+    core.TotalShippingFee =
+        CalculateSelectedShippingFee(
+            core.ItemShippingOptions);
+
+    // ============================================================
+    // 13. Build CheckoutSession
+    // ============================================================
+
+    var session =
+        BuildCheckoutSession(
+            userAddress,
+            checkoutItems,
+            core,
+            promotion,
+            shippingSystemConfigSnapshot,
+            parcelSystemConfigSnapshot);
+
+    // QUAN TRỌNG:
+    // BuildCheckoutSession phải lưu AutoPromotions
+    // để sau này Apply/Remove voucher không evaluate lại.
+    session.AutoPromotions =
+        promotionResult.ActiveUserPromotions
+            // đoạn này KHÔNG đúng nếu ActiveUserPromotions
+            // chỉ chứa user promotion.
+            // Xem lưu ý bên dưới.
+            ;
+
+    // ============================================================
+    // 14. Redis
+    // ============================================================
+
+    var checkoutKey =
+        GetCheckoutSessionCacheKey(
+            userId,
+            session.CheckoutSessionId);
+
+    await _redisService.SetAsync(
+        checkoutKey,
+        session,
+        TimeSpan.FromMinutes(30));
+
+    // ============================================================
+    // 15. Return
+    // ============================================================
+
+    return BuildCheckoutResult(
+        session,
+        userAddress,
+        core,
+        promotion);
+}
+private PromotionEvaluationResultDto
+    BuildCheckoutPromotionFromCartCache(
+        CartCalculationCache cache)
+{
+    return new PromotionEvaluationResultDto
+    {
+        Items =
+            cache.Items,
+
+        Order =
+            cache.Order,
+
+        TotalDiscountAmount =
+            cache.TotalDiscountAmount,
+
+        DiscountOnShipping =
+            cache.DiscountOnShipping,
+
+        FreeShipping =
+            cache.FreeShipping,
+
+        OrderRewards =
+            cache.OrderRewards
+    };
+}
         private async Task<UserAddress> GetCheckoutAddressAsync()
         {
             var userAddress =
@@ -475,568 +500,780 @@ namespace Checkout
 
             return addresses[0];
         }
-        public async Task<CheckoutResultDto> CheckoutItemAsync(
-            int id,
-            CheckoutItemDto dto)
-        {
-            // =========================================================
-            // 1. Get product variant
-            // =========================================================
-
-            var productVariant =
-                await _productVariantRepository
-                    .GetByIdAsync(id);
-
-            if (productVariant == null)
-            {
-                throw new NotFoundException(
-                    "Không tìm thấy sản phẩm.");
-            }
-
-            // =========================================================
-            // 2. Get address
-            // =========================================================
-            var userId = _userCurrentService.UserId;
-            var userAddress =
-                await GetCheckoutAddressAsync();
-
-            // =========================================================
-            // 3. Validate promotion
-            // =========================================================
-
-            var promotion =
-                await _promotionRepository
-                    .ValidatePromotionRuleOnItem(id, dto);
-
-            // =========================================================
-            // 4. Build order items
-            // =========================================================
-
-            var orderItems = new List<OrderItemCommand>
+    
+public async Task<CheckoutResultDto> CheckoutItemAsync(
+    int id,
+    CheckoutItemDto dto)
+{
+    if (dto == null || dto.Quantity <= 0)
     {
-        new()
+        throw new BadRequestException(
+            "Số lượng sản phẩm không hợp lệ.");
+    }
+
+    var productVariant =
+        await _productVariantRepository.GetByIdAsync(id);
+
+    if (productVariant == null)
+    {
+        throw new NotFoundException(
+            "Không tìm thấy sản phẩm.");
+    }
+
+    var userId =
+        _userCurrentService.UserId;
+
+    // ============================================================
+    // 1. Evaluate Auto Promotion
+    // ============================================================
+
+    var orderItems =
+        new List<OrderItemDto>
         {
-            ProductVariantId = id,
-            Quantity = dto.Quantity
-        }
-    };
+            new()
+            {
+                ProductVariantId = id,
+                Quantity = dto.Quantity
+            }
+        };
 
-            // =========================================================
-            // 5. Checkout core
-            // =========================================================
+    var promotionResult =
+        await _promotionEngine.EvaluateAsync(
+            orderItems,
+            userId);
 
-            var core =
-                await CheckoutCoreAsync(
-                    userAddress.Id,
-                    orderItems);
+    // ============================================================
+    // 2. Build Checkout
+    // ============================================================
 
-            // =========================================================
-            // 6. Build checkout item
-            // =========================================================
+    return await BuildCheckoutFromPromotionAsync(
+        userId,
+        productVariant,
+        dto.Quantity,
+        promotionResult,
+        []);
+}
 
-            var primaryImage =
-                productVariant.ProductImages
-                    .FirstOrDefault(x => x.IsPrimary);
+private async Task<CheckoutResultDto>
+    BuildCheckoutFromPromotionAsync(
+        int userId,
+        ProductVariants productVariant,
+        int quantity,
+        PromotionEvaluationResultDto promotion,
+        List<AlignedPromotion> autoPromotions)
+{
+    // ============================================================
+    // 1. Shipping config
+    // ============================================================
 
-            var optionValues =
-                productVariant.ProductVariantValues
-                    .Select(x => new OptionValueDto
-                    {
-                        OptionValueID =
-                            x.OptionValueID,
+    var shippingSystemConfig =
+        await _shippingSystemConfigRepository
+            .GetAsync();
 
-                        OptionName =
-                            x.OptionValue
-                                .ProductOptions
-                                .OptionName,
+    if (shippingSystemConfig == null)
+    {
+        throw new NotFoundException(
+            "Không tìm thấy cấu hình shipping system.");
+    }
 
-                        OptionValueName =
-                            x.OptionValue.Value
-                    })
-                    .ToList();
+    var parcelSystemConfig =
+        await _parcelSystemConfigRepository
+            .GetAsync();
 
-            var promotionTotalUnitPrice =
-                productVariant.Price * dto.Quantity
-                - promotion.PromotionDiscount;
+    if (parcelSystemConfig == null)
+    {
+        throw new NotFoundException(
+            "Không tìm thấy cấu hình parcel system.");
+    }
 
-            var checkoutItem = new CheckoutItem
+    // ============================================================
+    // 2. Config snapshot
+    // ============================================================
+
+    var shippingSystemConfigSnapshot =
+        new ShippingSystemConfigSnapshot
+        {
+            Version =
+                shippingSystemConfig.Version
+        };
+
+    var parcelSystemConfigSnapshot =
+        new ParcelSystemConfigSnapshot
+        {
+            Version =
+                parcelSystemConfig.Version
+        };
+
+    // ============================================================
+    // 3. Address
+    // ============================================================
+
+    var userAddress =
+        await GetCheckoutAddressAsync();
+
+    // ============================================================
+    // 4. Checkout core
+    // ============================================================
+
+    var orderItems =
+        new List<OrderItemCommand>
+        {
+            new()
             {
                 ProductVariantId =
-                    id,
-
-                ProductName =
-                    productVariant.Product.ProductName,
-
-                OptionValues =
-                    optionValues,
+                    productVariant.Id,
 
                 Quantity =
-                    dto.Quantity,
-
-                PrimaryProductImage =
-                    primaryImage?.ImageUrl,
-
-                UnitPrice =
-                    productVariant.Price,
-
-                DiscountAmount =
-                    promotion.PromotionDiscount,
-
-                CheckoutItemGifted =
-                    promotion.Gift,
-
-                PromotionTotalUnitPrice =
-                    promotionTotalUnitPrice
-            };
-
-            // =========================================================
-            // 7. Build session
-            // =========================================================
-
-            var session =
-                BuildCheckoutSession(
-                    userAddress,
-                    [checkoutItem],
-                    core,
-                    promotion);
-
-            // =========================================================
-            // 8. Save Redis
-            // =========================================================
-
-            await _redisService.SetAsync(
-               $"key{userId}-{session.CheckoutSessionId}",
-               session,
-               TimeSpan.FromMinutes(30));
-
-            // =========================================================
-            // 9. Return
-            // =========================================================
-
-            return BuildCheckoutResult(
-                session,
-                userAddress,
-                core,
-                promotion.IsFreeShipping);
-        }
-        private CheckoutSession BuildCheckoutSession(
-          UserAddress userAddress,
-          List<CheckoutItem> checkoutItems,
-          CheckoutCoreResult core,
-          PromotionEvaluationResultDto promotion)
-        {
-            var defaultPaymentMethod =
-                core.PaymentMethods.FirstOrDefault(x => x.IsDefault)
-                ?? core.PaymentMethods.First();
-
-            var totalOrderSubtotal =
-                checkoutItems.Sum(x =>
-                    x.UnitPrice * x.Quantity);
-
-            var totalPromotionAppliedOrderPrice =
-                totalOrderSubtotal
-                - promotion.TotalDiscountAmount
-                - promotion.DiscountOnShipping
-                + core.TotalShippingFee;
-
-            return new CheckoutSession
-            {
-                CheckoutSessionId =
-                    Guid.NewGuid(),
-
-                UserAddressId =
-                    userAddress.Id,
-
-                CheckoutItems =
-                    checkoutItems,
-
-                Shipments =
-                    core.Shipments
-                        .Select(x => new CheckoutShipmentCache
-                        {
-                            WarehouseId =
-                                x.WarehouseId,
-
-                            WarehouseName =
-                                x.WarehouseName,
-
-                            ShippingFee =
-                                x.ShippingFee,
-
-                            EstimatedMinDays =
-                                x.EstimatedMinDays,
-
-                            EstimatedMaxDays =
-                                x.EstimatedMaxDays,
-
-                            Parcels =
-                                x.Parcels
-                        })
-                        .ToList(),
-
-                ShippingMethodId =
-                    core.ShippingMethodId,
-
-                ShippingMethodName =
-                    core.ShippingMethodName,
-
-                PaymentMethodId =
-                    defaultPaymentMethod.PaymentMethodId,
-
-                PaymentMethodName =
-                    defaultPaymentMethod.Name,
-
-                TotalShippingFee =
-                    core.TotalShippingFee,
-
-                DiscountShippingFee =
-                    promotion.DiscountShippingFee,
-
-                DiscountOnTotal =
-                    promotion.DiscountOnTotal,
-
-                Promotions =
-                    promotion.Promotions,
-
-                OrderGifted =
-                    promotion.GiftedItems?
-                        .Select(x => new GiftedItem
-                        {
-                            ProductVariantId =
-                                x.ProductVariantId,
-
-                            Quantity =
-                                x.Quantity
-                        })
-                        .ToList(),
-
-                TotalOrderSubtotal =
-                    totalOrderSubtotal,
-
-                TotalPromotionAppliedOrderPrice =
-                    totalPromotionAppliedOrderPrice
-            };
-        }
-        private CheckoutResultDto BuildCheckoutResult(
-            CheckoutSession session,
-            UserAddress userAddress,
-            CheckoutCoreResult core,
-            bool isFreeShipping)
-        {
-            return new CheckoutResultDto
-            {
-                CheckoutSessionId =
-                    session.CheckoutSessionId,
-
-                UserAddress =
-                    _mapper.Map<UserAddressResponseDto>(
-                        userAddress),
-
-                CheckoutItems =
-                    session.CheckoutItems,
-
-                Shipments =
-                    session.Shipments,
-
-                ShippingMethodId =
-                    session.ShippingMethodId,
-
-                ShippingMethodName =
-                    session.ShippingMethodName,
-
-                PaymentMethodId =
-                    session.PaymentMethodId,
-
-                PaymentMethodName =
-                    session.PaymentMethodName,
-
-                TotalShippingFee =
-                    session.TotalShippingFee,
-
-                DiscountShippingFee =
-                    session.DiscountShippingFee,
-
-                DiscountOnTotal =
-                    session.DiscountOnTotal,
-
-                Promotions =
-                    session.Promotions,
-
-                IsFreeShipping =
-                    isFreeShipping,
-
-                OrderGifted =
-                    session.OrderGifted,
-
-                PaymentMethods =
-                    core.PaymentMethods,
-
-                ShipmentMethods =
-                    core.ShipmentMethods,
-
-                TotalOrderSubtotal =
-                    session.TotalOrderSubtotal,
-
-                TotalPromotionAppliedOrderPrice =
-                    session.TotalPromotionAppliedOrderPrice
-            };
-        }
-        //Orchestrator function
-        private async Task<CheckoutCoreResult> CheckoutCoreAsync(
-         List<OrderItemCommand> items,
-         UserAddress userAddress)
-        {
-            // =========================================================
-            // 1. Calculate warehouse + shipment + shipping method + parcel
-            // =========================================================
-
-            var bestOption = await _shippingAllocationService.FindBestShipmentAllocationAsync(
-                items, userAddress);
-
-            // =========================================================
-            // 2. Check COD
-            // =========================================================
-
-
-            // var isSupportedCod =
-            //     IsSupportedCodPaymentMethod(bestOption);
-
-            // =========================================================
-            // 3. Get payment methods
-            // =========================================================
-
-            var paymentMethods =
-                await _paymentMethodRepository.GetAllAsync();
-
-            if (paymentMethods == null || !paymentMethods.Any())
-            {
-                throw new NotFoundException(
-                    "Không có bất kỳ phương thức thanh toán nào.");
+                    quantity
             }
-            var defaultPaymentId = GetDefaultPaymentMethod(userAddress.Country.CountryCode, paymentMethods);
+        };
 
-            // =========================================================
-            // 4. Get shipment methods
-            // =========================================================
+    var core =
+        await CheckoutCoreAsync(
+            orderItems,
+            userAddress,
+            shippingSystemConfig,
+            parcelSystemConfig);
 
-            var shipmentMethods =
-                await _shipmentMethodRepository.GetAllAsync();
+    // ============================================================
+    // 5. Shipping promotion
+    // ============================================================
 
-            if (shipmentMethods == null || !shipmentMethods.Any())
+    ApplyShippingPromotions(
+        core.ItemShippingOptions,
+        promotion);
+
+    // ============================================================
+    // 6. Shipment methods
+    // ============================================================
+
+    var shipmentMethods =
+        await _shipmentMethodRepository
+            .GetAllAsync();
+
+    if (shipmentMethods == null ||
+        !shipmentMethods.Any())
+    {
+        throw new NotFoundException(
+            "Không tìm thấy shipment method nào.");
+    }
+
+    ApplyDefaultShippingMethods(
+        core.ItemShippingOptions,
+        shipmentMethods);
+
+    // ============================================================
+    // 7. Shipping fee
+    // ============================================================
+
+    core.TotalShippingFee =
+        CalculateSelectedShippingFee(
+            core.ItemShippingOptions);
+
+    // ============================================================
+    // 8. Build checkout item
+    // ============================================================
+
+    var primaryImage =
+        productVariant.ProductImages
+            .FirstOrDefault(
+                x => x.IsPrimary);
+
+    var optionValues =
+        productVariant.ProductVariantValues
+            .Select(x => new OptionValueDto
             {
-                throw new NotFoundException(
-                    "Không tìm thấy shipment method nào.");
-            }
-            
-            var defaultShipment = shipmentMethods.FirstOrDefault(x=>x.ShipmentMethodType == ShippingMethodType.Economy);
-            // =========================================================
-            // 5. Build shipments
-            // =========================================================
+                OptionValueID =
+                    x.OptionValueID,
 
-            var shipments = bestOption
-                .Select(x => new CheckoutShipmentDto
+                OptionName =
+                    x.OptionValue
+                        .ProductOptions
+                        .OptionName,
+
+                OptionValueName =
+                    x.OptionValue.Value
+            })
+            .ToList();
+
+    var packagingSnapshot =
+        new PackagingSnapshot
+        {
+            ProductVariantId =
+                productVariant.Id,
+
+            Weight =
+                productVariant.PackagingSpec.Weight,
+
+            Length =
+                productVariant.PackagingSpec.Length,
+
+            Width =
+                productVariant.PackagingSpec.Width,
+
+            Height =
+                productVariant.PackagingSpec.Height
+        };
+
+    var itemPromotion =
+        promotion.Items.FirstOrDefault(
+            x =>
+                x.ProductVariantId ==
+                productVariant.Id);
+
+    var discountAmount =
+        itemPromotion?.DiscountAmount ?? 0m;
+
+    var checkoutItem =
+        new CheckoutItem
+        {
+            ProductVariantId =
+                productVariant.Id,
+
+            ProductName =
+                productVariant.Product.ProductName,
+
+            OptionValues =
+                optionValues,
+
+            Quantity =
+                quantity,
+
+            PrimaryProductImage =
+                primaryImage?.ImageUrl,
+
+            UnitPrice =
+                productVariant.Price,
+
+            DiscountAmount =
+                discountAmount,
+
+            CheckoutItemGifted =
+                itemPromotion?.Promotions
+                    .SelectMany(x => x.Rewards)
+                    .Where(x => x.Gift != null)
+                    .Select(x => new GiftedItem
+                    {
+                        ProductId =
+                            x.Gift!.ProductId,
+
+                        PrimaryImageUrl =
+                            x.Gift.PrimaryImageUrl,
+
+                        Quantity =
+                            x.Gift.Quantity
+                    })
+                    .ToList()
+                ?? [],
+
+            PackagingSpec =
+                packagingSnapshot,
+
+            PromotionTotalUnitPrice =
+                productVariant.Price * quantity
+                - discountAmount
+        };
+
+    // ============================================================
+    // 9. Build session
+    // ============================================================
+
+    var session =
+        BuildCheckoutSession(
+            userAddress,
+            [checkoutItem],
+            core,
+            promotion,
+            shippingSystemConfigSnapshot,
+            parcelSystemConfigSnapshot);
+
+    // ============================================================
+    // 10. Snapshot Auto Promotion
+    // ============================================================
+
+    session.UserId =
+        userId;
+
+    session.AutoPromotions =
+        autoPromotions;
+
+    session.UserAppliedImplementations =
+        [];
+
+    // ============================================================
+    // 11. Save Redis
+    // ============================================================
+
+    var checkoutKey =
+        GetCheckoutSessionCacheKey(
+            userId,
+            session.CheckoutSessionId);
+
+    await _redisService.SetAsync(
+        checkoutKey,
+        session,
+        TimeSpan.FromMinutes(30));
+
+    // ============================================================
+    // 12. Response
+    // ============================================================
+
+    return BuildCheckoutResult(
+        session,
+        core);
+}
+
+    private CheckoutSession BuildCheckoutSession(
+    UserAddress userAddress,
+    List<CheckoutItem> checkoutItems,
+    CheckoutCoreResult core,
+    PromotionEvaluationResultDto promotion,
+    ShippingSystemConfigSnapshot shippingSystemConfig,
+    ParcelSystemConfigSnapshot parcelSystemConfig,
+    List<PackagingSnapshot> packagingSnapshots)
+{
+    var defaultPaymentMethod =
+        core.PaymentMethods.FirstOrDefault(x => x.IsDefault)
+        ?? core.PaymentMethods.First();
+
+    var totalOrderSubtotal =
+        checkoutItems.Sum(x =>
+            x.UnitPrice * x.Quantity);
+
+    var totalPromotionAppliedOrderPrice =
+        totalOrderSubtotal
+        - promotion.TotalDiscountAmount
+        - promotion.DiscountOnShipping
+        + core.TotalShippingFee;
+
+    return new CheckoutSession
+    {
+        CheckoutSessionId =
+            Guid.NewGuid(),
+
+        UserAddress =
+            userAddress,
+
+        CheckoutItems =
+            checkoutItems,
+
+        ShippingSystemConfig =
+            shippingSystemConfig,
+
+        ParcelSystemConfig =
+            parcelSystemConfig,
+
+        Shipments =
+            core.ItemShippingOptions
+                .Select(x => new CheckoutShipmentCache
                 {
-                    WarehouseId =
-                        x.WarehouseId,
+                    ProductVariantId =
+                        x.ProductVariantId,
 
-                    WarehouseName =
-                        x.WarehouseName,
+                    Quantity =
+                        x.Quantity,
 
-                    ShippingFee =
-                        x.ShippingFee,
+                    IsSplitShipment =
+                        x.IsSplitShipment,
 
-                    EstimatedMinDays =
-                        x.EstimatedMinDays,
+                    Shipments =
+                        x.Shipments,
 
-                    EstimatedMaxDays =
-                        x.EstimatedMaxDays,
-
-                    Parcels =
-                        x.Items
+                    ShippingMethods =
+                        x.ShippingMethods
                 })
-                .ToList();
+                .ToList(),
 
-            // =========================================================
-            // 6. Total shipping fee
-            // =========================================================
+        PaymentMethodId =
+            defaultPaymentMethod.PaymentMethodId,
 
-            var totalShippingFee =
-                shipments.Sum(x => x.ShippingFee);
+        PaymentMethodName =
+            defaultPaymentMethod.Name,
 
-            // =========================================================
-            // 7. Payment availability
-            // =========================================================
+        TotalShippingFee =
+            core.TotalShippingFee,
 
-            var checkoutPaymentMethods =
-                paymentMethods
-                    .Select(x => new CheckoutPaymentMethodDto
-                    {
-                        PaymentMethodId =
-                            x.PaymentMethodId,
+        DiscountShippingFee =
+            promotion.DiscountOnShipping,
 
-                        Name =
-                            x.PaymentMethodName,
+        DiscountOnTotal =
+            promotion.TotalDiscountAmount,
 
-                        IsAvailable =
-                            x.PaymentMethodName == "COD"
-                                ? isSupportedCod
-                                : x.IsActive,
+        OrderGifted =
+            promotion.OrderRewards
+                .Select(x => new GiftedItem
+                {
+                    ProductId =
+                        x.Gift.ProductId,
 
-                        IsDefault =
-                            x.IsDefault
-                    })
-                    .ToList();
+                    PrimaryImageUrl =
+                        x.Gift.PrimaryImageUrl,
 
-            // =========================================================
-            // 8. Shipment availability
-            // =========================================================
+                    Quantity =
+                        x.Gift.Quantity
+                })
+                .ToList(),
 
-            var checkoutShipmentMethods =
-                shipmentMethods
-                    .Select(method =>
-                    {
-                        var supported =
-                            bestOption.SupportedShipments
-                                .FirstOrDefault(x =>
-                                    x.ShipmentMethodId ==
-                                    method.ShipmentMethodId);
+        TotalOrderSubtotal =
+            totalOrderSubtotal,
 
-                        return new CheckoutShipmentMethodDto
-                        {
-                            ShipmentMethodId =
-                                method.ShipmentMethodId,
+        TotalPromotionAppliedOrderPrice =
+            totalPromotionAppliedOrderPrice
+    };
+}
 
-                            Name =
-                                method.MethodName,
+      private CheckoutResultDto BuildCheckoutResult(
+    CheckoutSession session,
+    UserAddress userAddress,
+    CheckoutCoreResult core,
+    PromotionEvaluationResultDto promotion)
+{
+    return new CheckoutResultDto
+    {
+        CheckoutSessionId =
+            session.CheckoutSessionId,
 
-                            IsAvailable =
-                                supported?.IsAvailable ?? false,
+        UserAddress =
+            _mapper.Map<UserAddressResponseDto>(
+                userAddress),
 
-                            IsDefault =
-                                method.IsDefault
-                        };
-                    })
-                    .ToList();
+        CheckoutItems =
+            session.CheckoutItems,
 
-            // =========================================================
-            // 9. Return
-            // =========================================================
+        Shipments =
+            session.Shipments,
 
-            return new CheckoutCoreResult
+        PaymentMethodId =
+            session.PaymentMethodId,
+
+        PaymentMethodName =
+            session.PaymentMethodName,
+
+        TotalShippingFee =
+            session.TotalShippingFee,
+
+        DiscountShippingFee =
+            session.DiscountShippingFee,
+
+        DiscountOnTotal =
+            session.DiscountOnTotal,
+
+        Promotions =
+            session.Promotions,
+
+        IsFreeShipping =
+            session.TotalShippingFee > 0 &&
+            session.DiscountShippingFee >=
+            session.TotalShippingFee,
+
+        OrderGifted =
+            session.OrderGifted,
+
+        PaymentMethods =
+            core.PaymentMethods,
+
+        TotalOrderSubtotal =
+            session.TotalOrderSubtotal,
+
+        TotalPromotionAppliedOrderPrice =
+            session.TotalPromotionAppliedOrderPrice
+    };
+}
+        //Orchestrator function
+   private async Task<CheckoutCoreResult> CheckoutCoreAsync(
+    List<OrderItemCommand> items,
+    UserAddress userAddress)
+{
+    // ==========================================
+    // 1. SHIPPING
+    // ==========================================
+
+    var itemShippingOptions =
+        await _shippingAllocationService
+            .GetItemShippingOptionsAsync(
+                items,
+                userAddress);
+
+    // ==========================================
+    // 2. PAYMENT METHODS
+    // ==========================================
+
+    var paymentMethods =
+        await _paymentMethodRepository.GetAllAsync();
+
+    if (paymentMethods == null ||
+        !paymentMethods.Any())
+    {
+        throw new NotFoundException(
+            "Không có bất kỳ phương thức thanh toán nào.");
+    }
+
+    var defaultPaymentId =
+        GetDefaultPaymentMethod(
+            userAddress.Country.CountryCode,
+            paymentMethods);
+
+    var checkoutPaymentMethods =
+        paymentMethods
+            .Select(x => new CheckoutPaymentMethodDto
             {
-                ShippingMethodId =
-                    bestOption.ShippingMethodId,
-
-                ShippingMethodName =
-                    bestOption.ShippingMethodName,
-
-                TotalShippingFee =
-                    totalShippingFee,
-
-                IsSupportedCod =
-                    isSupportedCod,
-
-                Shipments =
-                    shipments,
-
-                PaymentMethods =
-                    checkoutPaymentMethods,
-
-                ShipmentMethods =
-                    checkoutShipmentMethods
-            };
-        }
-
-        private CheckoutSession BuildCheckoutSession(
-            CheckoutCoreResult core,
-            UserAddress userAddress,
-            List<CheckoutItem> checkoutItems,
-            PromotionResult promotion)
-        {
-            var defaultPayment =
-                GetDefaultPaymentMethod(core.PaymentMethods);
-
-            var subtotal =
-                checkoutItems.Sum(x =>
-                    x.UnitPrice * x.Quantity);
-
-            return new CheckoutSession
-            {
-                CheckoutSessionId =
-                    Guid.NewGuid(),
-
-                AddressId =
-                    userAddress.UserAddressId,
-
-                CheckoutItems =
-                    checkoutItems,
-
-                Shipments =
-                    MapShipmentToCache(core.Shipments),
-
-                ShippingMethodId =
-                    core.ShippingMethodId,
-
-                ShippingMethodName =
-                    core.ShippingMethodName,
-
                 PaymentMethodId =
-                    defaultPayment.PaymentMethodId,
+                    x.Id,
 
-                PaymentMethodName =
-                    defaultPayment.Name,
+                Name =
+                    x.PaymentName,
 
-                TotalShippingFee =
-                    core.TotalShippingFee,
+                IsAvailable =
+                    x.isActive,
 
-                DiscountShippingFee =
-                    promotion.DiscountShippingFee,
+                IsDefault =
+                    x.Id ==
+                    defaultPaymentId
+            })
+            .ToList();
 
-                DiscountOnTotal =
-                    promotion.DiscountOnTotal,
+    // ==========================================
+    // 3. RETURN
+    // ==========================================
 
-                Promotions =
-                    promotion.Promotions,
+    return new CheckoutCoreResult
+    {
+        ItemShippingOptions =
+            itemShippingOptions,
 
-                OrderGifted =
-                    promotion.GiftedItems?
-                        .Select(x => new GiftedItem
-                        {
-                            ProductVariantId =
-                                x.ProductVariantId,
+        PaymentMethods =
+            checkoutPaymentMethods,
 
-                            Quantity =
-                                x.Quantity
-                        })
-                        .ToList(),
+        DefaultPaymentMethodId =
+            defaultPaymentId
+    };
+}
 
-                TotalOrderSubtotal =
-                    subtotal,
+ 
 
-                TotalPromotionAppliedOrderPrice =
-                    subtotal
-                    - promotion.DiscountOnTotal
-                    - promotion.DiscountShippingFee
-                    + core.TotalShippingFee
-            };
-        }
+       private int GetDefaultPaymentMethod(
+    string countryCode,
+    List<PaymentMethods> paymentMethods)
+{
+    var activePaymentMethods =
+        paymentMethods
+            .Where(x => x.isActive)
+            .ToList();
 
+    var codPayment =
+        activePaymentMethods
+            .FirstOrDefault(x =>
+                x.PaymentMethodType ==
+                PaymentMethodType.Cod);
 
-        private int GetDefaultPaymentMethod(
-             string countryCode,List<PaymentMethods> paymentMethods)
+    var onlinePayment =
+        activePaymentMethods
+            .FirstOrDefault(x =>
+                x.PaymentMethodType ==
+                PaymentMethodType.Online);
+
+    var normalizedCountryCode =
+        countryCode.Trim().ToUpperInvariant();
+
+    var defaultPayment =
+        normalizedCountryCode switch
         {
-            var CodPayment = paymentMethods.FirstOrDefault(x=>x.PaymentMethodType == PaymentMethodType.Cod);
-            var OnlinePayment = paymentMethods.Where(x=>x.PaymentMethodType == PaymentMethodType.Online).ToList();
-            
-            return countryCode.ToUpperInvariant() switch
-            {
-                "VN" => CodPayment.Id,
-                "ID" => CodPayment.Id,
-                "TH" => CodPayment.Id,
-                "PH" => CodPayment.Id,
+            "VN" or "ID" or "TH" or "PH"
+                => codPayment,
 
-                _ => OnlinePayment[0].Id,
-            };
+            _ => onlinePayment
+        };
+
+    if (defaultPayment == null)
+    {
+        throw new NotFoundException(
+            "Không tìm thấy phương thức thanh toán mặc định khả dụng.");
+    }
+
+    return defaultPayment.Id;
+}
+    
+
+    private void ApplyShippingPromotions(
+    List<ItemShippingOptionDto> itemShippingOptions,
+    PromotionEvaluationResultDto promotion)
+{
+    if (itemShippingOptions == null ||
+        itemShippingOptions.Count == 0 ||
+        promotion?.Items == null ||
+        promotion.Items.Count == 0)
+    {
+        return;
+    }
+
+    foreach (var itemShipping in itemShippingOptions)
+    {
+        var itemPromotion = promotion.Items
+            .FirstOrDefault(x =>
+                x.ProductVariantId ==
+                itemShipping.ProductVariantId);
+
+        if (itemPromotion == null)
+            continue;
+
+        var shippingRewards = itemPromotion.Promotions
+            .SelectMany(x => x.Rewards)
+            .Where(IsShippingReward)
+            .ToList();
+
+        if (shippingRewards.Count == 0)
+            continue;
+
+        foreach (var shippingMethod in itemShipping.ShippingMethods)
+        {
+            shippingMethod.TotalPromotionAppliedShippingFee =
+                ApplyShippingRewards(
+                    shippingMethod.TotalShippingFee,
+                    shippingRewards);
         }
     }
 }
+
+private bool IsShippingReward(
+    PromotionRewardResultDto reward)
+{
+    return reward.RewardType ==
+               PromotionRewardTypes.FreeShipping
+           || reward.RewardType ==
+               PromotionRewardTypes.DiscountPercentageOnShipping
+           || reward.RewardType ==
+               PromotionRewardTypes.DiscountFixedPriceOnShipping;
+}
+
+private decimal ApplyShippingRewards(
+    decimal shippingFee,
+    List<PromotionRewardResultDto> rewards)
+{
+    var fee = shippingFee;
+
+    foreach (var reward in rewards)
+    {
+        switch (reward.RewardType)
+        {
+            case PromotionRewardTypes.FreeShipping:
+
+                fee = 0m;
+                break;
+
+            case PromotionRewardTypes.DiscountPercentageOnShipping:
+
+                fee = fee - (fee *
+                       reward.DiscountAmount /
+                       100m);
+
+                break;
+
+            case PromotionRewardTypes.DiscountFixedPriceOnShipping:
+
+                fee -= reward.DiscountAmount;
+
+                break;
+        }
+
+        if (fee <= 0m)
+        {
+            fee = 0m;
+            break;
+        }
+    }
+
+    return Math.Max(0m, fee);
+}
+
+private void ApplyDefaultShippingMethods(
+    List<ItemShippingOptionDto> itemShippingOptions,
+    List<ShippingMethod> shipmentMethods)
+{
+    if (itemShippingOptions == null ||
+        itemShippingOptions.Count == 0)
+    {
+        return;
+    }
+
+    var defaultShipmentMethod = shipmentMethods
+        .Where(x => x.IsActive && x.IsDefault)
+        .OrderBy(x => x.Id)
+        .FirstOrDefault();
+
+    foreach (var itemShipping in itemShippingOptions)
+    {
+        foreach (var method in itemShipping.ShippingMethods)
+        {
+            method.IsSelected = false;
+        }
+
+        ItemShippingMethodDto? selectedMethod = null;
+
+        if (defaultShipmentMethod != null)
+        {
+            selectedMethod = itemShipping.ShippingMethods
+                .FirstOrDefault(x =>
+                    x.Method ==
+                    defaultShipmentMethod.ShipmentMethodType);
+        }
+
+        // Nếu default method không available cho item
+        // thì chọn method rẻ nhất available.
+        selectedMethod ??= itemShipping.ShippingMethods
+            .OrderBy(x => x.TotalPromotionAppliedShippingFee)
+            .FirstOrDefault();
+
+        if (selectedMethod == null)
+        {
+            throw new BadRequestException(
+                $"Sản phẩm {itemShipping.ProductVariantId} " +
+                "không có phương thức vận chuyển phù hợp.");
+        }
+
+        selectedMethod.IsSelected = true;
+    }
+}
+
+private bool HasProductNotInCart(
+    List<OrderItemDto> checkoutItems,
+    List<CartItem> cartItems)
+{
+    var cartProductVariantIds =
+        cartItems
+            .Select(x => x.Id)
+            .ToHashSet();
+
+    return checkoutItems.Any(
+        x => !cartProductVariantIds.Contains(
+            x.ProductVariantId));
+}
+
+private decimal CalculateSelectedShippingFee(
+    List<ItemShippingOptionDto> itemShippingOptions)
+{
+    decimal totalShippingFee = 0m;
+
+    foreach (var itemShipping in itemShippingOptions)
+    {
+        var selectedMethod = itemShipping.ShippingMethods
+            .SingleOrDefault(x => x.IsSelected);
+
+        if (selectedMethod == null)
+        {
+            throw new BadRequestException(
+                $"Sản phẩm {itemShipping.ProductVariantId} " +
+                "chưa có phương thức vận chuyển được chọn.");
+        }
+
+        totalShippingFee +=
+            selectedMethod.TotalPromotionAppliedShippingFee;
+    }
+
+    return totalShippingFee;
+}
+
+    }
+}
+
+
+

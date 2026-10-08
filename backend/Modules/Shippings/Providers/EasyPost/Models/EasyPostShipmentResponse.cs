@@ -2,6 +2,9 @@ using System.Text.Json.Serialization;
 
 public class EasyPostShipmentResponse
 {
+     [JsonPropertyName("id")]
+    public string Id { get; set; } = null!;
+
     [JsonPropertyName("from_address")]
     public EasyPostAddress FromAddress { get; set; } = null!;
 

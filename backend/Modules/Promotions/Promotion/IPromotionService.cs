@@ -1,3 +1,5 @@
+using es;
+
 public interface IPromotionService
 {
     Task<PagedResult<PromotionResponseDto>>
@@ -13,6 +15,10 @@ public interface IPromotionService
         UpdatePromotion(
             int id,
             UpdatePromotionDto dto);
+    
+    List<PromotionCandidate> GetUserAppliedPromotionCandidates(
+    List<Promotion> userAppliedPromotions,
+    List<PromotionTargetItem> items);
 
     Task DeletePromotion(int id);
 
@@ -38,4 +44,6 @@ public interface IPromotionService
 
     Task<List<PromotionChange>> CheckoutReconcile(
     List<PromotionReconcileInput> inputs);
+
+   
 }

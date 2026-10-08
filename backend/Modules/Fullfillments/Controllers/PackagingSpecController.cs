@@ -67,11 +67,11 @@ namespace es.Controllers
         [HttpPut("variants/{productVariantId:int}")]
         public async Task<IActionResult>
             UpdateProductVariantPackagingSpecs(
-                int productVariantId,UpdatePackagingSpecDto dto)
+                int productVariantId, UpdatePackagingSpecDto dto)
         {
             await _packagingSpecService
                 .UpdateProductVariantPackagingSpecsAsync(
-                    productVariantId,dto);
+                    productVariantId, dto);
 
             return NoContent();
         }
@@ -80,14 +80,38 @@ namespace es.Controllers
         // UPDATE PRODUCT PACKAGING SPEC
         // ==========================================
 
-        [HttpPut("products/{productId:int}")]
+        [HttpPut("products/{id:int}")]
         public async Task<IActionResult>
             UpdateProductPackagingSpecs(
-                int productId,UpdatePackagingSpecDto dto)
+                int id, UpdatePackagingSpecDto dto)
         {
             await _packagingSpecService
                 .UpdateProductPackagingSpecsAsync(
-                    productId,dto);
+                    id, dto);
+
+            return NoContent();
+        }
+
+        [HttpPost("products/{productId:int}")]
+        public async Task<IActionResult>
+           CreateProductPackagingSpecs(
+               int productId, CreatePackagingSpecDto dto)
+        {
+            await _packagingSpecService
+                .CreateProductPackagingSpec(
+                    productId, dto);
+
+            return NoContent();
+        }
+
+        [HttpPost("productVariants/{productVariantId:int}")]
+        public async Task<IActionResult>
+                  CreateProductVariantPackagingSpecs(
+                      int productVariantId, CreatePackagingSpecDto dto)
+        {
+            await _packagingSpecService
+                .CreateProductVariantPackagingSpec(
+                    productVariantId, dto);
 
             return NoContent();
         }

@@ -23,7 +23,7 @@ public enum CheckoutChangeType
     // =========================
     // VOUCHER / COUPON
     // =========================
-
+    
     VoucherExpired,
     VoucherUnavailable,
 

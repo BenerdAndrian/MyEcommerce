@@ -43,7 +43,7 @@ IBaseRepository<Countries> countryRepository, IUserAddressRepository userAddress
 
     public async Task<List<UserAddressResponseDto>> GetUserAddressesByUserIdAsync(int userId)
     {
-        var user = await _userRepository.GetByIDAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId);
         if (user == null) throw new NotFoundException("Không tìm thấy thông tin người dùng này.");
         var addresses = await _userAddressRepository.GetUserAddressesByUserIdAsync(userId);
         if (!addresses.Any()) throw new NotFoundException("Không tìm thấy bất kỳ thông tin địa chỉ nào của user.");
@@ -651,54 +651,116 @@ public async Task<UserAddressResponseDto> CreateAsync(
         await _userAddressRepository.DeleteByIdAsync(addressId);
         await _unitOfWork.SaveChangesAsync();
     }
-    public async Task<List<AddressChange>> CheckoutReconcile(
-    AddressReconcileInput input)
+
+
+   public async Task<List<UserAddressChange>>
+    CheckoutReconcile(
+        List<UserAddressReconcileInput> inputs)
+{
+    if (inputs.Count == 0)
     {
-        var changes = new List<AddressChange>();
-
-        var current =
-            await _userAddressRepository
-                .GetByIdAsync(input.UserAddressId);
-
-        if (current is null)
-        {
-            changes.Add(new AddressChange
-            {
-                Type = AddressChangeType.NotFound,
-                UserAddressId = input.UserAddressId
-            });
-
-            return changes;
-        }
-
-        if (current.Province != input.Province ||
-            current.District != input.District ||
-            current.Ward != input.Ward ||
-            current.AddressLine != input.AddressLine)
-        {
-            changes.Add(new AddressChange
-            {
-                Type = AddressChangeType.DestinationChanged,
-                UserAddressId = current.Id,
-                OldValue =
-                    $"{input.Province}, {input.District}, " +
-                    $"{input.Ward}, {input.AddressLine}",
-                NewValue =
-                    $"{current.Province}, {current.District}, " +
-                    $"{current.Ward}, {current.AddressLine}"
-            });
-        }
-
-        if (current.ReceiverName != input.ReceiverName ||
-            current.ReceiverPhone != input.Phone)
-        {
-            changes.Add(new AddressChange
-            {
-                Type = AddressChangeType.ContactChanged,
-                UserAddressId = current.Id
-            });
-        }
-
-        return changes;
+        return [];
     }
+
+    var addressIds =
+        inputs
+            .Select(x => x.UserAddressId)
+            .Distinct()
+            .ToList();
+
+    var addresses =
+        await _userAddressRepository
+            .GetForCheckoutReconcileAsync(
+                addressIds);
+
+    var addressDictionary =
+        addresses.ToDictionary(x => x.Id);
+
+    var changes =
+        new List<UserAddressChange>();
+
+    foreach (var input in inputs)
+    {
+        if (!addressDictionary.TryGetValue(
+                input.UserAddressId,
+                out var currentAddress))
+        {
+            changes.Add(new UserAddressChange
+            {
+                Type =
+                    UserAddressChangeType.NotFound,
+
+                UserAddressId =
+                    input.UserAddressId,
+
+                OldValue =
+                    JsonSerializer.Serialize(input),
+
+                Message =
+                    "User address no longer exists."
+            });
+
+            continue;
+        }
+
+        if (!IsSameAddress(
+                input,
+                currentAddress))
+        {
+            changes.Add(new UserAddressChange
+            {
+                Type =
+                    UserAddressChangeType.AddressChanged,
+
+                UserAddressId =
+                    input.UserAddressId,
+
+                OldValue =
+                    JsonSerializer.Serialize(input),
+
+                NewValue =
+                    JsonSerializer.Serialize(
+                        currentAddress),
+
+                Message =
+                    "User address has changed."
+            });
+        }
+    }
+
+    return changes;
+}
+
+private static bool IsSameAddress(
+    UserAddressReconcileInput input,
+    UserAddress current)
+{
+    return
+        input.AddressDetail ==
+            current.AddressDetail &&
+
+        input.StateProvince ==
+            current.StateProvince &&
+
+        input.City ==
+            current.City &&
+
+        input.PostalCode ==
+            current.PostalCode &&
+
+        input.ProvinceId ==
+            current.ProvinceId &&
+
+        input.WardId ==
+            current.WardId &&
+
+        input.CountryId ==
+            current.CountryId &&
+
+        input.Latitude ==
+            current.Latitude &&
+
+        input.Longitude ==
+            current.Longitude;
+}
 }

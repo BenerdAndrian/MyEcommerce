@@ -124,32 +124,129 @@ public class PaymentService : IPaymentService
         var paymentTransactions = await _paymentTransactionRepository.GetAllPaymentTransactionByPaymentIdAsync(paymentId);
         return _mapper.Map<List<PaymentTransactionResultDto>>(paymentTransactions);
     }
-    public async Task<List<PaymentChange>> CheckoutReconcile(
-    int paymentMethodId)
+  public async Task<List<PaymentChange>>
+    CheckoutReconcile(
+        PaymentReconcileInput input)
 {
-    var changes = new List<PaymentChange>();
-
     var paymentMethod =
         await _paymentMethodRepository
-            .GetByIdAsync(paymentMethodId);
+            .GetForCheckoutReconcileAsync(
+                input.PaymentMethodId);
 
     if (paymentMethod is null)
     {
-        changes.Add(new PaymentChange
-        {
-            Type = PaymentChangeType.NotFound,
-            PaymentMethodId = paymentMethodId
-        });
+        return
+        [
+            new PaymentChange
+            {
+                Type =
+                    PaymentChangeType.NotFound,
 
-        return changes;
+                PaymentMethodId =
+                    input.PaymentMethodId,
+
+                OldValue =
+                    JsonSerializer.Serialize(input),
+
+                Message =
+                    "Payment method no longer exists."
+            }
+        ];
     }
 
     if (!paymentMethod.IsActive)
     {
+        return
+        [
+            new PaymentChange
+            {
+                Type =
+                    PaymentChangeType.Inactive,
+
+                PaymentMethodId =
+                    paymentMethod.Id,
+
+                OldValue =
+                    JsonSerializer.Serialize(input),
+
+                NewValue =
+                    "Inactive",
+
+                Message =
+                    "Payment method is no longer active."
+            }
+        ];
+    }
+
+    var changes =
+        new List<PaymentChange>();
+
+    if (!string.Equals(
+            input.PaymentName,
+            paymentMethod.PaymentName,
+            StringComparison.Ordinal))
+    {
         changes.Add(new PaymentChange
         {
-            Type = PaymentChangeType.Unavailable,
-            PaymentMethodId = paymentMethodId
+            Type =
+                PaymentChangeType.DataChanged,
+
+            PaymentMethodId =
+                paymentMethod.Id,
+
+            OldValue =
+                input.PaymentName,
+
+            NewValue =
+                paymentMethod.PaymentName,
+
+            Message =
+                "Payment method name has changed."
+        });
+    }
+
+    if (!string.Equals(
+            input.PaymentCode,
+            paymentMethod.PaymentCode,
+            StringComparison.Ordinal))
+    {
+        changes.Add(new PaymentChange
+        {
+            Type =
+                PaymentChangeType.DataChanged,
+
+            PaymentMethodId =
+                paymentMethod.Id,
+
+            OldValue =
+                input.PaymentCode,
+
+            NewValue =
+                paymentMethod.PaymentCode,
+
+            Message =
+                "Payment method code has changed."
+        });
+    }
+
+    if (input.IsOnline != paymentMethod.IsOnline)
+    {
+        changes.Add(new PaymentChange
+        {
+            Type =
+                PaymentChangeType.DataChanged,
+
+            PaymentMethodId =
+                paymentMethod.Id,
+
+            OldValue =
+                input.IsOnline.ToString(),
+
+            NewValue =
+                paymentMethod.IsOnline.ToString(),
+
+            Message =
+                "Payment method type has changed."
         });
     }
 

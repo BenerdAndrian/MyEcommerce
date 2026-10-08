@@ -1,19 +1,20 @@
-using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Diagnostics.CodeAnalysis;
-using ef;
 using es;
-using Microsoft.EntityFrameworkCore;
 
 [Table("EstimateParcels")]
 public class EstimateParcel : Entity
 {
+    public int OrderId { get; set; }
 
-    public int ShipmentId { get; set; }
+    public virtual Order Order { get; set; } = null!;
 
-    public virtual Shipment Shipment { get; set; } = null!;
+    public int WarehouseId { get; set; }
 
-    public ParcelEstimateStatus ParcelEstimationStatus { get; set; }
+    public virtual Warehouse Warehouse { get; set; } = null!;
+
+    public int EstimatedShipmentId { get; set; }
+
+    public virtual EstimatedShipment Shipment { get; set; } = null!;
 
     public decimal ParcelWidth { get; set; }
 
@@ -22,10 +23,11 @@ public class EstimateParcel : Entity
     public decimal ParcelWeight { get; set; }
 
     public decimal ParcelHeight { get; set; }
-    public string Message{set;get;} = null!;
 
-    public ICollection<OrderItemAvailable> OrderItems { get; set; }
-        = new List<OrderItemAvailable>();
+    public ParcelClassification Classification { get; set; } = null!;
 
-   
+    public string Message { get; set; } = string.Empty;
+
+    public ICollection<EstimatedItems> EstimatedItems { get; set; }
+        = new List<EstimatedItems>();
 }

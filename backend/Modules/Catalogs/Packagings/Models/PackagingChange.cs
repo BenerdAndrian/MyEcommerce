@@ -1,6 +1,6 @@
 public class PackagingChange
 {
-    public CheckoutChangeType Type { get; set; }
+    public PackagingChangeType Type { get; set; }
 
     public int ProductVariantId { get; set; }
 

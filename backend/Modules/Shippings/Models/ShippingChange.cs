@@ -1,12 +1,18 @@
 public class ShippingChange
 {
-    public CheckoutChangeType Type { get; set; }
+    public ShippingChangeType Type { get; set; }
+
+    public int? WarehouseId { get; set; }
+
+    public int? ShipmentNumber { get; set; }
 
     public int? ShippingMethodId { get; set; }
 
-    public decimal? OldShippingFee { get; set; }
+    public string? ShippingCode { get; set; }
 
-    public decimal? NewShippingFee { get; set; }
+    public decimal? OldRate { get; set; }
+
+    public decimal? NewRate { get; set; }
 
     public string? OldValue { get; set; }
 

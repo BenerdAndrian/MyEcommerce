@@ -1,12 +1,22 @@
-public class AddressReconcileInput
+public class UserAddressReconcileInput
 {
     public int UserAddressId { get; set; }
 
-    public string Province { get; set; } = null!;
-    public string District { get; set; } = null!;
-    public string Ward { get; set; } = null!;
-    public string AddressLine { get; set; } = null!;
+    public string AddressDetail { get; set; } = null!;
 
-    public string ReceiverName { get; set; } = null!;
-    public string Phone { get; set; } = null!;
+    public string? StateProvince { get; set; }
+
+    public string? City { get; set; }
+
+    public string? PostalCode { get; set; }
+
+    public int? ProvinceId { get; set; }
+
+    public int? WardId { get; set; }
+
+    public int CountryId { get; set; }
+
+    public double? Latitude { get; set; }
+
+    public double? Longitude { get; set; }
 }

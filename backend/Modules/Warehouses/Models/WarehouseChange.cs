@@ -1,6 +1,6 @@
 public class WarehouseChange
 {
-    public CheckoutChangeType Type { get; set; }
+    public WarehouseChangeType Type { get; set; }
 
     public int WarehouseId { get; set; }
 

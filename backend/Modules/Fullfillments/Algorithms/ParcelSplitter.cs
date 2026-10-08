@@ -17,37 +17,45 @@ public class ParcelSplitter : IParcelSplitter
     public List<EstimateParcel> Split(
         List<ProductVariantInOrder> items)
     {
+        var parcelSystemConfig = await _parcelSystemConfig.GetConfigs();
+        if(parcelSystemConfig) throw new BadRequestException("admin chưa config max spec cho parcel");
         if (items == null || items.Count == 0)
             return [];
-        
+
         var result = new List<EstimateParcel>();
-        
+
+        var sameShipmentMethodItems = items.GroupBy(x => x.Classifications);
+        foreach (var itemGroup in sameShipmentMethodItems)
+        {
+            var shipmentMethod = itemGroup.Key;
+            var separateItems = itemGroup
+           .Where(x => x.IsRequiredSeparateParcel)
+           .ToList();
+
+            foreach (var item in separateItems)
+            {
+                result.AddRange(
+                    SplitUntilValid([item],shipmentMethod,parcelSystemConfig));
+            }
+
+            var normalItems = itemGroup
+                .Where(x => !x.IsRequiredSeparateParcel)
+                .ToList();
+
+            if (normalItems.Count > 0)
+            {
+                result.AddRange(
+                    SplitUntilValid(normalItems,shipmentMethod,parcelSystemConfig));
+            }
+        }
         //
-        var separateItems = items
-            .Where(x => x.IsRequiredSeparateParcel)
-            .ToList();
 
-        foreach (var item in separateItems)
-        {
-            result.AddRange(
-                SplitUntilValid([item]));
-        }
-
-        var normalItems = items
-            .Where(x => !x.IsRequiredSeparateParcel)
-            .ToList();
-
-        if (normalItems.Count > 0)
-        {
-            result.AddRange(
-                SplitUntilValid(normalItems));
-        }
 
         return result;
     }
 
     private List<EstimateParcel> SplitUntilValid(
-        List<ProductVariantInOrder> items)
+        List<ProductVariantInOrder> items,ParcelClassification ShipmentMethod,ParcelSystemConfig maxParcelSpec)
     {
         if (items.Count == 0)
             return [];
@@ -58,20 +66,17 @@ public class ParcelSplitter : IParcelSplitter
 
         if (specs == null)
         {
-            return
-            [
-                CreateMissingPackagingSpecParcel(items)
-            ];
+          throw new BadRequestException("sản phẩm chưa cấu hình thông số đóng gói.");
         }
 
-        if (!IsNeededForParcelSplitting(specs))
+        if (!IsNeededForParcelSplitting(specs,maxParcelSpec))
         {
             return
             [
                 CreateParcel(
                     items,
                     specs,
-                    ParcelEstimateStatus.Normal)
+                    ParcelEstimateStatus.Normal,ShipmentMethod)
             ];
         }
 
@@ -91,7 +96,7 @@ public class ParcelSplitter : IParcelSplitter
             foreach (var group in groups)
             {
                 result.AddRange(
-                    SplitUntilValid(group));
+                    SplitUntilValid(group,ShipmentMethod,maxParcelSpec));
             }
 
             return result;
@@ -110,7 +115,7 @@ public class ParcelSplitter : IParcelSplitter
             foreach (var group in groups)
             {
                 result.AddRange(
-                    SplitUntilValid(group));
+                    SplitUntilValid(group,ShipmentMethod,maxParcelSpec));
             }
 
             return result;
@@ -121,26 +126,27 @@ public class ParcelSplitter : IParcelSplitter
             CreateParcel(
                 items,
                 specs,
-                ParcelEstimateStatus.Oversized,
+                ParcelEstimateStatus.Oversized,ShipmentMethod,
                 "The estimated parcel exceeds the maximum allowed shipping specification.")
         ];
     }
 
     private bool IsNeededForParcelSplitting(
-        ShippingSpecDto specs)
+        ShippingSpecDto specs,ParcelSystemConfig maxParcelspec)
     {
+        
         return
             specs.TotalHeight >
-                _maxDimension.MaxHeight
+                maxParcelspec.MaxParcelHeight
             ||
             specs.TotalWeight >
-                _maxDimension.MaxWeight
+                maxParcelspec.MaxParcelWeight
             ||
             specs.MaxLength >
-                _maxDimension.MaxLength
+                maxParcelspec.MaxParcelLength
             ||
             specs.MaxWidth >
-                _maxDimension.MaxWidth;
+                maxParcelspec.MaxParcelWidth;
     }
 
     private List<List<ProductVariantInOrder>>
@@ -202,6 +208,8 @@ public class ParcelSplitter : IParcelSplitter
             Quantity =
                 quantity,
 
+            Classifications = item.Classifications,
+
             IsRequiredSeparateParcel =
                 item.IsRequiredSeparateParcel,
 
@@ -214,11 +222,11 @@ public class ParcelSplitter : IParcelSplitter
         List<ProductVariantInOrder> items,
         ShippingSpecDto specs,
         ParcelEstimateStatus status,
+        ParcelClassification ShipmentMethod,
         string? message = null)
     {
         return new EstimateParcel
         {
-            ParcelEstimationStatus = status,
 
             ParcelWeight =
                 specs.TotalWeight,
@@ -231,6 +239,8 @@ public class ParcelSplitter : IParcelSplitter
 
             ParcelLength =
                 specs.MaxLength,
+            
+            Classification = ShipmentMethod,
 
             Message = message,
 
@@ -249,31 +259,6 @@ public class ParcelSplitter : IParcelSplitter
         };
     }
 
-    private static EstimateParcel
-        CreateMissingPackagingSpecParcel(
-            List<ProductVariantInOrder> items)
-    {
-        return new EstimateParcel
-        {
-            ParcelEstimationStatus =
-                ParcelEstimateStatus
-                    .MissingPackagingSpec,
-
-            Message =
-                "Packaging specification is missing for one or more products.",
-
-            OrderItems =
-                items
-                    .Select(x =>
-                        new OrderItemAvailable
-                        {
-                            productVariantId =
-                                x.ProductVariantId,
-
-                            Quantity =
-                                x.Quantity
-                        })
-                    .ToList()
-        };
-    }
+  
+    
 }

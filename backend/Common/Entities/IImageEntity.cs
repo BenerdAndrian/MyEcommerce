@@ -1,6 +1,9 @@
-public interface IImageEntity
+using System.ComponentModel.DataAnnotations;
+
+public abstract class IImageEntity
 {
-    int Id { get; set; }
-    string ImageUrl{set;get;}
-    string PublicId { get; set; }
+    [Key]
+    public int Id { get; set; }
+    public string ImageUrl{set;get;}
+    public string PublicId { get; set; }
 }

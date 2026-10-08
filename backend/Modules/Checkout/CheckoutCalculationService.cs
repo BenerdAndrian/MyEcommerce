@@ -30,167 +30,116 @@ public class CheckoutCalculationService
     // MAIN REBUILD PIPELINE
     // =========================================================
 
-    public async Task<CheckoutSession> RebuildAsync(
-        CheckoutSession session,
-        CheckoutReconcileResultDto reconcileResult)
+  public async Task<CheckoutSession> RebuildAsync(
+    CheckoutSession session,
+    CheckoutReconcileResultDto reconcileResult)
+{
+    ArgumentNullException.ThrowIfNull(session);
+    ArgumentNullException.ThrowIfNull(reconcileResult);
+
+    var changes = reconcileResult.Changes ?? [];
+
+    // Không có thay đổi
+    if (changes.Count == 0)
     {
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(reconcileResult);
-
-        var changes = reconcileResult.Changes ?? [];
-
-        // Không có thay đổi -> không cần rebuild
-        if (changes.Count == 0)
-        {
-            session.CheckoutSessionStatus =
-                CheckoutSessionStatus.Active;
-
-            return session;
-        }
-
-        var impact = ResolveImpact(changes);
-
-        // =====================================================
-        // 1. PRODUCT
-        // =====================================================
-        //
-        // Product là source data của nhiều bước phía sau.
-        // Nếu product thay đổi -> refresh trước.
-        //
-        if (impact.HasFlag(CheckoutRebuildImpact.Product))
-        {
-            await RebuildProductsAsync(session, changes);
-        }
-
-        // =====================================================
-        // 2. PROMOTION
-        // =====================================================
-        //
-        // Promotion phụ thuộc vào product/item/subtotal.
-        //
-        if (impact.HasFlag(CheckoutRebuildImpact.Promotion))
-        {
-            await RebuildPromotionsAsync(session);
-        }
-
-        // =====================================================
-        // 3. VOUCHER / COUPON
-        // =====================================================
-        //
-        // Voucher và Coupon đều nằm trong
-        // UserAppliedPromotions.
-        //
-        // Không nên để:
-        //
-        // VoucherService -> gán list
-        // CouponService  -> gán lại list
-        //
-        // vì có thể làm mất dữ liệu của nhau.
-        //
-        if (impact.HasFlag(CheckoutRebuildImpact.Voucher) ||
-            impact.HasFlag(CheckoutRebuildImpact.Coupon))
-        {
-            await RebuildUserAppliedPromotionsAsync(session);
-        }
-
-        // =====================================================
-        // 4. PRICING
-        // =====================================================
-        //
-        // Pricing phải chạy sau:
-        //
-        // Product
-        // Promotion
-        // Voucher
-        // Coupon
-        //
-        if (impact.HasFlag(CheckoutRebuildImpact.Pricing))
-        {
-            await RecalculatePricingAsync(session);
-        }
-
-        // =====================================================
-        // 5. ALLOCATION
-        // =====================================================
-        //
-        // Allocation phụ thuộc vào:
-        //
-        // Product
-        // Quantity
-        // UserAddress
-        // Warehouse stock
-        //
-        if (impact.HasFlag(CheckoutRebuildImpact.Allocation))
-        {
-            await RecalculateAllocationAsync(session);
-        }
-
-        // =====================================================
-        // 6. PARCEL
-        // =====================================================
-        //
-        // Parcel phụ thuộc vào allocation.
-        //
-        if (impact.HasFlag(CheckoutRebuildImpact.Parcel))
-        {
-            await RecalculateParcelsAsync(session);
-        }
-
-        // =====================================================
-        // 7. SHIPMENT
-        // =====================================================
-        //
-        // Shipment phụ thuộc vào parcel.
-        //
-        if (impact.HasFlag(CheckoutRebuildImpact.Shipment))
-        {
-            await RecalculateShipmentsAsync(session);
-        }
-
-        // =====================================================
-        // 8. SHIPPING
-        // =====================================================
-        //
-        // Shipping phụ thuộc vào:
-        //
-        // Address
-        // Shipping method
-        // Shipment
-        // Parcel
-        //
-        if (impact.HasFlag(CheckoutRebuildImpact.Shipping))
-        {
-            await RecalculateShippingAsync(session);
-        }
-
-        // =====================================================
-        // 9. TOTAL
-        // =====================================================
-        //
-        // Total luôn chạy cuối cùng.
-        //
-        if (impact.HasFlag(CheckoutRebuildImpact.Total))
-        {
-            RecalculateTotal(session);
-        }
-
-        // =====================================================
-        // FINAL STATE
-        // =====================================================
-
-        // Changes là kết quả của một lần reconcile,
-        // không nên trở thành state lâu dài của CheckoutSession.
-        //
-        // Nếu CheckoutSession của bạn vẫn có property Changes
-        // và bạn thực sự muốn lưu tạm thì có thể dùng:
-        //
-        // session.Changes = changes;
-
         session.CheckoutSessionStatus =
-            CheckoutSessionStatus.Ready;
+            CheckoutSessionStatus.Active;
 
         return session;
     }
+
+    var impact = ResolveImpact(changes);
+
+    // =========================================================
+    // 1. PRODUCT
+    // =========================================================
+
+    if (impact.HasFlag(CheckoutRebuildImpact.Product))
+    {
+        await RebuildProductsAsync(
+            session,
+            changes);
+
+        RecalculateSubtotal(session);
+    }
+
+    // =========================================================
+    // 2. PROMOTION
+    // =========================================================
+
+    if (impact.HasFlag(CheckoutRebuildImpact.Promotion))
+    {
+        await RebuildPromotionsAsync(session);
+    }
+
+    // =========================================================
+    // 3. VOUCHER / COUPON
+    // =========================================================
+
+    if (impact.HasFlag(CheckoutRebuildImpact.Voucher) ||
+        impact.HasFlag(CheckoutRebuildImpact.Coupon))
+    {
+        await RebuildUserAppliedPromotionsAsync(session);
+    }
+
+    // =========================================================
+    // 4. PRICING
+    // =========================================================
+
+    if (impact.HasFlag(CheckoutRebuildImpact.Pricing))
+    {
+        await RecalculatePricingAsync(session);
+    }
+
+    // =========================================================
+    // 5. SHIPPING PIPELINE
+    // =========================================================
+    //
+    // Allocation
+    //     ↓
+    // Parcel
+    //     ↓
+    // Shipment
+    //     ↓
+    // Shipping
+    //
+    // Function này tự xác định stage bắt đầu.
+    //
+
+    if (HasShippingImpact(impact))
+    {
+        await RebuildShippingPipelineAsync(
+            session,
+            impact);
+    }
+
+    // =========================================================
+    // 6. PAYMENT
+    // =========================================================
+
+    if (impact.HasFlag(CheckoutRebuildImpact.Payment))
+    {
+        await RebuildPaymentAsync(session);
+    }
+
+    // =========================================================
+    // 7. TOTAL
+    // =========================================================
+
+    if (impact.HasFlag(CheckoutRebuildImpact.Total))
+    {
+        RecalculateTotal(session);
+    }
+
+    // =========================================================
+    // FINAL
+    // =========================================================
+
+    session.CheckoutSessionStatus =
+        CheckoutSessionStatus.Ready;
+
+    return session;
+}
 
 
     // =========================================================
@@ -198,157 +147,103 @@ public class CheckoutCalculationService
     // =========================================================
 
     private CheckoutRebuildImpact ResolveImpact(
-        List<CheckoutChange> changes)
+    List<CheckoutChange> changes)
+{
+    var impact = CheckoutRebuildImpact.None;
+
+    foreach (var change in changes)
     {
-        var impact = CheckoutRebuildImpact.None;
-
-        foreach (var change in changes)
+        impact |= change.CheckoutChangeType switch
         {
-            impact |= change.CheckoutChangeType switch
-            {
-                // -------------------------------------------------
-                // PRODUCT PRICE
-                // -------------------------------------------------
+            CheckoutChangeType.PriceChanged =>
+                CheckoutRebuildImpact.Product |
+                CheckoutRebuildImpact.Promotion |
+                CheckoutRebuildImpact.Voucher |
+                CheckoutRebuildImpact.Coupon |
+                CheckoutRebuildImpact.Pricing |
+                CheckoutRebuildImpact.Total,
 
-                CheckoutChangeType.PriceChanged =>
-                    CheckoutRebuildImpact.Product |
-                    CheckoutRebuildImpact.Pricing |
-                    CheckoutRebuildImpact.Promotion |
-                    CheckoutRebuildImpact.Voucher |
-                    CheckoutRebuildImpact.Coupon |
-                    CheckoutRebuildImpact.Total,
+            CheckoutChangeType.ProductUnavailable =>
+                CheckoutRebuildImpact.Product |
+                CheckoutRebuildImpact.Promotion |
+                CheckoutRebuildImpact.Voucher |
+                CheckoutRebuildImpact.Coupon |
+                CheckoutRebuildImpact.Pricing |
+                CheckoutRebuildImpact.Allocation |
+                CheckoutRebuildImpact.Parcel |
+                CheckoutRebuildImpact.Shipment |
+                CheckoutRebuildImpact.Shipping |
+                CheckoutRebuildImpact.Total,
 
-                // -------------------------------------------------
-                // PRODUCT UNAVAILABLE
-                // -------------------------------------------------
+            CheckoutChangeType.ProductDataChanged =>
+                CheckoutRebuildImpact.Product,
 
-                CheckoutChangeType.ProductUnavailable =>
-                    CheckoutRebuildImpact.Product |
-                    CheckoutRebuildImpact.Pricing |
-                    CheckoutRebuildImpact.Promotion |
-                    CheckoutRebuildImpact.Voucher |
-                    CheckoutRebuildImpact.Coupon |
-                    CheckoutRebuildImpact.Allocation |
-                    CheckoutRebuildImpact.Parcel |
-                    CheckoutRebuildImpact.Shipment |
-                    CheckoutRebuildImpact.Shipping |
-                    CheckoutRebuildImpact.Total,
+            CheckoutChangeType.StockChanged =>
+                CheckoutRebuildImpact.Allocation |
+                CheckoutRebuildImpact.Parcel |
+                CheckoutRebuildImpact.Shipment |
+                CheckoutRebuildImpact.Shipping |
+                CheckoutRebuildImpact.Total,
 
-                // -------------------------------------------------
-                // STOCK
-                // -------------------------------------------------
+            CheckoutChangeType.PromotionChanged or
+            CheckoutChangeType.PromotionExpired or
+            CheckoutChangeType.PromotionUnavailable =>
+                CheckoutRebuildImpact.Promotion |
+                CheckoutRebuildImpact.Pricing |
+                CheckoutRebuildImpact.Total,
 
-                CheckoutChangeType.StockChanged =>
-                    CheckoutRebuildImpact.Allocation |
-                    CheckoutRebuildImpact.Parcel |
-                    CheckoutRebuildImpact.Shipment |
-                    CheckoutRebuildImpact.Shipping |
-                    CheckoutRebuildImpact.Total,
+            CheckoutChangeType.VoucherExpired or
+            CheckoutChangeType.VoucherUnavailable =>
+                CheckoutRebuildImpact.Voucher |
+                CheckoutRebuildImpact.Promotion |
+                CheckoutRebuildImpact.Pricing |
+                CheckoutRebuildImpact.Total,
 
-                // -------------------------------------------------
-                // PRODUCT DATA
-                // -------------------------------------------------
+            CheckoutChangeType.CouponExpired or
+            CheckoutChangeType.CouponUnavailable =>
+                CheckoutRebuildImpact.Coupon |
+                CheckoutRebuildImpact.Promotion |
+                CheckoutRebuildImpact.Pricing |
+                CheckoutRebuildImpact.Total,
 
-                CheckoutChangeType.ProductDataChanged =>
-                    CheckoutRebuildImpact.Product,
+            CheckoutChangeType.PackagingChanged =>
+                CheckoutRebuildImpact.Allocation |
+                CheckoutRebuildImpact.Parcel |
+                CheckoutRebuildImpact.Shipment |
+                CheckoutRebuildImpact.Shipping |
+                CheckoutRebuildImpact.Total,
 
-                // -------------------------------------------------
-                // PROMOTION
-                // -------------------------------------------------
+            CheckoutChangeType.WarehouseChanged or
+            CheckoutChangeType.WarehouseUnavailable =>
+                CheckoutRebuildImpact.Allocation |
+                CheckoutRebuildImpact.Parcel |
+                CheckoutRebuildImpact.Shipment |
+                CheckoutRebuildImpact.Shipping |
+                CheckoutRebuildImpact.Total,
 
-                CheckoutChangeType.PromotionChanged or
-                CheckoutChangeType.PromotionExpired or
-                CheckoutChangeType.PromotionUnavailable =>
-                    CheckoutRebuildImpact.Promotion |
-                    CheckoutRebuildImpact.Pricing |
-                    CheckoutRebuildImpact.Total,
+            CheckoutChangeType.AddressChanged or
+            CheckoutChangeType.AddressUnavailable =>
+                CheckoutRebuildImpact.Allocation |
+                CheckoutRebuildImpact.Parcel |
+                CheckoutRebuildImpact.Shipment |
+                CheckoutRebuildImpact.Shipping |
+                CheckoutRebuildImpact.Total,
 
-                // -------------------------------------------------
-                // VOUCHER
-                // -------------------------------------------------
+            CheckoutChangeType.ShippingFeeChanged or
+            CheckoutChangeType.ShippingMethodUnavailable =>
+                CheckoutRebuildImpact.Shipping |
+                CheckoutRebuildImpact.Total,
 
-                CheckoutChangeType.VoucherExpired or
-                CheckoutChangeType.VoucherUnavailable =>
-                    CheckoutRebuildImpact.Voucher |
-                    CheckoutRebuildImpact.Promotion |
-                    CheckoutRebuildImpact.Pricing |
-                    CheckoutRebuildImpact.Total,
+            CheckoutChangeType.PaymentMethodUnavailable =>
+                CheckoutRebuildImpact.Payment |
+                CheckoutRebuildImpact.Total,
 
-                // -------------------------------------------------
-                // COUPON
-                // -------------------------------------------------
-
-                CheckoutChangeType.CouponExpired or
-                CheckoutChangeType.CouponUnavailable =>
-                    CheckoutRebuildImpact.Coupon |
-                    CheckoutRebuildImpact.Promotion |
-                    CheckoutRebuildImpact.Pricing |
-                    CheckoutRebuildImpact.Total,
-
-                // -------------------------------------------------
-                // PACKAGING
-                // -------------------------------------------------
-
-                CheckoutChangeType.PackagingChanged =>
-                    CheckoutRebuildImpact.Allocation |
-                    CheckoutRebuildImpact.Parcel |
-                    CheckoutRebuildImpact.Shipment |
-                    CheckoutRebuildImpact.Shipping |
-                    CheckoutRebuildImpact.Total,
-
-                // -------------------------------------------------
-                // WAREHOUSE
-                // -------------------------------------------------
-
-                CheckoutChangeType.WarehouseChanged or
-                CheckoutChangeType.WarehouseUnavailable =>
-                    CheckoutRebuildImpact.Allocation |
-                    CheckoutRebuildImpact.Parcel |
-                    CheckoutRebuildImpact.Shipment |
-                    CheckoutRebuildImpact.Shipping |
-                    CheckoutRebuildImpact.Total,
-
-                // -------------------------------------------------
-                // ADDRESS
-                // -------------------------------------------------
-
-                CheckoutChangeType.AddressUnavailable =>
-                    CheckoutRebuildImpact.Allocation |
-                    CheckoutRebuildImpact.Parcel |
-                    CheckoutRebuildImpact.Shipment |
-                    CheckoutRebuildImpact.Shipping |
-                    CheckoutRebuildImpact.Total,
-
-                // -------------------------------------------------
-                // SHIPPING
-                // -------------------------------------------------
-
-                CheckoutChangeType.ShippingFeeChanged =>
-                    CheckoutRebuildImpact.Shipping |
-                    CheckoutRebuildImpact.Total,
-
-                CheckoutChangeType.ShippingMethodUnavailable =>
-                    CheckoutRebuildImpact.Shipping |
-                    CheckoutRebuildImpact.Total,
-
-                // -------------------------------------------------
-                // PAYMENT
-                // -------------------------------------------------
-
-                CheckoutChangeType.PaymentMethodUnavailable =>
-                    CheckoutRebuildImpact.Payment,
-
-                // -------------------------------------------------
-                // DEFAULT
-                // -------------------------------------------------
-
-                _ => CheckoutRebuildImpact.None
-            };
-        }
-
-        return impact;
+            _ => CheckoutRebuildImpact.None
+        };
     }
 
+    return impact;
+}
 
     // =========================================================
     // PRODUCT
@@ -427,7 +322,108 @@ public class CheckoutCalculationService
                 .CalculatePromotionsAsync(input);
     }
 
+private static bool HasShippingImpact(
+    CheckoutRebuildImpact impact)
+{
+    return
+        impact.HasFlag(CheckoutRebuildImpact.Allocation) ||
+        impact.HasFlag(CheckoutRebuildImpact.Parcel) ||
+        impact.HasFlag(CheckoutRebuildImpact.Shipment) ||
+        impact.HasFlag(CheckoutRebuildImpact.Shipping);
+}
 
+private async Task RebuildShippingPipelineAsync(
+    CheckoutSession session,
+    CheckoutRebuildImpact impact)
+{
+    // =========================================================
+    // ALLOCATION
+    // =========================================================
+    //
+    // Nếu Allocation stale:
+    //
+    // Allocation
+    //     ↓
+    // Parcel
+    //     ↓
+    // Shipment
+    //     ↓
+    // Shipping
+    //
+
+    if (impact.HasFlag(CheckoutRebuildImpact.Allocation))
+    {
+        await RecalculateAllocationAsync(session);
+
+        await RecalculateParcelsAsync(session);
+
+        await RecalculateShipmentsAsync(session);
+
+        await RecalculateShippingAsync(session);
+
+        return;
+    }
+
+    // =========================================================
+    // PARCEL
+    // =========================================================
+    //
+    // Allocation còn valid.
+    //
+    // Parcel
+    //     ↓
+    // Shipment
+    //     ↓
+    // Shipping
+    //
+
+    if (impact.HasFlag(CheckoutRebuildImpact.Parcel))
+    {
+        await RecalculateParcelsAsync(session);
+
+        await RecalculateShipmentsAsync(session);
+
+        await RecalculateShippingAsync(session);
+
+        return;
+    }
+
+    // =========================================================
+    // SHIPMENT
+    // =========================================================
+    //
+    // Allocation + Parcel còn valid.
+    //
+    // Shipment
+    //     ↓
+    // Shipping
+    //
+
+    if (impact.HasFlag(CheckoutRebuildImpact.Shipment))
+    {
+        await RecalculateShipmentsAsync(session);
+
+        await RecalculateShippingAsync(session);
+
+        return;
+    }
+
+    // =========================================================
+    // SHIPPING
+    // =========================================================
+    //
+    // Allocation + Parcel + Shipment còn valid.
+    //
+    // Chỉ tính lại:
+    //
+    // Shipping
+    //
+
+    if (impact.HasFlag(CheckoutRebuildImpact.Shipping))
+    {
+        await RecalculateShippingAsync(session);
+    }
+}
     // =========================================================
     // VOUCHER + COUPON
     // =========================================================
@@ -544,17 +540,23 @@ public class CheckoutCalculationService
     // =========================================================
 
     private async Task RecalculateParcelsAsync(
-        CheckoutSession session)
-    {
-        var input = new ParcelCalculationInput
-        {
-            Shipments = session.Shipments
-        };
+    CheckoutSession session)
+{
+    var classifiedShipments =
+        await _shippingMethodIntegrationCalculationService
+            .ShipmentClassified(
+                session.WarehouseAllocations,
+                session.UserAddress);
 
-        session.Shipments =
-            await _packagingService
-                .CalculateParcelsAsync(input);
-    }
+    var parcelFulfillment =
+        await _parcelFulfillmentService
+            .IntegrateParcelSpecs(
+                classifiedShipments);
+
+    session.Parcels =
+        MapParcelsToCheckoutCache(
+            parcelFulfillment);
+}
 
 
     // =========================================================
@@ -562,19 +564,16 @@ public class CheckoutCalculationService
     // =========================================================
 
     private async Task RecalculateShipmentsAsync(
-        CheckoutSession session)
-    {
-        var input = new ShipmentCalculationInput
-        {
-            UserAddressId = session.UserAddressId,
-            ShippingMethodId = session.ShippingMethodId,
-            Shipments = session.Shipments
-        };
+    CheckoutSession session)
+{
+    var shipmentFulfillment =
+        FulfillShipments(
+            session.Parcels);
 
-        session.Shipments =
-            await _shippingService
-                .CalculateShipmentsAsync(input);
-    }
+    session.Shipments =
+        MapShipmentsToCheckoutCache(
+            shipmentFulfillment);
+}
 
 
     // =========================================================
@@ -582,30 +581,86 @@ public class CheckoutCalculationService
     // =========================================================
 
     private async Task RecalculateShippingAsync(
-        CheckoutSession session)
-    {
-        var input = new ShippingCalculationInput
-        {
-            UserAddressId = session.UserAddressId,
+    CheckoutSession session)
+{
+    // =========================================================
+    // 1. GET SHIPPING RATES
+    // =========================================================
 
-            ShippingMethodId =
-                session.ShippingMethodId,
+    var shippingRates =
+        await _shippingService
+            .GetShippingRatesAsync(
+                session.Shipments,
+                session.UserAddress);
 
-            Shipments =
-                session.Shipments
-        };
+    // =========================================================
+    // 2. OPTIMIZE SHIPMENT
+    // =========================================================
 
-        var result =
-            await _shippingService
-                .CalculateShippingAsync(input);
+    var optimizedShipments =
+        await FindBestShipmentSolutionAsync(
+            shippingRates,
+            session.UserAddress);
 
-        session.TotalShippingFee =
-            result.TotalShippingFee;
+    // =========================================================
+    // 3. OPTIMIZE ALLOCATION
+    // =========================================================
 
-        session.DiscountShippingFee =
-            result.DiscountShippingFee;
-    }
+    var bestAllocation =
+        _shippingCalculationService
+            .GetBestAllocation(
+                optimizedShipments);
 
+    // =========================================================
+    // 4. SHIPMENT-CENTRIC
+    //    ->
+    //    ITEM-CENTRIC
+    // =========================================================
+
+    var itemShippingOptions =
+        _shippingMethodAvailabilityService
+            .GetItemShippingOptions(
+                bestAllocation);
+
+    // =========================================================
+    // 5. SUPER FAST
+    // =========================================================
+
+    var superFastOptions =
+        await _superfastShippingService
+            .GetSuperFastOptionsAsync(
+                session.CheckoutItems
+                    .Select(x => new OrderItemDto
+                    {
+                        ProductVariantId =
+                            x.ProductVariantId,
+
+                        Quantity =
+                            x.Quantity
+                    })
+                    .ToList(),
+
+                session.UserAddress);
+
+    // =========================================================
+    // 6. MERGE
+    // =========================================================
+
+    MergeSuperFastOptions(
+        itemShippingOptions,
+        superFastOptions);
+
+    // =========================================================
+    // 7. UPDATE CHECKOUT SESSION
+    // =========================================================
+
+    session.ItemShippingOptions =
+        itemShippingOptions;
+
+    session.TotalShippingFee =
+        CalculateTotalShippingFee(
+            itemShippingOptions);
+}
 
     // =========================================================
     // TOTAL

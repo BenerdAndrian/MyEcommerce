@@ -1,4 +1,6 @@
+using System.Text.Json;
 using AutoMapper;
+using ef;
 
 public class PackagingSpecService : IPackagingSpecService
 {
@@ -9,21 +11,21 @@ public class PackagingSpecService : IPackagingSpecService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
-   public PackagingSpecService(
-    IPackagingSpecRepository packagingSpecRepository,
-    IProductRepository productRepository,
-    IProductVariantRepository productVariantRepository,
-    IImageService imageService,
-    IUnitOfWork unitOfWork,
-    IMapper mapper)
-{
-    _packagingSpecRepository = packagingSpecRepository;
-    _productRepository = productRepository;
-    _productVariantRepository = productVariantRepository;
-    _imageService = imageService;
-    _unitOfWork = unitOfWork;
-    _mapper = mapper;
-}
+    public PackagingSpecService(
+     IPackagingSpecRepository packagingSpecRepository,
+     IProductRepository productRepository,
+     IProductVariantRepository productVariantRepository,
+     IImageService imageService,
+     IUnitOfWork unitOfWork,
+     IMapper mapper)
+    {
+        _packagingSpecRepository = packagingSpecRepository;
+        _productRepository = productRepository;
+        _productVariantRepository = productVariantRepository;
+        _imageService = imageService;
+        _unitOfWork = unitOfWork;
+        _mapper = mapper;
+    }
 
     public async Task<PackagingResponseDto>
         GetProductPackagingSpecAsync(int productId)
@@ -35,7 +37,7 @@ public class PackagingSpecService : IPackagingSpecService
             throw new NotFoundException(
                 "Không tìm thấy PackagingSpec của sản phẩm.");
 
-      return _mapper.Map<PackagingResponseDto>(spec);
+        return _mapper.Map<PackagingResponseDto>(spec);
     }
 
     public async Task<PackagingResponseDto>
@@ -49,7 +51,7 @@ public class PackagingSpecService : IPackagingSpecService
             throw new NotFoundException(
                 "Không tìm thấy PackagingSpec của product variant.");
 
-       return _mapper.Map<PackagingResponseDto>(spec);
+        return _mapper.Map<PackagingResponseDto>(spec);
     }
 
     public async Task<List<PackagingResponseDto>>
@@ -57,22 +59,22 @@ public class PackagingSpecService : IPackagingSpecService
     {
         var specs = await _packagingSpecRepository.GetAllAsync();
 
-       return _mapper.Map<List<PackagingResponseDto>>(specs);
+        return _mapper.Map<List<PackagingResponseDto>>(specs);
     }
 
     public async Task UpdateProductPackagingSpecsAsync(
-        int productId,
+        int id,
         UpdatePackagingSpecDto dto)
     {
         var product =
-            await _productRepository.GetByIdAsync(productId);
+            await _productRepository.GetByIdAsync(id);
 
         if (product == null)
             throw new NotFoundException(
                 "Không tìm thấy sản phẩm.");
 
         var spec =
-            await _packagingSpecRepository.GetByProductIdAsync(productId);
+            await _packagingSpecRepository.GetByProductIdAsync(id);
 
         if (spec == null)
             throw new NotFoundException(
@@ -81,9 +83,66 @@ public class PackagingSpecService : IPackagingSpecService
         await UpdatePackagingSpecAsync(spec, dto);
     }
 
-   
-   
-   
+    public async Task CreateProductPackagingSpec(int productid, CreatePackagingSpecDto dto)
+    {
+        var product =
+         await _productRepository.GetByIdAsync(productid);
+
+        if (product == null)
+            throw new NotFoundException(
+                "Không tìm thấy sản phẩm.");
+
+        var productPackagingSpec = new PackagingSpec
+        {
+            ProductId = productid,
+        };
+        await CreatePackagingSpecDtoAsync(productPackagingSpec, dto);
+    }
+
+    public async Task CreateProductVariantPackagingSpec(int productVariantid, CreatePackagingSpecDto dto)
+    {
+        var productVariant =
+         await _productVariantRepository.GetByIdAsync(productVariantid);
+
+        if (productVariant == null)
+            throw new NotFoundException(
+                "Không tìm thấy sản phẩm.");
+
+        var productPackagingSpec = new PackagingSpec
+        {
+            ProductVariantId = productVariantid,
+        };
+        await CreatePackagingSpecDtoAsync(productPackagingSpec, dto);
+    }
+
+    private async Task CreatePackagingSpecDtoAsync(PackagingSpec spec, CreatePackagingSpecDto dto)
+    {
+
+        spec.Width = dto.Width;
+        spec.Weight = dto.Weight;
+        spec.Height = dto.Height;
+        spec.Length = dto.Length;
+        spec.Quantity = 1;
+
+
+        if (dto.Image != null)
+        {
+            var result = await _imageService.UploadImagesCore(
+                 new List<IFormFile> { dto.Image },
+                 "PackagingSpecs");
+            var uploadedImage = result.imageUploadDtos.FirstOrDefault();
+
+            if (uploadedImage == null)
+                throw new Exception(
+                    "Upload hình ảnh PackagingSpec thất bại.");
+
+            spec.ImageUrl = uploadedImage.ImageUrl;
+            spec.PublicId = uploadedImage.PublicId;
+        }
+        await _packagingSpecRepository.AddAsync(spec);
+
+    }
+
 
     public async Task UpdateProductVariantPackagingSpecsAsync(
         int productVariantId,
@@ -151,75 +210,197 @@ public class PackagingSpecService : IPackagingSpecService
         await _unitOfWork.SaveChangesAsync();
     }
 
-   public async Task<List<PackagingChange>> CheckoutReconcile(
-    List<PackagingReconcileInput> inputs)
-{
-    var changes = new List<PackagingChange>();
-
-    if (inputs.Count == 0)
-        return changes;
-
-    var packagingSpecIds = inputs
-        .Where(x => x.PackagingSpecId.HasValue)
-        .Select(x => x.PackagingSpecId!.Value)
-        .Distinct()
-        .ToList();
-
-    var specs =
-        await _packagingSpecRepository
-            .GetAllByIdsAsync(packagingSpecIds);
-
-    var specDict = specs.ToDictionary(x => x.Id);
-
-    foreach (var input in inputs)
+    public async Task<List<PackagingChange>> CheckoutReconcile(
+          List<PackagingReconcileInput> inputs)
     {
-        if (!input.PackagingSpecId.HasValue)
-            continue;
-
-        if (!specDict.TryGetValue(
-                input.PackagingSpecId.Value,
-                out var current))
+        if (inputs.Count == 0)
         {
-            changes.Add(new PackagingChange
-            {
-                Type = PackagingChangeType.NotFound,
-                ProductVariantId = input.ProductVariantId,
-                PackagingSpecId = input.PackagingSpecId,
-                Message = "Packaging specification no longer exists."
-            });
-
-            continue;
+            return [];
         }
 
-        if (current.Weight != input.Weight)
+        var packagingSpecIds = inputs
+            .Select(x => x.PackagingSpecId)
+            .Distinct()
+            .ToList();
+
+        var packagingSpecs =
+            await _packagingRepository
+                .GetByIdsAsync(packagingSpecIds);
+
+        var packagingDictionary =
+            packagingSpecs.ToDictionary(
+                x => x.PackagingSpecId);
+
+        var changes = new List<PackagingChange>();
+
+        foreach (var input in inputs)
         {
-            changes.Add(new PackagingChange
+            // =====================================================
+            // NOT FOUND
+            // =====================================================
+
+            if (!packagingDictionary.TryGetValue(
+                    input.PackagingSpecId,
+                    out var packaging))
             {
-                Type = PackagingChangeType.WeightChanged,
-                ProductVariantId = input.ProductVariantId,
-                PackagingSpecId = input.PackagingSpecId,
-                OldValue = input.Weight.ToString(),
-                NewValue = current.Weight.ToString()
-            });
+                changes.Add(new PackagingChange
+                {
+                    Type =
+                        PackagingChangeType.NotFound,
+
+                    ProductVariantId =
+                        input.ProductVariantId,
+
+                    PackagingSpecId =
+                        input.PackagingSpecId,
+
+                    OldValue =
+                        CreateSnapshot(input),
+
+                    NewValue = null,
+
+                    Message =
+                        $"PackagingSpec {input.PackagingSpecId} " +
+                        $"was not found."
+                });
+
+                continue;
+            }
+
+            // =====================================================
+            // UNAVAILABLE
+            // =====================================================
+
+            if (!packaging.IsActive)
+            {
+                changes.Add(new PackagingChange
+                {
+                    Type =
+                        PackagingChangeType.Unavailable,
+
+                    ProductVariantId =
+                        input.ProductVariantId,
+
+                    PackagingSpecId =
+                        input.PackagingSpecId,
+
+                    OldValue =
+                        CreateSnapshot(input),
+
+                    NewValue =
+                        CreateSnapshot(packaging),
+
+                    Message =
+                        $"PackagingSpec {input.PackagingSpecId} " +
+                        $"is no longer available."
+                });
+
+                continue;
+            }
+
+            // =====================================================
+            // DATA CHANGED
+            // =====================================================
+
+            var oldSnapshot =
+                CreateSnapshot(input);
+
+            var newSnapshot =
+                CreateSnapshot(packaging);
+
+            if (!IsSame(
+                    oldSnapshot,
+                    newSnapshot))
+            {
+                changes.Add(new PackagingChange
+                {
+                    Type =
+                        PackagingChangeType.DataChanged,
+
+                    ProductVariantId =
+                        input.ProductVariantId,
+
+                    PackagingSpecId =
+                        input.PackagingSpecId,
+
+                    OldValue =
+                        oldSnapshot,
+
+                    NewValue =
+                        newSnapshot,
+
+                    Message =
+                        $"PackagingSpec {input.PackagingSpecId} " +
+                        $"has changed."
+                });
+            }
         }
 
-        if (current.Length != input.Length ||
-            current.Width != input.Width ||
-            current.Height != input.Height)
-        {
-            changes.Add(new PackagingChange
-            {
-                Type = PackagingChangeType.DimensionChanged,
-                ProductVariantId = input.ProductVariantId,
-                PackagingSpecId = input.PackagingSpecId,
-                OldValue =
-                    $"{input.Length}x{input.Width}x{input.Height}",
-                NewValue =
-                    $"{current.Length}x{current.Width}x{current.Height}"
-            });
-        }
+        return changes;
     }
 
-    return changes;
-}
+    private static PackagingSnapshot CreateSnapshot(
+        PackagingReconcileInput input)
+    {
+        return new PackagingSnapshot
+        {
+            PackagingSpecId =
+                input.PackagingSpecId,
+
+            Length =
+                input.Length,
+
+            Width =
+                input.Width,
+
+            Height =
+                input.Height,
+
+            Weight =
+                input.Weight
+        };
+    }
+
+    private static PackagingSnapshot CreateSnapshot(
+        PackagingSpec packaging)
+    {
+        return new PackagingSnapshot
+        {
+            PackagingSpecId =
+                packaging.PackagingSpecId,
+
+            Length =
+                packaging.Length,
+
+            Width =
+                packaging.Width,
+
+            Height =
+                packaging.Height,
+
+            Weight =
+                packaging.Weight
+        };
+    }
+
+    private static bool IsSame(
+        PackagingSnapshot oldValue,
+        PackagingSnapshot newValue)
+    {
+        return
+            oldValue.PackagingSpecId ==
+                newValue.PackagingSpecId &&
+
+            oldValue.Length ==
+                newValue.Length &&
+
+            oldValue.Width ==
+                newValue.Width &&
+
+            oldValue.Height ==
+                newValue.Height &&
+
+            oldValue.Weight ==
+                newValue.Weight;
+    }
 }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AutoMapper;
 using es;
 
@@ -834,7 +835,49 @@ private static void ValidateRule(
         };
     }).ToList();
 }
+public List<PromotionCandidate> GetUserAppliedPromotionCandidates(
+    List<PromotionData> userAppliedPromotions,
+    List<PromotionTargetItem> targetItems)
+{
+    var candidates = new List<PromotionCandidate>();
 
+    foreach (var promotion in userAppliedPromotions)
+    {
+        var matchedTargets = targetItems
+            .Where(target =>
+                IsPromotionTargetMatch(
+                    promotion,
+                    target))
+            .ToList();
+
+        // Promotion không có target
+        // vẫn có thể là candidate vì rule có thể
+        // áp dụng ở cấp Order.
+        if (promotion.Targets.Count == 0)
+        {
+            candidates.Add(new PromotionCandidate
+            {
+                Promotion = promotion,
+                MatchedTargets = []
+            });
+
+            continue;
+        }
+
+        // Promotion có target nhưng không match item nào
+        // thì không tạo candidate.
+        if (matchedTargets.Count == 0)
+            continue;
+
+        candidates.Add(new PromotionCandidate
+        {
+            Promotion = promotion,
+            MatchedTargets = matchedTargets
+        });
+    }
+
+    return candidates;
+}
  public async Task<List<PromotionCandidate>> GetPromotionCandidates(
     List<PromotionTargetItem> items)
 {
@@ -845,119 +888,149 @@ private static void ValidateRule(
     return promotions
         .Select(promotion =>
         {
-            var promotionData = new PromotionData
+            var promotionData =
+                MapToPromotionData(promotion);
+
+            var matchedTargets =
+                promotionData.Targets
+                    .Where(target =>
+                        IsTargetMatched(
+                            target,
+                            items))
+                    .ToList();
+
+            return new PromotionCandidate
             {
-                Id = promotion.Id,
-
-                Name = promotion.PromotionName,
-
-                Priority = promotion.Priority,
-
-                IsStackable = promotion.IsStackable,
-
-                RuleLogicalOperator =
-                    promotion.RuleLogicalOperator
-                    ?? RuleLogicalOperator.And,
-
-                Targets = promotion.PromotionTargets
-                    .Select(target => new PromotionTargetData
-                    {
-                        PromotionTargetId = target.Id,
-
-                        TargetType = target.TargetType,
-
-                        TargetId = target.TargetType switch
-                        {
-                            PromotionTargetType.Product =>
-                                target.ProductId!.Value,
-
-                            PromotionTargetType.ProductVariant =>
-                                target.ProductVariantId!.Value,
-
-                            PromotionTargetType.Category =>
-                                target.CategoryId!.Value,
-
-                            PromotionTargetType.Tag =>
-                                target.TagId!.Value,
-
-                            _ => throw new ArgumentOutOfRangeException(
-                                nameof(target.TargetType),
-                                target.TargetType,
-                                "Unsupported promotion target type.")
-                        }
-                    })
-                    .ToList(),
-
-                Rules = promotion.PromotionRules
-                    .Select(rule => new PromotionRuleData
-                    {
-                        Id = rule.Id,
-
-                        RuleType = rule.PromotionRuleType,
-
-                        Operator = rule.PromotionOperator,
-
-                        Value = rule.Value
-                    })
-                    .ToList(),
-
-                Rewards = promotion.PromotionRewards
-                    .Select(reward => new PromotionRewardData
-                    {
-                        Id = reward.Id,
-
-                        RewardType =
-                            reward.PromotionRewardTypes,
-
-                        Value =
-                            reward.Value ?? 0,
-
-                        MaxDiscountValue =
-                            reward.MaxDiscountAmount,
-
-                        RewardApplicationScope =
-                            reward.RewardApplicationScope,
-
-                        ShippingPromotion =
-                            new ShippingPromotion
-                            {
-                                IsFreeShipping =
-                                    reward.PromotionRewardTypes ==
-                                    PromotionRewardTypes.FreeShipping,
-
-                                // Chưa gọi shipping provider
-                                // nên chưa có shipping fee thực tế.
-                                ShippingFee = null,
-
-                                CalculatedShippingFee = null,
-                              
-                                // Đây chỉ là giá trị cấu hình
-                                // của shipping reward, chưa phải
-                                // số tiền discount thực tế.
-                                DiscountOnShippingFee =
-                                    reward.PromotionRewardTypes is
-                                        PromotionRewardTypes.DiscountFixedPriceOnShipping
-                                        or PromotionRewardTypes.DiscountPercentageOnShipping
-                                            ? reward.Value
-                                            : null,
-                                            
-                                MaxDiscountShippingFee = reward.MaxDiscountAmount,
-                            },
-
-                        Gift =
-                            reward.ProductId.HasValue
-                                ? new Reward
-                                {
-                                    ProductId =
-                                        reward.ProductId.Value,
-
-                                    Quantity =
-                                        reward.Quantity ?? 0
-                                }
-                                : null
-                    })
-                    .ToList()
+                Promotion = promotionData,
+                MatchedTargets = matchedTargets
             };
+        })
+        .ToList();
+}
+
+private PromotionData MapToPromotionData(
+    Promotion promotion)
+{
+    return new PromotionData
+    {
+        Id = promotion.Id,
+
+        Name = promotion.PromotionName,
+
+        Priority = promotion.Priority,
+
+        IsStackable = promotion.IsStackable,
+
+        RuleLogicalOperator =
+            promotion.RuleLogicalOperator
+            ?? RuleLogicalOperator.And,
+
+        Targets = promotion.PromotionTargets
+            .Select(target => new PromotionTargetData
+            {
+                PromotionTargetId = target.Id,
+
+                TargetType = target.TargetType,
+
+                TargetId = target.TargetType switch
+                {
+                    PromotionTargetType.Product =>
+                        target.ProductId!.Value,
+
+                    PromotionTargetType.ProductVariant =>
+                        target.ProductVariantId!.Value,
+
+                    PromotionTargetType.Category =>
+                        target.CategoryId!.Value,
+
+                    PromotionTargetType.Tag =>
+                        target.TagId!.Value,
+
+                    _ => throw new ArgumentOutOfRangeException(
+                        nameof(target.TargetType),
+                        target.TargetType,
+                        "Unsupported promotion target type.")
+                }
+            })
+            .ToList(),
+
+        Rules = promotion.PromotionRules
+            .Select(rule => new PromotionRuleData
+            {
+                Id = rule.Id,
+
+                RuleType = rule.PromotionRuleType,
+
+                Operator = rule.PromotionOperator,
+
+                Value = rule.Value
+            })
+            .ToList(),
+
+        Rewards = promotion.PromotionRewards
+            .Select(reward => new PromotionRewardData
+            {
+                Id = reward.Id,
+
+                RewardType =
+                    reward.PromotionRewardTypes,
+
+                Value =
+                    reward.Value ?? 0,
+
+                MaxDiscountValue =
+                    reward.MaxDiscountAmount,
+
+                RewardApplicationScope =
+                    reward.RewardApplicationScope,
+
+                ShippingPromotion =
+                    new ShippingPromotion
+                    {
+                        IsFreeShipping =
+                            reward.PromotionRewardTypes ==
+                            PromotionRewardTypes.FreeShipping,
+
+                        ShippingFee = null,
+
+                        CalculatedShippingFee = null,
+
+                        DiscountOnShippingFee =
+                            reward.PromotionRewardTypes is
+                                PromotionRewardTypes.DiscountFixedPriceOnShipping
+                                or PromotionRewardTypes.DiscountPercentageOnShipping
+                                    ? reward.Value
+                                    : null,
+
+                        MaxDiscountShippingFee =
+                            reward.MaxDiscountAmount
+                    },
+
+                Gift =
+                    reward.ProductId.HasValue
+                        ? new Reward
+                        {
+                            ProductId =
+                                reward.ProductId.Value,
+
+                            Quantity =
+                                reward.Quantity ?? 0
+                        }
+                        : null
+            })
+            .ToList()
+    };
+}
+
+public List<PromotionCandidate> GetUserAppliedPromotionCandidates(
+    List<Promotion> userAppliedPromotions,
+    List<PromotionTargetItem> items)
+{
+    return userAppliedPromotions
+        .Select(promotion =>
+        {
+            var promotionData =
+                MapToPromotionData(promotion);
 
             var matchedTargets =
                 promotionData.Targets
@@ -1009,79 +1082,575 @@ public async Task<PromotionContext> PreparePromotionContext(
     };
 }
 
-public async Task<List<PromotionChange>> CheckoutReconcile(
-    List<PromotionReconcileInput> inputs)
+public async Task<List<PromotionChange>>
+    CheckoutReconcile(
+        List<PromotionReconcileInput> inputs)
 {
-    var changes = new List<PromotionChange>();
-
     if (inputs.Count == 0)
-        return changes;
+    {
+        return [];
+    }
 
-    var promotionIds = inputs
-        .Select(x => x.PromotionId)
-        .Distinct()
-        .ToList();
+    var promotionIds =
+        inputs
+            .Select(x => x.PromotionId)
+            .Distinct()
+            .ToList();
 
     var promotions =
         await _promotionRepository
-            .GetByIdsAsync(promotionIds);
+            .GetForCheckoutReconcileAsync(
+                promotionIds);
 
-    var promotionDict = promotions
-        .ToDictionary(x => x.Id);
+    var promotionDictionary =
+        promotions.ToDictionary(x => x.Id);
+
+    var changes =
+        new List<PromotionChange>();
 
     var now = DateTime.UtcNow;
 
     foreach (var input in inputs)
     {
-        if (!promotionDict.TryGetValue(
+        if (!promotionDictionary.TryGetValue(
                 input.PromotionId,
                 out var promotion))
         {
             changes.Add(new PromotionChange
             {
-                Type = PromotionChangeType.NotFound,
-                PromotionId = input.PromotionId
+                Type =
+                    PromotionChangeType.NotFound,
+
+                PromotionId =
+                    input.PromotionId,
+
+                Message =
+                    "Promotion no longer exists."
             });
 
             continue;
         }
+
+        // =========================
+        // INACTIVE
+        // =========================
 
         if (!promotion.IsActive)
         {
             changes.Add(new PromotionChange
             {
-                Type = PromotionChangeType.Inactive,
-                PromotionId = promotion.Id
+                Type =
+                    PromotionChangeType.Inactive,
+
+                PromotionId =
+                    promotion.Id,
+
+                OldValue =
+                    "Active",
+
+                NewValue =
+                    "Inactive",
+
+                Message =
+                    "Promotion is inactive."
             });
 
             continue;
         }
 
-        if (promotion.EndedAt<now)
+        // =========================
+        // EXPIRED
+        // =========================
+
+        if (promotion.EndDate < now)
         {
             changes.Add(new PromotionChange
             {
-                Type = PromotionChangeType.Expired,
-                PromotionId = promotion.Id
+                Type =
+                    PromotionChangeType.Expired,
+
+                PromotionId =
+                    promotion.Id,
+
+                OldValue =
+                    input.EndDate.ToString("O"),
+
+                NewValue =
+                    promotion.EndDate.ToString("O"),
+
+                Message =
+                    "Promotion has expired."
             });
 
             continue;
         }
+
+        // =========================
+        // USAGE LIMIT
+        // =========================
 
         if (promotion.UsageLimit.HasValue &&
-            promotion.UsedCount + promotion.Reserve
-                >= promotion.UsageLimit.Value)
+            promotion.UsedCount >=
+                promotion.UsageLimit.Value)
         {
             changes.Add(new PromotionChange
             {
-                Type = PromotionChangeType.UsageLimitReached,
-                PromotionId = promotion.Id
+                Type =
+                    PromotionChangeType.UsageLimitReached,
+
+                PromotionId =
+                    promotion.Id,
+
+                OldValue =
+                    input.UsedCount.ToString(),
+
+                NewValue =
+                    promotion.UsedCount.ToString(),
+
+                Message =
+                    "Promotion usage limit has been reached."
             });
 
             continue;
+        }
+
+        // =========================
+        // PRIORITY
+        // =========================
+
+        if (input.Priority !=
+            promotion.Priority)
+        {
+            changes.Add(new PromotionChange
+            {
+                Type =
+                    PromotionChangeType.PriorityChanged,
+
+                PromotionId =
+                    promotion.Id,
+
+                OldValue =
+                    input.Priority.ToString(),
+
+                NewValue =
+                    promotion.Priority.ToString(),
+
+                Message =
+                    "Promotion priority has changed."
+            });
+        }
+
+        // =========================
+        // STACKABLE
+        // =========================
+
+        if (input.IsStackable !=
+            promotion.IsStackable)
+        {
+            changes.Add(new PromotionChange
+            {
+                Type =
+                    PromotionChangeType.StackableChanged,
+
+                PromotionId =
+                    promotion.Id,
+
+                OldValue =
+                    input.IsStackable.ToString(),
+
+                NewValue =
+                    promotion.IsStackable.ToString(),
+
+                Message =
+                    "Promotion stackable setting has changed."
+            });
+        }
+
+        // =========================
+        // RULE
+        // =========================
+
+        var currentRules =
+            BuildRuleSnapshots(promotion);
+
+        if (!RulesEqual(
+                input.Rules,
+                currentRules))
+        {
+            changes.Add(new PromotionChange
+            {
+                Type =
+                    PromotionChangeType.RuleChanged,
+
+                PromotionId =
+                    promotion.Id,
+
+                OldValue =
+                    Serialize(input.Rules),
+
+                NewValue =
+                    Serialize(currentRules),
+
+                Message =
+                    "Promotion rules have changed."
+            });
+        }
+
+        // =========================
+        // REWARD
+        // =========================
+
+        var currentRewards =
+            BuildRewardSnapshots(promotion);
+
+        if (!RewardsEqual(
+                input.Rewards,
+                currentRewards))
+        {
+            changes.Add(new PromotionChange
+            {
+                Type =
+                    PromotionChangeType.RewardChanged,
+
+                PromotionId =
+                    promotion.Id,
+
+                OldValue =
+                    Serialize(input.Rewards),
+
+                NewValue =
+                    Serialize(currentRewards),
+
+                Message =
+                    "Promotion rewards have changed."
+            });
+        }
+
+        // =========================
+        // TARGET
+        // =========================
+
+        var currentTargets =
+            BuildTargetSnapshots(promotion);
+
+        if (!TargetsEqual(
+                input.Targets,
+                currentTargets))
+        {
+            changes.AddRange(
+                BuildTargetChanges(
+                    input.Targets,
+                    currentTargets,
+                    promotion.Id));
         }
     }
 
     return changes;
+}
+private static List<PromotionRuleSnapshot>
+    BuildRuleSnapshots(
+        Promotion promotion)
+{
+    return promotion.Rules
+        .Select(x => new PromotionRuleSnapshot
+        {
+            RuleId = x.Id,
+            Type = x.Type,
+            Operator = x.Operator,
+            Value = x.Value,
+            StringValue = x.StringValue
+        })
+        .ToList();
+}
+private static List<PromotionRewardSnapshot>
+    BuildRewardSnapshots(
+        Promotion promotion)
+{
+    return promotion.Rewards
+        .Select(x => new PromotionRewardSnapshot
+        {
+            RewardId = x.Id,
+            Type = x.Type,
+            Value = x.Value,
+            MaxDiscountAmount =
+                x.MaxDiscountAmount,
+            Scope = x.Scope,
+            GiftProductVariantId =
+                x.GiftProductVariantId
+        })
+        .ToList();
+}
+
+private static List<PromotionTargetSnapshot>
+    BuildTargetSnapshots(
+        Promotion promotion)
+{
+    return promotion.Targets
+        .Select(x => new PromotionTargetSnapshot
+        {
+            TargetId = x.Id,
+
+            Type = x.Type,
+
+            ProductId =
+                x.ProductId,
+
+            ProductVariantId =
+                x.ProductVariantId,
+
+            CategoryId =
+                x.CategoryId,
+
+            TagId =
+                x.TagId
+        })
+        .ToList();
+}
+private static string Serialize<T>(
+    T value)
+{
+    return JsonSerializer.Serialize(value);
+}
+private static bool RulesEqual(
+    List<PromotionRuleSnapshot> oldRules,
+    List<PromotionRuleSnapshot> newRules)
+{
+    if (oldRules.Count != newRules.Count)
+    {
+        return false;
+    }
+
+    var oldNormalized =
+        oldRules
+            .OrderBy(x => x.RuleId)
+            .Select(x => new
+            {
+                x.RuleId,
+                x.Type,
+                x.Operator,
+                x.Value,
+                x.StringValue
+            })
+            .ToList();
+
+    var newNormalized =
+        newRules
+            .OrderBy(x => x.RuleId)
+            .Select(x => new
+            {
+                x.RuleId,
+                x.Type,
+                x.Operator,
+                x.Value,
+                x.StringValue
+            })
+            .ToList();
+
+    return oldNormalized
+        .SequenceEqual(newNormalized);
+}
+private static bool RewardsEqual(
+    List<PromotionRewardSnapshot> oldRewards,
+    List<PromotionRewardSnapshot> newRewards)
+{
+    if (oldRewards.Count != newRewards.Count)
+    {
+        return false;
+    }
+
+    var oldNormalized =
+        oldRewards
+            .OrderBy(x => x.RewardId)
+            .Select(x => new
+            {
+                x.RewardId,
+                x.Type,
+                x.Value,
+                x.MaxDiscountAmount,
+                x.Scope,
+                x.GiftProductVariantId
+            })
+            .ToList();
+
+    var newNormalized =
+        newRewards
+            .OrderBy(x => x.RewardId)
+            .Select(x => new
+            {
+                x.RewardId,
+                x.Type,
+                x.Value,
+                x.MaxDiscountAmount,
+                x.Scope,
+                x.GiftProductVariantId
+            })
+            .ToList();
+
+    return oldNormalized
+        .SequenceEqual(newNormalized);
+}
+private static bool TargetsEqual(
+    List<PromotionTargetSnapshot> oldTargets,
+    List<PromotionTargetSnapshot> newTargets)
+{
+    if (oldTargets.Count != newTargets.Count)
+    {
+        return false;
+    }
+
+    var oldNormalized =
+        oldTargets
+            .OrderBy(x => x.TargetId)
+            .Select(x => new
+            {
+                x.TargetId,
+                x.Type,
+                x.ProductId,
+                x.ProductVariantId,
+                x.CategoryId,
+                x.TagId
+            })
+            .ToList();
+
+    var newNormalized =
+        newTargets
+            .OrderBy(x => x.TargetId)
+            .Select(x => new
+            {
+                x.TargetId,
+                x.Type,
+                x.ProductId,
+                x.ProductVariantId,
+                x.CategoryId,
+                x.TagId
+            })
+            .ToList();
+
+    return oldNormalized
+        .SequenceEqual(newNormalized);
+}
+private static List<PromotionChange>
+    BuildTargetChanges(
+        List<PromotionTargetSnapshot> oldTargets,
+        List<PromotionTargetSnapshot> newTargets,
+        int promotionId)
+{
+    var changes =
+        new List<PromotionChange>();
+
+    var oldDictionary =
+        oldTargets.ToDictionary(x => x.TargetId);
+
+    var newDictionary =
+        newTargets.ToDictionary(x => x.TargetId);
+
+    // Target bị xóa
+    foreach (var oldTarget in oldTargets)
+    {
+        if (!newDictionary.ContainsKey(
+                oldTarget.TargetId))
+        {
+            changes.Add(
+                CreateTargetChange(
+                    promotionId,
+                    oldTarget,
+                    null,
+                    oldTarget));
+        }
+    }
+
+    // Target được thêm hoặc thay đổi
+    foreach (var newTarget in newTargets)
+    {
+        if (!oldDictionary.TryGetValue(
+                newTarget.TargetId,
+                out var oldTarget))
+        {
+            changes.Add(
+                CreateTargetChange(
+                    promotionId,
+                    null,
+                    newTarget,
+                    newTarget));
+
+            continue;
+        }
+
+        if (!TargetEqual(
+                oldTarget,
+                newTarget))
+        {
+            changes.Add(
+                CreateTargetChange(
+                    promotionId,
+                    oldTarget,
+                    newTarget,
+                    newTarget));
+        }
+    }
+
+    return changes;
+}
+private static bool TargetEqual(
+    PromotionTargetSnapshot oldTarget,
+    PromotionTargetSnapshot newTarget)
+{
+    return
+        oldTarget.Type ==
+            newTarget.Type &&
+
+        oldTarget.ProductId ==
+            newTarget.ProductId &&
+
+        oldTarget.ProductVariantId ==
+            newTarget.ProductVariantId &&
+
+        oldTarget.CategoryId ==
+            newTarget.CategoryId &&
+
+        oldTarget.TagId ==
+            newTarget.TagId;
+}
+
+private static PromotionChange
+    CreateTargetChange(
+        int promotionId,
+        PromotionTargetSnapshot? oldTarget,
+        PromotionTargetSnapshot? newTarget,
+        PromotionTargetSnapshot contextTarget)
+{
+    return new PromotionChange
+    {
+        Type =
+            PromotionChangeType.TargetChanged,
+
+        PromotionId =
+            promotionId,
+
+        ProductId =
+            contextTarget.ProductId,
+
+        ProductVariantId =
+            contextTarget.ProductVariantId,
+
+        CategoryId =
+            contextTarget.CategoryId,
+
+        TagId =
+            contextTarget.TagId,
+
+        OldValue =
+            oldTarget is null
+                ? null
+                : Serialize(oldTarget),
+
+        NewValue =
+            newTarget is null
+                ? null
+                : Serialize(newTarget),
+
+        Message =
+            "Promotion target has changed."
+    };
 }
 }

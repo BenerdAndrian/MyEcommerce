@@ -422,6 +422,145 @@ public async Task DeleteCoreAsync<T>(
         };
     }
 
+   public async Task<AfterSalesDto> CreateReturnRequestAsync(
+    ReturnRequestModel request,
+    CancellationToken cancellationToken)
+{
+    // ============================================================
+    // 1. GET CURRENT USER
+    // ============================================================
+
+    var userId = _currentUserService.UserId;
+
+
+    // ============================================================
+    // 2. GET ORDER
+    // ============================================================
+
+    var order =
+        await _orderRepository.GetByIdAsync(
+            request.OrderId);
+
+    if (order == null)
+        throw new NotFoundException(
+            "Không tìm thấy order.");
+
+
+    // ============================================================
+    // 3. CHECK ORDER OWNERSHIP
+    // ============================================================
+
+    if (order.UserId != userId)
+        throw new BadRequestException(
+            "Order không thuộc về người dùng hiện tại.");
+
+
+    // ============================================================
+    // 4. GET ORDER ITEM
+    // ============================================================
+
+    var orderItem =
+        order.OrderItems.FirstOrDefault(x =>
+            x.Id == request.OrderItemId &&
+            x.ProductVariantId == request.ProductVariantId);
+
+    if (orderItem == null)
+        throw new NotFoundException(
+            "OrderItem không thuộc order hoặc ProductVariant không khớp.");
+
+
+    // ============================================================
+    // 5. VALIDATE QUANTITY
+    // ============================================================
+
+    if (request.Quantity <= 0)
+        throw new BadRequestException(
+            "Số lượng đổi trả phải lớn hơn 0.");
+
+    if (request.Quantity > orderItem.Quantity)
+        throw new BadRequestException(
+            "Số lượng đổi trả không được lớn hơn số lượng đã mua.");
+
+
+    // ============================================================
+    // 6. VALIDATE ORDER STATUS
+    // ============================================================
+
+    // TODO:
+    // Kiểm tra OrderStatus / OrderItemStatus
+    // phải ở trạng thái cho phép return.
+
+
+    // ============================================================
+    // 7. CHECK EXISTING AFTER-SALES QUANTITY
+    // ============================================================
+
+    // TODO:
+    // Lấy tổng quantity đã được return/exchange/request
+    // của OrderItem này.
+    //
+    // totalRequestedQuantity + request.Quantity
+    //     <= orderItem.Quantity
+
+
+    // ============================================================
+    // 8. CREATE AFTER-SALES
+    // ============================================================
+
+    var returnRequest = new AfterSales
+    {
+        UserId = userId,
+        OrderId = order.Id,
+
+        AfterSaleType = AfterSaleType.Return,
+
+        ReturnReason = request.Reason,
+        Note = request.Note,
+
+        RequestedAt = DateTime.UtcNow,
+
+        Items =
+        [
+            new AfterSalesItem
+            {
+                OrderItemId = orderItem.Id,
+                ProductVariantId = orderItem.ProductVariantId,
+                ReturnQuantity = request.Quantity
+            }
+        ]
+    };
+
+
+    // ============================================================
+    // 9. SAVE AFTER-SALES
+    // ============================================================
+
+    await _afterSalesRepository.AddAsync(returnRequest);
+
+    await _unitOfWork.SaveChangesAsync();
+
+
+    // ============================================================
+    // 10. UPLOAD IMAGES
+    // ============================================================
+
+    if (request.ImageFiles != null &&
+        request.ImageFiles.Any())
+    {
+        await _imageService.UploadAfterSaleImagesAsync(
+            returnRequest.Id,
+            request.ImageFiles,
+            "AfterSaleImages");
+    }
+
+
+    // ============================================================
+    // 11. RETURN DTO
+    // ============================================================
+
+    return _mapper.Map<AfterSalesDto>(returnRequest);
+}
+
     public async Task<UploadProductImagesResponseDto> UploadProductImages(
        int productID,
        List<UploadProductImageDto> dto,

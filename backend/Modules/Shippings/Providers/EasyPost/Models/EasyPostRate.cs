@@ -2,6 +2,9 @@ using System.Text.Json.Serialization;
 
 public class EasyPostRate
 {
+    [JsonPropertyName("id")]
+    public string Id { get; set; } =null!;
+    
     [JsonPropertyName("object")]
     public string? Object { get; set; }
 

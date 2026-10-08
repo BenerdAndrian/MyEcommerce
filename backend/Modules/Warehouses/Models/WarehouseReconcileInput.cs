@@ -2,11 +2,12 @@ public class WarehouseReconcileInput
 {
     public int WarehouseId { get; set; }
 
-    public List<WarehouseAllocationItemInput> Items { get; set; } = [];
-}
+    public string WarehouseName { get; set; } = null!;
 
-public class WarehouseAllocationItemInput
-{
-    public int ProductVariantId { get; set; }
-    public int Quantity { get; set; }
+    public bool IsActive { get; set; }
+
+    public AddressSnapshot Address { get; set; } = null!;
+
+    // sau này nếu có
+    // public List<int> ShippingMethodIds { get; set; } = [];
 }

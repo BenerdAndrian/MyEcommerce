@@ -1,5 +1,6 @@
 
 using AutoMapper;
+using es;
 
 public class FulfillmentService : IFulfillmentService
 {
@@ -93,6 +94,7 @@ public class FulfillmentService : IFulfillmentService
         return result;
     }
 
+public 
     private ParcelFullfillment MapToParcelFullfillment(
     EstimateParcel parcel)
 {
@@ -107,6 +109,7 @@ public class FulfillmentService : IFulfillmentService
             Width = parcel.ParcelWidth,
             Length = parcel.ParcelLength
         },
+        Classification = parcel.Classification,
         Status = parcel.ParcelEstimationStatus,
         Items = parcel.OrderItems
             .Select(x => new FulfillmentItem
@@ -117,5 +120,28 @@ public class FulfillmentService : IFulfillmentService
             .ToList()
     };
 }
+
+//hàm tính lại các status sau khi webhook gửi event mới
+private void RecalculateStatuses(Order order)
+{
+    foreach (var warehouse in order.OrderWarehouses)
+    {
+        foreach (var shipment in warehouse.Shipments)
+        {
+            shipment.Status =
+                _shipmentStatusCalculator.Calculate(
+                    shipment.Parcels);
+        }
+
+        warehouse.Status =
+            _warehouseStatusCalculator.Calculate(
+                warehouse.Shipments);
+    }
+
+    order.OrderFulfillmentStatus =
+        _orderFulfillmentStatusCalculator.Calculate(
+            order.OrderWarehouses);
+}
+
 }
 
