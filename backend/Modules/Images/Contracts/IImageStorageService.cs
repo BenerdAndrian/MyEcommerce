@@ -9,10 +9,10 @@ public interface IImageService
     Task<ImageUploadCoreDto> UploadImagesAsync(
         List<IFormFile> files,
         string folder);
-
+    Task<ImageUploadCoreDto> UploadImagesCore(List<IFormFile> files, string folder);
     Task DeleteAsync(string publicId);
     Task DeleteCoreAsync<T>(
     IBaseRepository<T> repository,
     int imageId
-) where T : class, IImageEntity
+) where T : IImageEntity;
 }

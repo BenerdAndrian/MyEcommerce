@@ -16,7 +16,7 @@ public class OptionValueService : IOptionValueService
     CreateOptionValueDto dto)
 {
     var productOption = await _productOptionRepository
-        .GetByIDAsync(productOptionId);
+        .GetByIdAsync(productOptionId);
 
     if (productOption == null)
         throw new NotFoundException(
@@ -41,7 +41,7 @@ public class OptionValueService : IOptionValueService
 
     return new OptionValueResponseDto
     {
-        OptionValueID = optionValue.OptionValueID,
+        OptionValueID = optionValue.Id,
         ProductOptionID = optionValue.ProductOptionID,
         Value = optionValue.Value
     };
@@ -50,7 +50,7 @@ public class OptionValueService : IOptionValueService
 public async Task<OptionValueResponseDto> GetByIdAsync(int id)
 {
     var optionValue = await _optionValueRepository
-        .GetByIDAsync(id);
+        .GetByIdAsync(id);
 
     if (optionValue == null)
         throw new NotFoundException(
@@ -58,7 +58,7 @@ public async Task<OptionValueResponseDto> GetByIdAsync(int id)
 
     return new OptionValueResponseDto
     {
-        OptionValueID = optionValue.OptionValueID,
+        OptionValueID = optionValue.Id,
         ProductOptionID = optionValue.ProductOptionID,
         Value = optionValue.Value
     };
@@ -68,7 +68,7 @@ public async Task<List<OptionValueResponseDto>>
     GetByProductOptionIdAsync(int productOptionId)
 {
     var productOption = await _productOptionRepository
-        .GetByIDAsync(productOptionId);
+        .GetByIdAsync(productOptionId);
 
     if (productOption == null)
         throw new NotFoundException(
@@ -79,7 +79,7 @@ public async Task<List<OptionValueResponseDto>>
 
     return values.Select(x => new OptionValueResponseDto
     {
-        OptionValueID = x.OptionValueID,
+        OptionValueID = x.Id,
         ProductOptionID = x.ProductOptionID,
         Value = x.Value
     }).ToList();
@@ -90,7 +90,7 @@ public async Task<OptionValueResponseDto> UpdateAsync(
     UpdateOptionValueDto dto)
 {
     var optionValue = await _optionValueRepository
-        .GetByIDAsync(id);
+        .GetByIdAsync(id);
 
     if (optionValue == null)
         throw new NotFoundException(
@@ -113,7 +113,7 @@ public async Task<OptionValueResponseDto> UpdateAsync(
 
     return new OptionValueResponseDto
     {
-        OptionValueID = optionValue.OptionValueID,
+        OptionValueID = optionValue.Id,
         ProductOptionID = optionValue.ProductOptionID,
         Value = optionValue.Value
     };
@@ -122,7 +122,7 @@ public async Task<OptionValueResponseDto> UpdateAsync(
 public async Task DeleteAsync(int id)
 {
     var optionValue = await _optionValueRepository
-        .GetByIDAsync(id);
+        .GetByIdAsync(id);
 
     if (optionValue == null)
         throw new NotFoundException(
@@ -131,7 +131,7 @@ public async Task DeleteAsync(int id)
     // TODO:
     // Kiểm tra OptionValue có đang được ProductVariant sử dụng không.
 
-    await _optionValueRepository.DeleteByIdAsync(optionValue.OptionValueID);
+    await _optionValueRepository.DeleteByIdAsync(optionValue.Id);
 
     await _unitOfWork.SaveChangesAsync();
 }

@@ -1,10 +1,10 @@
 public interface ICouponService
 {
-    Task<IEnumerable<CouponResponseDto>> GetAllCoupons();
-    Task ActivateCoupon();
-    Task DeActivateCoupon();
+    Task<IEnumerable<CouponResponseDto>> GetAllCoupons(QueryCouponDto dto);
+    Task ActivateCoupon(int id);
+    Task DeActivateCoupon(int id);
 
-    Task<CouponResponseDto> GetCouponById(int id);
+    Task<CouponResponseDetailDto> GetCouponById(int id);
 
     Task<IEnumerable<OrderResponseDto>> GetCouponOrders(int id);
 

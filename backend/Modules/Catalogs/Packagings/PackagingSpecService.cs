@@ -1,12 +1,14 @@
 using System.Text.Json;
 using AutoMapper;
 using ef;
+using Infrastructure.Storage.Contracts;
 
 public class PackagingSpecService : IPackagingSpecService
 {
     private readonly IPackagingSpecRepository _packagingSpecRepository;
     private readonly IProductRepository _productRepository;
     private readonly IProductVariantRepository _productVariantRepository;
+    private readonly IImageDeletionJobService _imageDeletionJobService;
     private readonly IImageService _imageService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
@@ -15,14 +17,14 @@ public class PackagingSpecService : IPackagingSpecService
      IPackagingSpecRepository packagingSpecRepository,
      IProductRepository productRepository,
      IProductVariantRepository productVariantRepository,
-     IImageService imageService,
+     IImageDeletionJobService imageDeletionJobService,
      IUnitOfWork unitOfWork,
      IMapper mapper)
     {
         _packagingSpecRepository = packagingSpecRepository;
         _productRepository = productRepository;
         _productVariantRepository = productVariantRepository;
-        _imageService = imageService;
+        _imageDeletionJobService = imageDeletionJobService;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
     }
@@ -39,6 +41,59 @@ public class PackagingSpecService : IPackagingSpecService
 
         return _mapper.Map<PackagingResponseDto>(spec);
     }
+    
+   public async Task<PackagingSpec> GetPackagingSpecByIdAndQuantityAsync(
+    int productVariantId,
+    int quantity)
+{
+    if (quantity <= 0)
+        throw new ArgumentOutOfRangeException(nameof(quantity));
+
+    var exactSpec = await _packagingSpecRepository
+        .GetByProductVariantIdAndQuantity(productVariantId, quantity);
+
+    if (exactSpec != null)
+        return exactSpec;
+
+    decimal totalWeight = 0;
+    decimal totalHeight = 0;
+    decimal maxWidth = 0;
+    decimal maxLength = 0;
+
+    var remainingQuantity = quantity;
+
+    while (remainingQuantity > 0)
+    {
+        var spec = await _packagingSpecRepository
+            .GetByProductVariantIdAndMaxApplicableQuantity(
+                productVariantId,
+                remainingQuantity);
+
+        if (spec == null || spec.Quantity <= 0 ||
+            spec.Quantity > remainingQuantity)
+        {
+            throw new InvalidOperationException(
+                $"Không tìm thấy PackagingSpec phù hợp cho ProductVariantId={productVariantId}, Quantity={remainingQuantity}.");
+        }
+
+        totalWeight += spec.Weight;
+        totalHeight += spec.Height;
+        maxWidth = Math.Max(maxWidth, spec.Width);
+        maxLength = Math.Max(maxLength, spec.Length);
+
+        remainingQuantity -= spec.Quantity;
+    }
+
+    return new PackagingSpec
+    {
+        ProductVariantId = productVariantId,
+        Quantity = quantity,
+        Weight = totalWeight,
+        Height = totalHeight,
+        Width = maxWidth,
+        Length = maxLength
+    };
+}
 
     public async Task<PackagingResponseDto>
         GetProductVariantPackagingSpecsAsync(int productVariantId)
@@ -203,7 +258,7 @@ public class PackagingSpecService : IPackagingSpecService
         if (dto.Image != null &&
             !string.IsNullOrWhiteSpace(oldPublicId))
         {
-            await _imageService.CreateImageDeletionJobAsync(
+            await _imageDeletionJobService.EnqueueDeletionAsync(
                 oldPublicId);
         }
 
@@ -224,12 +279,12 @@ public class PackagingSpecService : IPackagingSpecService
             .ToList();
 
         var packagingSpecs =
-            await _packagingRepository
+            await _packagingSpecRepository
                 .GetByIdsAsync(packagingSpecIds);
 
         var packagingDictionary =
             packagingSpecs.ToDictionary(
-                x => x.PackagingSpecId);
+                x => x.Id);
 
         var changes = new List<PackagingChange>();
 
@@ -367,7 +422,7 @@ public class PackagingSpecService : IPackagingSpecService
         return new PackagingSnapshot
         {
             PackagingSpecId =
-                packaging.PackagingSpecId,
+                packaging.Id,
 
             Length =
                 packaging.Length,

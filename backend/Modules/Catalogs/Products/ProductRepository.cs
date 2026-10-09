@@ -13,7 +13,7 @@ public class ProductRepository
 
     public async Task<Product?> GetProductByIdAsync(int productId)
     {
-        return await _dbSet.Include(x => x.ProductVariants).FirstOrDefaultAsync(x => x.ProductID == productId);
+        return await _dbSet.Include(x => x.ProductVariants).FirstOrDefaultAsync(x => x.Id == productId);
     }
 
     public async Task<Product?> GetByNameAsync(string productName)
@@ -27,6 +27,6 @@ public class ProductRepository
     {
         return await _dbSet
             .AnyAsync(x =>
-                x.ProductID == productId);
+                x.Id == productId);
     }
 }

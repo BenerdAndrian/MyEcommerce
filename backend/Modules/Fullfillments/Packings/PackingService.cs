@@ -1,5 +1,4 @@
 using AutoMapper;
-using Ecommerce.Application.Interfaces.Repositories;
 using Ecommerce.Application.Interfaces.Services;
 using InteractHub.Api.Infrastructure.Redis;
 using Microsoft.AspNetCore.Http.HttpResults;

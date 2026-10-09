@@ -12,8 +12,7 @@ public class OrderWarehouseRepository
 
      public async Task<OrderWarehouse?> GetOrderWarehouseAsync(
         int orderId,
-        int warehouseId,
-        CancellationToken cancellationToken)
+        int warehouseId)
     {
         return await _dbSet
             .AsNoTracking()

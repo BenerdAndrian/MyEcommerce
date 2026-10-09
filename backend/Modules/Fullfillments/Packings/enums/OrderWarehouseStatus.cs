@@ -8,5 +8,6 @@ public enum OrderWarehouseStatus
   OutForDelivery,
   Delivered,
   Cancelled,
-  Return
+  Return,
+  Exchange
 }

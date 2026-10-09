@@ -1,9 +1,12 @@
 public interface IUserAddressService
 {
    Task<List<UserAddressResponseDto>> GetMyAddresses();
-   Task <List<UserAddressResponseDto>> GetUserAddressesByUserIdAsync(int userId);
+   Task<List<UserAddressResponseDto>> GetUserAddressesByUserIdAsync(int userId);
    Task<UserAddressResponseDto> AddUserAddressAsync(CreateUserAddressDto dto);
    Task ToggleUserAddressDefaultAsync(int addressId);
-   Task UpdateUserAddressByIdAsync(int addressId,UpdateUserAddressDto dto);
+   Task UpdateUserAddressByIdAsync(int addressId, UpdateUserAddressDto dto);
    Task DeleteUserAddressByIdAsync(int addressId);
+   Task<AddressGeocodingPreviewDto> PreviewAsync(
+      PreviewAddressDto dto,
+      CancellationToken cancellationToken = default);
 }

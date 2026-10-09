@@ -1,0 +1,38 @@
+
+using es;
+
+public interface IAfterSalesRepository : IBaseRepository<AfterSales>
+{
+    Task<PagedResult<AfterSales>> QueryAfterSalesAsync(
+        AfterSalesQueryDto request,
+        CancellationToken cancellationToken);
+
+    Task<PagedResult<AfterSales>> QueryByUserIdAsync(
+        int userId,
+        AfterSalesQueryDto request,
+        CancellationToken cancellationToken);
+
+    Task<AfterSales?> GetByIdAsync(
+        int afterSalesId,
+        CancellationToken cancellationToken);
+
+    Task<AfterSales?> GetByIdAsync(int afterSalesId);
+
+    Task<AfterSales?> GetByIdForUserAsync(
+        int afterSalesId,
+        int userId,
+        CancellationToken cancellationToken);
+
+    Task<AfterSales> AddAsync(
+        AfterSales entity,
+        CancellationToken cancellationToken);
+
+    Task<int> GetTotalAfterSalesQuantityByOrderItemIdAsync(
+        int orderItemId,
+        CancellationToken cancellationToken);
+
+    Task<int> GetAfterSaleQuantityAsync(
+        int orderId,
+        int orderItemId,
+        CancellationToken cancellationToken);
+}

@@ -26,7 +26,8 @@ public class ShipmentManagementModelData
 
     public DateTime? LabelPurchasedAt { get; set; }
 
-    public ShippingStatus ShippingStatus { get; set; }
+    public ShipmentStatus ShipmentStatus { get; set; }
+    
 }
 
 public class PurchasedShippingRateDto

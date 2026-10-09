@@ -6,7 +6,7 @@ public class LogisticReturnData
     public string LabelUrl{set;get;}
     
 
-    public List<ShippingRateResponse>? AvailableRates { get; set; }
+    public ShippingRateResponse? AvailableRates { get; set; }
 
     // Rate đã thực sự mua label
     public PurchasedShippingRateDto? PurchasedRate { get; set; }

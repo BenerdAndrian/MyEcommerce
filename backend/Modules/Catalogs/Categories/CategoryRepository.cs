@@ -15,15 +15,15 @@ public class CategoryRepository
     {
         return await _dbSet.Include(x => x.Products)
 
-                           .Where(x => x.Products.Any(product => ProductIds.Contains(product.ProductID))).ToListAsync();
+                           .Where(x => x.Products.Any(product => ProductIds.Contains(product.Id))).ToListAsync();
     }
 
     public async Task<bool> ExistsAsync(int categoryId)
     {
         return await _dbSet
-            .AnyAsync(c => c.CategoryID == categoryId);
+            .AnyAsync(c => c.Id == categoryId);
     }
-    public async
+    
     public async Task<Category?> GetByNameAsync(string categoryName)
     {
         return await _dbSet

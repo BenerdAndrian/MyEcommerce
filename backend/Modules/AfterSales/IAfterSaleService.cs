@@ -31,7 +31,7 @@ public interface IAfterSalesService
     // CREATE RETURN REQUEST
     // ============================================================
 
-    Task<AfterSalesDto> CreateReturnRequestAsync(
+    Task<AfterSaleDetailDto> CreateReturnRequestAsync(
         ReturnRequestModel request,
         CancellationToken cancellationToken);
 
@@ -40,9 +40,9 @@ public interface IAfterSalesService
     // CREATE EXCHANGE REQUEST
     // ============================================================
 
-    Task<AfterSalesDto> CreateExchangeRequestAsync(
-        ExchangeRequestModel request,
-        CancellationToken cancellationToken);
+    Task<AfterSaleDetailDto> CreateExchangeRequestAsync(
+      ExchangeRequestModel request,
+      CancellationToken cancellationToken);
 
 
     // ============================================================
@@ -58,16 +58,16 @@ public interface IAfterSalesService
     // APPROVE RETURN / EXCHANGE REQUEST
     // ============================================================
 
-    Task<AfterSalesDto> ApproveAfterSalesRequestAsync(
-        int afterSalesId,
-        CancellationToken cancellationToken);
+    Task<AfterSaleDetailDto> ApproveAfterSalesRequestAsync(
+      int afterSalesId,
+      CancellationToken cancellationToken);
 
 
     // ============================================================
     // REJECT RETURN / EXCHANGE REQUEST
     // ============================================================
 
-    Task<AfterSalesDto> RejectAfterSalesRequestAsync(
-        int afterSalesId,
-        CancellationToken cancellationToken);
+    Task<AfterSaleDetailDto> RejectAfterSalesRequestAsync(
+    int afterSalesId,
+    CancellationToken cancellationToken);
 }

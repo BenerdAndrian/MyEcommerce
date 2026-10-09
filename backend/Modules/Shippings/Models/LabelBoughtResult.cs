@@ -9,7 +9,8 @@ public class ExternalShipment
 
     public string ExternalShipmentId { get; set; } = null!;
     public string ExternalRateId{set;get;} = null!;
-
+    public decimal Rate{set;get;}
+    public string Currency{set;get;}
     public string TrackingId { get; set; } = null!;
 
     public string TrackingCode { get; set; } = null!;

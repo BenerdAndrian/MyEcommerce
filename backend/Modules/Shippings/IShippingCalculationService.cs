@@ -13,6 +13,10 @@ public interface IShippingCalculationService
         decimal CalculateTotalHeight(List<ParcelFullfillment> parcels);
         decimal CalculateWidth(List<ParcelFullfillment> parcels);
         decimal CalculateLength(List<ParcelFullfillment> parcels);
-
+        
+        Task<LabelBoughtResult> BuyLabelAsync(
+        BuyLabelRequest request,
+        string provider,
+    CancellationToken cancellationToken);
         
 }

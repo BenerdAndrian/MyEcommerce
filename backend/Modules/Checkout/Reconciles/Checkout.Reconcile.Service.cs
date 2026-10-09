@@ -473,7 +473,7 @@ namespace Checkout
                     checkoutSession,
                     reconcileResult);
         }
-    }
+    
 
     //-----------------------------------------------
     //Build checkout input
@@ -582,11 +582,11 @@ namespace Checkout
                 .ToList();
         }
 
-        private AddressReconcileInput
+        private UserAddressReconcileInput
             BuildAddressReconcileInput(
                 CheckoutSession checkoutSession)
         {
-            return new AddressReconcileInput
+            return new UserAddressReconcileInput
             {
                 UserAddressId =
                     checkoutSession.UserAddressId,
@@ -931,4 +931,5 @@ private ShippingReconcileInput BuildShippingReconcileInput(
     };
 }
     }
+}
 

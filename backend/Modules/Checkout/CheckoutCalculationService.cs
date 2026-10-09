@@ -5,8 +5,8 @@ public class CheckoutCalculationService
     private readonly IVoucherService _voucherService;
     private readonly ICouponService _couponService;
     private readonly IWarehouseService _warehouseService;
-    private readonly IPackagingService _packagingService;
-    private readonly IShippingService _shippingService;
+    
+    private readonly IShippingRateService _shippingRateService;
 
     public CheckoutCalculationService(
         IProductVariantService productVariantService,
@@ -14,16 +14,14 @@ public class CheckoutCalculationService
         IVoucherService voucherService,
         ICouponService couponService,
         IWarehouseService warehouseService,
-        IPackagingService packagingService,
-        IShippingService shippingService)
+        IShippingRateService shippingRateService)
     {
         _productVariantService = productVariantService;
         _promotionService = promotionService;
         _voucherService = voucherService;
         _couponService = couponService;
         _warehouseService = warehouseService;
-        _packagingService = packagingService;
-        _shippingService = shippingService;
+        _shippingRateService = shippingRateService;
     }
 
     // =========================================================
@@ -588,7 +586,7 @@ private async Task RebuildShippingPipelineAsync(
     // =========================================================
 
     var shippingRates =
-        await _shippingService
+        await _shippingRateService
             .GetShippingRatesAsync(
                 session.Shipments,
                 session.UserAddress);

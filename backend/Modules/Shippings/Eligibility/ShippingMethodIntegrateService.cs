@@ -1,9 +1,10 @@
 public class ShippingMethodIntegrateService : IShippingMethodIntegrationService
 {
     public ShippingMethodIntegrateService(){}
-    public async List<List<FullFillWarehouse>> IntegrateDefaultShippingMethods(
+    public List<List<FullFillWarehouse>> IntegrateDefaultShippingMethods(
         List<List<FullFillWarehouse>> fulfillmentGroups)
     {
-        
+         var result = new List<List<FullFillWarehouse>>();
+        return result;
     }
 }

@@ -24,7 +24,7 @@ public class CategoryService : ICategoryService
     {
         System.Console.WriteLine("category ls");
         var category = _mapper.Map<Category>(createCategoryDto);
-        System.Console.WriteLine($"categroy:{category.CategoryID} - {category.CategoryName} - {category.CategoryDescription}");
+        System.Console.WriteLine($"categroy:{category.Id} - {category.CategoryName} - {category.CategoryDescription}");
         var isCategoryExist = await _CategoryRepository.GetByNameAsync(category.CategoryName);
         if (isCategoryExist != null) throw new ConflictException("Category đã tồn tại.");
         await _CategoryRepository.AddAsync(category);
@@ -36,7 +36,7 @@ public class CategoryService : ICategoryService
     public async Task<CategoryResponseDto> GetCategoryById(int id)
     {
 
-        var category = await _CategoryRepository.GetByIDAsync(id);
+        var category = await _CategoryRepository.GetByIdAsync(id);
         if (category == null) throw new NotFoundException("Category không có thật.");
 
         return _mapper.Map<CategoryResponseDto>(category);
@@ -47,7 +47,7 @@ public class CategoryService : ICategoryService
     {
         //mapping DTO -> Entity
         var category = _mapper.Map<Category>(updateCategoryDto);
-        category.CategoryID = id;
+        category.Id = id;
     
         var isCategoryExist = await _CategoryRepository.ExistsAsync(id);
         if (!isCategoryExist) throw new NotFoundException("Category không tồn tại trong db.");

@@ -1,4 +1,6 @@
+using AutoMapper;
 using es;
+using Infrastructure.Storage.Contracts;
 using InteractHub.Api.Infrastructure.Redis;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -10,13 +12,92 @@ public class AfterSalesService : IAfterSalesService
     // DEPENDENCIES
     // ============================================================
 
+
     private readonly IAfterSalesRepository _afterSalesRepository;
+    private readonly IAftersaleImageService _aftersaleImageService;
+    private readonly IOrderRepository _orderRepository;
+    private readonly IOrderItemRepository _orderItemRepository;
+    private readonly IUserAddressRepository _userAddressRepository;
+    private readonly IOrderWarehouseRepository _orderWarehouseRepository;
+    private readonly IOrderWarehouseShipmentRepository _orderWarehouseShipmentRepository;
+    private readonly IAfterSaleShipmentRepository _afterSaleShipmentRepository;
+    private readonly IOrderWarehouseShipmentProviderRepository
+        _orderWarehouseShipmentProviderRepository;
+    private readonly IOrderWarehouseShipmentParcelProviderRepository
+        _orderWarehouseShipmentParcelProviderRepository;
+    private readonly IProductVariantRepository _productVariantRepository;
+    private readonly IWarehouseRepository _warehouseRepository;
+    private readonly IStockRepository _stockRepository;
+
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IMapper _mapper;
+    private readonly IImageService _imageService;
+    private readonly IPackagingSpecService _packagingService;
+    private readonly IWarehouseService _warehouseService;
+    private readonly IParcelEstimationService _parcelEstimationService;
+    private readonly IShippingAllocationService _shippingAllocationService;
+    private readonly IRedisService _redisService;
+    private readonly IShippingCalculationService _shippingCalculation;
+
+    // ============================================================
+    // CONSTRUCTOR
+    // ============================================================
 
     public AfterSalesService(
-        IAfterSalesRepository afterSalesRepository)
+        IAfterSalesRepository afterSalesRepository,
+        IOrderRepository orderRepository,
+        IOrderItemRepository orderItemRepository,
+        IUserAddressRepository userAddressRepository,
+        IOrderWarehouseRepository orderWarehouseRepository,
+        IOrderWarehouseShipmentRepository orderWarehouseShipmentRepository,
+        IAfterSaleShipmentRepository afterSaleShipmentRepository,
+        IOrderWarehouseShipmentProviderRepository
+            orderWarehouseShipmentProviderRepository,
+        IOrderWarehouseShipmentParcelProviderRepository
+            orderWarehouseShipmentParcelProviderRepository,
+        IProductVariantRepository productVariantRepository,
+        IWarehouseRepository warehouseRepository,
+        IStockRepository stockRepository,
+        IUnitOfWork unitOfWork,
+        ICurrentUserService currentUserService,
+        IMapper mapper,
+        IImageService imageService,
+        IPackagingSpecService packagingService,
+        IWarehouseService warehouseService,
+        IParcelEstimationService parcelEstimationService,
+        IShippingAllocationService shippingAllocationService,
+        IRedisService redisService,
+        IShippingCalculationService shippingCalculation)
     {
         _afterSalesRepository = afterSalesRepository;
+        _orderRepository = orderRepository;
+        _orderItemRepository = orderItemRepository;
+        _userAddressRepository = userAddressRepository;
+        _orderWarehouseRepository = orderWarehouseRepository;
+        _orderWarehouseShipmentRepository =
+            orderWarehouseShipmentRepository;
+        _afterSaleShipmentRepository = afterSaleShipmentRepository;
+        _orderWarehouseShipmentProviderRepository =
+            orderWarehouseShipmentProviderRepository;
+        _orderWarehouseShipmentParcelProviderRepository =
+            orderWarehouseShipmentParcelProviderRepository;
+        _productVariantRepository = productVariantRepository;
+        _warehouseRepository = warehouseRepository;
+        _stockRepository = stockRepository;
+
+        _unitOfWork = unitOfWork;
+        _currentUserService = currentUserService;
+        _mapper = mapper;
+        _imageService = imageService;
+        _packagingService = packagingService;
+        _warehouseService = warehouseService;
+        _parcelEstimationService = parcelEstimationService;
+        _shippingAllocationService = shippingAllocationService;
+        _redisService = redisService;
+        _shippingCalculation = shippingCalculation;
     }
+
 
 
     // ============================================================
@@ -121,8 +202,7 @@ public class AfterSalesService : IAfterSalesService
         // ============================================================
 
         var order = await _orderRepository.GetByIdAsync(
-            request.OrderId,
-            cancellationToken);
+            request.OrderId);
 
         if (order == null)
             throw new NotFoundException(
@@ -133,7 +213,7 @@ public class AfterSalesService : IAfterSalesService
         // 3. CHECK ORDER OWNERSHIP
         // ============================================================
 
-        if (order.UserId != userId)
+        if (order.UserID != userId)
             throw new ForbiddenException(
                 "Order không thuộc về người dùng hiện tại.");
 
@@ -144,7 +224,7 @@ public class AfterSalesService : IAfterSalesService
 
         var orderItem = order.OrderItems.FirstOrDefault(x =>
             x.Id == request.OrderItemId &&
-            x.ProductVariantId == request.ProductVariantId);
+            x.ProductVariantID == request.ProductVariantId);
 
         if (orderItem == null)
             throw new NotFoundException(
@@ -156,8 +236,7 @@ public class AfterSalesService : IAfterSalesService
         // ============================================================
 
         var pickupAddress = await _userAddressRepository.GetByIdAsync(
-            request.PickUpAddressId,
-            cancellationToken);
+            request.PickUpAddressId);
 
         if (pickupAddress == null)
             throw new NotFoundException(
@@ -172,20 +251,7 @@ public class AfterSalesService : IAfterSalesService
         // 6. CHECK ITEM DELIVERY STATUS
         // ============================================================
 
-        var orderWarehouseShipments =
-            await _orderWarehouseShipments.GetByOrderIdAsync(
-                order.Id);
-
-        var isItemDelivered = orderWarehouseShipments
-            .SelectMany(x => x.Parcels)
-            .Any(x =>
-                x.OrderItemId == orderItem.Id &&
-                x.ParcelStatus == ParcelStatus.Delivered);
-
-        if (!isItemDelivered)
-            throw new BadRequestException(
-                "Mặt hàng hiện tại chưa được giao tới bạn, " +
-                "bạn không thể yêu cầu trả hàng.");
+        await IsItemDelivered(order.Id, orderItem);
 
 
         // ============================================================
@@ -230,9 +296,9 @@ public class AfterSalesService : IAfterSalesService
             LogisticAddressType = LogisticAddressType.Pickup,
 
             ReceiverName = pickupAddress.ReceiverName,
-            PhoneNumber = pickupAddress.PhoneNumber,
+            PhoneNumber = pickupAddress.ReceiverPhone,
 
-            CountryName = pickupAddress.CountryName,
+            CountryName = pickupAddress.Country.CountryName,
             StateProvince = pickupAddress.StateProvince,
             City = pickupAddress.City,
             PostalCode = pickupAddress.PostalCode,
@@ -268,7 +334,7 @@ public class AfterSalesService : IAfterSalesService
             {
                 OrderItemId = orderItem.Id,
 
-                ProductVariantId = orderItem.ProductVariantId,
+                ProductVariantId = orderItem.ProductVariantID,
 
                 ReturnQuantity = request.Quantity
             },
@@ -286,8 +352,7 @@ public class AfterSalesService : IAfterSalesService
             returnRequest,
             cancellationToken);
 
-        await _unitOfWork.SaveChangesAsync(
-            cancellationToken);
+        await _unitOfWork.SaveChangesAsync();
 
 
         // ============================================================
@@ -296,7 +361,7 @@ public class AfterSalesService : IAfterSalesService
 
         if (request.ImageFiles is { Count: > 0 })
         {
-            await _imageService.UploadAfterSaleImagesAsync(
+            await _aftersaleImageService.UploadAfterSaleImagesAsync(
                 returnRequest.Id,
                 request.ImageFiles,
                 "AfterSaleImages");
@@ -393,7 +458,7 @@ public class AfterSalesService : IAfterSalesService
         // 1. GET CURRENT USER
         // ============================================================
 
-        var userId = _currentUserService.GetUserId();
+        var userId = _currentUserService.UserId;
 
 
         // ============================================================
@@ -422,8 +487,7 @@ public class AfterSalesService : IAfterSalesService
         // ============================================================
 
         var order = await _orderRepository.GetByIdAsync(
-            request.ProductExchangeFrom.OrderId,
-            cancellationToken);
+            request.ProductExchangeFrom.OrderId);
 
         if (order == null)
             throw new NotFoundException(
@@ -434,7 +498,7 @@ public class AfterSalesService : IAfterSalesService
         // 4. CHECK ORDER OWNERSHIP
         // ============================================================
 
-        if (order.UserId != userId)
+        if (order.UserID != userId)
             throw new ForbiddenException(
                 "You are not allowed to create an exchange request for this order.");
 
@@ -444,8 +508,7 @@ public class AfterSalesService : IAfterSalesService
         // ============================================================
 
         var pickupAddress = await _userAddressRepository.GetByIdAsync(
-            request.PickUpAddressId,
-            cancellationToken);
+            request.PickUpAddressId);
 
         if (pickupAddress == null)
             throw new NotFoundException(
@@ -466,8 +529,7 @@ public class AfterSalesService : IAfterSalesService
         // ============================================================
 
         var deliveryAddress = await _userAddressRepository.GetByIdAsync(
-            request.DeliveryAddressId,
-            cancellationToken);
+            request.DeliveryAddressId);
 
         if (deliveryAddress == null)
             throw new NotFoundException(
@@ -502,23 +564,7 @@ public class AfterSalesService : IAfterSalesService
         // 10. CHECK ITEM DELIVERY STATUS
         // ============================================================
 
-        var orderWarehouseShipments =
-            await _orderWarehouseShipments
-                .GetByOrderIdAsync(order.Id);
-
-        var isItemDelivered =
-            orderWarehouseShipments
-                .SelectMany(x => x.Parcels)
-                .Any(x =>
-                    x.OrderItemId == orderItem.Id &&
-                    x.ParcelStatus == ParcelStatus.Delivered);
-
-        if (!isItemDelivered)
-        {
-            throw new BadRequestException(
-                "Mặt hàng hiện tại chưa được giao tới bạn, " +
-                "bạn không thể yêu cầu đổi sản phẩm.");
-        }
+        await IsItemDelivered(order.Id, orderItem);
 
 
         // ============================================================
@@ -562,8 +608,7 @@ public class AfterSalesService : IAfterSalesService
 
         var originalProductVariant =
             await _productVariantRepository.GetByIdAsync(
-                request.ProductExchangeFrom.ProductVariantId,
-                cancellationToken);
+                request.ProductExchangeFrom.ProductVariantId);
 
         if (originalProductVariant == null)
             throw new NotFoundException(
@@ -576,8 +621,7 @@ public class AfterSalesService : IAfterSalesService
 
         var replacementProductVariant =
             await _productVariantRepository.GetByIdAsync(
-                request.ProductExchangeTo.ProductVariantId,
-                cancellationToken);
+                request.ProductExchangeTo.ProductVariantId);
 
         if (replacementProductVariant == null)
             throw new NotFoundException(
@@ -593,9 +637,9 @@ public class AfterSalesService : IAfterSalesService
             LogisticAddressType = LogisticAddressType.Pickup,
 
             ReceiverName = pickupAddress.ReceiverName,
-            PhoneNumber = pickupAddress.PhoneNumber,
+            PhoneNumber = pickupAddress.ReceiverPhone,
 
-            CountryName = pickupAddress.CountryName,
+            CountryName = pickupAddress.Country.CountryName,
             StateProvince = pickupAddress.StateProvince,
             City = pickupAddress.City,
             PostalCode = pickupAddress.PostalCode,
@@ -618,9 +662,9 @@ public class AfterSalesService : IAfterSalesService
             LogisticAddressType = LogisticAddressType.Delivery,
 
             ReceiverName = deliveryAddress.ReceiverName,
-            PhoneNumber = deliveryAddress.PhoneNumber,
+            PhoneNumber = deliveryAddress.ReceiverPhone,
 
-            CountryName = deliveryAddress.CountryName,
+            CountryName = deliveryAddress.Country.CountryName,
             StateProvince = deliveryAddress.StateProvince,
             City = deliveryAddress.City,
             PostalCode = deliveryAddress.PostalCode,
@@ -663,7 +707,7 @@ public class AfterSalesService : IAfterSalesService
                     request.ProductExchangeFrom.Quantity
             },
 
-            ExchangeItems = new AfterSalesExchangeItem
+            ExchangeItem = new AfterSalesExchangeItem
             {
                 ProductVariantId =
                     request.ProductExchangeTo.ProductVariantId,
@@ -688,8 +732,7 @@ public class AfterSalesService : IAfterSalesService
             afterSales,
             cancellationToken);
 
-        await _unitOfWork.SaveChangesAsync(
-            cancellationToken);
+        await _unitOfWork.SaveChangesAsync();
 
 
         // ============================================================
@@ -698,10 +741,10 @@ public class AfterSalesService : IAfterSalesService
 
         if (request.ImageFiles is { Count: > 0 })
         {
-            await _imageService.UploadAfterSalesImagesAsync(
+            await _aftersaleImageService.UploadAfterSaleImagesAsync(
                 afterSales.Id,
                 request.ImageFiles,
-                cancellationToken);
+                "Aftersale");
         }
 
 
@@ -744,10 +787,10 @@ public class AfterSalesService : IAfterSalesService
                 new AfterSaleExchangeItemDto
                 {
                     ProductVariantId =
-                        afterSales.ExchangeItems.ProductVariantId,
+                        afterSales.ExchangeItem.ProductVariantId,
 
                     ExchangeQuantity =
-                        afterSales.ExchangeItems.Quantity
+                        afterSales.ExchangeItem.Quantity
                 },
 
 
@@ -841,7 +884,7 @@ public class AfterSalesService : IAfterSalesService
             throw new NotFoundException(
                 "Không tìm thấy thông tin yêu cầu.");
 
-        var userId = _CurrentUserService.UserId;
+        var userId = _currentUserService.UserId;
 
         if (afterSale.UserId != userId)
             throw new BadRequestException(
@@ -854,7 +897,7 @@ public class AfterSalesService : IAfterSalesService
         afterSale.AfterSaleRequestStatus =
             AfterSaleRequestStatus.Cancelled;
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _unitOfWork.SaveChangesAsync();
     }
 
     // ============================================================
@@ -886,8 +929,7 @@ public class AfterSalesService : IAfterSalesService
             AfterSaleRequestStatus.Approved;
 
 
-        await _unitOfWork.SaveChangesAsync(
-            cancellationToken);
+        await _unitOfWork.SaveChangesAsync();
 
         return MapToAfterSaleDetailDto(afterSale);
     }
@@ -920,8 +962,7 @@ public class AfterSalesService : IAfterSalesService
         afterSale.AfterSaleRequestStatus =
             AfterSaleRequestStatus.Declined;
 
-        await _unitOfWork.SaveChangesAsync(
-            cancellationToken);
+        await _unitOfWork.SaveChangesAsync();
 
         return MapToAfterSaleDetailDto(afterSale);
     }
@@ -933,33 +974,64 @@ public class AfterSalesService : IAfterSalesService
         if (afterSale == null) throw new NotFoundException("Không tìm thấy thông tin request");
         if (afterSale.AfterSaleRequestStatus != AfterSaleRequestStatus.Approved) throw new BadRequestException("request phải được approve trước khi tiến hành tính toán logistic.");
         //trả về model productSpecdto gì đó...
-        var productReturnSpec = await _packagingService.GetPackagingSpecByIdAndQuantityAsync(afterSale.Item.productVariantId, afterSale.Item.Quantity);
+        //packagingService là packagingSpecService
+        var productReturnSpec = await _packagingService.GetPackagingSpecByIdAndQuantityAsync(afterSale.Item.ProductVariantId, afterSale.Item.ReturnQuantity);
 
         var pickUpAddress = afterSale.AfterSalePickUpAddressSnapshot;
         var warehouseSelectionRequest = new WarehouseSelectionRequest
         {
-            Lattitude = pickUpAddress.Lattitude,
-            Longtitude = pickUpAddress.Longtitude
+            Lattitude = pickUpAddress.Latitude,
+            Longtitude = pickUpAddress.Longitude
         };
 
         var warehouseDistances = await _warehouseService.FindNearestWarehousesAsync(warehouseSelectionRequest);
 
         var optedWarehouse = FindWarehouseSatisfiedForAfterSaleShipment(warehouseDistances, afterSale);
-        afterSale.OptedWarehouseId = optedWarehouse.WarehouseId;
-        afterSale.Warehouse = optedWarehouse;
+        afterSale.OptedWarehouseId = optedWarehouse.Id;
         //optedWarehouse sẽ có kiểu {int returnWarehouseId, List<int> exchangeWarehouseIds}
-        var warehouse = await _warehouseRepository.GetByIdAsync(optedWarehouse.WarehouseId);
+        var warehouse = await _warehouseRepository.GetByIdAsync(optedWarehouse.Id);
         var orderItemAvalable = new OrderItemAvailable
         {
             productVariantId = afterSale.Item.ProductVariantId,
-            Quantity = afterSale.Item.Quantity,
+            Quantity = afterSale.Item.ReturnQuantity,
 
         };
-        var parcels = await _parcelEstimationService.EstimateAsync(orderItemAvalable);
-        var parcelSpecDtos = parcels.Select(x => x.Parcels.Select(x => x.ParcelSpecDto));
+        var Estimatedparcels = await _parcelEstimationService.EstimateAsync([orderItemAvalable]);
+        var parcels = Estimatedparcels.Select(x => new Parcel
+        {
+            ParcelWidth = x.ParcelWidth,
+            ParcelLength = x.ParcelLength,
+            ParcelWeight = x.ParcelWeight,
+            ParcelHeight = x.ParcelHeight,
+
+            ParcelEstimationStatus = x.EstimateStatus,
+            Message = x.Message,
+
+            // Chưa có thông tin thực tế khi mới estimate
+            IsOverSized = x.Classification == ParcelClassification.Oversized,
+            IsManuallyAdjusted = false,
+
+            // Các thông tin cần được xác định ở bước tạo shipment
+            OrderWarehouseShipmentId = 0,
+            Status = ParcelStatus.PackingConfirmed,
+
+            ParcelItems = x.EstimatedItems.Select(y => new ParcelItem
+            {
+                ProductVariantId = y.ProductVariantId,
+                Quantity = y.Quantity
+            }).ToList()
+        }).ToList();
+
+        var parcelSpecDtos = Estimatedparcels.Select(x => new ParcelSpecDto
+        {
+            TotalWeight = x.ParcelWeight,
+            Length = x.ParcelLength,
+            Width = x.ParcelWidth,
+            Height = x.ParcelHeight
+        }).ToList();
         var userAddress = _mapper.Map<UserAddress>(pickUpAddress);
 
-        var optimizedRates = _shipingAllocationService.GetAndRecalculateLatestShippingRates(userAddress, warehouse, parcelSpecDtos);
+        var optimizedRates = await _shippingAllocationService.GetAndRecalculateLatestShippingRates(userAddress, warehouse, parcelSpecDtos);
         var returnShipment = await CreateReturnShipment(afterSale, parcels);
         var afterSaleShipment = new AfterSaleShipment
         {
@@ -977,49 +1049,68 @@ public class AfterSalesService : IAfterSalesService
             Warehouse = warehouse,
             UserAddress = userAddress,
             AvailableRates = optimizedRates,
-            Item = afterSale.Item
+            Item = new ReturnItem
+            {
+                ProductVariantId = afterSale.Item.ProductVariantId,
+                ReturnQuantity = afterSale.Item.ReturnQuantity
+            }
         };
     }
 
-    private async Task<OrderWarehouseShipment> CreateReturnShipment(AfterSales afterSale, List<Parcel> parcels)
+
+    private async Task<OrderWarehouseShipment> CreateReturnShipment(
+        AfterSales afterSale,
+        List<Parcel> parcels)
     {
-        var orderWarehouse = await _orderWarehouseRepository.GetByOrderIdAndWarehouseId(afterSale.OrderId, afterSale.OptedWarehouseId);
+        if (afterSale.OptedWarehouseId == null)
+            throw new NotFoundException("Chưa tìm thấy warehouse nhận hàng");
+
+        // Sau khi kiểm tra null, lấy giá trị int thực tế
+        int warehouseId = afterSale.OptedWarehouseId.Value;
+
+        var orderWarehouse = await _orderWarehouseRepository
+            .GetOrderWarehouseAsync(afterSale.OrderId, warehouseId);
+
         var returnShipment = new OrderWarehouseShipment
         {
-            ShipmentNumber = orderWarehouse?.Shipments.Count != 0 ? orderWarehouse?.Shipments.Count + 1 : 1,
+            ShipmentNumber = (orderWarehouse?.Shipments.Count ?? 0) + 1,
             ShippingType = ShippingType.ReturnShipment,
             Status = OrderWarehouseShipmentStatus.Returned,
-            Parcels = parcels,
+            Parcels = parcels
         };
 
-        if (!orderWarehouse)
+        if (orderWarehouse == null)
         {
             var newOrderWarehouse = new OrderWarehouse
             {
                 OrderId = afterSale.OrderId,
-                WarehouseId = afterSale.OptedWarehouseId,
+                WarehouseId = warehouseId,
                 ShipmentCount = 1,
-                ParcelCount = parcels.Count(),
+                ParcelCount = parcels.Count,
                 CreatedAt = DateTime.UtcNow,
                 CompletedAt = null,
-                Items = new List<OrderWarehouseItem>()
+                Items = new List<OrderWarehouseItem>
+            {
+                new OrderWarehouseItem
                 {
-                    new OrderWarehouseItem
-                    {
-                        OrderItemId = afterSale.Item.OrderItemId,
-                        ProductVariantId = afterSale.Item.ProductVariantId,
-                        Quantity = afterSale.Item.ReturnQuantity
-                    }
-                },
-                Shipments = [returnShipment],
-                //còn data nữa mà tính sau, hiện gán các data quan trọng th
+                    OrderItemId = afterSale.Item.OrderItemId,
+                    ProductVariantId = afterSale.Item.ProductVariantId,
+                    Quantity = afterSale.Item.ReturnQuantity
+                }
+            },
+                Shipments = new List<OrderWarehouseShipment>
+            {
+                returnShipment
+            }
             };
-            await _orderWarehouseRepository.AddAsync(newOrderWarehouse);
 
+            await _orderWarehouseRepository.AddAsync(newOrderWarehouse);
         }
         else
         {
             orderWarehouse.Shipments.Add(returnShipment);
+            orderWarehouse.ShipmentCount++;
+            orderWarehouse.ParcelCount += parcels.Count;
         }
 
         await _unitOfWork.SaveChangesAsync();
@@ -1082,7 +1173,7 @@ public class AfterSalesService : IAfterSalesService
     InspectionReason reason)
     {
         var afterSale = await _afterSalesRepository.GetByIdAsync(afterSaleId);
-        var orderWarehouse = await _orderWarehouseRepsitory.getByOrderIdAndWarehouseId(afterSale.OrderId, afterSale.WarehouseId);
+        var orderWarehouse = await _orderWarehouseRepository.GetOrderWarehouseAsync(afterSale.OrderId, afterSale.OptedWarehouseId);
         if (orderWarehouse == null) throw new NotFoundException("Không tìm thấy orderWarehouse.");
 
         if (afterSale == null)
@@ -1103,13 +1194,13 @@ public class AfterSalesService : IAfterSalesService
 
         var deliveryBackShipment = new OrderWarehouseShipment
         {
-            OrderWarehouseId = orderWarehouse.OrderWarehouseId,
+            OrderWarehouseId = orderWarehouse.Id,
             ShipmentNumber = orderWarehouse.Shipments.Count() + 1,
             ShippingType = ShippingType.DeliveryShipment,
             LabelPurchaseStatus = LabelPurchaseStatus.NotPurchased,
             CreatedAt = DateTime.UtcNow,
         };
-        await _OrderWarehouseShipmentRepository.AddAsync(deliveryBackShipment);
+        await _orderWarehouseShipmentRepository.AddAsync(deliveryBackShipment);
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -1124,112 +1215,113 @@ public class AfterSalesService : IAfterSalesService
 
     //inspection reject: yêu cầu user thanh toán ship để nhận lại hàng
     // Inspection Reject:
-// User phải thanh toán phí vận chuyển để nhận hàng về
-public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
-    int aftersaleId)
-{
-    var aftersale =
-        await _afterSalesRepository.GetByIdAsync(aftersaleId);
-
-    if (aftersale == null)
-        throw new NotFoundException(
-            "Khong tim thay thong tin afterSale");
-
-    if (aftersale.InspectionStatus != InspectionStatus.Rejected)
-        throw new BadRequestException(
-            "Inspection phải reject mới bắt user trả tiền ship");
-
-    // Shipment chiều về: Warehouse -> Customer
-    var shipment =
-        await _afterSaleShipmentRepository
-            .getReturnShipmentByAfterSaleId(aftersaleId);
-
-    if (shipment == null)
-        throw new NotFoundException(
-            "Khong tim thay shipment de gui hang ve cho customer");
-
-    var cacheKey =
-        RedisKeys.logisticDeliveryShipmentDataForUser(aftersaleId);
-
-    var shipmentPaymentCache =
-        await _redisService.GetAsync<ShippingRateResponse>(cacheKey);
-
-    // Có cache -> không cần Get Rates lại
-    if (shipmentPaymentCache != null)
+    // User phải thanh toán phí vận chuyển để nhận hàng về
+    public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
+        int aftersaleId)
     {
+        var aftersale =
+            await _afterSalesRepository.GetByIdAsync(aftersaleId);
+
+        if (aftersale == null)
+            throw new NotFoundException(
+                "Khong tim thay thong tin afterSale");
+
+        if (aftersale.InspectionStatus != InspectionStatus.Rejected)
+            throw new BadRequestException(
+                "Inspection phải reject mới bắt user trả tiền ship");
+
+        // Shipment chiều về: Warehouse -> Customer
+        var shipment =
+            await _afterSaleShipmentRepository
+                .GetDeliveryShipmentsByAfterSaleIdAsync(aftersaleId);
+
+        if (shipment == null)
+            throw new NotFoundException(
+                "Khong tim thay shipment de gui hang ve cho customer");
+
+        var cacheKey =
+            RedisKeys.logisticDeliveryShipmentDataForUser(aftersaleId);
+
+        var shipmentPaymentCache =
+            await _redisService.GetAsync<ShippingRateResponse>(cacheKey);
+
+        // Có cache -> không cần Get Rates lại
+        if (shipmentPaymentCache != null)
+        {
+            return new ShipmentPaymentData
+            {
+                ShipmentReturnRate = aftersale.ReturnShipmentRate,
+                DeliveryRates = shipmentPaymentCache.Rates
+            };
+        }
+
+        // ==========================================
+        // BUILD PARCEL SPECS
+        // ==========================================
+
+       var parcelSpecDtos = shipment
+    .SelectMany(x => x.OrderWarehouseShipment.Parcels)
+    .Select(x => new ParcelSpecDto
+    {
+        TotalWeight = x.ParcelWeight,
+        Height = x.ParcelHeight,
+        Width = x.ParcelWidth,
+        Length = x.ParcelLength
+    })
+    .ToList();
+
+        // ==========================================
+        // DELIVERY ADDRESS
+        // Warehouse -> Customer
+        // ==========================================
+
+        var userAddress =
+            _mapper.Map<UserAddress>(
+                aftersale.AfterSaleDeliveryAddressSnapshot);
+
+        // ==========================================
+        // GET LATEST RATES
+        // ==========================================
+
+        var shippingRateResponse =
+            await _shippingAllocationService
+                .GetAndRecalculateLatestShippingRates(
+                    userAddress,
+                    aftersale.Warehouse,
+                    parcelSpecDtos);
+
+        if (shippingRateResponse == null ||
+            shippingRateResponse.Rates == null ||
+            shippingRateResponse.Rates.Count == 0)
+        {
+            throw new BadRequestException(
+                "Khong tim thay phuong thuc van chuyen phu hop");
+        }
+
+        // ==========================================
+        // CACHE RATES
+        // ==========================================
+
+        await _redisService.SetAsync(
+            cacheKey,
+            shippingRateResponse,
+            TimeSpan.FromMinutes(30));
+
+        // ==========================================
+        // RESPONSE
+        // ==========================================
+
         return new ShipmentPaymentData
         {
+            // Chiều đi:
+            // Customer -> Warehouse
             ShipmentReturnRate = aftersale.ReturnShipmentRate,
-            DeliveryRates = shipmentPaymentCache.Rates
+
+            // Chiều về:
+            // Warehouse -> Customer
+            DeliveryRates = shippingRateResponse.Rates
         };
     }
-
-    // ==========================================
-    // BUILD PARCEL SPECS
-    // ==========================================
-
-    var parcelSpecDtos = shipment.Parcels
-        .Select(x => new ParcelSpecDto
-        {
-            TotalWeight = x.ParcelWeight,
-            Height = x.ParcelHeight,
-            Width = x.ParcelWidth,
-            Length = x.ParcelLength
-        })
-        .ToList();
-
-    // ==========================================
-    // DELIVERY ADDRESS
-    // Warehouse -> Customer
-    // ==========================================
-
-    var userAddress =
-        _mapper.Map<UserAddress>(
-            aftersale.AfterSaleDeliveryAddressSnapshot);
-
-    // ==========================================
-    // GET LATEST RATES
-    // ==========================================
-
-    var shippingRateResponse =
-        await _shippingAllocationService
-            .GetAndRecalculateLatestShippingRates(
-                userAddress,
-                aftersale.Warehouse,
-                parcelSpecDtos);
-
-    if (shippingRateResponse == null ||
-        shippingRateResponse.Rates == null ||
-        shippingRateResponse.Rates.Count == 0)
-    {
-        throw new BadRequestException(
-            "Khong tim thay phuong thuc van chuyen phu hop");
-    }
-
-    // ==========================================
-    // CACHE RATES
-    // ==========================================
-
-    await _redisService.SetAsync(
-        cacheKey,
-        shippingRateResponse,
-        TimeSpan.FromMinutes(30));
-
-    // ==========================================
-    // RESPONSE
-    // ==========================================
-
-    return new ShipmentPaymentData
-    {
-        // Chiều đi:
-        // Customer -> Warehouse
-        ShipmentReturnRate = aftersale.ReturnShipmentRate,
-
-        // Chiều về:
-        // Warehouse -> Customer
-        DeliveryRates = shippingRateResponse.Rates
-    };
-}
 
     //thanh toán phí ship 2 chiều để nhận lại hàng(inspection reject)
     public async Task PayForBothShipment(string rateId)
@@ -1259,349 +1351,380 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
         if (aftersale.AfterSaleType != AfterSaleType.Exchange) throw new BadRequestException("cần phải là Exchange request để có thể tiến hành");
         var returnItem = aftersale.Item;
         var exchangeItem = aftersale.ExchangeItem;
-        var priceGap = (returnItem.ProductVariants.price * returnItem.Quantity) - (exchangeItem.ProductVariants.Price * exchangeItem.Quantity);
-        if (priceGap < 0) requestMorePayment(aftersale);
-        if (priceGap > 0) requestRefundGap(aftersale);
-        else if (priceGap == 0)
-        {
-            aftersale.IsPriceGapProcessed = true;
-        }
+        var priceGap = (returnItem.ProductVariants.Price * returnItem.ReturnQuantity) - (exchangeItem.ProductVariant.Price * exchangeItem.Quantity);
+        if (priceGap < 0)
+            // requestMorePayment(aftersale);
+            if (priceGap > 0) ;
+            // requestRefundGap(aftersale);
+            else if (priceGap == 0)
+            {
+                aftersale.IsPriceGapProcessed = true;
+            }
     }
 
     //xử lý exchange, tạo shipment ở các warehouse, bên đó nhận và mở trang quản lý shipment ra và getrate/buy label/add 2 bảng provider 
-    public async Task<LogisticDeliveryData> ProcessedExchange(
-        int afterSaleId,
-        CancellationToken token)
+   public async Task<LogisticDeliveryData> ProcessedExchange(
+    int afterSaleId,
+    CancellationToken token)
+{
+    token.ThrowIfCancellationRequested();
+
+    // 1. Kiểm tra AfterSale
+    var aftersale = await _afterSalesRepository.GetByIdAsync(afterSaleId);
+
+    if (aftersale == null)
+        throw new NotFoundException("Không tìm thấy thông tin AfterSale.");
+
+    if (aftersale.InspectionStatus != InspectionStatus.Approved)
+        throw new BadRequestException(
+            "Yêu cầu đổi hàng chưa được duyệt kiểm tra.");
+
+    if (aftersale.AfterSaleType != AfterSaleType.Exchange)
+        throw new BadRequestException(
+            "Yêu cầu AfterSale không phải yêu cầu đổi hàng.");
+
+    if (!aftersale.IsPriceGapProcessed)
+        throw new BadRequestException(
+            "Chưa xử lý chênh lệch giá cho yêu cầu đổi hàng.");
+
+    if (aftersale.ExchangeItem == null)
+        throw new BadRequestException(
+            "Không tìm thấy sản phẩm đổi hàng.");
+
+    if (aftersale.AfterSaleDeliveryAddressSnapshot == null)
+        throw new BadRequestException(
+            "Không tìm thấy địa chỉ giao hàng đổi hàng.");
+
+    // 2. Chuẩn bị dữ liệu phân bổ kho
+    var orderItem = new OrderItemDto
     {
-        // =========================================================
-        // 1. LOAD AFTER SALE
-        // =========================================================
+        ProductVariantId = aftersale.ExchangeItem.ProductVariantId,
+        Quantity = aftersale.ExchangeItem.Quantity
+    };
 
-        var aftersale =
-            await _afterSalesRepository.GetByIdAsync(afterSaleId);
+    var deliveryAddress = _mapper.Map<UserAddress>(
+        aftersale.AfterSaleDeliveryAddressSnapshot);
 
-        if (aftersale == null)
-            throw new NotFoundException(
-                "Khong tim thay thong tin afterSale");
+    // 3. Phân bổ kho
+    var allocationResults =
+        await _shippingAllocationService.AllocatingWarehouses(
+            [orderItem],
+            deliveryAddress);
 
-        if (aftersale.InspectionStatus != InspectionStatus.Approved)
-            throw new BadRequestException(
-                "Trang thai inspect khong duoc chap thuan nen khong duoc tien hanh exchange");
+    token.ThrowIfCancellationRequested();
 
-        if (aftersale.AfterSaleType != AfterSaleType.Exchange)
-            throw new BadRequestException(
-                "Can phai la Exchange request de co the tien hanh");
+    if (allocationResults == null || allocationResults.Count == 0)
+        throw new NotFoundException(
+            "Không tìm được phương án phân bổ kho cho sản phẩm đổi hàng.");
 
-        if (!aftersale.IsPriceGapProcessed)
-            throw new BadRequestException(
-                "Can xu ly price gap truoc khi tien hanh exchange");
+    var selectedSolution = allocationResults.FirstOrDefault();
 
-        if (aftersale.ExchangeItem == null)
-            throw new BadRequestException(
-                "Khong tim thay ExchangeItem");
+    if (selectedSolution == null || selectedSolution.Count == 0)
+        throw new NotFoundException(
+            "Phương án phân bổ kho không có dữ liệu.");
 
-        if (aftersale.AfterSaleDeliveryAddressSnapshot == null)
-            throw new BadRequestException(
-                "Khong tim thay dia chi giao hang exchange");
+    // 4. Lấy danh sách Warehouse ID
+    var warehouseIds = selectedSolution
+        .SelectMany(x => x.FulfillmentParcels)
+        .Select(x => x.Warehouse.WarehouseID)
+        .Distinct()
+        .ToList();
 
+    if (warehouseIds.Count == 0)
+        throw new NotFoundException(
+            "Không tìm thấy kho phù hợp cho sản phẩm đổi hàng.");
 
-        // =========================================================
-        // 2. BUILD EXCHANGE ITEM
-        // =========================================================
+    // 5. Lấy OrderWarehouse hiện có
+    var existingOrderWarehouses =
+        await _orderWarehouseRepository.GetByOrderIdAndWarehouseIds(
+            aftersale.OrderId,
+            warehouseIds);
 
-        var orderItem = new OrderItemDto
+    var orderWarehouseMap = existingOrderWarehouses
+        .ToDictionary(x => x.WarehouseId);
+
+    var now = DateTime.UtcNow;
+
+    // Lưu các shipment vừa tạo để dựng response sau khi SaveChanges.
+    var createdShipments = new List<(
+        int WarehouseId,
+        string WarehouseName,
+        OrderWarehouseShipment Shipment)>();
+
+    // 6. Tạo shipment và parcel
+    foreach (var fulfillmentShipment in selectedSolution)
+    {
+        token.ThrowIfCancellationRequested();
+
+        var parcelsByWarehouse = fulfillmentShipment.FulfillmentParcels
+            .GroupBy(x => x.Warehouse.WarehouseID);
+
+        foreach (var warehouseGroup in parcelsByWarehouse)
         {
-            ProductVariantId =
-                aftersale.ExchangeItem.ProductVariantId,
+            var warehouseId = warehouseGroup.Key;
+            var warehouseInfo = warehouseGroup.First().Warehouse;
 
-            Quantity =
-                aftersale.ExchangeItem.Quantity
-        };
-
-        var deliveryAddress =
-            _mapper.Map<UserAddress>(
-                aftersale.AfterSaleDeliveryAddressSnapshot);
-
-
-        // =========================================================
-        // 3. ALLOCATION
-        // =========================================================
-
-        var allocationResults =
-            await _shippingAllocationService.AllocatingWarehouses(
-                [orderItem],
-                deliveryAddress);
-
-        if (allocationResults == null ||
-            allocationResults.Count == 0)
-        {
-            throw new NotFoundException(
-                "Khong tim thay phuong an allocation phu hop");
-        }
-
-
-        // =========================================================
-        // 4. CHOOSE ALLOCATION SOLUTION
-        // =========================================================
-
-        var selectedSolution =
-            allocationResults.FirstOrDefault();
-
-        if (selectedSolution == null ||
-            selectedSolution.Count == 0)
-        {
-            throw new NotFoundException(
-                "Khong tim thay fulfillment shipment");
-        }
-
-
-        // =========================================================
-        // 5. GET WAREHOUSE IDS
-        // =========================================================
-
-        var warehouseIds =
-            selectedSolution
-                .SelectMany(x => x.FulfillmentParcels)
-                .Select(x => x.Warehouse.WarehouseId)
-                .Distinct()
-                .ToList();
-
-        if (warehouseIds.Count == 0)
-            throw new NotFoundException(
-                "Khong tim thay warehouse sau khi allocation");
-
-
-        // =========================================================
-        // 6. LOAD EXISTING ORDER WAREHOUSE
-        // =========================================================
-
-        var existingOrderWarehouses =
-            await _orderWarehouse
-                .GetByOrderIdAndWarehouseIds(
-                    aftersale.OrderId,
-                    warehouseIds);
-
-        var orderWarehouseMap =
-            existingOrderWarehouses
-                .ToDictionary(x => x.WarehouseId);
-
-
-        // =========================================================
-        // 7. BUILD GRAPH
-        // =========================================================
-
-        foreach (var fulfillmentShipment in selectedSolution)
-        {
-            token.ThrowIfCancellationRequested();
-
-            foreach (var fulfillmentParcel
-                     in fulfillmentShipment.FulfillmentParcels)
+            // 6.1. Lấy hoặc tạo OrderWarehouse
+            if (!orderWarehouseMap.TryGetValue(
+                    warehouseId,
+                    out var orderWarehouse))
             {
-                token.ThrowIfCancellationRequested();
-
-                var warehouseId =
-                    fulfillmentParcel.Warehouse.WarehouseId;
-
-
-                // =================================================
-                // 7.1 GET EXISTING ORDER WAREHOUSE
-                //     OR CREATE NEW ONE
-                // =================================================
-
-                if (!orderWarehouseMap.TryGetValue(
-                        warehouseId,
-                        out var orderWarehouse))
+                orderWarehouse = new OrderWarehouse
                 {
-                    orderWarehouse = new OrderWarehouse
+                    OrderId = aftersale.OrderId,
+                    WarehouseId = warehouseId,
+                    Status = OrderWarehouseStatus.Exchange,
+                    TotalQuantity = 0,
+                    CheckoutShippingCost = 0,
+                    ActualShippingCost = 0,
+                    ShipmentCount = 0,
+                    ParcelCount = 0,
+                    CreatedAt = now,
+                    Items = new List<OrderWarehouseItem>(),
+                    Shipments = new List<OrderWarehouseShipment>()
+                };
+
+                await _orderWarehouseRepository.AddAsync(orderWarehouse);
+
+                orderWarehouseMap.Add(warehouseId, orderWarehouse);
+            }
+
+            orderWarehouse.Shipments ??=
+                new List<OrderWarehouseShipment>();
+
+            // 6.2. Tạo shipment
+            var shipment = new OrderWarehouseShipment
+            {
+                OrderWarehouse = orderWarehouse,
+                ShipmentNumber = orderWarehouse.ShipmentCount + 1,
+                ShippingType = ShippingType.DeliveryShipment,
+                AftersaleId = aftersale.Id,
+                CreatedAt = now,
+                IsManuallyAdjusted = false,
+
+                // Thay bằng trạng thái khởi tạo đúng trong enum của bạn.
+                LabelPurchaseStatus = LabelPurchaseStatus.Failed,
+
+                // Thay bằng trạng thái khởi tạo đúng trong enum của bạn.
+                ShipmentPackingStatus = default,
+
+                Parcels = new List<Parcel>()
+            };
+
+            // 6.3. Tạo parcel và parcel item
+            foreach (var fulfillmentParcel in warehouseGroup)
+            {
+                foreach (var parcelFulfillment in fulfillmentParcel.Parcels)
+                {
+                    var parcelSpec = parcelFulfillment.ParcelSpecDto;
+
+                    var parcel = new Parcel
                     {
-                        OrderId =
-                            aftersale.OrderId,
+                        OrderWarehouseShipment = shipment,
+                        ParcelWidth = parcelSpec.Width,
+                        ParcelLength = parcelSpec.Length,
+                        ParcelHeight = parcelSpec.Height,
+                        ParcelWeight = parcelSpec.TotalWeight,
 
-                        WarehouseId =
-                            warehouseId,
+                        IsOverSized =
+                            parcelFulfillment.Classification ==
+                            ParcelClassification.Oversized,
 
-                        // Các field khác của OrderWarehouse
-                        // Status = ...
-                        // CreatedAt = DateTime.UtcNow,
-                        // ...
+                        IsManuallyAdjusted = false,
+                        ParcelItems = new List<ParcelItem>()
                     };
 
-                    await _orderWarehouse.AddAsync(
-                        orderWarehouse);
-
-                    orderWarehouseMap.Add(
-                        warehouseId,
-                        orderWarehouse);
-                }
-
-
-                // =================================================
-                // 7.2 CREATE SHIPMENT
-                // =================================================
-
-                var shipment =
-                    new OrderWarehouseShipment
+                    foreach (var fulfillmentItem in parcelFulfillment.Items)
                     {
-                        OrderWarehouse =
-                            orderWarehouse,
-
-                        AfterSaleId =
-                            aftersale.Id,
-
-                        Purpose =
-                            ShipmentPurpose.Exchange,
-
-                        // Các field khác
-                        // Status = ...
-                        // ShipmentPackingStatus = ...
-                        // ...
-                    };
-
-
-                // =================================================
-                // 7.3 CREATE PARCELS
-                // =================================================
-
-                foreach (var fulfillmentParcelItem
-                         in fulfillmentShipment.Parcels)
-                {
-                    token.ThrowIfCancellationRequested();
-
-                    var parcelSpec =
-                        fulfillmentParcelItem.ParcelSpecDto;
-
-                    var parcel =
-                        new Parcel
+                        parcel.ParcelItems.Add(new ParcelItem
                         {
-                            OrderWarehouseShipment =
-                                shipment,
-
-                            Classification =
-                                fulfillmentParcelItem.Classification,
-
-                            TotalWeight =
-                                parcelSpec.TotalWeight,
-
-                            Height =
-                                parcelSpec.Height,
-
-                            Width =
-                                parcelSpec.Width,
-
-                            Length =
-                                parcelSpec.Length,
-
-                            // Status = ParcelStatus.Packing
-                        };
-
-
-                    // =============================================
-                    // 7.4 CREATE PARCEL ITEMS
-                    // =============================================
-
-                    foreach (var fulfillmentItem
-                             in fulfillmentParcelItem.Items)
-                    {
-                        var parcelItem =
-                            new ParcelItem
-                            {
-                                Parcel =
-                                    parcel,
-
-                                ProductVariantId =
-                                    fulfillmentItem.ProductVariantId,
-
-                                Quantity =
-                                    fulfillmentItem.Quantity
-                            };
-
-                        parcel.Items.Add(parcelItem);
+                            ProductVariantId =
+                                fulfillmentItem.ProductVariantId,
+                            Quantity = fulfillmentItem.Quantity
+                        });
                     }
 
-
-                    // Add Parcel vào Shipment
                     shipment.Parcels.Add(parcel);
                 }
-
-
-                // =================================================
-                // 7.5 ADD SHIPMENT TO ORDER WAREHOUSE
-                // =================================================
-
-                orderWarehouse.Shipments.Add(shipment);
             }
+
+            // 6.4. Gắn shipment vào OrderWarehouse
+            orderWarehouse.Shipments.Add(shipment);
+
+            orderWarehouse.ShipmentCount++;
+            orderWarehouse.ParcelCount += shipment.Parcels.Count;
+
+            createdShipments.Add((
+                warehouseId,
+                warehouseInfo.WarehouseName,
+                shipment));
         }
-
-
-        // =========================================================
-        // 8. SAVE ENTIRE GRAPH
-        // =========================================================
-
-        await _unitOfWork.SaveChangesAsync();
-
-
-        // =========================================================
-        // 9. RETURN LOGISTIC DATA
-        // =========================================================
-
-        var responseWarehouses =
-            selectedSolution
-                .SelectMany(x => x.FulfillmentParcels)
-                .Select(x => x.Warehouse)
-                .GroupBy(x => x.WarehouseId)
-                .Select(x => new AfterSaleWarehouseDtoResponse
-                {
-                    WarehouseId = x.Key,
-
-                    WarehouseName =
-                        x.First().WarehouseName
-                })
-                .ToList();
-
-
-        return new LogisticDeliveryData
-        {
-            Warehouses =
-                responseWarehouses,
-
-            UserAddress =
-                _mapper.Map<UserAddress>(
-                    aftersale.AfterSaleDeliveryAddressSnapshot),
-
-            LabelUrl = null,
-
-            PurchasedRate = null,
-
-            Item = new DeliveryItem
-            {
-                ProductVariantId =
-                    aftersale.ExchangeItem.ProductVariantId,
-
-                DeliveryQuantity =
-                    aftersale.ExchangeItem.Quantity
-            }
-        };
     }
+
+    // 7. Lưu database để các entity có ID
+    token.ThrowIfCancellationRequested();
+
+    await _unitOfWork.SaveChangesAsync();
+
+    // 8. Dựng response theo model LogisticDeliveryData mới
+    var responseWarehouses = createdShipments
+        .GroupBy(x => new
+        {
+            x.WarehouseId,
+            x.WarehouseName
+        })
+        .Select(warehouseGroup => new DeliveryWarehouseDto
+        {
+            WarehouseId = warehouseGroup.Key.WarehouseId,
+            WarehouseName = warehouseGroup.Key.WarehouseName,
+
+            Shipments = warehouseGroup
+                .Select(x => x.Shipment)
+                .Select(shipment => new DeliveryShipmentDto
+                {
+                    ShipmentId = shipment.Id,
+                    ShipmentNumber = shipment.ShipmentNumber,
+
+                    LabelPurchaseStatus = shipment.LabelPurchaseStatus,
+                    ShipmentPackingStatus = shipment.ShipmentPackingStatus,
+
+                    LabelUrl = shipment.LabelUrl,
+                    TrackingCode = shipment.TrackingCode,
+                    Carrier = shipment.Carrier,
+                    Service = shipment.Service,
+                    LabelPurchasedAt = shipment.LabelPurchasedAt,
+
+                    // Chưa gán AvailableRates/PurchasedRate vì
+                    // chúng cần được lấy từ cache hoặc dữ liệu rate đã lưu.
+                    AvailableRates = null,
+                    PurchasedRate = null,
+
+                    Parcels = shipment.Parcels
+                        .Select(parcel => new DeliveryParcelInfo
+                        {
+                            ParcelId = parcel.Id,
+                            Weight = parcel.ParcelWeight,
+                            Width = parcel.ParcelWidth,
+                            Length = parcel.ParcelLength,
+                            Height = parcel.ParcelHeight,
+
+                            Items = parcel.ParcelItems
+                                .Select(item => new DeliveryParcelItemInfo
+                                {
+                                    ProductVariantId = item.ProductVariantId,
+                                    Quantity = item.Quantity
+                                })
+                                .ToList()
+                        })
+                        .ToList()
+                })
+                .ToList()
+        })
+        .ToList();
+
+    return new LogisticDeliveryData
+    {
+        Warehouses = responseWarehouses,
+        UserAddress = deliveryAddress
+    };
+}
 
     public async Task<LogisticReturnData> GetLogisticReturnShipmentData(int afterSaleId, CancellationToken token)
     {
         var aftersale = await _afterSalesRepository.GetByIdAsync(afterSaleId);
         if (aftersale == null) throw new NotFoundException("Khong tim thay thong tin afterSale");
-        var avaialabelRates = await _redisService.GetAsync(RedisKeys.logisticReturnShipmentData(afterSaleId));
-        var userAddress = _mapper.Map<UserAddress>(afterSale.User);
+        
+        var availableRates = await _redisService
+    .GetAsync<ShippingRateResponse>(
+        RedisKeys.logisticReturnShipmentData(afterSaleId));
+
+        var userAddress = _mapper.Map<UserAddress>(aftersale.User);
         var orderWarehouseShipment = await _afterSaleShipmentRepository.GetByAfterSaleIdAsync(afterSaleId);
         // tạo model chứa boughtRate và các thông tin của nó
         return new LogisticReturnData
         {
             Warehouse = aftersale.Warehouse,
-            UserAddress = aftersale.User,
-            AvailableRates = avaialabelRates,
+            UserAddress = _mapper.Map<UserAddress>(aftersale.User),
+            AvailableRates = availableRates,
             //thêm thông tin boughtRate ...
-            Item = aftersale.Item
+            Item = _mapper.Map<ReturnItem>(aftersale.Item)
         };
 
     }
 
+public async Task<LogisticDeliveryData> GetDeliveryShipmentData(
+    int afterSaleId)
+{
+    var aftersale = await _afterSalesRepository.GetByIdAsync(afterSaleId);
+
+    if (aftersale == null)
+        throw new NotFoundException("Không tìm thấy AfterSale.");
+
+    var shipments = await _orderWarehouseShipmentRepository
+        .GetDeliveryShipmentsByAfterSaleIdAsync(afterSaleId);
+
+    var warehouses = shipments
+        .GroupBy(x => new
+        {
+            x.OrderWarehouse.WarehouseId,
+            x.OrderWarehouse.Warehouse.WarehouseName
+        })
+        .Select(group => new DeliveryWarehouseDto
+        {
+            WarehouseId = group.Key.WarehouseId,
+            WarehouseName = group.Key.WarehouseName,
+
+            Shipments = group.Select(shipment =>
+                new DeliveryShipmentDto
+                {
+                    ShipmentId = shipment.Id,
+                    ShipmentNumber = shipment.ShipmentNumber,
+
+                    LabelPurchaseStatus = shipment.LabelPurchaseStatus,
+                    ShipmentPackingStatus = shipment.ShipmentPackingStatus,
+
+                    Carrier = shipment.Carrier,
+                    Service = shipment.Service,
+                    TrackingCode = shipment.TrackingCode,
+                    LabelUrl = shipment.LabelUrl,
+                    LabelPurchasedAt = shipment.LabelPurchasedAt,
+
+                    // Bổ sung nếu bạn có lưu rate đã mua trong database.
+                    // PurchasedRate = ...
+
+                    Parcels = shipment.Parcels
+                        .Select(parcel => new DeliveryParcelInfo
+                        {
+                            ParcelId = parcel.Id,
+                            Weight = parcel.ParcelWeight,
+                            Width = parcel.ParcelWidth,
+                            Length = parcel.ParcelLength,
+                            Height = parcel.ParcelHeight,
+
+                            Items = parcel.ParcelItems
+                                .Select(item => new DeliveryParcelItemInfo
+                                {
+                                    ProductVariantId = item.ProductVariantId,
+                                    Quantity = item.Quantity
+                                })
+                                .ToList()
+                        })
+                        .ToList()
+                })
+                .ToList()
+        })
+        .ToList();
+
+    return new LogisticDeliveryData
+    {
+        Warehouses = warehouses,
+
+        UserAddress = _mapper.Map<UserAddress>(
+            aftersale.AfterSaleDeliveryAddressSnapshot),
+
+       
+    };
+}
     //buy label
 
     public async Task<LogisticReturnData> BuyLabelForReturnShipment(
@@ -1632,8 +1755,7 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
         var returnShipment = await _orderWarehouseShipmentRepository
             .GetReturnShipmentByAfterSaleAsync(
                 afterSaleId,
-                afterSale.OptedWarehouseId.Value,
-                token);
+                afterSale.OptedWarehouseId.Value);
 
         if (returnShipment == null)
             throw new KeyNotFoundException(
@@ -1757,6 +1879,7 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
 
         var labelResult = await _shippingCalculation.BuyLabelAsync(
             buyLabelRequest,
+            "Easypost",
             token);
 
         if (labelResult == null)
@@ -1831,12 +1954,12 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
             Provider = "EasyPost",
 
             ExternalOrderId =
-                labelResult.ExternalOrderId
+                buyLabelRequest.ExternalOrderId
                 ?? rateResponse.ExternalOrderId
         };
 
         await _orderWarehouseShipmentProviderRepository
-            .AddAsync(shipmentProvider, token);
+            .AddAsync(shipmentProvider);
 
         // =========================================================
         // 10. CREATE OrderWarehouseShipmentParcelProvider
@@ -1870,7 +1993,7 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
                     externalShipment.ExternalRateId,
 
                 ActualRate =
-                    externalShipment.ActualRate,
+                    externalShipment.Rate,
 
                 Currency =
                     externalShipment.Currency,
@@ -1892,7 +2015,7 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
             };
 
             await _orderWarehouseShipmentParcelProviderRepository
-                .AddAsync(parcelProvider, token);
+                .AddAsync(parcelProvider);
 
             // This parcel has successfully purchased a label.
             parcel.Status = ParcelStatus.LabelPurchased;
@@ -1913,7 +2036,7 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
 
         returnShipment.ActualShippingRate =
             labelResult.ExternalShipments
-                .Sum(x => x.ActualRate);
+                .Sum(x => x.Rate);
 
         returnShipment.ActualDeliveryDays =
             selectedRate.DeliveryDays;
@@ -1940,7 +2063,7 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
         // 12. Save DB
         // =========================================================
 
-        await _unitOfWork.SaveChangesAsync(token);
+        await _unitOfWork.SaveChangesAsync();
 
         // =========================================================
         // 13. Delete temporary Redis rate data
@@ -1958,7 +2081,7 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
             token);
     }
 
-    private WarehouseDistance FindWarehouseSatisfiedForAfterSaleShipment(List<WarehouseDistance> warehouseDistances, AfterSales afterSale)
+    private async Task<WarehouseDistance> FindWarehouseSatisfiedForAfterSaleShipment(List<WarehouseDistance> warehouseDistances, AfterSales afterSale)
     {
         if (afterSale.AfterSaleType == AfterSaleType.Return)
         {
@@ -1973,7 +2096,7 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
                 Quantity = afterSale.ExchangeItem.Quantity,
             };
 
-            var stock = await _StockRepository.GetByProductVariantIdAndWarehouseId(productExchange.ProductVariantId, warehouseDistance.WarehouseId);
+            var stock = await _stockRepository.GetStockAsync(productExchange.ProductVariantId, warehouseDistance.WarehouseId);
             if (stock.Available < productExchange.Quantity) continue;
             return warehouseDistance;
         }
@@ -2022,10 +2145,10 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
                         new AfterSaleExchangeItemDto
                         {
                             ProductVariantId =
-                                afterSale.ExchangeItems.ProductVariantId,
+                                afterSale.ExchangeItem.ProductVariantId,
 
                             ExchangeQuantity =
-                                afterSale.ExchangeItems.Quantity
+                                afterSale.ExchangeItem.Quantity
                         },
 
 
@@ -2107,4 +2230,25 @@ public async Task<ShipmentPaymentData> ShipmentPaymentInfoForUser(
 
         };
     }
+
+    private async Task<bool> IsItemDelivered(int orderId, OrderItem orderItem)
+    {
+        var orderWarehouseShipments =
+           await _orderWarehouseShipmentRepository.GetByOrderIdAsync(
+               orderId);
+
+        var isItemDelivered = orderWarehouseShipments
+     .SelectMany(x => x.Parcels)
+     .Where(x => x.Status == ParcelStatus.Delivered)
+     .SelectMany(x => x.ParcelItems)
+     .Any(x => x.OrderItemId == orderItem.Id);
+
+        if (!isItemDelivered)
+            throw new BadRequestException(
+                "Mặt hàng hiện tại chưa được giao tới bạn, " +
+                "bạn không thể yêu cầu trả hàng.");
+
+        return isItemDelivered;
+    }
+
 }

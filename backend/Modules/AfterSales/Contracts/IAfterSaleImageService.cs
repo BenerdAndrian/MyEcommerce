@@ -1,9 +1,4 @@
-namespace Features.AfterSales.Contracts;
-
-public interface IAfterSaleImageService
+public interface IAftersaleImageService
 {
-    Task<UploadImagesResponseDto> UploadAfterSaleRequestImagesAsync(
-        int afterSaleId,
-        List<IFormFile> files,
-        string folder);
+    Task<UploadImagesResponseDto> UploadAfterSaleImagesAsync(int afterSaleId, List<IFormFile> files, string foldername);
 }

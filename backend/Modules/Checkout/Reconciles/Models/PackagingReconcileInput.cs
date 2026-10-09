@@ -1,4 +1,4 @@
-public class PackagingReconcileInput
+public class PackagingReconcileInputSnapshot
 {
     public int ProductVariantId { get; set; }
 
@@ -8,6 +8,7 @@ public class PackagingReconcileInput
 
 public class PackagingSnapshot
 {
+    public int PackagingSpecId{set;get;}
     public decimal Weight { get; set; }
 
     public decimal Length { get; set; }

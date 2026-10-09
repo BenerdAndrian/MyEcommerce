@@ -8,7 +8,7 @@ using es;
 public class ShipmentItem : Entity
 {
     public int ShipmentId{set;get;}
-    public Shipment Shipment{set;get;} =null!;
+    public EstimatedShipment Shipment{set;get;} =null!;
     public int OrderItemId{set;get;}
     public int WarehouseId{set;get;}
     public virtual OrderItem OrderItem{set;get;} = null!;

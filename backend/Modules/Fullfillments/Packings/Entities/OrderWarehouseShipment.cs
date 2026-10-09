@@ -5,7 +5,7 @@ public class OrderWarehouseShipment : Entity
 {
     public int OrderWarehouseId { get; set; }
 
-    public string ShipmentNumber { get; set; } = string.Empty;
+    public int ShipmentNumber { get; set; }
     
     public ShippingType ShippingType {set;get;} = ShippingType.DeliveryShipment;
     public OrderWarehouseShipmentStatus Status { get; set; }
@@ -35,7 +35,8 @@ public class OrderWarehouseShipment : Entity
     public string? FulfillmentShippingMethodName { get; set; }
     public LabelPurchaseStatus LabelPurchaseStatus { get; set; }
 
-
+    public int? AftersaleId{set;get;}
+    public virtual AfterSales? Aftersale{set;get;}
     public ShipmentPackingStatus ShipmentPackingStatus { get; set; }
 
     public string? Carrier { get; set; }

@@ -26,7 +26,7 @@ public class ProductOptionService : IProductOptionService
         //trả kq
         return productOptions.Select(opt => new ProductOptionResponseDto
         {
-            ProductOptionID = opt.ProductOptionID,
+            ProductOptionID = opt.Id,
             ProductID = opt.ProductID,
             Name = opt.OptionName
         }).ToList();
@@ -34,10 +34,10 @@ public class ProductOptionService : IProductOptionService
     public async Task<ProductOptionResponseDto> CreateProductOption(int productID,CreateProductOptionDto dto)
     {
         // check if productID is real
-        var product = await _productRepository.GetByIDAsync(productID);
+        var product = await _productRepository.GetByIdAsync(productID);
         if (product == null) throw new NotFoundException("Không tìm thấy product.");
         //check if the option is existed
-        var isOptionExisted = await _productOptionRepository.ExistsAsync(product.ProductID,dto.Name);
+        var isOptionExisted = await _productOptionRepository.ExistsAsync(product.Id,dto.Name);
         if(isOptionExisted) throw new BadRequestException("Option này đã có rồi.");
         //mapping
         var newOpt = new ProductOptions
@@ -52,7 +52,7 @@ public class ProductOptionService : IProductOptionService
         //trả kq
         return new ProductOptionResponseDto
         {
-            ProductOptionID = newOpt.ProductOptionID,
+            ProductOptionID = newOpt.Id,
             ProductID = productID,
             Name = dto.Name
         };

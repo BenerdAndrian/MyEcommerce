@@ -10,7 +10,7 @@ using StackExchange.Redis;
 public class PromotionEngine : IPromotionEngine
 {
     private readonly IPromotionService _promotionService;
-    private readonly IProductVariantRepository _productVariantRepository;\
+    private readonly IProductVariantRepository _productVariantRepository;
     
     public PromotionEngine(List<CheckoutItem> items)
     {

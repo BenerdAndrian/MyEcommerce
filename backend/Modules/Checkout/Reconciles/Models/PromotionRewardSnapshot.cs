@@ -2,7 +2,7 @@ public class PromotionRewardSnapshot
 {
     public int RewardId { get; set; }
 
-    public PromotionRewardType Type { get; set; }
+    public PromotionRewardTypes Type { get; set; }
 
     public decimal? Value { get; set; }
 

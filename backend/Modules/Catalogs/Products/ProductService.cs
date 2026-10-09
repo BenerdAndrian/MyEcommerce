@@ -54,7 +54,7 @@ public class ProductService : IProductService
         await _unitOfWork.SaveChangesAsync();
         return new ProductResponseDto
         {
-            ProductID = product.ProductID,
+            ProductID = product.Id,
             ProductName = product.ProductName,
             Description = product.Description,
             CategoryID = product.CategoryID
@@ -65,12 +65,12 @@ public class ProductService : IProductService
     public async Task<ProductResponseDto> GetProductById(int id)
     {
 
-        var product = await _ProductRepository.GetByIDAsync(id);
+        var product = await _ProductRepository.GetByIdAsync(id);
         if (product == null) throw new NotFoundException("product không có thật.");
 
         return new ProductResponseDto
         {
-            ProductID = product.ProductID,
+            ProductID = product.Id,
             ProductName = product.ProductName,
             CategoryID = product.CategoryID,
             Description = product.Description
@@ -82,7 +82,7 @@ public class ProductService : IProductService
     int id,
     UpdateProductDto updateProductDto)
     {
-        var product = await _ProductRepository.GetByIDAsync(id);
+        var product = await _ProductRepository.GetByIdAsync(id);
 
         if (product == null)
             throw new NotFoundException(
@@ -97,7 +97,7 @@ public class ProductService : IProductService
 
         return new ProductResponseDto
         {
-            ProductID = product.ProductID,
+            ProductID = product.Id,
             ProductName = product.ProductName,
             CategoryID = product.CategoryID,
             Description = product.Description

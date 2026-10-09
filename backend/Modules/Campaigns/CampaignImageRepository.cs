@@ -19,7 +19,7 @@ public class CampaignImageRepository
     {
         return await _dbSet
             .FirstOrDefaultAsync(x =>
-                x.CampaignImageId == campaignImageId);
+                x.Id == campaignImageId);
     }
 
     public async Task<List<CampaignImage>>
@@ -36,7 +36,7 @@ public class CampaignImageRepository
     {
         var image = await _dbSet
             .FirstOrDefaultAsync(x =>
-                x.CampaignImageId == campaignImageId);
+                x.Id == campaignImageId);
 
         if (image != null)
         {

@@ -828,8 +828,8 @@ private async Task<CheckoutResultDto>
     List<CheckoutItem> checkoutItems,
     CheckoutCoreResult core,
     PromotionEvaluationResultDto promotion,
-    ShippingSystemConfigSnapshot shippingSystemConfig,
-    ParcelSystemConfigSnapshot parcelSystemConfig,
+    ShippingSystemConfig shippingSystemConfig,
+    ParcelSystemConfig parcelSystemConfig,
     List<PackagingSnapshot> packagingSnapshots)
 {
     var defaultPaymentMethod =

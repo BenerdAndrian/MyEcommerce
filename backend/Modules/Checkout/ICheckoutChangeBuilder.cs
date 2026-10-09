@@ -1,6 +1,6 @@
 public interface ICheckoutChangeBuilder
 {
-    CheckoutChange Build(ProductChange change);
+    CheckoutChange Build(ProductVariantChange change);
 
     CheckoutChange Build(PackagingChange change);
 
@@ -14,7 +14,7 @@ public interface ICheckoutChangeBuilder
 
     CheckoutChange Build(WarehouseChange change);
 
-    CheckoutChange Build(AddressChange change);
+    CheckoutChange Build(UserAddressChange change);
 
     CheckoutChange Build(ShippingChange change);
 

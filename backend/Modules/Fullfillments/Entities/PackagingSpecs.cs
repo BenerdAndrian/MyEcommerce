@@ -19,7 +19,7 @@ public class PackagingSpec : Entity
     public decimal Width{set;get;} //cm
     public decimal Length{set;get;} //cm
     public decimal Height {set;get;}//cm
-
+    public bool IsActive{set;get;}
     public int Quantity{set;get;}
     public string? ImageUrl{set;get;} 
     public string? PublicId{set;get;}

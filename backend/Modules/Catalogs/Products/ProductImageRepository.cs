@@ -22,7 +22,7 @@ public class ProductImageRepository
     public async Task<bool> ExistsAsync(int productImageId)
     {
         return await _dbSet
-            .AnyAsync(x => x.ProductImageID == productImageId);
+            .AnyAsync(x => x.Id == productImageId);
     }
 
     public async Task<ProductImage?> GetPrimaryByProductIdAsync(

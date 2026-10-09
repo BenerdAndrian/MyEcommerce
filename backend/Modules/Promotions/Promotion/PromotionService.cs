@@ -441,13 +441,13 @@ public class PromotionService : IPromotionService
     // =====================================================
 
     public async Task<IEnumerable<VoucherResponseDto>>
-        GetPromotionVouchers(int id)
+        GetPromotionVouchers(int promotionId)
     {
-        await EnsureExists(id);
+        await EnsureExists(promotionId);
 
         var vouchers =
             await _voucherRepository
-                .GetVoucherByPromotionId(id);
+                .GetVoucherByPromotionId(promotionId);
 
         return _mapper.Map<List<VoucherResponseDto>>(
             vouchers);
@@ -456,6 +456,18 @@ public class PromotionService : IPromotionService
     // =====================================================
     // COUPONS
     // =====================================================
+    public async Task<IEnumerable<CouponResponseDto>>
+        GetPromotionCoupons(int promotionId)
+    {
+        await EnsureExists(promotionId);
+
+        var coupons =
+            await _couponRepository
+                .GetCouponsByPromotionId(promotionId);
+
+        return _mapper.Map<List<CouponResponseDto>>(
+            coupons);
+    }
 
     // =====================================================
     // VALIDATION

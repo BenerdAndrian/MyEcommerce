@@ -158,7 +158,7 @@ public class CouponService : ICouponService
 
     private void validateId(int id)
     {
-        if (id < 0) throw new BadRequestException("Id không được âm.")
+        if (id < 0) throw new BadRequestException("Id không được âm.");
     }
 
     private void isPromotionExist(int PromotionId)

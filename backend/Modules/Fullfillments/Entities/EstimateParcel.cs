@@ -16,6 +16,8 @@ public class EstimateParcel : Entity
 
     public virtual EstimatedShipment Shipment { get; set; } = null!;
 
+    public ParcelEstimateStatus EstimateStatus{set;get;}
+
     public decimal ParcelWidth { get; set; }
 
     public decimal ParcelLength { get; set; }
@@ -24,10 +26,10 @@ public class EstimateParcel : Entity
 
     public decimal ParcelHeight { get; set; }
 
-    public ParcelClassification Classification { get; set; } = null!;
+    public ParcelClassification Classification { get; set; }
 
     public string Message { get; set; } = string.Empty;
 
-    public ICollection<EstimatedItems> EstimatedItems { get; set; }
-        = new List<EstimatedItems>();
+    public ICollection<EstimateParcelItem> EstimatedItems { get; set; }
+        = new List<EstimateParcelItem>();
 }

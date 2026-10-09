@@ -5,7 +5,16 @@ public interface IShippingProvider
     CreateShippingRateDto request);
     Task<ShippingRateResponse> GetMultiParcelShippingRatesAsync(
     CreateShippingRateDto request);
-    Task<VoidShippingPurchaseResult> VoidShippingPurchaseAsync(
-        OrderWarehouseShipment shipment,
-        CancellationToken cancellationToken = default);
+    Task<LabelBoughtResult> BuyLabelAsync(
+    BuyLabelRequest request,
+    CancellationToken cancellationToken);
+    Task<LabelBoughtResult> BuyMultiParcelLabelAsync(
+    BuyLabelRequest request,
+    CancellationToken cancellationToken);
+   Task<VoidShippingPurchaseResult> VoidMultiShippingPurchaseAsync(
+    ShippingPurchaseVoidRequest request,
+    CancellationToken cancellationToken);
+    Task<VoidShippingPurchaseResult> VoidSingleShippingPurchaseAsync(
+    ShippingPurchaseVoidRequest request,
+    CancellationToken cancellationToken);
 }

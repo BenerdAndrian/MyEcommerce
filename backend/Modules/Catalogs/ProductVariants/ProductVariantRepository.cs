@@ -15,10 +15,10 @@ public class ProductVariantRepository
 {
     return await _dbSet
         .AsNoTracking()
-        .Where(x => variantIds.Contains(x.ProductVariantID))
+        .Where(x => variantIds.Contains(x.Id))
         .Select(x => new PromotionProductVariantData
         {
-            ProductVariantId = x.ProductVariantID,
+            ProductVariantId = x.Id,
             ProductId = x.ProductID,
             CategoryId = x.Product.CategoryID,
             UnitPrice = x.Price,
@@ -31,7 +31,7 @@ public class ProductVariantRepository
 }
     public async Task<List<ProductVariants>> GetAllProductVariantByIdsAsync(List<int> ProductVariantIds)
     {
-        return await _dbSet.Where(x => ProductVariantIds.Contains(x.ProductVariantID)).ToListAsync();
+        return await _dbSet.Where(x => ProductVariantIds.Contains(x.Id)).ToListAsync();
     }
 
     public async Task<ProductVariants?> GetByIdWithValuesAsync(int id)
@@ -40,7 +40,7 @@ public class ProductVariantRepository
             .Include(x => x.ProductVariantValues)
                 .ThenInclude(x => x.OptionValue)
             .FirstOrDefaultAsync(x =>
-                x.ProductVariantID == id);
+                x.Id == id);
     }
 
     public async Task<List<ProductVariants>> GetByProductIdAsync(
@@ -57,8 +57,8 @@ public class ProductVariantRepository
     {
         var existingIds = _dbSet
         .Where(x =>
-          ids.Contains(x.ProductVariantID))
-         .Select(x => x.ProductVariantID)
+          ids.Contains(x.Id))
+         .Select(x => x.Id)
          .ToList();
 
 
@@ -80,6 +80,6 @@ public class ProductVariantRepository
     {
         //ktra có record nào đang dùng sku này ko
         return await _dbSet
-            .AnyAsync(x => x.SKU == sku && x.ProductVariantID != id);
+            .AnyAsync(x => x.SKU == sku && x.Id != id);
     }
 }

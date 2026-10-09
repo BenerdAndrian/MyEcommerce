@@ -1,5 +1,5 @@
 public class WarehouseSelectionRequest
 {
-    public decimal Lattitude{set;get;}
-    public decimal Longtitude{set;get;}
+    public double? Lattitude{set;get;}
+    public double? Longtitude{set;get;}
 }

@@ -1,19 +1,18 @@
 public class CheckoutChangeBuilder : ICheckoutChangeBuilder
 {
     public CheckoutChange Build(ProductVariantChange change)
+{
+    return new CheckoutChange
     {
-        return new CheckoutChange
-        {
-            CheckoutChangeType = change.Type,
-            Source = CheckoutChangeSource.Product,
-            ProductVariantId = change.ProductVariantId,
-            ProductId = change.ProductId,
-            OldValue = change.OldValue,
-            NewValue = change.NewValue,
-            Message = change.Message
-        };
-    }
-
+        CheckoutChangeType = (CheckoutChangeType)change.Type,
+        Source = CheckoutChangeSource.Product,
+        ProductVariantId = change.ProductVariantId,
+        ProductId = change.ProductId,
+        OldValue = change.OldValue,
+        NewValue = change.NewValue,
+        Message = change.Message
+    };
+}
   public CheckoutChange Build(
     PackagingChange change)
 {

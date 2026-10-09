@@ -5,7 +5,7 @@ public class ShippingAllocationService : IShippingAllocationService
     private readonly IShipmentMethodRepository _shipmentMethodRepository;
     private readonly IWarehouseAllocationService _warehouseAllocationService;
     private readonly IFulfillmentService _parcelFulfillmentService;
-    private readonly IShippingService _shippingService;
+    private readonly IShippingRateService _shippingRateService;
     private readonly IShippingCalculationService _shippingCalculationService;
     private readonly IShippingMethodIntegrateCalculation
         _shippingMethodIntegrationCalculationService;
@@ -14,7 +14,7 @@ public class ShippingAllocationService : IShippingAllocationService
         IShipmentMethodRepository shipmentMethodRepository,
         IWarehouseAllocationService warehouseAllocationService,
         IFulfillmentService parcelFulfillmentService,
-        IShippingService shippingService,
+        IShippingRateService shippingRateService,
         IShippingCalculationService shippingCalculationService,
         IShippingMethodIntegrateCalculation
             shippingMethodIntegrationCalculationService)
@@ -28,7 +28,7 @@ public class ShippingAllocationService : IShippingAllocationService
         _parcelFulfillmentService =
             parcelFulfillmentService;
 
-        _shippingService =
+        _shippingRateService =
             shippingService;
 
         _shippingCalculationService =
@@ -88,7 +88,7 @@ public class ShippingAllocationService : IShippingAllocationService
         // ------------------------------------------
 
         var shippingRates =
-            await _shippingService
+            await _shippingRateService
                 .GetShippingRatesAsync(
                     shipmentFulfillment,
                     userAddress);
@@ -116,7 +116,7 @@ public class ShippingAllocationService : IShippingAllocationService
             List<ParcelSpecDto> parcelSpecs)
     {
         var shippingRates =
-            await _shippingService
+            await _shippingRateService
                 .GetRatesForShipment(
                     userAddress,
                     warehouse,

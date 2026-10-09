@@ -2,12 +2,12 @@ namespace YourProject.Features.AfterSales.ReturnShipping;
 
 public class ReturnShippingService : IReturnShippingService
 {
-    private readonly IShippingService _shippingService;
+    private readonly IShippingRateService _shippingRateService;
 
     public ReturnShippingService(
-        IShippingService shippingService)
+        IShippingRateService shippingRateService)
     {
-        _shippingService = shippingService;
+        _shippingRateService = shippingRateService;
     }
 
     public async Task<ShippingRateResponse>
@@ -17,7 +17,7 @@ public class ReturnShippingService : IReturnShippingService
             Warehouse warehouse,
             List<ParcelSpecDto> parcelSpecs)
     {
-        return await _shippingService
+        return await _shippingRateService
             .GetRatesForShipment(
                 pickupAddress,
                 warehouse,

@@ -536,7 +536,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
 
      CoordinateValidator.Validate(
                 latitude,
-                longitude)
+                longitude);
     }
 
     // ============================================================

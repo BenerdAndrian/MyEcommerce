@@ -6,9 +6,9 @@ public class ProductVariantChange
 
     public int? ProductId { get; set; }
 
-    public string? OldValue { get; set; }
+    public object? OldValue { get; set; }
 
-    public string? NewValue { get; set; }
+    public object? NewValue { get; set; }
 
     public string? Message { get; set; }
 }

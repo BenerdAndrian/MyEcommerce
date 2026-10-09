@@ -20,7 +20,7 @@ public class CampaignRepository
     {
         return await _dbSet.Include(x=>x.CampaignPromotions)
             .FirstOrDefaultAsync(x =>
-                x.CampaignId == campaignId);
+                x.Id == campaignId);
     }
 
     public async Task<Campaign?> GetCampaignNameAsync(
@@ -37,7 +37,7 @@ public class CampaignRepository
     {
         var campaign = await _dbSet
             .FirstOrDefaultAsync(x =>
-                x.CampaignId == campaignId);
+                x.Id == campaignId);
 
         if (campaign != null)
         {
@@ -80,14 +80,14 @@ public class CampaignRepository
         ["STARTEDAT"] = x => x.StartedAt,
         ["ENDEDAT"] = x => x.EndedAt,
         ["CREATEDAT"] = x => x.CreatedAt,
-        ["CAMPAIGNID"] = x => x.CampaignId
+        ["CAMPAIGNID"] = x => x.Id
     },
-    x => x.CampaignId);
+    x => x.Id);
 
         return await campaigns
             .Select(x => new CampaignResponseDto
             {
-                CampaignId = x.CampaignId,
+                CampaignId = x.Id,
                 Title = x.Title,
                 SummaryContent = x.SummaryContent,
                 Description = x.Description,

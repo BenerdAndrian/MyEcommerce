@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using AutoMapper;
 using ef;
 using es;
+using Infrastructure.Storage.Contracts;
 
 public class ImageService : IImageService
 {
@@ -98,6 +99,93 @@ public class ImageService : IImageService
             FailRes = failedRes.ToList()
         };
     }
+
+    public async Task<UploadImagesResponseDto> UploadAfterSaleImagesAsync(
+    int afterSaleId,
+    List<IFormFile> files,
+    string folder)
+{
+    if (files == null || files.Count == 0)
+    {
+        return new UploadImagesResponseDto
+        {
+            Uploaded = [],
+            Failed = []
+        };
+    }
+
+    // 1. Upload ảnh lên Cloudinary
+    var imageUploadResults =
+        await UploadImagesCore(files, folder);
+
+    // 2. Những file upload thất bại
+    var failedRes = imageUploadResults.FailRes
+        .Select(x => new FailedUploadResDto
+        {
+            FileName = x.FileName,
+            Message = x.Message
+        })
+        .ToList();
+
+    // 3. Tạo entity cho các ảnh upload thành công
+    var afterSaleImages = imageUploadResults.imageUploadDtos
+        .OrderBy(x => x.Index)
+        .Select(image => new AfterSaleImage
+        {
+            AfterSaleId = afterSaleId,
+            ImageUrl = image.ImageUrl,
+            PublicId = image.PublicId
+        })
+        .ToList();
+
+    if (afterSaleImages.Count == 0)
+    {
+        return new UploadImagesResponseDto
+        {
+            Uploaded = [],
+            Failed = failedRes
+        };
+    }
+
+    // 4. Lưu ảnh vào database
+    try
+    {
+        await _afterSaleImageRepository.AddRangeAsync(
+            afterSaleImages);
+
+        await _unitOfWork.SaveChangesAsync();
+    }
+    catch
+    {
+        // 5. DB thất bại -> xóa ảnh đã upload lên Cloudinary
+        foreach (var image in afterSaleImages)
+        {
+            try
+            {
+                await _cloudStorageService.DeleteAsync(
+                    image.PublicId);
+            }
+            catch
+            {
+                // Nên ghi log để xử lý ảnh mồ côi trên Cloudinary.
+            }
+        }
+
+        throw;
+    }
+
+    // 6. Mapping kết quả thành công
+    var uploadedSuccess = afterSaleImages
+        .Select(image => _mapper.Map<SuccessUploadResDto>(image))
+        .ToList();
+
+    return new UploadImagesResponseDto
+    {
+        Uploaded = uploadedSuccess,
+        Failed = failedRes
+    };
+}
+
     public async Task<List<FailedDeleteImageOnStorage>> DeleteImagesCore(List<string> publicIds)
     {
         var failedRes = new ConcurrentBag<FailedDeleteImageOnStorage>();
@@ -289,6 +377,7 @@ public async Task DeleteCoreAsync<T>(
         throw;
     }
 }
+
     public async Task<UploadImagesResponseDto> UploadCampaignImagesAsync(int CampaignId, IFormFile file, string folder)
     {
 
@@ -422,144 +511,7 @@ public async Task DeleteCoreAsync<T>(
         };
     }
 
-   public async Task<AfterSalesDto> CreateReturnRequestAsync(
-    ReturnRequestModel request,
-    CancellationToken cancellationToken)
-{
-    // ============================================================
-    // 1. GET CURRENT USER
-    // ============================================================
-
-    var userId = _currentUserService.UserId;
-
-
-    // ============================================================
-    // 2. GET ORDER
-    // ============================================================
-
-    var order =
-        await _orderRepository.GetByIdAsync(
-            request.OrderId);
-
-    if (order == null)
-        throw new NotFoundException(
-            "Không tìm thấy order.");
-
-
-    // ============================================================
-    // 3. CHECK ORDER OWNERSHIP
-    // ============================================================
-
-    if (order.UserId != userId)
-        throw new BadRequestException(
-            "Order không thuộc về người dùng hiện tại.");
-
-
-    // ============================================================
-    // 4. GET ORDER ITEM
-    // ============================================================
-
-    var orderItem =
-        order.OrderItems.FirstOrDefault(x =>
-            x.Id == request.OrderItemId &&
-            x.ProductVariantId == request.ProductVariantId);
-
-    if (orderItem == null)
-        throw new NotFoundException(
-            "OrderItem không thuộc order hoặc ProductVariant không khớp.");
-
-
-    // ============================================================
-    // 5. VALIDATE QUANTITY
-    // ============================================================
-
-    if (request.Quantity <= 0)
-        throw new BadRequestException(
-            "Số lượng đổi trả phải lớn hơn 0.");
-
-    if (request.Quantity > orderItem.Quantity)
-        throw new BadRequestException(
-            "Số lượng đổi trả không được lớn hơn số lượng đã mua.");
-
-
-    // ============================================================
-    // 6. VALIDATE ORDER STATUS
-    // ============================================================
-
-    // TODO:
-    // Kiểm tra OrderStatus / OrderItemStatus
-    // phải ở trạng thái cho phép return.
-
-
-    // ============================================================
-    // 7. CHECK EXISTING AFTER-SALES QUANTITY
-    // ============================================================
-
-    // TODO:
-    // Lấy tổng quantity đã được return/exchange/request
-    // của OrderItem này.
-    //
-    // totalRequestedQuantity + request.Quantity
-    //     <= orderItem.Quantity
-
-
-    // ============================================================
-    // 8. CREATE AFTER-SALES
-    // ============================================================
-
-    var returnRequest = new AfterSales
-    {
-        UserId = userId,
-        OrderId = order.Id,
-
-        AfterSaleType = AfterSaleType.Return,
-
-        ReturnReason = request.Reason,
-        Note = request.Note,
-
-        RequestedAt = DateTime.UtcNow,
-
-        Items =
-        [
-            new AfterSalesItem
-            {
-                OrderItemId = orderItem.Id,
-                ProductVariantId = orderItem.ProductVariantId,
-                ReturnQuantity = request.Quantity
-            }
-        ]
-    };
-
-
-    // ============================================================
-    // 9. SAVE AFTER-SALES
-    // ============================================================
-
-    await _afterSalesRepository.AddAsync(returnRequest);
-
-    await _unitOfWork.SaveChangesAsync();
-
-
-    // ============================================================
-    // 10. UPLOAD IMAGES
-    // ============================================================
-
-    if (request.ImageFiles != null &&
-        request.ImageFiles.Any())
-    {
-        await _imageService.UploadAfterSaleImagesAsync(
-            returnRequest.Id,
-            request.ImageFiles,
-            "AfterSaleImages");
-    }
-
-
-    // ============================================================
-    // 11. RETURN DTO
-    // ============================================================
-
-    return _mapper.Map<AfterSalesDto>(returnRequest);
-}
+  
 
     public async Task<UploadProductImagesResponseDto> UploadProductImages(
        int productID,

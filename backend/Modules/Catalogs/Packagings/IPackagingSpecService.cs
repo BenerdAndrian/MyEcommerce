@@ -9,5 +9,9 @@ public interface IPackagingSpecService
     Task UpdateProductPackagingSpecsAsync(int id, UpdatePackagingSpecDto dto);
     Task<List<PackagingChange>> CheckoutReconcile(
     List<PackagingReconcileInput> inputs);
+    Task<PackagingSpec> GetPackagingSpecByIdAndQuantityAsync(
+    int productVariantId,
+    int quantity);
+
 
 }

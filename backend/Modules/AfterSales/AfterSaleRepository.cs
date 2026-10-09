@@ -1,10 +1,265 @@
-using ef;
 
-public class AfterSaleRepository : BaseRepository<AfterSales>,IAfterSaleService
+using System.Linq.Expressions;
+using ef;
+using Microsoft.EntityFrameworkCore;
+
+public class AfterSalesRepository
+    : BaseRepository<AfterSales>, IAfterSalesRepository
 {
-    public AfterSaleRepository(StoreDbContext _context) : base(_context)
+    public AfterSalesRepository(StoreDbContext storeDbContext)
+        : base(storeDbContext)
     {
-        
     }
-    
+
+    // =========================================================
+    // QUERY BASE
+    // =========================================================
+
+    private IQueryable<AfterSales> BuildQuery()
+    {
+        return _dbSet
+            .AsNoTracking()
+            .Include(x => x.User)
+            .Include(x => x.Order)
+            .Include(x => x.Item)
+            .Include(x => x.ExchangeItem)
+            .Include(x => x.AfterSalePickUpAddressSnapshot)
+            .Include(x => x.AfterSaleDeliveryAddressSnapshot)
+            .Include(x => x.Warehouse);
+    }
+
+    // =========================================================
+    // GET ALL - ADMIN / WAREHOUSE
+    // =========================================================
+
+    public async Task<PagedResult<AfterSales>> QueryAfterSalesAsync(
+        AfterSalesQueryDto request,
+        CancellationToken cancellationToken)
+    {
+        var query = BuildQuery();
+
+        query = ApplyFilters(query, request);
+
+        query = ApplySorting(query, request);
+
+        return await query.ToPagedResultAsync(
+            request.CurrentPage,
+            request.PageSize);
+    }
+
+    // =========================================================
+    // GET MY AFTER-SALES - CUSTOMER
+    // =========================================================
+
+    public async Task<PagedResult<AfterSales>> QueryByUserIdAsync(
+        int userId,
+        AfterSalesQueryDto request,
+        CancellationToken cancellationToken)
+    {
+        var query = BuildQuery()
+            .Where(x => x.UserId == userId);
+
+        query = ApplyFilters(query, request);
+
+        query = ApplySorting(query, request);
+
+        return await query.ToPagedResultAsync(
+            request.CurrentPage,
+            request.PageSize);
+    }
+
+    // =========================================================
+    // FILTER
+    // =========================================================
+
+    private static IQueryable<AfterSales> ApplyFilters(
+        IQueryable<AfterSales> query,
+        AfterSalesQueryDto request)
+    {
+        // Filter by type if supplied.
+        // AfterSaleType should be nullable in the query DTO.
+        if (request.AfterSaleType.HasValue)
+        {
+            query = query.Where(
+                x => x.AfterSaleType == request.AfterSaleType.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim();
+
+            query = query.Where(x =>
+                (x.Note != null && x.Note.Contains(search)) ||
+                (x.InspectionNote != null &&
+                 x.InspectionNote.Contains(search)));
+            
+            // Allow searching by AfterSales ID or Order ID.
+            if (int.TryParse(search, out var id))
+            {
+                query = query.Union(
+                    query.Provider.CreateQuery<AfterSales>(
+                        Expression.Constant(query.Expression)));
+            }
+        }
+
+        return query;
+    }
+
+    // =========================================================
+    // SORT
+    // =========================================================
+
+    private static IQueryable<AfterSales> ApplySorting(
+        IQueryable<AfterSales> query,
+        AfterSalesQueryDto request)
+    {
+        var sortBy = request.SortBy?
+            .Trim()
+            .ToUpperInvariant();
+
+        var descending = request.Descending;
+
+        IOrderedQueryable<AfterSales> orderedQuery = sortBy switch
+        {
+            "ID" => descending
+                ? query.OrderByDescending(x => x.Id)
+                : query.OrderBy(x => x.Id),
+
+            "ORDERID" => descending
+                ? query.OrderByDescending(x => x.OrderId)
+                : query.OrderBy(x => x.OrderId),
+
+            "REQUESTEDAT" => descending
+                ? query.OrderByDescending(x => x.RequestedAt)
+                : query.OrderBy(x => x.RequestedAt),
+
+            "INSPECTEDAT" => descending
+                ? query.OrderByDescending(x => x.InspectedAt)
+                : query.OrderBy(x => x.InspectedAt),
+
+            "AFTERSALETYPE" => descending
+                ? query.OrderByDescending(x => x.AfterSaleType)
+                : query.OrderBy(x => x.AfterSaleType),
+
+            "INSPECTIONSTATUS" => descending
+                ? query.OrderByDescending(x => x.InspectionStatus)
+                : query.OrderBy(x => x.InspectionStatus),
+
+            "STATUS" or "AFTERSALEREQUESTSTATUS" => descending
+                ? query.OrderByDescending(x => x.AfterSaleRequestStatus)
+                : query.OrderBy(x => x.AfterSaleRequestStatus),
+
+            _ => query.OrderByDescending(x => x.RequestedAt)
+        };
+
+        // Stable ordering for pagination.
+        return orderedQuery.ThenByDescending(x => x.Id);
+    }
+
+    // =========================================================
+    // GET DETAIL - ADMIN / WAREHOUSE
+    // Tracking is required because service updates the entity.
+    // =========================================================
+
+    private IQueryable<AfterSales> BuildDetailQuery()
+    {
+        return _dbSet
+            .AsTracking()
+            .Include(x => x.User)
+            .Include(x => x.Order)
+            .Include(x => x.Item)
+            .Include(x => x.ExchangeItem)
+            .Include(x => x.AfterSalePickUpAddressSnapshot)
+            .Include(x => x.AfterSaleDeliveryAddressSnapshot)
+            .Include(x => x.Warehouse);
+    }
+
+    public async Task<AfterSales?> GetByIdAsync(
+        int afterSalesId,
+        CancellationToken cancellationToken)
+    {
+        return await BuildDetailQuery()
+            .FirstOrDefaultAsync(
+                x => x.Id == afterSalesId,
+                cancellationToken);
+    }
+
+    public async Task<AfterSales?> GetByIdAsync(int afterSalesId)
+    {
+        return await BuildDetailQuery()
+            .FirstOrDefaultAsync(x => x.Id == afterSalesId);
+    }
+
+    // =========================================================
+    // GET DETAIL - CUSTOMER
+    // Restrict ownership in SQL.
+    // =========================================================
+
+    public async Task<AfterSales?> GetByIdForUserAsync(
+        int afterSalesId,
+        int userId,
+        CancellationToken cancellationToken)
+    {
+        return await BuildDetailQuery()
+            .FirstOrDefaultAsync(
+                x => x.Id == afterSalesId && x.UserId == userId,
+                cancellationToken);
+    }
+
+    // =========================================================
+    // ADD
+    // BaseRepository.AddAsync already tracks the entity.
+    // =========================================================
+
+    public async Task<AfterSales> AddAsync(
+        AfterSales entity,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return await base.AddAsync(entity);
+    }
+
+    // =========================================================
+    // QUANTITY ALREADY REQUESTED FOR AN ORDER ITEM
+    // =========================================================
+
+    public async Task<int>
+        GetTotalAfterSalesQuantityByOrderItemIdAsync(
+            int orderItemId,
+            CancellationToken cancellationToken)
+    {
+        return await _dbSet
+            .Where(x =>
+                x.Item.OrderItemId == orderItemId &&
+                x.AfterSaleRequestStatus !=
+                    AfterSaleRequestStatus.Cancelled &&
+                x.AfterSaleRequestStatus !=
+                    AfterSaleRequestStatus.Declined)
+            .SumAsync(
+                x => (int?)x.Item.ReturnQuantity,
+                cancellationToken) ?? 0;
+    }
+
+    // =========================================================
+    // QUANTITY REQUESTED FOR AN ORDER ITEM IN A SPECIFIC ORDER
+    // =========================================================
+
+    public async Task<int> GetAfterSaleQuantityAsync(
+        int orderId,
+        int orderItemId,
+        CancellationToken cancellationToken)
+    {
+        return await _dbSet
+            .Where(x =>
+                x.OrderId == orderId &&
+                x.Item.OrderItemId == orderItemId &&
+                x.AfterSaleRequestStatus !=
+                    AfterSaleRequestStatus.Cancelled &&
+                x.AfterSaleRequestStatus !=
+                    AfterSaleRequestStatus.Declined)
+            .SumAsync(
+                x => (int?)x.Item.ReturnQuantity,
+                cancellationToken) ?? 0;
+    }
 }

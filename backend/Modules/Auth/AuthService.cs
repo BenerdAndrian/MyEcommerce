@@ -47,7 +47,7 @@ public class AuthService : IAuthService
         await _unitOfWork.SaveChangesAsync();
         return new RegisterResponseDto
         {
-            Id = user.UserID,
+            Id = user.Id,
             Username = user.UserName,
             Email = user.Email
         };
@@ -57,7 +57,7 @@ public class AuthService : IAuthService
     {
         var user = await _authRepository.GetUserByUsernameAsync(loginRequestDto.Username);
         if(user == null) throw new NotFoundException("Invalid Username.");
-        var role = await _roleRepository.GetByIDAsync(user?.RoleID);
+        var role = await _roleRepository.GetByIdAsync(user.RoleID);
         if (role == null) throw new NotFoundException("không tìm thấy role của user");
         if (user == null) throw new NotFoundException("Khong tim thay user");
         bool ok = BCrypt.Net.BCrypt.Verify(
@@ -69,11 +69,12 @@ public class AuthService : IAuthService
         }
         var claims = new List<Claim>
         {
-            new Claim(ClaimTypes.NameIdentifier, user.UserID.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.UserName),
             new Claim(ClaimTypes.Email,user.Email),
             new Claim(ClaimTypes.Role, role.RoleName)
         };
+        
         var keyBytes = Encoding.UTF8.GetBytes(_jwtSettings.Key);
         if (keyBytes.Length < 32)
         {

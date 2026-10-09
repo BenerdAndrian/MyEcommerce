@@ -22,20 +22,59 @@ public class ShippingCalculationService
 
     return await provider.GetMultiParcelShippingRatesAsync(request);
 }
+// tạo một hàm nhận shipmentId và lấy cache ra -> map vô buylabelRequest và gọi hàm buy này
+public async Task<LabelBoughtResult> BuyLabelFromCheckoutCacheAsync(
+    int shipmentId,
+    CancellationToken cancellationToken)
+{
+       var shipment =
+        await _orderWarehouseShipmentRepository.GetByShipmentId(
+            shipmentId,
+            cancellationToken);
+
+          ValidateCanBuyLabel(shipment);
+
+    var shippingData = await _checkoutCacheService
+        .GetShippingDataAsync(shipmentId, cancellationToken);
+
+    ValidateShippingData(shippingData);
+    var request = _mapper.Map<BuyLabelRequest>(shippingData);
+
+    return await BuyLabelAsync(request,"Easypost", cancellationToken);
+}
 
 //buy
 public async Task<LabelBoughtResult> BuyLabelAsync(
-    int shipmentId,
+    BuyLabelRequest request,
+    string shippingCode,
     CancellationToken cancellationToken)
+{
+    var provider =
+        _providerFactory.Get(shippingCode);
+
+    if (request.Parcels.Count == 1)
+    {
+        return await provider.BuyLabelAsync(
+            request,
+            cancellationToken);
+    }
+
+    return await provider.BuyMultiParcelLabelAsync(
+        request,
+        cancellationToken);
+}
+
+public async Task<VoidShippingPurchaseResult> VoidShippingPurchaseAsync(
+    int shipmentId,
+    CancellationToken cancellationToken = default)
 {
     var shipment =
         await _orderWarehouseShipmentRepository.GetByShipmentId(
             shipmentId,
             cancellationToken);
 
-    ValidateCanBuyLabel(shipment);
+    ValidateCanVoidShippingPurchase(shipment);
 
-// trả về kiểu BuyLabelRequest
     var shippingData =
         await _checkoutCacheService.GetShippingDataAsync(
             shipmentId,
@@ -46,18 +85,10 @@ public async Task<LabelBoughtResult> BuyLabelAsync(
     var provider =
         _providerFactory.Get(shipment.ShippingCode);
 
-    if (shipment.Parcels.Count == 1)
-    {
-        return await provider.BuyLabelAsync(
-            shippingData,
-            cancellationToken);
-    }
-
-    return await provider.BuyMultiParcelLabelAsync(
+    return await provider.VoidShippingPurchaseAsync(
         shippingData,
         cancellationToken);
 }
-
 private void ValidateCanBuyLabel(
     OrderWarehouseShipment shipment)
 {

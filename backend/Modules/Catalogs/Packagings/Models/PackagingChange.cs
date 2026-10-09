@@ -4,11 +4,13 @@ public class PackagingChange
 
     public int ProductVariantId { get; set; }
 
+    public int PackagingSpecId{set;get;}
+
     public int? ProductId { get; set; }
 
-    public string? OldValue { get; set; }
+    public PackagingSnapshot? OldValue { get; set; }
 
-    public string? NewValue { get; set; }
+    public PackagingSnapshot? NewValue { get; set; }
 
     public string? Message { get; set; }
 }

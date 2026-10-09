@@ -1,4 +1,4 @@
-public class ParcelItemDto
+public class ParcelItemDetailDto
 {
     public int ProductId { get; set; }
 
@@ -12,7 +12,7 @@ public class ParcelItemDto
 
     public string? ShortDescription { get; set; }
 
-    public List<ProductOptionValueDto> OptionValues { get; set; } = [];
+    public List<OptionValueDto> OptionValues { get; set; } = [];
 
     public decimal UnitPrice { get; set; }
 

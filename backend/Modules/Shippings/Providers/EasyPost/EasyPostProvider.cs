@@ -4,162 +4,117 @@ public class EasyPostProvider : IShippingProvider
     public readonly HttpClient _httpClient;
 
 
-//single parcel
-   public async Task<ShippingRateResponse> GetShippingRatesAsync(
-    CreateShippingRateDto request)
-{
-    var easyPostRequest = MapToEasyPostRequest(request);
-
-    var response = await _httpClient.PostAsJsonAsync(
-        "shipments",
-        easyPostRequest);
-
-    response.EnsureSuccessStatusCode();
-
-    var easyPostResponse =
-        await response.Content
-            .ReadFromJsonAsync<EasyPostShipmentResponse>();
-
-    if (easyPostResponse == null)
-        throw new InvalidOperationException(
-            "Không nhận được response từ EasyPost.");
-
-    return new ShippingRateResponse
+    //single parcel
+    public async Task<ShippingRateResponse> GetShippingRatesAsync(
+     CreateShippingRateDto request)
     {
-        ExternalOrderId = null,
+        var easyPostRequest = MapToEasyPostRequest(request);
 
-        Shipments =
-        [
-            new ShippingRateShipmentResult
+        var response = await _httpClient.PostAsJsonAsync(
+            "shipments",
+            easyPostRequest);
+
+        response.EnsureSuccessStatusCode();
+
+        var easyPostResponse =
+            await response.Content
+                .ReadFromJsonAsync<EasyPostShipmentResponse>();
+
+        if (easyPostResponse == null)
+            throw new InvalidOperationException(
+                "Không nhận được response từ EasyPost.");
+
+        return new ShippingRateResponse
+        {
+            ExternalOrderId = null,
+
+            Shipments =
+            [
+                new ShippingRateShipmentResult
             {
                 ShipmentId = easyPostResponse.Id
             }
-        ],
+            ],
 
-        Rates = easyPostResponse.Rates
-            .Select(x => new ShippingRateResultClassified
-            {
-                Method= ShippingMethodType.NotClassiFied,
-                RateId = x.Id,
-                Service = x.Service,
-                Carrier = x.Carrier,
-                Rate = x.Rate,
-                Currency = x.Currency,
-                DeliveryDays = x.DeliveryDays,
-                DeliveryDateGuaranteed =
-                    x.DeliveryDateGuaranteed
-            })
-            .ToList()
-    };
-}
+            Rates = easyPostResponse.Rates
+                .Select(x => new ShippingRateResultClassified
+                {
+                    Method = ShippingMethodType.NotClassiFied,
+                    RateId = x.Id,
+                    Service = x.Service,
+                    Carrier = x.Carrier,
+                    Rate = x.Rate,
+                    Currency = x.Currency,
+                    DeliveryDays = x.DeliveryDays,
+                    DeliveryDateGuaranteed =
+                        x.DeliveryDateGuaranteed
+                })
+                .ToList()
+        };
+    }
 
-//multiparcel
-   public async Task<ShippingRateResponse> GetMultiParcelShippingRatesAsync(
-    CreateShippingRateDto request)
-{
-    var easyPostRequest = MapToEasyPostOrderRequest(request);
-
-    var response = await _httpClient.PostAsJsonAsync(
-        "orders",
-        easyPostRequest);
-
-    response.EnsureSuccessStatusCode();
-
-    var easyPostResponse =
-        await response.Content
-            .ReadFromJsonAsync<EasyPostOrderResponse>();
-
-    if (easyPostResponse == null)
-        throw new InvalidOperationException(
-            "Không nhận được response từ EasyPost.");
-
-    return new ShippingRateResponse
+    //multiparcel
+    public async Task<ShippingRateResponse> GetMultiParcelShippingRatesAsync(
+     CreateShippingRateDto request)
     {
-        ExternalOrderId = easyPostResponse.Id,
+        var easyPostRequest = MapToEasyPostOrderRequest(request);
 
-        Shipments = easyPostResponse.Shipments
-            .Select(x => new ShippingRateShipmentResult
-            {
-                ShipmentId = x.Id
-            })
-            .ToList(),
+        var response = await _httpClient.PostAsJsonAsync(
+            "orders",
+            easyPostRequest);
 
-        Rates = easyPostResponse.Rates
-            .Select(x => new ShippingRateResultClassified
-            {
-                Method= ShippingMethodType.NotClassiFied,
-                RateId = x.Id,
-                Service = x.Service,
-                Carrier = x.Carrier,
-                Rate = x.Rate,
-                Currency = x.Currency,
-                DeliveryDays = x.DeliveryDays,
-                DeliveryDateGuaranteed =
-                    x.DeliveryDateGuaranteed
-            })
-            .ToList()
-    };
-}
-//buy label
- public async Task<LabelBoughtResult> BuyLabelAsync(
-    BuyLabelRequest request,
-    CancellationToken cancellationToken)
-{
-    var ExternalShipmentId = request.Parcels[0].ExternalShipmentId;
+        response.EnsureSuccessStatusCode();
 
-    var endpoint =
-        $"shipments/{ExternalShipmentId}/buy";
+        var easyPostResponse =
+            await response.Content
+                .ReadFromJsonAsync<EasyPostOrderResponse>();
 
-    var body = new
-    {
-        rate = new
+        if (easyPostResponse == null)
+            throw new InvalidOperationException(
+                "Không nhận được response từ EasyPost.");
+
+        return new ShippingRateResponse
         {
-            id = request.Parcels[0].ExternalRateId
-        }
-    };
+            ExternalOrderId = easyPostResponse.Id,
 
-    var response = await _httpClient.PostAsJsonAsync(
-        endpoint,
-        body,
-        cancellationToken);
+            Shipments = easyPostResponse.Shipments
+                .Select(x => new ShippingRateShipmentResult
+                {
+                    ShipmentId = x.Id
+                })
+                .ToList(),
 
-    response.EnsureSuccessStatusCode();
-
-    var easyPostShipment =
-        await response.Content.ReadFromJsonAsync<EasyPostBuyLabelShipmentResponse>(
-            cancellationToken);
-
-    if (easyPostShipment == null)
-        throw new InvalidOperationException(
-            "EasyPost không trả về shipment.");
-
-    return new LabelBoughtResult
+            Rates = easyPostResponse.Rates
+                .Select(x => new ShippingRateResultClassified
+                {
+                    Method = ShippingMethodType.NotClassiFied,
+                    RateId = x.Id,
+                    Service = x.Service,
+                    Carrier = x.Carrier,
+                    Rate = x.Rate,
+                    Currency = x.Currency,
+                    DeliveryDays = x.DeliveryDays,
+                    DeliveryDateGuaranteed =
+                        x.DeliveryDateGuaranteed
+                })
+                .ToList()
+        };
+    }
+    //buy label
+    public async Task<LabelBoughtResult> BuyLabelAsync(
+       BuyLabelRequest request,
+       CancellationToken cancellationToken)
     {
-        ExternalShipments =
-        [
-            MapToExternalShipment(
-                request.Parcels[0],
-                easyPostShipment)
-        ]
-    };
-}
-public async Task<LabelBoughtResult> BuyMultiParcelLabelAsync(
-    BuyLabelRequest request,
-    CancellationToken cancellationToken)
-{
-    var result = new LabelBoughtResult();
+        var ExternalShipmentId = request.Parcels[0].ExternalShipmentId;
 
-    foreach (var parcel in request.Parcels)
-    {
         var endpoint =
-            $"orders/{request.ExternalOrderId}/buy";
+            $"shipments/{ExternalShipmentId}/buy";
 
         var body = new
         {
             rate = new
             {
-                carrier = request.Parcels[0].RequestBody.Carrier,
-                service = request.Parcels[0].RequestBody.Service
+                id = request.Parcels[0].ExternalRateId
             }
         };
 
@@ -175,49 +130,278 @@ public async Task<LabelBoughtResult> BuyMultiParcelLabelAsync(
                 cancellationToken);
 
         if (easyPostShipment == null)
-        {
             throw new InvalidOperationException(
-                $"EasyPost không trả về shipment cho parcel {parcel.ParcelId}.");
+                "EasyPost không trả về shipment.");
+
+        return new LabelBoughtResult
+        {
+            ExternalShipments =
+            [
+                MapToExternalShipment(
+                request.Parcels[0],
+                easyPostShipment)
+            ]
+        };
+    }
+
+    public async Task<LabelBoughtResult> BuyMultiParcelLabelAsync(
+        BuyLabelRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = new LabelBoughtResult();
+
+        foreach (var parcel in request.Parcels)
+        {
+            var endpoint =
+                $"orders/{request.ExternalOrderId}/buy";
+
+            var body = new
+            {
+                rate = new
+                {
+                    carrier = request.Parcels[0].RequestBody.Carrier,
+                    service = request.Parcels[0].RequestBody.Service
+                }
+            };
+
+            var response = await _httpClient.PostAsJsonAsync(
+                endpoint,
+                body,
+                cancellationToken);
+
+            response.EnsureSuccessStatusCode();
+
+            var easyPostShipment =
+                await response.Content.ReadFromJsonAsync<EasyPostBuyLabelShipmentResponse>(
+                    cancellationToken);
+
+            if (easyPostShipment == null)
+            {
+                throw new InvalidOperationException(
+                    $"EasyPost không trả về shipment cho parcel {parcel.ParcelId}.");
+            }
+
+            result.ExternalShipments.Add(
+                MapToExternalShipment(
+                    parcel,
+                    easyPostShipment));
         }
 
-        result.ExternalShipments.Add(
-            MapToExternalShipment(
+        return result;
+    }
+   public async Task<VoidShippingPurchaseResult> VoidMultiShippingPurchaseAsync(
+    ShippingPurchaseVoidRequest request,
+    CancellationToken cancellationToken)
+{
+    if (string.IsNullOrWhiteSpace(request.Carrier))
+    {
+        throw new InvalidOperationException(
+            "Không có carrier để refund.");
+    }
+
+    if (request.Parcels == null || request.Parcels.Count == 0)
+    {
+        throw new InvalidOperationException(
+            "Không có parcel để refund.");
+    }
+
+    var invalidParcels = request.Parcels
+        .Where(x => string.IsNullOrWhiteSpace(x.TrackingCode))
+        .ToList();
+
+    if (invalidParcels.Count > 0)
+    {
+        var parcelIds = string.Join(
+            ", ",
+            invalidParcels.Select(x => x.ParcelId));
+
+        throw new InvalidOperationException(
+            $"Các parcel sau không có TrackingCode: {parcelIds}.");
+    }
+
+    var trackingCodes = request.Parcels
+        .Select(x => x.TrackingCode!)
+        .ToList();
+
+    var body = new
+    {
+        refund = new
+        {
+            carrier = request.Carrier,
+            tracking_codes = trackingCodes
+        }
+    };
+
+    var response = await _httpClient.PostAsJsonAsync(
+        "refunds",
+        body,
+        cancellationToken);
+
+    response.EnsureSuccessStatusCode();
+
+    var refunds =
+        await response.Content.ReadFromJsonAsync<List<EasyPostRefundResponse>>(
+            cancellationToken);
+
+    if (refunds == null)
+    {
+        throw new InvalidOperationException(
+            "EasyPost không trả về danh sách refund.");
+    }
+
+    var result = new VoidShippingPurchaseResult();
+
+    foreach (var refund in refunds)
+    {
+        if (string.IsNullOrWhiteSpace(refund.TrackingCode))
+        {
+            continue;
+        }
+
+        var parcel = request.Parcels.FirstOrDefault(
+            x => x.TrackingCode == refund.TrackingCode);
+
+        if (parcel == null)
+        {
+            continue;
+        }
+
+        var externalRefund =
+            MapToVoidExternalRefund(
                 parcel,
-                easyPostShipment));
+                refund);
+
+        result.ExternalRefunds.Add(externalRefund);
     }
 
     return result;
 }
-private ExternalShipment MapToExternalShipment(
-    ParcelBuyLabelRequest request,
-    EasyPostBuyLabelShipmentResponse shipment)
+
+   public async Task<VoidShippingPurchaseResult> VoidSingleShippingPurchaseAsync(
+    ShippingPurchaseVoidRequest request,
+    CancellationToken cancellationToken)
 {
-    return new ExternalShipment
+    if (request.Parcels == null || request.Parcels.Count != 1)
     {
-        ParcelId = request.ParcelId,
+        throw new InvalidOperationException(
+            "Single shipping purchase phải có đúng 1 parcel.");
+    }
+
+    var parcel = request.Parcels[0];
+
+    if (string.IsNullOrWhiteSpace(parcel.ExternalShipmentId))
+    {
+        throw new InvalidOperationException(
+            $"Parcel {parcel.ParcelId} không có ExternalShipmentId.");
+    }
+
+    var endpoint =
+        $"shipments/{parcel.ExternalShipmentId}/refund";
+
+    var response = await _httpClient.PostAsync(
+        endpoint,
+        content: null,
+        cancellationToken);
+
+    response.EnsureSuccessStatusCode();
+
+    var easyPostShipment =
+        await response.Content.ReadFromJsonAsync<EasyPostRefundShipmentResponse>(
+            cancellationToken);
+
+    if (easyPostShipment == null)
+    {
+        throw new InvalidOperationException(
+            $"EasyPost không trả về shipment refund cho parcel {parcel.ParcelId}.");
+    }
+
+    var externalRefund =
+        MapToVoidExternalRefund(
+            parcel,
+            easyPostShipment);
+
+    return new VoidShippingPurchaseResult
+    {
+        
+
+        ExternalRefunds =
+        [
+            externalRefund
+        ]
+    };
+}
+
+    private VoidExternalRefund MapToVoidExternalRefund(
+    ParcelShipmentVoidRequest parcel,
+    EasyPostRefundShipmentResponse shipment)
+{
+    return new VoidExternalRefund
+    {
+        ParcelId = parcel.ParcelId,
+
+        // /shipments/{id}/refund không trả về Refund object
+        RefundId = null,
 
         ExternalShipmentId = shipment.Id,
 
-        ExternalRateId = shipment.SelectedRate?.Id,
+        TrackingCode = shipment.TrackingCode,
 
-        TrackingId = shipment.Tracker?.Id,
+        Status = shipment.RefundStatus,
 
-        TrackingCode = shipment.TrackingCode
-                       ?? shipment.Tracker?.TrackingCode,
-
-        LabelUrl = shipment.PostageLabel?.LabelUrl,
-
-        TrackingUrl = shipment.Tracker?.PublicUrl,
-
-        Carrier = shipment.SelectedRate?.Carrier,
-
-        Service = shipment.SelectedRate?.Service,
-
-        CreatedAt = shipment.CreatedAt,
-
-        Status = MapShipmentStatus(shipment.Status)
+        Success = shipment.RefundStatus == "refunded"
     };
 }
+
+private VoidExternalRefund MapToVoidExternalRefund(
+    ParcelShipmentVoidRequest parcel,
+    EasyPostRefundResponse refund)
+{
+    return new VoidExternalRefund
+    {
+        ParcelId = parcel.ParcelId,
+
+        // /refunds trả về rfnd_xxx
+        RefundId = refund.Id,
+
+        ExternalShipmentId = refund.ShipmentId,
+
+        TrackingCode = refund.TrackingCode,
+
+        Status = refund.Status,
+
+        Success = refund.Status == "refunded"
+    };
+}
+    private ExternalShipment MapToExternalShipment(
+        ParcelBuyLabelRequest request,
+        EasyPostBuyLabelShipmentResponse shipment)
+    {
+        return new ExternalShipment
+        {
+            ParcelId = request.ParcelId,
+
+            ExternalShipmentId = shipment.Id,
+
+            ExternalRateId = shipment.SelectedRate?.Id,
+
+            TrackingId = shipment.Tracker?.Id,
+
+            TrackingCode = shipment.TrackingCode
+                           ?? shipment.Tracker?.TrackingCode,
+
+            LabelUrl = shipment.PostageLabel?.LabelUrl,
+
+            TrackingUrl = shipment.Tracker?.PublicUrl,
+
+            Carrier = shipment.SelectedRate?.Carrier,
+
+            Service = shipment.SelectedRate?.Service,
+
+            CreatedAt = shipment.CreatedAt,
+
+            Status = MapShipmentStatus(shipment.Status)
+        };
+    }
 
     private EasyPostCreateShipmentRequest MapToEasyPostRequest(
         CreateShippingRateDto request)

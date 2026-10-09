@@ -5,6 +5,8 @@ using es;
 [Table("UserAddress")]
 public class UserAddress : Entity
 {
+    public int UserId{set;get;}
+    public virtual User User{set;get;}
     [Required]
     [StringLength(150)]
     public string ReceiverName { get; set; } = null!;
@@ -23,11 +25,8 @@ public class UserAddress : Entity
 
     [StringLength(20)]
     public string? PostalCode { get; set; }
-
-    public int? ProvinceId { get; set; }
-    public virtual Province Province{set;get;} = null!:
-    public int? WardId { get; set; }
-    public Ward Ward{set;get;} =null!;
+    public string ProvinceName{set;get;}
+    public string WardName{set;get;}
     [Required]
     [StringLength(255)]
     public string AddressDetail { get; set; } = null!;

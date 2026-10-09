@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using AutoMapper;
@@ -45,7 +46,7 @@ public class ProductVariantService : IProductVariantService
         System.Console.WriteLine("tạo variant");
         // 1. Check Product
         var product = await _productRepository
-            .GetByIDAsync(id);
+            .GetByIdAsync(id);
         System.Console.WriteLine($"product: {product.ProductName}");
         if (product == null)
             throw new NotFoundException(
@@ -69,7 +70,7 @@ public class ProductVariantService : IProductVariantService
         // 4. Check OptionValue thuộc Product
         foreach (var optionValue in optionValues)
         {
-            System.Console.WriteLine("optionValue: " + optionValue.OptionValueID + optionValue.ProductOptionID);
+            System.Console.WriteLine("optionValue: " + optionValue.Id + optionValue.ProductOptionID);
             System.Console.WriteLine($"thử: {optionValue.ProductOptions}");
             if (optionValue.ProductOptions.ProductID != id)
             {
@@ -109,7 +110,7 @@ public class ProductVariantService : IProductVariantService
             productVariants.ProductVariantValues.Add(
                 new ProductVariantValue
                 {
-                    OptionValueID = optionValue.OptionValueID,
+                    OptionValueID = optionValue.Id,
                 
                 });
         }
@@ -129,7 +130,7 @@ public class ProductVariantService : IProductVariantService
     GetByProductIdAsync(int productId)
     {
         var product = await _productRepository
-            .GetByIDAsync(productId);
+            .GetByIdAsync(productId);
 
         if (product == null)
             throw new NotFoundException(
@@ -141,13 +142,13 @@ public class ProductVariantService : IProductVariantService
         return variants.Select(variant =>
             new GetProductVariantResponseDto
             {
-                ProductVariantID = variant.ProductVariantID,
+                ProductVariantID = variant.Id,
                 ProductID = variant.ProductID,
                 SKU = variant.SKU,
                 Price = variant.Price,
 
                 OptionValues = variant.ProductVariantValues
-                    .Select(x => x.OptionValue.OptionValueID)
+                    .Select(x => x.OptionValue.Id)
                     .ToList()
             })
             .ToList();
@@ -157,17 +158,17 @@ public class ProductVariantService : IProductVariantService
     GetProductVariantDetailByProductId(int ProductVariantId)
     {
         var variant = await _productVariantRepository
-            .GetByIDAsync(ProductVariantId);
+            .GetByIdAsync(ProductVariantId);
 
         if (variant == null)
             throw new NotFoundException(
                 "Không tìm thấy ProductVariant.");
         //tính tổng available quantity của mọi warehouse(sau này phát triển thêm chỉ tính quantity tổng của các warehouse gần khách hàng user, tính tổng các kho này sẽ dùng cho thống kê dashboard)
        
-        var totalAvailableQuantity = await _inventoryService.GetTotalAvailableQuantityFromAllWarehousesAsync(variant.ProductVariantID);
-        var product = await _productRepository.GetByIDAsync(variant.ProductID);
+        var totalAvailableQuantity = await _inventoryService.GetTotalAvailableQuantityFromAllWarehousesAsync(variant.Id);
+        var product = await _productRepository.GetByIdAsync(variant.ProductID);
         if (product == null) throw new NotFoundException("productVariant thuộc về một product không có thật.");
-        var a = await _productVariantValueRepository.GetByProductVariantIdAsync(variant.ProductVariantID);
+        var a = await _productVariantValueRepository.GetByProductVariantIdAsync(variant.Id);
         var OptionValueIds = a.Select(x => x.OptionValueID).ToList();
         var OptionValues = await _optionValueRepository.GetByIdsAsync(OptionValueIds);
         var optionIds = OptionValues.Select(x => x.ProductOptionID).ToList();
@@ -180,9 +181,9 @@ public class ProductVariantService : IProductVariantService
             TotalAvailableQuantity = totalAvailableQuantity,
             OptionValues = OptionValues.Select(x => new OptionValueDto
             {
-                OptionValueID = x.OptionValueID,
+                OptionValueID = x.Id,
                 OptionName = productOptions
-            .FirstOrDefault(u => u.ProductOptionID == x.ProductOptionID)
+            .FirstOrDefault(u => u.Id == x.ProductOptionID)
             ?.OptionName,
                 OptionValueName = x.Value,
             }).ToList()
@@ -234,7 +235,7 @@ public class ProductVariantService : IProductVariantService
         variant.ProductVariantValues = OptionValues.Select(
             x=> new ProductVariantValue
             {
-                OptionValueID = x.OptionValueID
+                OptionValueID = x.Id
             }
         ).ToList();
 
@@ -259,7 +260,7 @@ public class ProductVariantService : IProductVariantService
         // Kiểm tra variant có đang được Order sử dụng không.
         // Nếu đã có order thì KHÔNG nên xóa cứng.
 
-        await _productVariantRepository.DeleteByIdAsync(variant.ProductVariantID);
+        await _productVariantRepository.DeleteByIdAsync(variant.Id);
 
         await _unitOfWork.SaveChangesAsync();
     }
@@ -279,7 +280,7 @@ public class ProductVariantService : IProductVariantService
 
         var currentVariants =
             await _productVariantRepository
-                .GetCheckoutReconcileDataAsync(
+                .GetAllProductVariantByIdsAsync(
                     productVariantIds);
 
         var variantDictionary =
@@ -382,12 +383,6 @@ private ProductVariantChange
         ProductId =
             input.ProductId,
 
-        OldValue =
-            true,
-
-        NewValue =
-            false,
-
         Message =
             $"Product variant " +
             $"{input.ProductVariantId} " +
@@ -397,7 +392,7 @@ private ProductVariantChange
 
 private void ReconcileAvailability(
     ProductReconcileInput input,
-    ProductVariant currentVariant,
+    ProductVariants currentVariant,
     List<ProductVariantChange> changes)
 {
     var isAvailable =
@@ -417,11 +412,8 @@ private void ReconcileAvailability(
                 input.ProductVariantId,
 
             ProductId =
-                currentVariant.ProductId,
+                currentVariant.ProductID,
 
-            OldValue = true,
-
-            NewValue = false,
 
             Message =
                 $"Product variant " +
@@ -432,7 +424,7 @@ private void ReconcileAvailability(
 
 private void ReconcilePrice(
     ProductReconcileInput input,
-    ProductVariant currentVariant,
+    ProductVariants currentVariant,
     List<ProductVariantChange> changes)
 {
     if (input.UnitPrice ==
@@ -451,13 +443,12 @@ private void ReconcilePrice(
                 input.ProductVariantId,
 
             ProductId =
-                currentVariant.ProductId,
+                currentVariant.ProductID,
 
-            OldValue =
-                input.UnitPrice,
+            OldValue = input.UnitPrice.ToString(CultureInfo.InvariantCulture),
 
             NewValue =
-                currentVariant.Price,
+                currentVariant.Price.ToString(CultureInfo.InvariantCulture),
 
             Message =
                 $"Product variant price " +
@@ -468,7 +459,7 @@ private void ReconcilePrice(
 }
 private void ReconcileSKU(
     ProductReconcileInput input,
-    ProductVariant currentVariant,
+    ProductVariants currentVariant,
     List<ProductVariantChange> changes)
 {
     if (string.Equals(
@@ -489,7 +480,7 @@ private void ReconcileSKU(
                 input.ProductVariantId,
 
             ProductId =
-                currentVariant.ProductId,
+                currentVariant.ProductID,
 
             OldValue =
                 input.SKU,
@@ -506,7 +497,7 @@ private void ReconcileSKU(
 }
 private void ReconcileOptionValues(
     ProductReconcileInput input,
-    ProductVariant currentVariant,
+    ProductVariants currentVariant,
     List<ProductVariantChange> changes)
 {
     var oldOptionValueIds =
@@ -516,7 +507,7 @@ private void ReconcileOptionValues(
             .ToList();
 
     var newOptionValueIds =
-        currentVariant.OptionValues
+        currentVariant.ProductVariantValues.Select(x=>x.OptionValue)
             .Select(x => x.Id)
             .OrderBy(x => x)
             .ToList();
@@ -538,26 +529,26 @@ private void ReconcileOptionValues(
                 input.ProductVariantId,
 
             ProductId =
-                currentVariant.ProductId,
+                currentVariant.ProductID,
 
             OldValue =
                 input.OptionValues,
 
             NewValue =
-                currentVariant.OptionValues
+                currentVariant.ProductVariantValues
                     .Select(x => new OptionValueSnapshot
                     {
                         OptionId =
-                            x.OptionId,
+                            x.OptionValue.ProductOptions.Id,
 
                         OptionValueId =
-                            x.Id,
+                            x.OptionValue.Id,
 
                         OptionName =
-                            x.Option.OptionName,
+                            x.OptionValue.ProductOptions.OptionName,
 
                         OptionValueName =
-                            x.Value
+                            x.OptionValue.Value
                     })
                     .ToList(),
 
@@ -571,7 +562,7 @@ private void ReconcileOptionValues(
 
 private void ReconcileRequiredSeparateParcel(
     ProductReconcileInput input,
-    ProductVariant currentVariant,
+    ProductVariants currentVariant,
     List<ProductVariantChange> changes)
 {
     if (input.IsRequiredSeparateParcel ==
@@ -591,7 +582,7 @@ private void ReconcileRequiredSeparateParcel(
                 input.ProductVariantId,
 
             ProductId =
-                currentVariant.ProductId,
+                currentVariant.ProductID,
 
             OldValue =
                 input.IsRequiredSeparateParcel,

@@ -20,10 +20,10 @@ public class ProductVariants : Entity
 
     [Required]
     [StringLength(100)]
-    public String SKU{set;get;} = null!;
+    public string SKU{set;get;} = null!;
     
     [Precision(18,2)]
-    public Decimal Price{set;get;}
+    public decimal Price{set;get;}
     
     public int SoldQuantity {set;get;} = 0;
     
