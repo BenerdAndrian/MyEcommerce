@@ -42,7 +42,7 @@ public enum CheckoutChangeType
     // =========================
 
     AddressUnavailable,
-
+    AddressChanged,
     // =========================
     // PAYMENT
     // =========================
@@ -54,5 +54,6 @@ public enum CheckoutChangeType
     // =========================
 
     WarehouseUnavailable,
-    WarehouseChanged
+    WarehouseChanged,
+    None
 }

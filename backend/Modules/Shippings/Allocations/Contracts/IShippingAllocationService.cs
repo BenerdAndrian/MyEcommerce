@@ -18,7 +18,7 @@ public interface IShippingAllocationService
         CalculateShippingAllocationsAsync(
             List<OrderItemDto> items,
             UserAddress userAddress);
-
+    
     /// <summary>
     /// Recalculates the latest shipping rates for
     /// an existing warehouse and parcel specification.
@@ -43,5 +43,7 @@ public interface IShippingAllocationService
         AllocatingWarehouses(
             List<OrderItemDto> items,
             UserAddress deliveryAddress);
+    
+    Task FindBestShipmentSolutionAsync(List<List<FulfillmentShipments>> shipments, UserAddress userAddress);
 }
 

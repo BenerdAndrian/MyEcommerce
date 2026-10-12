@@ -15,4 +15,9 @@ public interface IPaymentService
     // Task<PaymentCreationResult> InitiatePaymentAsync(int paymentId);
     Task ExecutePayment();
     Task Refund(int userId);
+     Task<PaymentMethods> ValidatePaymentMethodAsync(
+        int paymentMethodId);
+
+    Task<List<PaymentChange>> CheckoutReconcile(
+        PaymentReconcileInput input);
 }

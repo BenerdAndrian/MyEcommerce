@@ -1,6 +1,6 @@
 using es;
 
-public class ShippingCalculationService
+public class ShippingCalculationService : IShippingCalculationService
 {
     private readonly ShippingProviderFactory _providerFactory;
 

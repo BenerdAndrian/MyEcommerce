@@ -39,6 +39,7 @@ public class CheckoutItem
     public int CategoryId{set;get;}
     public int ProductId{set;get;}
     public int ProductVariantId { set; get; }
+    public int TagId{set;get;}
     public string ProductName { set; get; } = null!;
     public string SKU{set;get;} =null!;
 

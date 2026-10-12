@@ -14,4 +14,6 @@ public interface IWarehouseService
     WarehouseSelectionRequest request);
 
     Task DeleteAsync(int id);
+     Task<List<WarehouseChange>> CheckoutReconcile(
+        List<WarehouseReconcileInput> inputs);
 }

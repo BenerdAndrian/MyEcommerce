@@ -31,4 +31,13 @@ public interface IVoucherService
         int voucherId);
     Task<List<VoucherChange>> CheckoutReconcile(
     List<VoucherReconcileInput> inputs);
+    
+    Task<bool> ValidateVoucherApplicationAsync(int voucherId, CheckoutSession session);
+
+    Task<bool> ValidateVoucherRemoveAsync(int voucherId, CheckoutSession session);
+    
+    Task<List<UserAppliedPromotionCache>>
+    RecalculateCheckoutVouchersAsync(
+        List<int> voucherIds,
+        CheckoutSession session);
 }

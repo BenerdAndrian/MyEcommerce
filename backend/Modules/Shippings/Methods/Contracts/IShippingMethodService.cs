@@ -1,3 +1,5 @@
+using es;
+
 public interface IShippingMethodService
 {
     Task<List<ShippingMethodResponseDto>>
@@ -8,4 +10,8 @@ public interface IShippingMethodService
 
     Task UpdateShippingMethodDeActiveAsync(
         int shippingMethodId);
+    
+    Task<ShippingMethod> ValidateShippingMethodAsync(
+        int shippingMethodId,
+        CheckoutSession session);
 }

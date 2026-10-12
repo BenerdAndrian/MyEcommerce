@@ -18,6 +18,8 @@ public class CheckoutSession
   public string ShippingMethodName { get; set; } = null!;
 
   public int PaymentMethodId { get; set; }
+  public string PaymentMethodCode{set;get;}
+  public bool IsOnlinePayment{set;get;}
 
   public string PaymentMethodName { get; set; } = null!;
 

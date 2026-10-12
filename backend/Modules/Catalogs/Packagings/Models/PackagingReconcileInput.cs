@@ -9,5 +9,6 @@ public class PackagingReconcileInput
     public decimal Length { get; set; }
     public decimal Width { get; set; }
     public decimal Height { get; set; }
+    public int Quantity{set;get;}
 }
 

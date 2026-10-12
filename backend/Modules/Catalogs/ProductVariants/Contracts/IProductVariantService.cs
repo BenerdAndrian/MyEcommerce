@@ -20,4 +20,6 @@ public interface IProductVariantService
     Task<List<ProductVariantChange>>
         CheckoutReconcile(
             List<ProductReconcileInput> inputs);
+    Task<List<CheckoutProductUpdate>> GetCheckoutProductUpdatesAsync(
+    List<int> productVariantIds);
 }

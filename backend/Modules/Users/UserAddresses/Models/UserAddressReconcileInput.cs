@@ -10,9 +10,9 @@ public class UserAddressReconcileInput
 
     public string? PostalCode { get; set; }
 
-    public int? ProvinceId { get; set; }
+    public string? ProvinceName { get; set; }
 
-    public int? WardId { get; set; }
+    public string? WardName { get; set; }
 
     public int CountryId { get; set; }
 

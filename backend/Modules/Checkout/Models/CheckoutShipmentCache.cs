@@ -2,7 +2,7 @@ using es;
 
 public class CheckoutShipmentCache
 {
-     public int ProductVariantId { get; set; }
+    public int ProductVariantId { get; set; }
 
     public int Quantity { get; set; }
 

@@ -10,19 +10,22 @@ namespace Checkout
         private readonly IVoucherService _voucherService;
         private readonly ICouponService _couponService;
 
-        private readonly IUserAddressService _addressService;
+        private readonly IUserAddressService _userAddressService;
         private readonly IPaymentService _paymentService;
-        private readonly IShippingService _shippingService;
+        private readonly IShippingMethodService _shippingMethodService;
+
+        private readonly IShippingRateService _shippingRateService;
 
         private readonly IProductVariantService _productVariantService;
         private readonly IPackagingSpecService _packagingService;
         private readonly IInventoryService _inventoryService;
-
+        
+         private readonly IPromotionVoucherRepository _promotionVoucherRepository;
         private readonly IPromotionService _promotionService;
         private readonly IWarehouseService _warehouseService;
-
+        private readonly IShippingReconcileService _shippingReconcileService;
         private readonly ICheckoutCalculationService _checkoutCalculationService;
-
+       
         private readonly ICheckoutChangeBuilder _checkoutChangeBuilder;
         private readonly ICheckoutChangeValidator _changeValidator;
 
@@ -35,7 +38,6 @@ namespace Checkout
             ICouponService couponService,
             IUserAddressService addressService,
             IPaymentService paymentService,
-            IShippingService shippingService,
             IProductVariantService productVariantService,
             IPackagingSpecService packagingService,
             IInventoryService inventoryService,
@@ -52,10 +54,8 @@ namespace Checkout
             _voucherService = voucherService;
             _couponService = couponService;
 
-            _addressService = addressService;
+            _userAddressService = addressService;
             _paymentService = paymentService;
-            _shippingService = shippingService;
-
             _productVariantService = productVariantService;
             _packagingService = packagingService;
             _inventoryService = inventoryService;
@@ -85,15 +85,18 @@ namespace Checkout
             if (session == null)
                 throw new NotFoundException(
                     "Không tìm thấy checkout session.");
-
-            var voucher =
+            
+            var IsSucceed =
                 await _voucherService.ValidateVoucherApplicationAsync(
                     voucherId,
                     session);
 
+            if(!IsSucceed) throw new BadRequestException("Ko thỏa điều kiện để áp dụng voucher.");
+            var voucher = await _promotionVoucherRepository.GetByIdAsync(voucherId);
+            
             session.UserAppliedPromotions ??= [];
 
-            session.UserAppliedPromotions.Add(voucher);
+            session.UserAppliedPromotions.Add(_mapper.Map<UserAppliedPromotionCache>(voucher));
 
             var updated =
                 await _checkoutCalculationService
@@ -105,6 +108,7 @@ namespace Checkout
 
             return MapToCheckoutResultDto(updated);
         }
+
         public async Task<CheckoutResultDto>
           RemoveVoucherFromCheckoutSessionAsync(
               int voucherId,
@@ -118,18 +122,19 @@ namespace Checkout
                 throw new NotFoundException(
                     "Không tìm thấy checkout session.");
 
-            var voucher =
+            var validatedResult =
                 await _voucherService.ValidateVoucherRemoveAsync(
                     voucherId,
                     session);
-
+            if(!validatedResult) throw new BadRequestException("voucher validation đã chặn");
+             var voucher = await _promotionVoucherRepository.GetByIdAsync(voucherId);
             session.UserAppliedPromotions?
                 .RemoveAll(x => x.VoucherId == voucherId);
 
             var updated =
                 await _checkoutCalculationService
                     .RemoveVoucherCalculationAsync(
-                        voucher,
+                        voucherId,
                         session);
 
             await _redisService.SetAsync(
@@ -171,7 +176,7 @@ namespace Checkout
 
             return MapToCheckoutResultDto(updated);
         }
-        public async Task<CheckoutSession> RemoveCouponFromCheckoutAsync(
+        public async Task<CheckoutResultDto> RemoveCouponFromCheckoutAsync(
             int couponId,
             string checkoutSessionId)
         {
@@ -199,37 +204,31 @@ namespace Checkout
             return MapToCheckoutResultDto(updatedCheckoutSession);
         }
 
-        public async Task<CheckoutResultDto>
-         ChangeUserAddress(
-             int userAddressId,
-             string checkoutSessionId)
-        {
-            var session =
-                await _redisService.GetAsync<CheckoutSession>(
-                    checkoutSessionId);
+        public async Task<CheckoutResultDto> ChangeUserAddress(
+    int userAddressId,
+    string checkoutSessionId)
+{
+    var session = await _redisService
+        .GetAsync<CheckoutSession>(checkoutSessionId);
 
-            if (session == null)
-                throw new NotFoundException(
-                    "Không tìm thấy checkout session.");
+    if (session == null)
+        throw new NotFoundException(
+            "Không tìm thấy checkout session.");
 
-            await _addressService
-                .ValidateUserAddressAsync(
-                    userAddressId,
-                    session.UserId);
+    var userAddress = await _userAddressService
+        .ValidateUserAddressAsync(userAddressId, session.UserAddress.UserId);
 
-            session.UserAddressId = userAddressId;
+    session.UserAddress = userAddress;
+    session.UserAddress = userAddress;
 
-            var updated =
-                await _checkoutCalculationService
-                    .ChangingUserAddressCalculationAsync(
-                        session);
+    var updated = await _checkoutCalculationService
+        .ChangingUserAddressCalculationAsync(session);
 
-            await _redisService.SetAsync(
-                checkoutSessionId,
-                updated);
+    await _redisService.SetAsync(checkoutSessionId, updated);
 
-            return MapToCheckoutResultDto(updated);
-        }
+    return MapToCheckoutResultDto(updated);
+}
+
         public async Task<CheckoutResultDto>
           ChangePaymentMethod(
               int paymentMethodId,
@@ -252,7 +251,7 @@ namespace Checkout
                 paymentMethod.Id;
 
             session.PaymentMethodName =
-                paymentMethod.Name;
+                paymentMethod.PaymentName;
 
             await _redisService.SetAsync(
                 checkoutSessionId,
@@ -275,7 +274,7 @@ namespace Checkout
                     "Không tìm thấy checkout session.");
 
             var shippingMethod =
-                await _shippingService
+                await _shippingMethodService
                     .ValidateShippingMethodAsync(
                         shippingMethodId,
                         session);
@@ -314,7 +313,7 @@ namespace Checkout
                 await _productVariantService
                     .CheckoutReconcile(productInputs);
 
-            result.Changes.AddRange(
+            result.CheckoutChanges.AddRange(
                 productChanges.Select(
                     x => _checkoutChangeBuilder.Build(x)));
 
@@ -327,7 +326,7 @@ namespace Checkout
                 await _packagingService
                     .CheckoutReconcile(packagingInputs);
 
-            result.Changes.AddRange(
+            result.CheckoutChanges.AddRange(
                 packagingChanges.Select(
                     x => _checkoutChangeBuilder.Build(x)));
 
@@ -340,7 +339,7 @@ namespace Checkout
                 await _inventoryService
                     .CheckoutReconcile(inventoryInputs);
 
-            result.Changes.AddRange(
+            result.CheckoutChanges.AddRange(
                 inventoryChanges.Select(
                     x => _checkoutChangeBuilder.Build(x)));
 
@@ -356,7 +355,7 @@ namespace Checkout
                     await _promotionService
                         .CheckoutReconcile(promotionInputs);
 
-                result.Changes.AddRange(
+                result.CheckoutChanges.AddRange(
                     promotionChanges.Select(
                         x => _checkoutChangeBuilder.Build(x)));
             }
@@ -373,7 +372,7 @@ namespace Checkout
                     await _voucherService
                         .CheckoutReconcile(voucherInputs);
 
-                result.Changes.AddRange(
+                result.CheckoutChanges.AddRange(
                     voucherChanges.Select(
                         x => _checkoutChangeBuilder.Build(x)));
             }
@@ -390,7 +389,7 @@ namespace Checkout
                     await _couponService
                         .CheckoutReconcile(couponInputs);
 
-                result.Changes.AddRange(
+                result.CheckoutChanges.AddRange(
                     couponChanges.Select(
                         x => _checkoutChangeBuilder.Build(x)));
             }
@@ -405,7 +404,7 @@ namespace Checkout
                 await _warehouseService
                     .CheckoutReconcile(warehouseInputs);
 
-            result.Changes.AddRange(
+            result.CheckoutChanges.AddRange(
                 warehouseChanges.Select(
                     x => _checkoutChangeBuilder.Build(x)));
 
@@ -420,7 +419,7 @@ namespace Checkout
                     .CheckoutReconcile(
                         addressInputs);
 
-            result.Changes.AddRange(
+            result.CheckoutChanges.AddRange(
                 addressChanges.Select(
                     x => _checkoutChangeBuilder.Build(x)));
 
@@ -431,27 +430,28 @@ namespace Checkout
                     checkoutSession);
 
             var shippingChanges =
-                await _shippingService
-                    .CheckoutReconcile(shippingInput);
+                await _shippingReconcileService
+                    .CheckoutReconcileAsync(shippingInput);
 
-            result.Changes.AddRange(
+            result.CheckoutChanges.AddRange(
                 shippingChanges.Select(
                     x => _checkoutChangeBuilder.Build(x)));
 
 
             // PAYMENT
+            var paymentInput = BuildPaymentReconcileInput(checkoutSession);
             var paymentChanges =
                 await _paymentService
                     .CheckoutReconcile(
-                        checkoutSession.PaymentMethodId);
+                        paymentInput);
 
-            result.Changes.AddRange(
+            result.CheckoutChanges.AddRange(
                 paymentChanges.Select(
                     x => _checkoutChangeBuilder.Build(x)));
 
 
             result.CheckoutStatus =
-                result.Changes.Count > 0
+                result.CheckoutChanges.Count > 0
                     ? CheckoutSessionStatus.Changed
                     : CheckoutSessionStatus.Active;
 
@@ -463,10 +463,10 @@ namespace Checkout
               CheckoutSession checkoutSession,
               CheckoutReconcileResultDto reconcileResult)
         {
-            if (reconcileResult.Changes.Count == 0)
+            if (reconcileResult.CheckoutChanges.Count == 0)
                 return checkoutSession;
             //validate các change
-            _changeValidator.Validate(reconcileResult.Changes);
+            _changeValidator.Validate(reconcileResult.CheckoutChanges);
 
             return await _checkoutCalculationService
                 .RebuildAsync(
@@ -504,7 +504,7 @@ namespace Checkout
                                     x.OptionId,
 
                                 OptionValueId =
-                                    x.OptionValueId,
+                                    x.OptionValueID,
 
                                 OptionName =
                                     x.OptionName,
@@ -525,26 +525,26 @@ namespace Checkout
            CheckoutSession checkoutSession)
         {
             return checkoutSession.CheckoutItems
-                .Where(x => x.Packaging != null)
+                .Where(x => x.PackagingSpec != null)
                 .Select(x => new PackagingReconcileInput
                 {
                     ProductVariantId =
                         x.ProductVariantId,
 
                     PackagingSpecId =
-                        x.Packaging!.PackagingSpecId,
+                        x.PackagingSpec!.Id,
 
                     Length =
-                        x.Packaging.Length,
+                        x.PackagingSpec.Length,
 
                     Width =
-                        x.Packaging.Width,
+                        x.PackagingSpec.Width,
 
                     Height =
-                        x.Packaging.Height,
+                        x.PackagingSpec.Height,
 
                     Weight =
-                        x.Packaging.Weight,
+                        x.PackagingSpec.Weight,
 
                     Quantity =
                         x.Quantity
@@ -552,49 +552,51 @@ namespace Checkout
                 .ToList();
         }
 
-        private List<InventoryReconcileInput>
-            BuildInventoryReconcileInputs(
-                CheckoutSession checkoutSession)
+        private List<InventoryReconcileInput> BuildInventoryReconcileInputs(
+    CheckoutSession checkoutSession)
+{
+    return checkoutSession.Shipments
+        .SelectMany(item => item.Shipments.Select(shipment => new
         {
-            return checkoutSession
-                .WarehouseAllocations
-                .SelectMany(x => x.Items)
-                .Select(x => new InventoryReconcileInput
-                {
-                    ProductVariantId =
-                        x.ProductVariantId,
-
-                    WarehouseId =
-                        x.WarehouseId,
-
-                    Quantity =
-                        x.Quantity,
-
-                    OnHand =
-                        x.Inventory.OnHand,
-
-                    Reserved =
-                        x.Inventory.Reserved,
-
-                    Available =
-                        x.Inventory.Available
-                })
-                .ToList();
-        }
-
-        private UserAddressReconcileInput
-            BuildAddressReconcileInput(
-                CheckoutSession checkoutSession)
+            item.ProductVariantId,
+            shipment.WarehouseId,
+            shipment.Quantity
+        }))
+        .GroupBy(x => new
         {
-            return new UserAddressReconcileInput
-            {
-                UserAddressId =
-                    checkoutSession.UserAddressId,
+            x.ProductVariantId,
+            x.WarehouseId
+        })
+        .Select(group => new InventoryReconcileInput
+        {
+            ProductVariantId = group.Key.ProductVariantId,
+            WarehouseId = group.Key.WarehouseId,
+            Quantity = group.Sum(x => x.Quantity)
+        })
+        .ToList();
+}
 
-                Address =
-                    checkoutSession.UserAddress
-            };
-        }
+       private UserAddressReconcileInput BuildAddressReconcileInput(
+    CheckoutSession checkoutSession)
+{
+    var address = checkoutSession.UserAddress
+        ?? throw new InvalidOperationException(
+            "Checkout session chưa có địa chỉ giao hàng.");
+
+    return new UserAddressReconcileInput
+    {
+        UserAddressId = address.Id,
+        AddressDetail = address.AddressDetail,
+        StateProvince = address.StateProvince,
+        City = address.City,
+        PostalCode = address.PostalCode,
+        ProvinceName = address.ProvinceName,
+        WardName = address.WardName,
+        CountryId = address.CountryId,
+        Latitude = address.Latitude,
+        Longitude = address.Longitude
+    };
+}
 
         private List<PromotionReconcileInput>
             BuildPromotionReconcileInputs(
@@ -832,11 +834,11 @@ namespace Checkout
             PostalCode =
                 address.PostalCode,
 
-            ProvinceId =
-                address.ProvinceId,
+            ProvinceName=
+                address.ProvinceName,
 
-            WardId =
-                address.WardId,
+            WardName =
+                address.WardName,
 
             CountryId =
                 address.CountryId,
@@ -930,6 +932,49 @@ private ShippingReconcileInput BuildShippingReconcileInput(
         ForceRateValidation = false
     };
 }
-    }
+    
+    
+
+
+private CheckoutResultDto MapToCheckoutResultDto(
+    CheckoutSession session)
+{
+    return new CheckoutResultDto
+    {
+        CheckoutSessionId = session.CheckoutSessionId,
+
+        UserAddress = _mapper.Map<UserAddressResponseDto>(
+            session.UserAddress),
+
+        CheckoutItems = session.CheckoutItems,
+
+        Shipments = session.Shipments,
+
+        PaymentMethodId = session.PaymentMethodId,
+
+        PaymentMethodName = session.PaymentMethodName,
+
+        TotalShippingFee = session.TotalShippingFee,
+
+        DiscountShippingFee = session.DiscountShippingFee,
+
+        DiscountOnTotal = session.DiscountOnTotal,
+
+        Promotions = session.Promotions ?? [],
+
+        IsFreeShipping = session.TotalShippingFee
+                         - session.DiscountShippingFee <= 0,
+
+        OrderGifted = session.OrderGifted ?? [],
+
+        TotalOrderSubtotal = session.TotalOrderSubtotal,
+
+        TotalPromotionAppliedOrderPrice =
+            session.TotalPromotionAppliedOrderPrice
+    };
 }
+
+}
+}
+
 

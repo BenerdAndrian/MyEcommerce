@@ -9,7 +9,7 @@ public class ItemShippingOptionDto
     //sp bị chia ra theo các shipment của một wh
     public List<ItemShipmentDto> Shipments { get; set; } = [];
 
-    //shipment tổng hợp của 1 sp ở 1 warehouse
+    //shipment tổng hợp của 1 sp ở 1 allocation
     public List<ItemShippingMethodDto> ShippingMethods { get; set; } = [];
 }
 

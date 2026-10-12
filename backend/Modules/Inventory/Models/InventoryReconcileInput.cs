@@ -5,12 +5,6 @@ public class InventoryReconcileInput
     public int WarehouseId { get; set; }
 
     public int Quantity { get; set; }
-
-    public int OnHand { get; set; }
-
-    public int Reserved { get; set; }
-
-    public int Available { get; set; }
 }
 
 public class InventorySnapshot

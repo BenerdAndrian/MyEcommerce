@@ -1,13 +1,21 @@
+using AutoMapper;
+using es;
+
 public class CheckoutCalculationService
 {
     private readonly IProductVariantService _productVariantService;
     private readonly IPromotionService _promotionService;
     private readonly IVoucherService _voucherService;
     private readonly ICouponService _couponService;
+    private readonly IShippingAllocationService _shippingAllocationService;
     private readonly IWarehouseService _warehouseService;
-    
+     private readonly IShippingCalculationService _shippingCalculationService;
     private readonly IShippingRateService _shippingRateService;
-
+    private readonly IShippingMethodAvailabilityService _shippingMethodAvailabilityService;
+    private readonly ISuperFastShippingService _superfastShippingService;
+    private readonly IShippingOptionService _shippingOptionService;
+    
+    private readonly IMapper _mapper;
     public CheckoutCalculationService(
         IProductVariantService productVariantService,
         IPromotionService promotionService,
@@ -35,7 +43,7 @@ public class CheckoutCalculationService
     ArgumentNullException.ThrowIfNull(session);
     ArgumentNullException.ThrowIfNull(reconcileResult);
 
-    var changes = reconcileResult.Changes ?? [];
+    var changes = reconcileResult.CheckoutChanges ?? [];
 
     // Không có thay đổi
     if (changes.Count == 0)
@@ -134,7 +142,7 @@ public class CheckoutCalculationService
     // =========================================================
 
     session.CheckoutSessionStatus =
-        CheckoutSessionStatus.Ready;
+        CheckoutSessionStatus.Active;
 
     return session;
 }
@@ -310,7 +318,7 @@ public class CheckoutCalculationService
 
             // Nếu CheckoutSession của bạn có UserRankId
             // thì giữ property này.
-            UserRankId = session.UserRankId,
+            UserRankId = session.rank,
 
             OrderSubtotal = session.TotalOrderSubtotal
         };
@@ -510,27 +518,27 @@ private async Task RebuildShippingPipelineAsync(
 {
     var input = new AllocationCalculationInput
     {
-        UserAddressId = session.UserAddressId,
+        UserAddressId = session.UserAddress.Id,
 
         Items = session.CheckoutItems
-            .Select(x => new CalculationItem
+            .Select(x => new CheckoutItem
             {
                 ProductVariantId = x.ProductVariantId,
                 ProductId = x.ProductId,
                 CategoryId = x.CategoryId,
-                TagIds = x.TagIds,
+                TagId = x.TagId,
                 Quantity = x.Quantity,
                 UnitPrice = x.UnitPrice
             })
             .ToList()
     };
-
+    var orderItems = _mapper.Map<List<OrderItemDto>>(session.CheckoutItems);
     var shipments =
-        await _warehouseService
-            .CalculateAllocationAsync(input);
+        await _shippingOptionService
+            .GetItemShippingOptionsAsync(orderItems,session.UserAddress);
 
     session.Shipments =
-        MapToCheckoutShipments(shipments);
+        _mapper.Map<List<CheckoutShipmentCache>>(shipments);
 }
 
     // =========================================================
@@ -585,10 +593,11 @@ private async Task RebuildShippingPipelineAsync(
     // 1. GET SHIPPING RATES
     // =========================================================
 
+    var fulfillments = _mapper.Map<List<List<FulfillmentShipments>>>(session.Shipments);
     var shippingRates =
         await _shippingRateService
             .GetShippingRatesAsync(
-                session.Shipments,
+                fulfillments,
                 session.UserAddress);
 
     // =========================================================
@@ -596,7 +605,7 @@ private async Task RebuildShippingPipelineAsync(
     // =========================================================
 
     var optimizedShipments =
-        await FindBestShipmentSolutionAsync(
+        await _shippingAllocationService.FindBestShipmentSolutionAsync(
             shippingRates,
             session.UserAddress);
 
@@ -644,7 +653,7 @@ private async Task RebuildShippingPipelineAsync(
     // 6. MERGE
     // =========================================================
 
-    MergeSuperFastOptions(
+    _shippingOptionService.MergeSuperFastOptions(
         itemShippingOptions,
         superFastOptions);
 
@@ -652,8 +661,7 @@ private async Task RebuildShippingPipelineAsync(
     // 7. UPDATE CHECKOUT SESSION
     // =========================================================
 
-    session.ItemShippingOptions =
-        itemShippingOptions;
+    session.Shipments = _mapper.Map<List<CheckoutShipmentCache>>(itemShippingOptions);
 
     session.TotalShippingFee =
         CalculateTotalShippingFee(
@@ -691,5 +699,15 @@ private async Task RebuildShippingPipelineAsync(
                 0,
                 shippingFee
                 - session.DiscountShippingFee);
+    }
+
+    private decimal CalculateTotalShippingFee(List<ItemShippingOptionDto> options)
+    {
+        return options.Sum(x=> x.ShippingMethods.Sum(x=>x.TotalShippingFee));
+    }
+
+    private CheckoutSession RecalculateSubtotal(CheckoutSession session)
+    {
+        
     }
 }

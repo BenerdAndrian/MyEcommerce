@@ -45,7 +45,7 @@ public class ShippingOptionService : IShippingOptionService
         return itemShippingOptions;
     }
 
-     private void MergeSuperFastOptions(
+    public void MergeSuperFastOptions(
     List<ItemShippingOptionDto> itemShippingOptions,
     List<SuperFastItemShippingOptionDto> superFastOptions)
 {
@@ -66,4 +66,5 @@ public class ShippingOptionService : IShippingOptionService
             superFastOption.ShippingMethod);
     }
 }
+
 }

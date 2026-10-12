@@ -1,6 +1,7 @@
 public class ParcelSplitter : IParcelSplitter
 {
     private readonly ParcelMaxDimension _maxDimension;
+    private readonly IParcelSystemConfigRepository _parcelSystemConfigRepository;
     private readonly IParcelSpecificationCalculator
         _specificationCalculator;
 

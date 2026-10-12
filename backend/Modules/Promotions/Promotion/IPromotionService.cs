@@ -15,7 +15,7 @@ public interface IPromotionService
         UpdatePromotion(
             int id,
             UpdatePromotionDto dto);
-    
+
     List<PromotionCandidate> GetUserAppliedPromotionCandidates(
     List<Promotion> userAppliedPromotions,
     List<PromotionTargetItem> items);
@@ -45,5 +45,12 @@ public interface IPromotionService
     Task<List<PromotionChange>> CheckoutReconcile(
     List<PromotionReconcileInput> inputs);
 
-   
+    Task<List<CheckoutPromotionCache>> CalculatePromotionsAsync(
+    PromotionCalculationInput input);
+
+    Task RecalculatePricingAsync(
+        List<CheckoutItem> items,
+        List<CheckoutPromotionCache> promotions,
+        List<UserAppliedPromotionCache> userAppliedPromotions);
+
 }

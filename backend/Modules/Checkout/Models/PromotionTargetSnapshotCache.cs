@@ -1,8 +1,8 @@
 public class PromotionTargetSnapshotCache
 {
-    public int PromotionId { get; set; }
+    public int TargetId { get; set; }
 
-    public PromotionTargetType TargetType { get; set; }
+    public PromotionTargetType  Type { get; set; }
 
     public int? ProductId { get; set; }
 

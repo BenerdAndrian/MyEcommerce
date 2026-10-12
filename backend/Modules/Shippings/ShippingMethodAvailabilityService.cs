@@ -48,6 +48,8 @@ public class ShippingMethodAvailabilityService
                     itemOptions[productVariantId] = itemOption;
                 }
 
+            //nếu 2 product X cùng nằm chung 1 allocation -> cùng method -> trả về tổng rates với 1 method shipping đó
+            //nếu 2 product nằm 2 allocation khác nhau -> trả về 2 model có cùng product id
                 var shippingMethodOptions = 
                     BuildShippingMethodOptions(
                         shipmentList,

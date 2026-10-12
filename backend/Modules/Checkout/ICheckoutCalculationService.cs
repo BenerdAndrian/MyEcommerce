@@ -14,15 +14,23 @@ public interface ICheckoutCalculationService
     Task<CheckoutSession> RemoveCouponFromCheckoutAsync(
         int checkoutSessionId);
 
-    Task<CheckoutSession> ChangeUserAddressAsync(
-        int checkoutSessionId,
-        int addressId);
 
-    Task<CheckoutSession> ChangePaymentMethodAsync(
-        int checkoutSessionId,
-        string paymentMethod);
+    Task<CheckoutSession> ApplyVoucherCalculationAsync(CheckoutSession session);
+    
+    Task<CheckoutSession> RemoveVoucherCalculationAsync(int voucherId, CheckoutSession session);
+    Task<CheckoutSession> ApplyCouponCalculationAsync(
+        CheckoutSession session);
 
-    Task<CheckoutSession> ChangeShipmentMethodAsync(
-        int checkoutSessionId,
-        string shipmentMethod);
+    Task<CheckoutSession> RemoveCouponCalculationAsync(
+        CheckoutSession session);
+
+    Task<CheckoutSession> ChangingUserAddressCalculationAsync(
+        CheckoutSession session);
+
+    Task<CheckoutSession> ChangingShipmentMethodCalculationAsync(
+        CheckoutSession session);
+
+    Task<CheckoutSession> RebuildAsync(
+        CheckoutSession session,
+        CheckoutReconcileResultDto reconcileResult);
 }

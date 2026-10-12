@@ -9,8 +9,8 @@ public class CheckoutChange
     public int? TagId{set;get;}
     public int? ProductId{set;get;}
     public int? CategoryId{set;get;}
-    public string? OldValue{set;get;}=null!;
-    public string? NewValue{set;get;}=null!;
+    public object? OldValue{set;get;}=null!;
+    public object? NewValue{set;get;}=null!;
     public string? Message{set;get;}
 
 }

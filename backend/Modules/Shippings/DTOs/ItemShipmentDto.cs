@@ -1,6 +1,7 @@
+using es;
+
 public class ItemShipmentDto
 {
-    // ID tạm dùng để liên kết về fulfillment shipment trong CheckoutSession
     public Guid FulfillmentShipmentId { get; set; }
 
     public int WarehouseId { get; set; }
@@ -9,13 +10,14 @@ public class ItemShipmentDto
 
     public AddressSnapshot WarehouseAddress { get; set; } = null!;
 
-    // Chỉ dùng để hiển thị/thứ tự, không dùng làm identity
     public int ShipmentNumber { get; set; }
 
-    // Quantity của ProductVariant này trong shipment
     public int Quantity { get; set; }
 
-    // Provider response của shipment này
     public ShippingRateResponse ShippingResponse { get; set; } = new();
+
+    public List<ShippingMethodReconcileInput> ShippingMethods { get; set; } = [];
+
+    public List<ShippingRateReconcileInput> ShippingRates { get; set; } = [];
 }
 

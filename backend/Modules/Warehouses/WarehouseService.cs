@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Application.Common.Geocoding;
 using AutoMapper;
 using es;
 

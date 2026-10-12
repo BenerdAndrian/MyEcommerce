@@ -14,13 +14,13 @@ public class VoucherReconcileInput
 
     public DateTime? EndedAt { get; set; }
 
-    public TimeSpan? ValidTimeDays { get; set; }
+    public int? ValidTimeDays { get; set; }
 
     public bool IsActive { get; set; }
 
     public int UsedCount { get; set; }
 
-    public int ReserveQuantity { get; set; }
+    public int? ReserveQuantity { get; set; }
 
-    public int UsageLimit { get; set; }
+    public int? UsageLimit { get; set; }
 }

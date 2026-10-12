@@ -1,6 +1,8 @@
 public interface ICouponService
 {
-    Task<IEnumerable<CouponResponseDto>> GetAllCoupons(QueryCouponDto dto);
+    Task<IEnumerable<CouponResponseDto>> GetAllCoupons(
+        QueryCouponDto dto);
+
     Task ActivateCoupon(int id);
     Task DeActivateCoupon(int id);
 
@@ -8,14 +10,27 @@ public interface ICouponService
 
     Task<IEnumerable<OrderResponseDto>> GetCouponOrders(int id);
 
-    Task<CouponResponseDto> CreateCoupon(
-        CreateCouponDto dto);
+    Task<CouponResponseDto> CreateCoupon(CreateCouponDto dto);
 
     Task<CouponResponseDto> UpdateCoupon(
         int id,
         UpdateCouponDto dto);
 
     Task DeleteCoupon(int id);
+
     Task<List<CouponChange>> CheckoutReconcile(
-    List<CouponReconcileInput> inputs);
+        List<CouponReconcileInput> inputs);
+
+    Task<UserAppliedPromotionCache> ValidateCouponApplicationAsync(
+        int couponId,
+        CheckoutSession session);
+
+    Task<UserAppliedPromotionCache> ValidateCouponRemoveAsync(
+        int couponId,
+        CheckoutSession session);
+
+    Task<List<UserAppliedPromotionCache>>
+    RecalculateCheckoutCouponsAsync(
+        List<int> couponIds,
+        CheckoutSession session);
 }
