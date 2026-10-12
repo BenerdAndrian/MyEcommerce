@@ -2,7 +2,7 @@
 public class UserOrderResponseDto
 {
     public int OrderID { set; get; }
-    public OrderStatus OrderState { set; get; }
+    public OrderFulfillmentStatus OrderFulfillmentStatus { set; get; }
 
     public PaymentStatus PaymentState { set; get; }
 

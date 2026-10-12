@@ -54,9 +54,9 @@ namespace ef
         public DbSet<CancellationRequest> CancellcationRequest { set; get; }
         public DbSet<OrderPromotionReward> OrderPromotionRewards { set; get; }
         public DbSet<OrderPromotion> OrderPromotions { set; get; }
-        public DbSet<ProgramImage> ProgramImg { set; get; }
-        public DbSet<ProgramPromotion> ProgramPromotion { set; get; }
-        public DbSet<Program> Program { set; get; }
+        public DbSet<CampaignImage> CampaignImages { set; get; }
+        public DbSet<CampaignPromotion> CampaignPromotions { set; get; }
+        public DbSet<Campaign> Campaigns { set; get; }
         public DbSet<PromotionCoupon> PromotionCoupon { set; get; }
         public DbSet<PromotionReward> PromotionReward { set; get; }
         public DbSet<PromotionRule> PromotionRule { set; get; }
