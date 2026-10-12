@@ -5,7 +5,7 @@ using ef;
 namespace es
 {
     [Table("CommentImages")]
-    public class CommentImage : Entity, IImageEntity
+    public class CommentImage : IImageEntity
     {
        
 

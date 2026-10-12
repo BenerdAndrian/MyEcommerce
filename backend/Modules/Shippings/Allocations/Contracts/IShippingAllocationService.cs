@@ -44,6 +44,6 @@ public interface IShippingAllocationService
             List<OrderItemDto> items,
             UserAddress deliveryAddress);
     
-    Task FindBestShipmentSolutionAsync(List<List<FulfillmentShipments>> shipments, UserAddress userAddress);
+    Task<List<List<FulfillmentShipments>>> FindBestShipmentSolutionAsync(List<List<FulfillmentShipments>> shipments, UserAddress userAddress);
 }
 

@@ -94,7 +94,6 @@ public class FulfillmentService : IFulfillmentService
         return result;
     }
 
-public 
     private ParcelFullfillment MapToParcelFullfillment(
     EstimateParcel parcel)
 {

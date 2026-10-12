@@ -1,3 +1,5 @@
+using ef;
+
 public class ReportReasonTemplateRepository
     : BaseRepository<ReportReasonTemplate>,
       IReportReasonTemplateRepository

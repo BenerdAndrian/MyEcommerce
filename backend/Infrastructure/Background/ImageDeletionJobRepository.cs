@@ -1,3 +1,4 @@
+using ef;
 using Microsoft.EntityFrameworkCore;
 
 public class ImageDeletionJobRepository

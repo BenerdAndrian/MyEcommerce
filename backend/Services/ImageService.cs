@@ -340,7 +340,7 @@ public class ImageService : IImageService
 public async Task DeleteCoreAsync<T>(
     IBaseRepository<T> repository,
     int imageId
-) where T : class, IImageEntity
+) where T : IImageEntity
 {
     var image = await repository.GetByIdAsync(imageId);
 

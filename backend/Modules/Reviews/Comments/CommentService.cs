@@ -1,5 +1,6 @@
 using AutoMapper;
 using es;
+using Infrastructure.Storage.Contracts;
 
 public class CommentService : ICommentService
 {

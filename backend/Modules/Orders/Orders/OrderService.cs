@@ -5,6 +5,7 @@ using es;
 using InteractHub.Api.Infrastructure.Redis;
 using Microsoft.AspNetCore.Http.HttpResults;
 using StackExchange.Redis;
+using Order = es.Order;
 
 public class OrderService : IOrderService
 {

@@ -135,7 +135,7 @@ public class ShippingAllocationService : IShippingAllocationService
     // 3. OPTIMIZE EACH SHIPMENT
     // =========================================================
 
-    private async Task<List<List<FulfillmentShipments>>>
+    public async Task<List<List<FulfillmentShipments>>>
         FindBestShipmentSolutionAsync(
             List<List<FulfillmentShipments>> rates,
             UserAddress userAddress)
