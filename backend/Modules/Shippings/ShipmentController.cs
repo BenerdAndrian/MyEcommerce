@@ -11,11 +11,22 @@ using Microsoft.AspNetCore.Mvc;
 
 public class ShipmentController : ControllerBase
 {
+    // TODO: GetOrderShipmentsAsync vẫn dùng IShippingService (đã xóa) - chờ quyết định về Shipment entity
     private readonly IShippingService _ShipmentService;
+    private readonly IShippingMethodService _shippingMethodService;
+    private readonly IShippingProviderService _shippingProviderService;
+    private readonly IShipmentTrackingService _shipmentTrackingService;
 
-    public ShipmentController(IShippingService ShipmentService)
+    public ShipmentController(
+        IShippingService ShipmentService,
+        IShippingMethodService shippingMethodService,
+        IShippingProviderService shippingProviderService,
+        IShipmentTrackingService shipmentTrackingService)
     {
         _ShipmentService = ShipmentService;
+        _shippingMethodService = shippingMethodService;
+        _shippingProviderService = shippingProviderService;
+        _shipmentTrackingService = shipmentTrackingService;
     }
 
     [Authorize(Roles = "Admin")]
@@ -30,7 +41,7 @@ public class ShipmentController : ControllerBase
     [HttpGet("shippingMethods")]
     public async Task<IActionResult> GetAllShippingMethods()
     {
-        var shippingMethods = await _ShipmentService.GetAllShippingMethods();
+        var shippingMethods = await _shippingMethodService.GetAllShippingMethodsAsync();
         return Ok(shippingMethods);
     }
 
@@ -45,14 +56,14 @@ public class ShipmentController : ControllerBase
     [HttpPatch("shippingMethod/{shippingMethodId}/active")]
     public async Task<IActionResult> UpdateShippingMethodActive(int shippingMethodId)
     {
-        await _ShipmentService.UpdateShippingMethodActive(shippingMethodId);
+        await _shippingMethodService.UpdateShippingMethodActiveAsync(shippingMethodId);
         return Ok();
     }
     [Authorize(Roles = "Admin")]
     [HttpPatch("shippingMethod/{shippingMethodId}/deactive")]
     public async Task<IActionResult> UpdateShippingMethodDeActive(int shippingMethodId)
     {
-        await _ShipmentService.UpdateShippingMethodDeActive(shippingMethodId);
+        await _shippingMethodService.UpdateShippingMethodDeActiveAsync(shippingMethodId);
         return Ok();
     }
 
@@ -60,7 +71,7 @@ public class ShipmentController : ControllerBase
     [HttpGet("shippingProviders")]
     public async Task<IActionResult> GetAllSupportedShippingProvider()
     {
-        var shippingProviders = await _ShipmentService.GetAllShippingProviders();
+        var shippingProviders = await _shippingProviderService.GetAllShippingProvidersAsync();
         return Ok(shippingProviders);
     }
 
@@ -68,7 +79,7 @@ public class ShipmentController : ControllerBase
     [HttpGet("ShipmentTrackingEvents/{orderID}")]
     public async Task<IActionResult> GetShipmentTrackingEventsByOrderID(int orderID)
     {
-        var shipmenTrackingEvents = await _ShipmentService.GetAllShippingTrackingEvents(orderID);
+        var shipmenTrackingEvents = await _shipmentTrackingService.GetAllShippingTrackingEventsAsync(orderID);
         return Ok(shipmenTrackingEvents);
     }
 

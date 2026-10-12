@@ -33,7 +33,6 @@ public class OrderService : IOrderService
     private readonly IProductVariantRepository _productVariantRepository;
     private readonly IOptionValueRepository _optionValueRespository;
     private readonly IOrderAllocationRepository _orderAllocationRepository;
-    private readonly IShippingService _shippingService;
     private readonly IRedisService _redisService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
@@ -57,8 +56,7 @@ public class OrderService : IOrderService
     , IShipmentRepository shipmentRepository
     , ICurrentUserService currentUserService
     , IPaymentService paymentService
-    , IShippingService shippingService,
-    ICartService cartService
+    , ICartService cartService
     , IUnitOfWork unitOfWork
     , IMapper mapper
 )
@@ -84,7 +82,6 @@ public class OrderService : IOrderService
         _shipmentRepository = shipmentRepository;
         _currentUserService = currentUserService;
         _paymentService = paymentService;
-        _shippingService = shippingService;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
     }

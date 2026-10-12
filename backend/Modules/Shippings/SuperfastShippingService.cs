@@ -10,15 +10,15 @@ public class SuperFastShippingService
     private readonly IParcelFulfillmentService
         _parcelFulfillmentService;
 
-    private readonly IShippingService
-        _shippingService;
+    private readonly IShippingRateService
+        _shippingRateService;
 
     public SuperFastShippingService(
         IWarehouseAllocationService warehouseAllocationService,
         IShippingMethodIntegrationCalculationService
             shippingMethodIntegrationCalculationService,
         IParcelFulfillmentService parcelFulfillmentService,
-        IShippingService shippingService)
+        IShippingRateService shippingRateService)
     {
         _warehouseAllocationService =
             warehouseAllocationService;
@@ -29,8 +29,8 @@ public class SuperFastShippingService
         _parcelFulfillmentService =
             parcelFulfillmentService;
 
-        _shippingService =
-            shippingService;
+        _shippingRateService =
+            shippingRateService;
     }
 
     public async Task<List<SuperFastItemShippingOptionDto>>
@@ -93,7 +93,7 @@ public class SuperFastShippingService
         FulfillShipments(parcelFulfillment);
 
     var shippingRates =
-        await _shippingService
+        await _shippingRateService
             .GetShippingRatesAsync(
                 shipmentFulfillment,
                 userAddress);
