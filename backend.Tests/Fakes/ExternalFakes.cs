@@ -63,6 +63,15 @@ public sealed class FakeShippingProvider : IShippingProvider
 {
     public string ShippingCode => "EasyPost";
 
+    // true = kiểu GHN: tạo đơn lúc mua label theo mã tham chiếu của ta; gửi lại mã đã dùng thì provider
+    // trả lại đơn cũ (kể cả đã hủy) thay vì tạo đơn mới (tài liệu GHN Create Order)
+    public bool CreatesOrdersAtPurchase { get; set; }
+
+    public bool RequiresPreCreatedShipments => !CreatesOrdersAtPurchase;
+
+    // Mã tham chiếu đã void ở provider
+    public HashSet<string> Voided { get; } = [];
+
     // Rate trả về cho mỗi lần hỏi giá (mỗi parcel/shipment): (service, carrier, rate USD, ngày giao)
     public List<(string Service, string Carrier, decimal Rate, int Days)> RateTemplates { get; set; } =
     [
@@ -133,6 +142,9 @@ public sealed class FakeShippingProvider : IShippingProvider
         if (FailBuyWith != null && !FailAfterSelling)
             throw FailBuyWith;
 
+        if (CreatesOrdersAtPurchase && request.Parcels.All(p => Sold.ContainsKey(p.ExternalShipmentId)))
+            return new LabelBoughtResult { ExternalShipments = request.Parcels.Select(p => Sold[p.ExternalShipmentId]).ToList() };
+
         var labels = request.Parcels
             .Select(p => new ExternalShipment
             {
@@ -144,7 +156,7 @@ public sealed class FakeShippingProvider : IShippingProvider
                 Carrier = "TestCarrier",
                 Service = "TestGround",
                 TrackingId = $"trk_test_{p.ParcelId}",
-                TrackingCode = $"TESTTRACK{p.ParcelId:D6}",
+                TrackingCode = $"TESTTRACK{p.ParcelId:D6}{(Sold.Count == 0 ? "" : "-" + Sold.Count)}",
                 TrackingUrl = $"https://tracking.invalid/TESTTRACK{p.ParcelId:D6}",
                 LabelUrl = $"https://label.invalid/{p.ExternalShipmentId}.png"
             })
@@ -183,7 +195,22 @@ public sealed class FakeShippingProvider : IShippingProvider
     private Task<VoidShippingPurchaseResult> Void(ShippingPurchaseVoidRequest request)
     {
         VoidRequests.Add(request);
-        return Task.FromResult(new VoidShippingPurchaseResult { ExternalOrderId = request.ExternalOrderId });
+        foreach (var parcel in request.Parcels)
+            Voided.Add(parcel.ExternalShipmentId ?? string.Empty);
+
+        return Task.FromResult(new VoidShippingPurchaseResult
+        {
+            ExternalOrderId = request.ExternalOrderId,
+            ExternalRefunds = request.Parcels
+                .Select(x => new VoidExternalRefund
+                {
+                    ParcelId = x.ParcelId,
+                    ExternalShipmentId = x.ExternalShipmentId,
+                    TrackingCode = x.TrackingCode,
+                    Success = true
+                })
+                .ToList()
+        });
     }
 }
 

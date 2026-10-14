@@ -234,4 +234,44 @@ public class LabelPurchaseIdempotencyTests
             Assert.Equal(5 + 2, (await db.Stocks.AsNoTracking().SingleAsync(x => x.ProductVariantID == 1 && x.WarehouseID == WarehouseId)).ReservedQuantity);
         }
     }
+
+    [Fact]
+    public async Task Rebuying_after_a_void_uses_a_new_provider_reference_and_gets_a_new_label()
+    {
+        var r = await ReadyForLabelAsync();
+        await using var _ = r.App;
+        r.App.Carrier.CreatesOrdersAtPurchase = true;
+        var rates = await r.App.RunAsync(sp => Packing(sp).GetRatesAsync(r.ShipmentId, default));
+        r = r with { RateId = rates.AvailableRates!.Rates.OrderBy(x => x.Rate).First().RateId };
+
+        await Buy(r);
+        var first = (await ShipmentAsync(r)).TrackingCode;
+        var firstReference = Assert.Single(Assert.Single(r.App.Carrier.BuyRequests).Parcels).ExternalShipmentId;
+
+        // Khách xin hủy → admin void label ở provider → admin từ chối hủy → mua lại label
+        r.App.ActAs(3, "Customer");
+        await r.App.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>()
+            .CancelOrderRequestAsync(r.OrderId, new CancelOrderRequestDto { Content = "test" }));
+        r.App.ActAs(1, "Admin");
+        var request = Assert.Single(await r.App.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>().GetAllCancelRequestAsync()));
+        var voided = await r.App.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>()
+            .VoidShippingPurchasesAsync(request.CancellationRequestId, default));
+        Assert.True(voided.Success);
+        Assert.Contains(firstReference, r.App.Carrier.Voided);
+        Assert.Equal(LabelPurchaseStatus.Voided, (await ShipmentAsync(r)).LabelPurchaseStatus);
+        await r.App.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>().RejectCancelRequest(request.CancellationRequestId));
+        Assert.Equal(LabelPurchaseStatus.NeedsReplacement, (await ShipmentAsync(r)).LabelPurchaseStatus);
+
+        await Task.Delay(5);
+        rates = await r.App.RunAsync(sp => Packing(sp).GetRatesAsync(r.ShipmentId, default));
+        r = r with { RateId = rates.AvailableRates!.Rates.OrderBy(x => x.Rate).First().RateId };
+        await Buy(r);
+
+        Assert.Equal(2, r.App.Carrier.BuyRequests.Count);
+        var secondReference = Assert.Single(r.App.Carrier.BuyRequests[1].Parcels).ExternalShipmentId;
+        Assert.NotEqual(firstReference, secondReference);
+        var shipment = await ShipmentAsync(r);
+        Assert.Equal(LabelPurchaseStatus.Purchased, shipment.LabelPurchaseStatus);
+        Assert.NotEqual(first, shipment.TrackingCode);
+    }
 }

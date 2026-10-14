@@ -339,15 +339,16 @@ public class GhnProvider : IShippingProvider
             ["cod_amount"] = 0
         };
 
-        // Thiếu địa chỉ kho có cấu trúc: GHN dùng địa chỉ đăng ký của shop
-        if (!string.IsNullOrWhiteSpace(from.SecondUnitLocation) && !string.IsNullOrWhiteSpace(from.FirstUnitLocation))
-        {
-            body["from_name"] = from.ContactName;
-            body["from_address"] = FullAddress(from);
-            body["from_ward_name"] = from.SecondUnitLocation;
-            body["from_province_name"] = from.FirstUnitLocation;
-            body["is_new_from_address"] = true;
-        }
+        // Luôn gửi địa chỉ kho thật: bỏ trống thì GHN lấy địa chỉ đăng ký của shop (sai điểm lấy hàng khi có
+        // nhiều kho; staging còn từ chối FROM_ADDRESS_CONVERT_FAIL) → thiếu thì không báo giá/tạo đơn
+        if (string.IsNullOrWhiteSpace(from.SecondUnitLocation) || string.IsNullOrWhiteSpace(from.FirstUnitLocation))
+            throw new InvalidOperationException("GHN cần phường/xã và tỉnh/thành của kho gửi.");
+
+        body["from_name"] = from.ContactName;
+        body["from_address"] = FullAddress(from);
+        body["from_ward_name"] = from.SecondUnitLocation;
+        body["from_province_name"] = from.FirstUnitLocation;
+        body["is_new_from_address"] = true;
 
         if (!string.IsNullOrWhiteSpace(from.ContactPhone))
             body["from_phone"] = from.ContactPhone;

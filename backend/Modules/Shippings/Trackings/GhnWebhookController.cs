@@ -63,6 +63,9 @@ public class GhnWebhookController : ControllerBase
         if (payload == null || string.IsNullOrWhiteSpace(payload.OrderCode))
             return BadRequest();
 
+        // Đã qua xác thực header: ghi vết để đối soát vận hành (không log token/payload)
+        _logger.LogInformation("GHN webhook: {Type} cho đơn {OrderCode}.", payload.Type, payload.OrderCode);
+
         // Chỉ sự kiện trạng thái; sự kiện khác (cân nặng, phí, COD...) chưa xử lý → 200 để GHN không gửi lại
         if (payload.Type is not ("switch_status" or "create"))
             return Ok();

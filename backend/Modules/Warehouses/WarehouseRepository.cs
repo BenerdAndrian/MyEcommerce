@@ -9,9 +9,15 @@ public class WarehouseRepository
         : base(context)
     {}
         
-        public async Task<List<Warehouse>> GetByWarehouseIds(List<int> warehouseIds)
+    // Kèm tỉnh/phường/quốc gia: địa chỉ gửi của kho dùng để báo giá carrier (GHN cần phường/tỉnh của kho)
+    public async Task<List<Warehouse>> GetByWarehouseIds(List<int> warehouseIds)
     {
-        return await _dbSet.Where(x=>warehouseIds.Contains(x.Id)).ToListAsync();
+        return await _dbSet
+            .Include(x => x.Province)
+            .Include(x => x.Ward)
+            .Include(x => x.Country)
+            .Where(x => warehouseIds.Contains(x.Id))
+            .ToListAsync();
     }
 
     public async Task<List<Warehouse>> GetForCheckoutReconcileAsync(List<int> warehouseIds)

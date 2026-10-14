@@ -13,9 +13,11 @@ public interface IShippingProvider
     // false: tạo đơn lúc mua label với mã tham chiếu do ta sinh (GHN).
     bool RequiresPreCreatedShipments => true;
 
-    // Mã tham chiếu ổn định của 1 parcel (idempotency key gửi provider, dùng để đối soát)
-    string BuildParcelReference(int orderWarehouseShipmentId, int parcelId) =>
-        $"OWS{orderWarehouseShipmentId}P{parcelId}";
+    // Mã tham chiếu của 1 lần mua label cho 1 parcel (idempotency key gửi provider, lưu ở bước ý định
+    // để đối soát). Mỗi lần mua có attempt riêng: GHN trả lại đơn cũ khi gửi lại mã đã dùng (kể cả đơn
+    // đã hủy), nên mua lại sau khi void phải dùng mã mới.
+    string BuildParcelReference(int orderWarehouseShipmentId, int parcelId, long attempt) =>
+        $"OWS{orderWarehouseShipmentId}P{parcelId}A{attempt}";
 
     Task<ShippingRateResponse> GetShippingRatesAsync(
     CreateShippingRateDto request);

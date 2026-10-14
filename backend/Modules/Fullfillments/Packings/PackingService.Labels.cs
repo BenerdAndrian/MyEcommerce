@@ -240,6 +240,9 @@ public partial class PackingService
             Details = await BuildLabelDetailsAsync(shipment, parcels)
         };
 
+        // Định danh lần mua này (ms Unix): lần mua sau (sau void/thất bại) có mã tham chiếu mới
+        var purchaseAttempt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
         foreach (var parcel in parcels)
         {
             // EasyPost: shipment tạo lúc báo giá. GHN: mã tham chiếu ổn định (client_order_code) do
@@ -257,7 +260,7 @@ public partial class PackingService
             }
             else
             {
-                externalShipmentId = provider.BuildParcelReference(shipment.Id, parcel.Id);
+                externalShipmentId = provider.BuildParcelReference(shipment.Id, parcel.Id, purchaseAttempt);
             }
 
             buyLabelRequest.Parcels.Add(new ParcelBuyLabelRequest

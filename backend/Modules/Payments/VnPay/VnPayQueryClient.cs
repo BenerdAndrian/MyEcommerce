@@ -45,6 +45,10 @@ public class VnPayQueryClient : IVnPayQueryClient
 {
     public const string Command = "querydr";
 
+    // Merchant API của VNPay (sau WAF) trả 403 cho request không có User-Agent (HttpClient .NET mặc định
+    // không gửi) — kiểm chứng trên sandbox 2026-10-14
+    public const string UserAgent = "ecommerce-backend-querydr/1.0";
+
     private readonly HttpClient _httpClient;
     private readonly VnPayOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -132,7 +136,13 @@ public class VnPayQueryClient : IVnPayQueryClient
 
         try
         {
-            using var httpResponse = await _httpClient.PostAsJsonAsync(_options.ApiUrl, request, cancellationToken);
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, _options.ApiUrl)
+            {
+                Content = JsonContent.Create(request)
+            };
+            httpRequest.Headers.UserAgent.ParseAdd(UserAgent);
+
+            using var httpResponse = await _httpClient.SendAsync(httpRequest, cancellationToken);
 
             if (!httpResponse.IsSuccessStatusCode)
                 return Untrusted(txnRef, $"HTTP {(int)httpResponse.StatusCode}");

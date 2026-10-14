@@ -107,4 +107,33 @@ public class CheckoutWorkflowTests
         Assert.Equal(TestFixtures.TestUsdToVndRate, shipment.CheckoutExchangeRate);
         Assert.Equal(125_000m, shipment.CheckoutShippingCost);
     }
+
+    [Fact]
+    public async Task Checkout_rate_request_carries_the_warehouse_ward_and_province()
+    {
+        var app = new AppHarness();
+        await using var _ = app;
+        string ward, province;
+        await using (var db = app.CreateDbContext())
+        {
+            await VietnamLocationSeeder.SeedAsync(db);
+            await TestFixtures.AddShippingConfigAsync(db, ShippingFixture.All);
+            var w = await db.Set<es.Ward>().Include(x => x.Province).OrderBy(x => x.Id).FirstAsync();
+            foreach (var warehouse in db.Set<Warehouse>())
+            {
+                warehouse.ProvinceId = w.ProvinceId;
+                warehouse.WardId = w.Id;
+            }
+            await db.SaveChangesAsync();
+            (ward, province) = (w.FullName, w.Province.FullName);
+        }
+        app.ActAs(CustomerId, "Customer");
+        await app.RunAsync(sp => sp.GetRequiredService<ICartService>().SelectCartItemsAsync([1, 2], []));
+
+        await app.RunAsync(sp => sp.GetRequiredService<ICheckoutService>().CheckoutMyCartAsync());
+
+        var from = Assert.Single(app.Carrier.RateRequests).FromAddress;
+        Assert.Equal(ward, from.SecondUnitLocation);
+        Assert.Equal(province, from.FirstUnitLocation);
+    }
 }

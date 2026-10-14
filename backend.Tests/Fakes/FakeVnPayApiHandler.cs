@@ -24,6 +24,10 @@ public sealed class FakeVnPayApiHandler : HttpMessageHandler
         lock (Requests)
             Requests.Add((request.RequestUri, body));
 
+        // Như WAF của VNPay (sandbox, 2026-10-14): không có User-Agent → 403
+        if (request.Headers.UserAgent.Count == 0)
+            return new HttpResponseMessage(HttpStatusCode.Forbidden);
+
         return Responder == null
             ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
             : await Responder(body, cancellationToken);

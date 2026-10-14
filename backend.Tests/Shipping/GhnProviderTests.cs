@@ -307,6 +307,24 @@ public class GhnProviderTests
         Assert.False(GhnWebhookController.TokenMatches("s3cre", "s3cret"));
         Assert.False(GhnWebhookController.TokenMatches("", "s3cret"));
     }
+
+    [Fact]
+    public async Task Missing_warehouse_ward_or_province_is_refused_before_calling_ghn()
+    {
+        // Bỏ trống from_* thì GHN dùng địa chỉ đăng ký của shop (sai kho; staging: FROM_ADDRESS_CONVERT_FAIL)
+        var (ghn, handler) = Create((_, _) => Json(PreviewOk));
+        var from = From();
+        from.SecondUnitLocation = null;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ghn.GetShippingRatesAsync(new CreateShippingRateDto
+        {
+            FromAddress = from,
+            ToAddress = To(),
+            ParcelSpec = [new ParcelSpecDto { TotalWeight = 200m, Length = 18m, Width = 10m, Height = 3m }]
+        }));
+
+        Assert.DoesNotContain(handler.Calls, x => x.Path.Contains("/shipping-order/"));
+    }
 }
 
 public class GhnAddressResolutionTests
