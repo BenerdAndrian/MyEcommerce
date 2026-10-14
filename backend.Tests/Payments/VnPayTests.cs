@@ -76,6 +76,8 @@ public class VnPayIpnTests : IDisposable
     {
         public int UserId => 3;
         public string Role => "Customer";
+        public IReadOnlyCollection<string> Roles => ["Customer"];
+        public bool IsInRole(string role) => role == "Customer";
     }
 
     private VnPayService CreateService(ef.StoreDbContext context)

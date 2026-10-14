@@ -40,7 +40,7 @@ public class AfterSaleRefundWorkflowTests
             VnPaySignature.Sign(VnPaySignature.BuildQuery(ipn), AppHarness.VnPayTestSecret))).ToList();
         Assert.Equal("00", await app.RunAsync(async sp => (await sp.GetRequiredService<IVnPayService>().HandleIpnAsync(signed)).RspCode));
 
-        app.ActAs(AdminId, "Admin");
+        await app.ActAsAdminOperatorAsync(AdminId);
         await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().ConfirmOrderAsync(placed.OrderId));
 
         var packing = (IServiceProvider sp) => sp.GetRequiredService<IPackingService>();
@@ -91,7 +91,7 @@ public class AfterSaleRefundWorkflowTests
                 ImageFiles = []
             }, default));
 
-            app.ActAs(AdminId, "Admin");
+            await app.ActAsAdminOperatorAsync(AdminId);
             var approved = await app.RunAsync(sp => afterSales(sp).ApproveAfterSalesRequestAsync(request.AfterSaleId, default));
 
             await using (var db = app.CreateDbContext())
@@ -116,7 +116,7 @@ public class AfterSaleRefundWorkflowTests
         var first = await ReturnOneUnitAsync();
         var second = await ReturnOneUnitAsync();
 
-        app.ActAs(AdminId, "Admin");
+        await app.ActAsAdminOperatorAsync(AdminId);
         var all = await app.RunAsync(sp => refunds(sp).GetAsync(null, 50));
         Assert.Equal(2, all.Count);
         Assert.All(all, x => Assert.Equal(PaymentRefundReason.AfterSaleReturn, x.Reason));

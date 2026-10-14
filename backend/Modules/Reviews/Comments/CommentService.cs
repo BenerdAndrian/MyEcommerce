@@ -232,7 +232,7 @@ public class CommentService : ICommentService
         var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
         // Chủ comment hoặc admin (kiểm duyệt) mới được xóa
-        if (_currentUserService.Role != "Admin")
+        if (!_currentUserService.IsInRole("Admin"))
             EnsureOwner(comment);
 
         // Ảnh của comment xóa cùng (FK không cascade ở DB); file trên cloud xóa qua DB outbox sau khi lưu

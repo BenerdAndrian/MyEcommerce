@@ -9,9 +9,11 @@ public interface IAfterSalesRepository : IBaseRepository<AfterSales>
     // Request đã duyệt, chờ hàng trả, quá hạn bàn giao, chưa đánh dấu (tracked, cho worker)
     Task<List<AfterSales>> GetAwaitingReturnPastHandoverAsync(DateTime now, int take, CancellationToken cancellationToken);
 
+    // warehouseIds != null: chỉ yêu cầu thuộc các kho này (kho nhận hàng trả, chưa chọn thì kho của đơn)
     Task<PagedResult<AfterSales>> QueryAfterSalesAsync(
         AfterSalesQueryDto request,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<int>? warehouseIds = null);
 
     Task<PagedResult<AfterSales>> QueryByUserIdAsync(
         int userId,

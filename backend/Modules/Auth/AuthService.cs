@@ -13,10 +13,12 @@ public class AuthService : IAuthService
     private readonly JwtSettings _jwtSettings;
     private readonly IRoleRepository _roleRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IUserRoleService _userRoleService;
 
     public AuthService(IRoleRepository roleRepository, IAuthRepository authRepository, IUserRepository userRepository,
-        IOptions<JwtSettings> jwtOptions, IUnitOfWork unitOfWork)
+        IOptions<JwtSettings> jwtOptions, IUnitOfWork unitOfWork, IUserRoleService userRoleService)
     {
+        _userRoleService = userRoleService;
         _userRepository = userRepository;
         _authRepository = authRepository;
         _jwtSettings = jwtOptions.Value;
@@ -53,6 +55,11 @@ public class AuthService : IAuthService
 
         await _userRepository.AddAsync(user);
         await _unitOfWork.SaveChangesAsync();
+
+        // Vai trò chính cũng nằm trong UserRoles (danh sách role đầy đủ)
+        await _userRoleService.EnsurePrimaryRoleRowAsync(user);
+        await _unitOfWork.SaveChangesAsync();
+
         return new RegisterResponseDto
         {
             Id = user.Id,
@@ -69,15 +76,16 @@ public class AuthService : IAuthService
         {
             throw new UnauthorizedException("Invalid username or password.");
         }
-        var role = await _roleRepository.GetByIdAsync(user.RoleID);
-        if (role == null) throw new NotFoundException("không tìm thấy role của user");
+        // Một claim cho mỗi role hiệu lực (vai trò chính + UserRoles), vd. Admin + Warehouse
+        var roleNames = await _userRoleService.GetRoleNamesAsync(user.Id);
+        if (roleNames.Count == 0) throw new NotFoundException("không tìm thấy role của user");
         var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.UserName),
-            new Claim(ClaimTypes.Email,user.Email),
-            new Claim(ClaimTypes.Role, role.RoleName)
+            new Claim(ClaimTypes.Email,user.Email)
         };
+        claims.AddRange(roleNames.Select(roleName => new Claim(ClaimTypes.Role, roleName)));
         
         var keyBytes = Encoding.UTF8.GetBytes(_jwtSettings.Key);
         if (keyBytes.Length < 32)

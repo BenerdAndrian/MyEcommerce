@@ -14,7 +14,8 @@ public partial class PackingService
         var shipment =
             await GetShipmentForPackingAsync(
                 shipmentId,
-                cancellationToken);
+                cancellationToken,
+                WarehouseAccess.View);
 
         return MapParcels(shipment);
     }
@@ -27,7 +28,8 @@ public partial class PackingService
         var shipment =
             await GetShipmentForPackingAsync(
                 shipmentId,
-                cancellationToken);
+                cancellationToken,
+                WarehouseAccess.View);
 
         return MapParcel(shipment, GetParcelOrThrow(shipment, parcelId));
     }
@@ -40,7 +42,8 @@ public partial class PackingService
         var shipment =
             await GetShipmentForPackingAsync(
                 shipmentId,
-                cancellationToken);
+                cancellationToken,
+                WarehouseAccess.View);
 
         return GetParcelOrThrow(shipment, parcelId).ParcelItems
             .Select(MapParcelItemToDto)

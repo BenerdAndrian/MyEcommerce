@@ -76,7 +76,8 @@ public class ShipmentTrackingService
                 "Không tìm thấy đơn hàng.");
         }
 
-        if (_currentUserService.Role == "Customer" &&
+        // Admin xem mọi đơn; còn lại chỉ đơn của mình
+        if (!_currentUserService.IsInRole("Admin") &&
             order.UserID != _currentUserService.UserId)
         {
             throw new ForbiddenException(

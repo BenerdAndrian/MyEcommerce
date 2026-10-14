@@ -52,6 +52,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
     private readonly IPackingRepository _packingRepository;
     private readonly IShipmentLabelVoidService _labelVoider;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IWarehouseScope _warehouseScope;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AfterSaleLogisticsService> _logger;
@@ -76,6 +77,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         IPackingRepository packingRepository,
         IShipmentLabelVoidService labelVoider,
         ICurrentUserService currentUserService,
+        IWarehouseScope warehouseScope,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider,
         ILogger<AfterSaleLogisticsService> logger)
@@ -99,12 +101,19 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         _packingRepository = packingRepository;
         _labelVoider = labelVoider;
         _currentUserService = currentUserService;
+        _warehouseScope = warehouseScope;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
         _logger = logger;
     }
 
     private DateTime Now() => _timeProvider.GetUtcNow().UtcDateTime;
+
+    // D2: kho của yêu cầu = kho nhận hàng trả (chưa chọn: một trong các kho của đơn). View: Admin mọi kho,
+    // Warehouse kho được phân công. Operate (tạo vận đơn, nhận hàng, vận đơn đổi/gửi trả): chỉ role Warehouse +
+    // phân công, Admin đơn thuần không vận hành kho.
+    private Task EnsureScopeAsync(AfterSales afterSale, WarehouseAccess access, CancellationToken cancellationToken) =>
+        _warehouseScope.EnsureAfterSaleAsync(afterSale, access, cancellationToken);
 
     // =========================================================
     // VIEW
@@ -114,9 +123,12 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
     {
         var afterSale = await LoadAsync(afterSaleId, cancellationToken);
 
-        // Khách chỉ xem yêu cầu của mình; admin/kho xem tất cả
-        if (_currentUserService.Role == "Customer" && afterSale.UserId != _currentUserService.UserId)
-            throw new ForbiddenException("Yêu cầu after-sale không thuộc về bạn.");
+        // Chủ yêu cầu xem được; Admin mọi kho; nhân viên kho chỉ yêu cầu thuộc kho được phân công
+        if (afterSale.UserId != _currentUserService.UserId &&
+            !await _warehouseScope.CanAccessAfterSaleAsync(afterSale, WarehouseAccess.View, cancellationToken))
+        {
+            throw new ForbiddenException("Bạn không có quyền xem yêu cầu after-sale này.");
+        }
 
         return await ToDtoAsync(afterSale);
     }
@@ -128,6 +140,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
     public async Task<AfterSaleLogisticsDto> PrepareReturnShipmentAsync(int afterSaleId, CancellationToken cancellationToken)
     {
         var afterSale = await LoadAsync(afterSaleId, cancellationToken);
+        await EnsureScopeAsync(afterSale, WarehouseAccess.Operate, cancellationToken);
 
         if (afterSale.AfterSaleRequestStatus != AfterSaleRequestStatus.Approved)
             throw new BadRequestException("Yêu cầu phải được duyệt trước khi tạo vận đơn trả hàng.");
@@ -141,6 +154,9 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
 
         var pickup = await _routes.SnapshotAddressAsync(afterSale.AfterSalePickUpAddressSnapshot);
         var warehouse = await SelectReceivingWarehouseAsync(afterSale, pickup, cancellationToken);
+
+        // Kho nhận được chọn tự động: nhân viên kho khác không được tạo vận đơn về kho không phải của mình
+        await _warehouseScope.EnsureAsync(warehouse.Id, WarehouseAccess.Operate, cancellationToken);
 
         var parcels = await EstimateParcelsAsync(
             afterSale.Item.ProductVariantId,
@@ -165,6 +181,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
     public async Task<AfterSaleLogisticsDto> ReceiveReturnAsync(int afterSaleId, string? note, CancellationToken cancellationToken)
     {
         var afterSale = await LoadAsync(afterSaleId, cancellationToken);
+        await EnsureScopeAsync(afterSale, WarehouseAccess.Operate, cancellationToken);
 
         if (afterSale.ReturnReceivedAt != null)
             return await ToDtoAsync(afterSale);
@@ -286,6 +303,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
     public async Task<AfterSaleLogisticsDto> QuoteSendBackAsync(int afterSaleId, CancellationToken cancellationToken)
     {
         var afterSale = await LoadAsync(afterSaleId, cancellationToken);
+        await EnsureScopeAsync(afterSale, WarehouseAccess.View, cancellationToken);
 
         if (afterSale.InspectionStatus != InspectionStatus.Rejected)
             throw new BadRequestException("Chỉ báo phí gửi trả cho hàng không đạt kiểm định.");
@@ -355,6 +373,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
     public async Task<AfterSaleLogisticsDto> CreateReplacementShipmentsAsync(int afterSaleId, CancellationToken cancellationToken)
     {
         var afterSale = await LoadAsync(afterSaleId, cancellationToken);
+        await EnsureScopeAsync(afterSale, WarehouseAccess.Operate, cancellationToken);
 
         if (afterSale.AfterSaleType != AfterSaleType.Exchange || afterSale.ExchangeItem == null)
             throw new BadRequestException("Chỉ yêu cầu đổi hàng mới có hàng thay thế.");
@@ -473,6 +492,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
     public async Task<AfterSaleLogisticsDto> CreateSendBackShipmentAsync(int afterSaleId, CancellationToken cancellationToken)
     {
         var afterSale = await LoadAsync(afterSaleId, cancellationToken);
+        await EnsureScopeAsync(afterSale, WarehouseAccess.Operate, cancellationToken);
 
         if (afterSale.InspectionStatus != InspectionStatus.Rejected || afterSale.OptedWarehouseId == null)
             throw new BadRequestException("Chỉ gửi trả hàng không đạt kiểm định đang ở kho.");

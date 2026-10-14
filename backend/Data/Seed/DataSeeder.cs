@@ -25,6 +25,12 @@ public static class SeedData
             {
                 Id = 3,
                 RoleName = "Customer"
+            },
+            // Nhân viên kho: chỉ thao tác kho được phân công (UserWarehouses, api/admin/warehouse-staff)
+            new Role
+            {
+                Id = 4,
+                RoleName = "Warehouse"
             }
         );
 

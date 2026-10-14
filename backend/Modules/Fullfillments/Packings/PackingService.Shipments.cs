@@ -20,7 +20,8 @@ public partial class PackingService
             await GetOrderWarehouseForPackingOrThrowAsync(
                 orderId,
                 warehouseId,
-                cancellationToken);
+                cancellationToken,
+                WarehouseAccess.View);
 
         // Số lượng đã đóng gói theo từng OrderWarehouseItem
         var packedQuantities =
@@ -108,7 +109,8 @@ public partial class PackingService
             await GetOrderWarehouseForPackingOrThrowAsync(
                 orderId,
                 warehouseId,
-                cancellationToken);
+                cancellationToken,
+                WarehouseAccess.View);
 
         return orderWarehouse.Shipments
             .OrderBy(x => x.ShipmentNumber)
@@ -123,7 +125,8 @@ public partial class PackingService
         var shipment =
             await GetShipmentForPackingAsync(
                 shipmentId,
-                cancellationToken);
+                cancellationToken,
+                WarehouseAccess.View);
 
         return MapShipmentToDto(shipment);
     }
@@ -392,16 +395,19 @@ public partial class PackingService
     // =========================================================
 
     // OrderWarehouse đầy đủ (Items, Shipments, Parcels, ParcelItems), có tracking
+    // access: View cho thao tác chỉ đọc, Operate (mặc định) cho vận hành kho (D2)
     private async Task<OrderWarehouse> GetOrderWarehouseForPackingOrThrowAsync(
         int orderId,
         int warehouseId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        WarehouseAccess access = WarehouseAccess.Operate)
     {
         var orderWarehouse =
             await GetOrderWarehouseOrThrowAsync(
                 orderId,
                 warehouseId,
-                cancellationToken);
+                cancellationToken,
+                access);
 
         return await _packingRepository.GetOrderWarehouseForPackingAsync(
                 orderWarehouse.Id,

@@ -9,12 +9,15 @@ public class UserService : IUserService
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuthRepository _authRepository;
+    private readonly IUserRoleService _userRoleService;
     public UserService(
         IUserRepository userRepository,
         IUnitOfWork unitOfWork,
         ICurrentUserService currentUserService,
-        IAuthRepository authRepository)
+        IAuthRepository authRepository,
+        IUserRoleService userRoleService)
     {
+        _userRoleService = userRoleService;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
@@ -66,7 +69,7 @@ public class UserService : IUserService
 
         // Trước đây Customer sửa được user bất kỳ và tự đổi RoleID (lên Admin).
         // Customer chỉ sửa chính mình và không đổi được role; chỉ Admin đổi role.
-        var isAdmin = _currentUserService.Role == "Admin";
+        var isAdmin = _currentUserService.IsInRole("Admin");
 
         if (!isAdmin && user.Id != _currentUserService.UserId)
             throw new ForbiddenException("Bạn chỉ được sửa thông tin của chính mình.");
@@ -85,8 +88,12 @@ public class UserService : IUserService
         user.Email = updateUserDto.Email;
         user.UserName = updateUserDto.UserName;
 
-        if (isAdmin)
+        if (isAdmin && user.RoleID != updateUserDto.RoleID)
+        {
+            // Đổi vai trò chính; vai trò bổ sung (UserRoles) giữ nguyên, vai trò chính mới có dòng UserRoles
             user.RoleID = updateUserDto.RoleID;
+            await _userRoleService.EnsurePrimaryRoleRowAsync(user);
+        }
        
         await _unitOfWork.SaveChangesAsync();
         return new UserResponseDto

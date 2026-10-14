@@ -77,11 +77,35 @@ public sealed class AppHarness : IAsyncDisposable
         await action(scope.ServiceProvider);
     }
 
-    public void ActAs(int userId, string role)
+    public void ActAs(int userId, string role, params string[] moreRoles)
     {
         CurrentUser.Anonymous = false;
         CurrentUser.UserId = userId;
-        CurrentUser.Role = role;
+        CurrentUser.SetRoles([role, .. moreRoles]);
+    }
+
+    // Admin kiêm Warehouse được phân công rõ ràng (UserWarehouses) vào các kho cho trước: tài khoản vận hành
+    // của test workflow. Admin đơn thuần không vận hành kho (D2).
+    public async Task ActAsAdminOperatorAsync(int userId = 1, params int[] warehouseIds)
+    {
+        if (warehouseIds.Length == 0)
+            warehouseIds = [1, 2];
+
+        await using (var db = CreateDbContext())
+        {
+            foreach (var warehouseId in warehouseIds)
+            {
+                if (!await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync(
+                        db.Set<UserWarehouse>(), x => x.UserId == userId && x.WarehouseId == warehouseId))
+                {
+                    db.Set<UserWarehouse>().Add(new UserWarehouse { UserId = userId, WarehouseId = warehouseId, CreatedAt = DateTime.UtcNow });
+                }
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        ActAs(userId, "Admin", "Warehouse");
     }
 
     public async ValueTask DisposeAsync()

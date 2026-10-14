@@ -49,10 +49,27 @@ public sealed class TestCurrentUser : ICurrentUserService
         set => _userId = value;
     }
 
+    // Gán Role = 1 role duy nhất; nhiều role dùng SetRoles / AppHarness.ActAs(userId, roles...)
     public string Role
     {
         get => Anonymous ? throw new UnauthorizedAccessException("Chưa đăng nhập.") : _role;
-        set => _role = value;
+        set
+        {
+            _role = value;
+            _roles = [value];
+        }
+    }
+
+    private string[] _roles = ["Customer"];
+
+    public IReadOnlyCollection<string> Roles => Anonymous ? [] : _roles;
+
+    public bool IsInRole(string role) => !Anonymous && _roles.Contains(role);
+
+    public void SetRoles(params string[] roles)
+    {
+        _roles = roles;
+        _role = roles.Length > 0 ? roles[0] : string.Empty;
     }
 }
 

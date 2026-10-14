@@ -35,9 +35,17 @@ public class AfterSalesRepository
 
     public async Task<PagedResult<AfterSales>> QueryAfterSalesAsync(
         AfterSalesQueryDto request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<int>? warehouseIds = null)
     {
         var query = BuildQuery();
+
+        if (warehouseIds != null)
+        {
+            query = query.Where(x =>
+                (x.OptedWarehouseId != null && warehouseIds.Contains(x.OptedWarehouseId.Value)) ||
+                (x.OptedWarehouseId == null && x.Order.OrderWarehouses.Any(ow => warehouseIds.Contains(ow.WarehouseId))));
+        }
 
         query = ApplyFilters(query, request);
 

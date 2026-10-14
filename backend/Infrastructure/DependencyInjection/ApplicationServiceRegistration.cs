@@ -268,6 +268,11 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IOrderWarehouseShipmentParcelProviderRepository, OrderWarehouseShipmentParcelProviderRepository>();
         services.AddScoped<IPackingRepository, PackingRepository>();
         services.AddScoped<IPackingService, PackingService>();
+        // Phạm vi kho của nhân viên kho (role Warehouse + UserWarehouses); Admin = mọi kho
+        services.AddScoped<IWarehouseScope, WarehouseScope>();
+        services.AddScoped<IWarehouseStaffService, WarehouseStaffService>();
+        // Nhiều role / tài khoản (UserRoles ∪ vai trò chính User.RoleID)
+        services.AddScoped<IUserRoleService, UserRoleService>();
         services.AddScoped<IShipmentLabelVoidService, ShipmentLabelVoidService>();
         services.AddScoped<IAfterSaleShipmentRouteResolver, AfterSaleShipmentRouteResolver>();
 

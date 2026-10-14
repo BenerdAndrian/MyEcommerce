@@ -36,6 +36,7 @@ public partial class PackingService : IPackingService
     private readonly IBaseRepository<Countries> _countryRepository;
     private readonly IRedisService _redisService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IWarehouseScope _warehouseScope;
     private readonly ILogger<PackingService> _logger;
 
     public PackingService(
@@ -55,8 +56,10 @@ public partial class PackingService : IPackingService
         IBaseRepository<Countries> countryRepository,
         IRedisService redisService,
         IUnitOfWork unitOfWork,
+        IWarehouseScope warehouseScope,
         ILogger<PackingService> logger)
     {
+        _warehouseScope = warehouseScope;
         _logger = logger;
         _packingRepository = packingRepository;
         _orderWarehouseRepository = orderWarehouseRepository;
@@ -76,13 +79,16 @@ public partial class PackingService : IPackingService
         _unitOfWork = unitOfWork;
     }
 
-    // Shipment phải thuộc order + warehouse trên route
+    // Shipment phải thuộc order + warehouse trên route và người dùng được xem kho đó (D2). Quyền vận hành
+    // (Operate) được kiểm tra thêm trong từng thao tác ghi theo kho của chính shipment.
     public async Task EnsureShipmentScopeAsync(
         int orderId,
         int warehouseId,
         int shipmentId,
         CancellationToken cancellationToken)
     {
+        await _warehouseScope.EnsureAsync(warehouseId, WarehouseAccess.View, cancellationToken);
+
         var shipment =
             await _packingRepository.GetShipmentForPackingAsync(
                 shipmentId,
@@ -103,6 +109,8 @@ public partial class PackingService : IPackingService
             int warehouseId,
             CancellationToken cancellationToken)
     {
+        await _warehouseScope.EnsureAsync(warehouseId, WarehouseAccess.View, cancellationToken);
+
         var shipments =
             await _orderWarehouseRepository
                 .GetShipmentsNeedReplacementAsync(
@@ -130,8 +138,11 @@ public partial class PackingService : IPackingService
     private async Task<OrderWarehouse> GetOrderWarehouseOrThrowAsync(
         int orderId,
         int warehouseId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        WarehouseAccess access = WarehouseAccess.Operate)
     {
+        await _warehouseScope.EnsureAsync(warehouseId, access, cancellationToken);
+
         var orderWarehouse =
             await _orderWarehouseRepository.GetOrderWarehouseAsync(
                 orderId,
@@ -148,9 +159,11 @@ public partial class PackingService : IPackingService
     }
 
     // Shipment kèm OrderWarehouse(+Items, Order, Warehouse) và Parcels(+Items), có tracking
+    // access: View cho thao tác chỉ đọc, Operate (mặc định) cho vận hành kho (D2)
     private async Task<OrderWarehouseShipment> GetShipmentForPackingAsync(
         int shipmentId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        WarehouseAccess access = WarehouseAccess.Operate)
     {
         ValidateId(shipmentId);
 
@@ -164,6 +177,9 @@ public partial class PackingService : IPackingService
             throw new NotFoundException(
                 "Không tìm thấy shipment.");
         }
+
+        // Mọi thao tác theo shipmentId kiểm tra kho của chính shipment (không chỉ route)
+        await _warehouseScope.EnsureAsync(shipment.OrderWarehouse.WarehouseId, access, cancellationToken);
 
         return shipment;
     }

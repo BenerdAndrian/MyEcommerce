@@ -37,7 +37,7 @@ public class AfterSaleLogisticsWorkflowTests
             ImageFiles = []
         }, default));
 
-        app.ActAs(AdminId, "Admin");
+        await app.ActAsAdminOperatorAsync(AdminId);
         await app.RunAsync(sp => AfterSales(sp).ApproveAfterSalesRequestAsync(request.AfterSaleId, default));
         return request.AfterSaleId;
     }
@@ -55,7 +55,7 @@ public class AfterSaleLogisticsWorkflowTests
             ImageFiles = []
         }, default));
 
-        app.ActAs(AdminId, "Admin");
+        await app.ActAsAdminOperatorAsync(AdminId);
         await app.RunAsync(sp => AfterSales(sp).ApproveAfterSalesRequestAsync(request.AfterSaleId, default));
         return request.AfterSaleId;
     }
@@ -63,7 +63,7 @@ public class AfterSaleLogisticsWorkflowTests
     // Lấy rate + mua label cho shipment after-sale qua đúng endpoint packing; trả mã tracking
     internal static async Task<string> BuyLabelAsync(AppHarness app, AfterSaleShipmentDto shipment)
     {
-        app.ActAs(AdminId, "Admin");
+        await app.ActAsAdminOperatorAsync(AdminId);
         await app.RunAsync(sp => Packing(sp).EnsureShipmentScopeAsync(shipment.OrderId, shipment.WarehouseId, shipment.ShipmentId, default));
         var rates = await app.RunAsync(sp => Packing(sp).GetRatesAsync(shipment.ShipmentId, default));
         await app.RunAsync(sp => Packing(sp).BuyLabelAsync(shipment.ShipmentId, rates.AvailableRates!.Rates.OrderBy(x => x.Rate).First().RateId, default));
@@ -124,12 +124,12 @@ public class AfterSaleLogisticsWorkflowTests
         var signed = ipn.Append(new(VnPaySignature.SecureHashKey,
             VnPaySignature.Sign(VnPaySignature.BuildQuery(ipn), AppHarness.VnPayTestSecret))).ToList();
         Assert.Equal("00", (await app.RunAsync(sp => sp.GetRequiredService<IVnPayService>().HandleIpnAsync(signed))).RspCode);
-        app.ActAs(AdminId, "Admin");
+        await app.ActAsAdminOperatorAsync(AdminId);
     }
 
     internal static async Task<AfterSaleShipmentDto> ShipReturnToWarehouseAsync(AppHarness app, int afterSaleId)
     {
-        app.ActAs(AdminId, "Admin");
+        await app.ActAsAdminOperatorAsync(AdminId);
         var prepared = await app.RunAsync(sp => Logistics(sp).PrepareReturnShipmentAsync(afterSaleId, default));
         var returnShipment = Assert.Single(prepared.Shipments);
         Assert.Equal(AfterSaleShipmentPurpose.Return, returnShipment.Purpose);

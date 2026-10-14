@@ -16,7 +16,13 @@ public class AuthLoginTests
                 Issuer = "test",
                 Audience = "test"
             }),
-            new UnitOfWork(context));
+            new UnitOfWork(context),
+            new UserRoleService(
+                new BaseRepository<UserRole>(context),
+                new BaseRepository<es.Role>(context),
+                new UserRepository(context),
+                new backend.Tests.Fakes.TestCurrentUser { UserId = 1, Role = "Admin" },
+                new UnitOfWork(context)));
 
     [Theory]
     [InlineData("123456")]
@@ -87,5 +93,77 @@ public class AuthLoginTests
         var result = await CreateService(context)
             .LoginAsync(new LoginRequestDto { Username = "seller01", Password = DevPassword });
         Assert.False(string.IsNullOrEmpty(result.AccessToken));
+    }
+
+    [Fact]
+    public async Task Login_puts_every_role_of_a_multi_role_account_in_the_jwt()
+    {
+        using var db = new SqliteTestDb();
+        using var context = db.CreateContext();
+
+        var admin = await context.Users.SingleAsync(x => x.UserName == "admin");
+        admin.HashedPassword = PasswordHashing.Hash(DevPassword);
+        await context.SaveChangesAsync();
+
+        // Admin (vai trò chính) + Warehouse (bổ sung)
+        var roles = new UserRoleService(
+            new BaseRepository<UserRole>(context),
+            new BaseRepository<es.Role>(context),
+            new UserRepository(context),
+            new backend.Tests.Fakes.TestCurrentUser { UserId = 1, Role = "Admin" },
+            new UnitOfWork(context));
+        var dto = await roles.AddAsync(admin.Id, "Warehouse");
+        Assert.Equal(["Admin", "Warehouse"], dto.Roles);
+        Assert.Equal("Admin", dto.PrimaryRole);
+        await roles.AddAsync(admin.Id, "Warehouse"); // idempotent
+        Assert.Single(await context.Set<UserRole>().Where(x => x.UserId == admin.Id && x.RoleId == 4).ToListAsync());
+        await Assert.ThrowsAsync<BadRequestException>(() => roles.RemoveAsync(admin.Id, "Admin")); // vai trò chính
+        await Assert.ThrowsAsync<NotFoundException>(() => roles.AddAsync(admin.Id, "NoSuchRole"));
+
+        var token = (await CreateService(context).LoginAsync(new LoginRequestDto { Username = "admin", Password = DevPassword })).AccessToken;
+
+        // Đọc lại như JwtBearer (MapInboundClaims mặc định true): mỗi role thành 1 claim, IsInRole đúng cho cả hai
+        var handler = new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler { MapInboundClaims = true };
+        var validated = await handler.ValidateTokenAsync(token, new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+        {
+            ValidIssuer = "test",
+            ValidAudience = "test",
+            IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
+                System.Text.Encoding.UTF8.GetBytes("test-signing-key-at-least-32-bytes-long!!"))
+        });
+        Assert.True(validated.IsValid);
+        var principal = new System.Security.Claims.ClaimsPrincipal(validated.ClaimsIdentity);
+        Assert.True(principal.IsInRole("Admin"));
+        Assert.True(principal.IsInRole("Warehouse"));
+        Assert.False(principal.IsInRole("Customer"));
+
+        // Gỡ vai trò bổ sung → lần đăng nhập sau không còn claim Warehouse
+        await roles.RemoveAsync(admin.Id, "Warehouse");
+        var token2 = (await CreateService(context).LoginAsync(new LoginRequestDto { Username = "admin", Password = DevPassword })).AccessToken;
+        var validated2 = await handler.ValidateTokenAsync(token2, new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+        {
+            ValidIssuer = "test",
+            ValidAudience = "test",
+            IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
+                System.Text.Encoding.UTF8.GetBytes("test-signing-key-at-least-32-bytes-long!!"))
+        });
+        Assert.False(new System.Security.Claims.ClaimsPrincipal(validated2.ClaimsIdentity).IsInRole("Warehouse"));
+    }
+
+    [Fact]
+    public async Task Registered_users_get_their_primary_role_row()
+    {
+        using var db = new SqliteTestDb();
+        using var context = db.CreateContext();
+
+        var registered = await CreateService(context).RegisterAsync(new RegisterRequestDto
+        {
+            Username = "newcustomer",
+            Email = "newcustomer@shop.invalid",
+            Password = DevPassword
+        });
+
+        var row = await context.Set<UserRole>().SingleAsync(x => x.UserId == registered.Id);
+        Assert.Equal(3, row.RoleId);
     }
 }

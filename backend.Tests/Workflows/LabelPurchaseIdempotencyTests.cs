@@ -43,7 +43,7 @@ public class LabelPurchaseIdempotencyTests
             VnPaySignature.Sign(VnPaySignature.BuildQuery(ipn), AppHarness.VnPayTestSecret))).ToList();
         Assert.Equal("00", (await app.RunAsync(sp => sp.GetRequiredService<IVnPayService>().HandleIpnAsync(signed))).RspCode);
 
-        app.ActAs(1, "Admin");
+        await app.ActAsAdminOperatorAsync(1);
         await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().ConfirmOrderAsync(placed.OrderId));
         var shipmentId = (await app.RunAsync(sp => Packing(sp).GetShipmentsAsync(placed.OrderId, WarehouseId, default))).Single().ShipmentId;
         await app.RunAsync(sp => Packing(sp).ConfirmPackingShipmentAsync(shipmentId, default));
@@ -223,7 +223,7 @@ public class LabelPurchaseIdempotencyTests
                 (await db.Orders.AsNoTracking().SingleAsync(x => x.Id == r.OrderId)).OrderFulfillmentStatus);
 
         // Admin duyệt cũng bị chặn tới khi đối soát/void xong
-        r.App.ActAs(1, "Admin");
+        await r.App.ActAsAdminOperatorAsync(1);
         await Assert.ThrowsAsync<BadRequestException>(() => r.App.RunAsync(sp =>
             sp.GetRequiredService<ICancelRequestService>().ApproveCancelRequest(request.CancellationRequestId)));
 
@@ -252,7 +252,7 @@ public class LabelPurchaseIdempotencyTests
         r.App.ActAs(3, "Customer");
         await r.App.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>()
             .CancelOrderRequestAsync(r.OrderId, new CancelOrderRequestDto { Content = "test" }));
-        r.App.ActAs(1, "Admin");
+        await r.App.ActAsAdminOperatorAsync(1);
         var request = Assert.Single(await r.App.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>().GetAllCancelRequestAsync()));
         var voided = await r.App.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>()
             .VoidShippingPurchasesAsync(request.CancellationRequestId, default));

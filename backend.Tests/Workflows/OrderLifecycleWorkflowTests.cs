@@ -89,7 +89,7 @@ public class OrderLifecycleWorkflowTests
         await using var _ = app;
         Assert.Equal("00", await SendIpnAsync(app, Ipn(query, "00")));
 
-        app.ActAs(AdminId, "Admin");
+        await app.ActAsAdminOperatorAsync(AdminId);
         await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().ConfirmOrderAsync(placed.OrderId));
         Assert.Equal(OrderFulfillmentStatus.Confirmed, (await OrderAsync(app, placed.OrderId)).OrderFulfillmentStatus);
 

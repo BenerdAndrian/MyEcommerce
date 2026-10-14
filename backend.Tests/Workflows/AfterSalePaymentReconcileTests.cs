@@ -31,7 +31,7 @@ public class AfterSalePaymentReconcileTests
     {
         due.App.ActAs(CustomerId, "Customer");
         var url = await due.App.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().CreateAfterSalePaymentUrlAsync(due.AfterSaleId, "127.0.0.1"));
-        due.App.ActAs(AdminId, "Admin");
+        await due.App.ActAsAdminOperatorAsync(AdminId);
         return int.Parse(Query(url)["vnp_TxnRef"]);
     }
 
@@ -124,7 +124,7 @@ public class AfterSalePaymentReconcileTests
         Assert.Empty(await due.App.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().GetAfterSalePaymentIdsDueForReconcileAsync(DateTime.UtcNow)));
         due.App.ActAs(CustomerId, "Customer");
         await Assert.ThrowsAsync<BadRequestException>(() => due.App.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().CreateAfterSalePaymentUrlAsync(due.AfterSaleId, "127.0.0.1")));
-        due.App.ActAs(AdminId, "Admin");
+        await due.App.ActAsAdminOperatorAsync(AdminId);
 
         await ExpireLinksAsync(due);
         Assert.Equal([due.PaymentId], await due.App.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().GetAfterSalePaymentIdsDueForReconcileAsync(DateTime.UtcNow)));
@@ -208,7 +208,7 @@ public class AfterSalePaymentReconcileTests
         // Không mở giao dịch mới khi giao dịch cũ chưa rõ
         due.App.ActAs(CustomerId, "Customer");
         await Assert.ThrowsAsync<BadRequestException>(() => due.App.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().CreateAfterSalePaymentUrlAsync(due.AfterSaleId, "127.0.0.1")));
-        due.App.ActAs(AdminId, "Admin");
+        await due.App.ActAsAdminOperatorAsync(AdminId);
         Assert.Single((await StateAsync(due)).Transactions);
 
         // Lần thử thứ 2 (đã qua 2 lần: lần tạo link ở trên cũng hỏi) → cần admin xem; hàng đợi có khoản after-sale

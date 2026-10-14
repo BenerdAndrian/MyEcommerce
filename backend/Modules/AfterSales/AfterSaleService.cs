@@ -32,6 +32,7 @@ public class AfterSalesService : IAfterSalesService
 
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IWarehouseScope _warehouseScope;
     private readonly IMapper _mapper;
     private readonly IImageService _imageService;
     private readonly IPackagingSpecService _packagingService;
@@ -67,6 +68,7 @@ public class AfterSalesService : IAfterSalesService
         IStockRepository stockRepository,
         IUnitOfWork unitOfWork,
         ICurrentUserService currentUserService,
+        IWarehouseScope warehouseScope,
         IMapper mapper,
         IImageService imageService,
         IPackagingSpecService packagingService,
@@ -109,6 +111,7 @@ public class AfterSalesService : IAfterSalesService
 
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
+        _warehouseScope = warehouseScope;
         _mapper = mapper;
         _imageService = imageService;
         _packagingService = packagingService;
@@ -130,10 +133,14 @@ public class AfterSalesService : IAfterSalesService
       AfterSalesQueryDto request,
       CancellationToken cancellationToken)
     {
+        // Admin xem mọi kho; nhân viên kho chỉ thấy yêu cầu của kho được phân công (D2)
+        var warehouseIds = await _warehouseScope.ViewableWarehouseIdsAsync(cancellationToken);
+
         var afterSales =
             await _afterSalesRepository.QueryAfterSalesAsync(
                 request,
-                cancellationToken);
+                cancellationToken,
+                warehouseIds?.ToList());
 
         return _mapper.Map<PagedResult<AfterSalesDto>>(afterSales);
     }
@@ -171,33 +178,22 @@ public class AfterSalesService : IAfterSalesService
         CancellationToken cancellationToken)
     {
         var userId = _currentUserService.UserId;
-        var role = _currentUserService.Role;
 
-        AfterSales? afterSale;
+        // Chủ yêu cầu xem được; Admin xem mọi kho; nhân viên kho chỉ yêu cầu thuộc kho được phân công (D2).
+        // Trước đây mọi role khác Customer (Seller, Warehouse) xem được yêu cầu bất kỳ bằng cách đổi id.
+        // Không có quyền → 404 như không tồn tại (không lộ id hợp lệ).
+        var afterSale =
+            await _afterSalesRepository.GetByIdAsync(
+                afterSalesId,
+                cancellationToken);
 
-        if (role == "Customer")
+        if (afterSale == null ||
+            (afterSale.UserId != userId &&
+             !await _warehouseScope.CanAccessAfterSaleAsync(afterSale, WarehouseAccess.View, cancellationToken)))
         {
-            afterSale =
-                await _afterSalesRepository.GetByIdForUserAsync(
-                    afterSalesId,
-                    userId,
-                    cancellationToken);
-
-            if (afterSale == null)
-                throw new NotFoundException(
-                    "Không tìm thấy yêu cầu after-sale.");
-        }
-        else
-        {
-            afterSale =
-                await _afterSalesRepository.GetByIdAsync(
-                    afterSalesId,
-                    cancellationToken);
-        }
-
-        if (afterSale == null)
             throw new NotFoundException(
                 "Không tìm thấy yêu cầu after-sale.");
+        }
 
         return _mapper.Map<AfterSaleDetailDto>(afterSale);
     }
@@ -1114,6 +1110,9 @@ public class AfterSalesService : IAfterSalesService
         if (afterSale == null)
             throw new NotFoundException("Không tìm thấy afterSale");
 
+        // Kiểm định = vận hành kho: role Warehouse + phân công kho nhận hàng trả (Admin đơn thuần không được, D2)
+        await _warehouseScope.EnsureAfterSaleAsync(afterSale, WarehouseAccess.Operate);
+
         if (afterSale.InspectionStatus != InspectionStatus.Pending)
             throw new BadRequestException("Inspection đã được xử lý trước đó.");
 
@@ -1182,6 +1181,9 @@ public class AfterSalesService : IAfterSalesService
 
         if (afterSale == null)
             throw new NotFoundException("Không tìm thấy afterSale");
+
+        // Kiểm định = vận hành kho: role Warehouse + phân công kho nhận hàng trả (Admin đơn thuần không được, D2)
+        await _warehouseScope.EnsureAfterSaleAsync(afterSale, WarehouseAccess.Operate);
 
         if (afterSale.InspectionStatus != InspectionStatus.Pending)
             throw new BadRequestException("Inspection đã được xử lý trước đó.");
