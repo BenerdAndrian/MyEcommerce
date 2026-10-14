@@ -1262,9 +1262,9 @@ public partial class OrderService : IOrderService
 
             return true;
         }
-        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException or ConflictException)
         {
-            // IPN/thao tác khác đổi payment/tồn kho giữa lúc kiểm và lúc ghi: không hủy, lượt sau xét lại
+            // IPN/thao tác khác đổi payment/tồn kho/đơn giữa lúc kiểm và lúc ghi: không hủy, lượt sau xét lại
             await _unitOfWork.RollbackTransactionAsync();
             _logger.LogWarning("Đơn {OrderId}: trạng thái thanh toán vừa thay đổi khi hủy quá hạn, hoãn tới lượt sau.", orderId);
             return false;
@@ -1348,6 +1348,20 @@ public partial class OrderService : IOrderService
 
     private async Task CancelOrderCoreAsync(Order order)
     {
+        // Entity đã load có thể cũ: khóa order + shipment rồi kiểm lại trên DB. Chặn (1) hủy 2 lần (trả tồn 2 lần)
+        // khi 2 thao tác hủy chạy sát nhau, (2) hủy trong lúc kho vừa claim mua label (label cho đơn đã hủy).
+        var locked = await _orderRepository.LockOrderForUpdateAsync(order.Id)
+            ?? throw new NotFoundException("Không tìm thấy đơn hàng này.");
+
+        if (locked.Status == OrderFulfillmentStatus.Cancelled)
+            throw new ConflictException("Đơn hàng vừa được hủy bởi thao tác khác.");
+
+        if (locked.HoldsCarrierLabel)
+        {
+            throw new BadRequestException(
+                "Đơn hàng đã mua label vận chuyển, cần hủy/void label trước khi hủy đơn.");
+        }
+
         if (order.OrderWarehouses
             .SelectMany(x => x.Shipments)
             .Any(x => x.LabelPurchaseStatus.HoldsCarrierLabel()))
@@ -1573,6 +1587,18 @@ public partial class OrderService : IOrderService
 
         try
         {
+            // Khóa order rồi kiểm lại trên DB: admin vừa xác nhận / đơn vừa bị hủy (hết hạn, khách hủy) thì
+            // không phân bổ lại (tránh giữ tồn cho đơn đã hủy hoặc trả tồn 2 lần)
+            var locked = await _orderRepository.LockOrderForUpdateAsync(order.Id);
+
+            if (locked == null ||
+                locked.Status != OrderFulfillmentStatus.PendingConfirmation ||
+                locked.HoldsCarrierLabel)
+            {
+                throw new ConflictException(
+                    "Đơn hàng vừa thay đổi trạng thái, không thể đổi địa chỉ giao hàng.");
+            }
+
             // Trả tồn kho + xóa phân bổ cũ trước, để phân bổ mới thấy cả hàng đơn này đang giữ
             foreach (var orderWarehouse in order.OrderWarehouses)
             {

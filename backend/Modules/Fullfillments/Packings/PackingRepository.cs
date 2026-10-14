@@ -47,7 +47,12 @@ public class PackingRepository : IPackingRepository
             .Where(x =>
                 x.Id == orderWarehouseShipmentId &&
                 x.LabelPurchaseStatus != LabelPurchaseStatus.Purchased &&
-                x.LabelPurchaseStatus != LabelPurchaseStatus.PurchaseInProgress)
+                x.LabelPurchaseStatus != LabelPurchaseStatus.PurchaseInProgress &&
+                // Shipment/đơn vừa bị hủy (entity caller đã load có thể cũ): không mua label. Điều kiện trên
+                // cột của chính dòng được UPDATE: nếu lệnh hủy đang giữ khóa dòng này, câu lệnh chờ rồi
+                // xét lại trên giá trị đã commit (Cancelled) → không claim.
+                x.Status != OrderWarehouseShipmentStatus.Cancelled &&
+                x.OrderWarehouse.Order.OrderFulfillmentStatus != OrderFulfillmentStatus.Cancelled)
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(x => x.LabelPurchaseStatus, LabelPurchaseStatus.PurchaseInProgress)

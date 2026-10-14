@@ -12,10 +12,10 @@ public class LabelPurchaseIdempotencyTests
 {
     private const int WarehouseId = 1;
 
-    private sealed record Ready(AppHarness App, int OrderId, int ShipmentId, string RateId);
+    internal sealed record Ready(AppHarness App, int OrderId, int ShipmentId, string RateId);
 
     // Đơn VNPay đã thanh toán (IPN test), admin xác nhận, đóng gói xong, đã lấy rates
-    private static async Task<Ready> ReadyForLabelAsync()
+    internal static async Task<Ready> ReadyForLabelAsync()
     {
         var app = new AppHarness();
         await using (var db = app.CreateDbContext())

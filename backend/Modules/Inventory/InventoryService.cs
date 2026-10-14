@@ -14,6 +14,7 @@ public class InventoryService : IInventoryService
 
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly ILogger<InventoryService> _logger;
 
     public InventoryService(
         IStockRepository StockRepository,
@@ -21,8 +22,10 @@ public class InventoryService : IInventoryService
         IProductVariantRepository productVariantRepository,
         IInventoryTransactionRepository inventoryTransactionRepository,
         IUnitOfWork unitOfWork,
-        IMapper mapper)
+        IMapper mapper,
+        ILogger<InventoryService> logger)
     {
+        _logger = logger;
         _StockRepository = StockRepository;
         _warehouseRepository = warehouseRepository;
         _productVariantRepository = productVariantRepository;
@@ -96,10 +99,8 @@ public class InventoryService : IInventoryService
         if (stock == null)
         {
             stock = _mapper.Map<Stock>(dto);
-            System.Console.WriteLine("bàbabfbabafff");
 
             await _StockRepository.AddAsync(stock);
-            System.Console.WriteLine("add stock ròi đó");
         }
         else
         {
@@ -274,6 +275,24 @@ public class InventoryService : IInventoryService
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
         var stock = await _StockRepository.GetStockAsync(dto.ProductVariantID, dto.WarehouseID);
         if (stock == null) throw new NotFoundException("Không tìm thấy kho hàng của sản phẩm này.");
+
+        // Hàng xuất bán phải đang được giữ chỗ: thiếu Reserved/OnHand = dữ liệu tồn đã lệch (giữ/trả 2 lần...).
+        // Không ghi số âm (bán vượt tồn); dừng lại để đối soát thay vì che lỗi.
+        if (dto.SaleProductQuantity <= 0 ||
+            dto.SaleProductQuantity > stock.ReservedQuantity ||
+            dto.SaleProductQuantity > stock.OnHand)
+        {
+            _logger.LogCritical(
+                "Xuất bán {Quantity} variant {VariantId} tại kho {WarehouseId} vượt tồn (OnHand {OnHand}, Reserved {Reserved}): cần đối soát tồn kho.",
+                dto.SaleProductQuantity,
+                dto.ProductVariantID,
+                dto.WarehouseID,
+                stock.OnHand,
+                stock.ReservedQuantity);
+
+            throw new ConflictException("Tồn kho giữ chỗ không đủ để xuất bán, cần đối soát tồn kho.");
+        }
+
         stock.ReservedQuantity -= dto.SaleProductQuantity;
         stock.OnHand -= dto.SaleProductQuantity;
         var inventoryTransaction = new InventoryTransaction

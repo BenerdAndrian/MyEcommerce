@@ -5,7 +5,10 @@ using ef;
 
 namespace es
 {
+    // Mỗi (variant, kho) đúng 1 dòng tồn: nhập hàng / nhập lại hàng trả tạo dòng khi thiếu → 2 request đồng
+    // thời không được tạo 2 dòng (GetStockAsync lấy dòng nào cũng sai)
     [Table("Stock")]
+    [Microsoft.EntityFrameworkCore.Index(nameof(ProductVariantID), nameof(WarehouseID), IsUnique = true)]
     public class Stock : BaseEntity
     {
         

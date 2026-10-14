@@ -2,6 +2,9 @@ using es;
 
 public interface IOrderRepository : IBaseRepository<Order>
 {
+    // Khóa order + shipment trong transaction của caller rồi đọc lại trạng thái mới nhất; null = không có order
+    Task<OrderLockState?> LockOrderForUpdateAsync(int orderId, CancellationToken cancellationToken = default);
+
     Task<List<Order>> GetOrdersByPromotionId(int promotionId);
     Task <List<Order>> GetOrdersByUserIdAsync(int userId);
     Task<List<Order>> GetAllOrdersAsync();

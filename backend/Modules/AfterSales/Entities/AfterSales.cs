@@ -19,6 +19,9 @@ public class AfterSales : Entity
 
     public DateTime? InspectedAt { get; set; }
 
+    // Concurrency token: 2 lần duyệt/từ chối kiểm định chạy đồng thời → bên sau 409 (không nhập kho / ghi
+    // nghĩa vụ hoàn 2 lần, không vừa duyệt vừa từ chối). Chỉ là điều kiện WHERE, không đổi schema.
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
     public InspectionStatus InspectionStatus{set;get;}
 
     public InspectionReason InspectionReason{set;get;}

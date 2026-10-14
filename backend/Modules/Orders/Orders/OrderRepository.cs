@@ -25,6 +25,46 @@ public class OrderRepository
                 i.ReturnedQuantity < i.Quantity));
     }
 
+    // Trong transaction của caller: khóa ghi dòng order + mọi shipment của order (UPDATE giữ nguyên giá trị →
+    // giữ khóa tới commit/rollback), rồi đọc lại trạng thái MỚI NHẤT (không dùng entity đã load, có thể cũ).
+    // Hai thao tác tranh chấp cùng đơn (hủy / duyệt hủy / hết hạn / đổi địa chỉ / claim mua label) xếp hàng ở đây.
+    public async Task<OrderLockState?> LockOrderForUpdateAsync(int orderId, CancellationToken cancellationToken = default)
+    {
+        if (_storeDbContext.Database.CurrentTransaction == null)
+            throw new InvalidOperationException("LockOrderForUpdateAsync phải chạy trong transaction.");
+
+        var locked = await _dbSet
+            .Where(x => x.Id == orderId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.UpdatedAt, x => x.UpdatedAt), cancellationToken);
+
+        if (locked == 0)
+            return null;
+
+        var orderWarehouseIds = _storeDbContext.Set<OrderWarehouse>()
+            .Where(x => x.OrderId == orderId)
+            .Select(x => x.Id);
+
+        await _storeDbContext.Set<OrderWarehouseShipment>()
+            .Where(x => orderWarehouseIds.Contains(x.OrderWarehouseId))
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.UpdatedAt, x => x.UpdatedAt), cancellationToken);
+
+        var status = await _dbSet
+            .AsNoTracking()
+            .Where(x => x.Id == orderId)
+            .Select(x => x.OrderFulfillmentStatus)
+            .SingleAsync(cancellationToken);
+
+        var holdsCarrierLabel = await _storeDbContext.Set<OrderWarehouseShipment>()
+            .AsNoTracking()
+            .AnyAsync(x =>
+                orderWarehouseIds.Contains(x.OrderWarehouseId) &&
+                (x.LabelPurchaseStatus == LabelPurchaseStatus.Purchased ||
+                 x.LabelPurchaseStatus == LabelPurchaseStatus.PurchaseInProgress),
+                cancellationToken);
+
+        return new OrderLockState(status, holdsCarrierLabel);
+    }
+
     public async Task RemoveFulfillmentAsync(int orderId)
     {
         var warehouses = await _storeDbContext.Set<OrderWarehouse>()
@@ -195,3 +235,6 @@ public class OrderRepository
             .ToListAsync();
     }
 }
+
+// Trạng thái mới nhất của order sau khi đã khóa (LockOrderForUpdateAsync)
+public sealed record OrderLockState(OrderFulfillmentStatus Status, bool HoldsCarrierLabel);
