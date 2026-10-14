@@ -31,5 +31,25 @@ public class AfterSalesConfiguration : IEntityTypeConfiguration<AfterSales>
             .WithOne(x => x.AfterSales)
             .HasForeignKey<AfterSalesExchangeItem>(x => x.AfterSalesId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Kho nhận hàng trả = OptedWarehouseId. Trước đây navigation dùng FK bóng "WarehouseId"
+        // nên OptedWarehouseId không phải FK và Warehouse luôn null.
+        builder.HasOne(x => x.Warehouse)
+            .WithMany()
+            .HasForeignKey(x => x.OptedWarehouseId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public class AfterSalesItemConfiguration : IEntityTypeConfiguration<AfterSalesItem>
+{
+    public void Configure(EntityTypeBuilder<AfterSalesItem> builder)
+    {
+        // FK là ProductVariantId. Trước đây EF tạo FK bóng bắt buộc "ProductVariantsId" (luôn 0)
+        // nên mọi yêu cầu trả hàng lỗi FOREIGN KEY khi lưu.
+        builder.HasOne(x => x.ProductVariants)
+            .WithMany()
+            .HasForeignKey(x => x.ProductVariantId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

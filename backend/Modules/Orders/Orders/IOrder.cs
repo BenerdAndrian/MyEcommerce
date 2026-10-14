@@ -19,7 +19,7 @@ public interface IOrderService
     Task<List<int>> GetExpirableUnpaidOrderIdsAsync();
 
     // Hủy đơn online quá hạn (kiểm tra lại điều kiện trong transaction). false = không còn đủ điều kiện.
-    Task<bool> ExpireUnpaidOrderAsync(int orderId);
+    Task<bool> ExpireUnpaidOrderAsync(int orderId, CancellationToken cancellationToken = default);
 
     // Trạng thái fulfillment (Packing → … → Delivered) do OrderFulfillmentStatusCalculator
     // tính từ OrderWarehouse; admin chỉ xác nhận đơn.

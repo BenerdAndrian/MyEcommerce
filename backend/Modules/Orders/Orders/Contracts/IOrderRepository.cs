@@ -23,7 +23,7 @@ public interface IOrderRepository : IBaseRepository<Order>
     Task RemoveFulfillmentAsync(int orderId);
 
     // Đơn chờ xác nhận, thanh toán online chưa trả, đặt trước cutoff (worker hủy đơn quá hạn)
-    Task<List<int>> GetUnpaidOnlineOrderIdsCreatedBeforeAsync(DateTime cutoff, int take);
+    Task<List<int>> GetUnpaidOnlineOrderIdsExpiredAsync(DateTime now, DateTime legacyCreatedBefore, int take);
 
     // Order có item đã giao, hết hạn after-sale mà chưa xác nhận (worker tự xác nhận)
     Task<List<int>> GetOrderIdsWithDueReceiptItemsAsync(DateTime now, int take);

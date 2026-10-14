@@ -2,6 +2,10 @@ public class ShippingRateResponse
 {
     public string? ExternalOrderId { get; set; }
 
+    // Shipment đã tạo sẵn ở provider lúc lấy rate (EasyPost), theo thứ tự parcel gửi lên.
+    // ExternalProviderCode = provider sở hữu các id này; rate của provider khác không dùng chúng.
+    public string? ExternalProviderCode { get; set; }
+
     public List<ShippingRateShipmentResult> Shipments { get; set; } = [];
 
     public List<ShippingRateResultClassified> Rates { get; set; } = [];

@@ -12,18 +12,17 @@ public class OrderRepository
 
     }
     
-    // Được đánh giá khi đã nhận sản phẩm (item đã giao, chưa bị trả hết, không phải quà tặng)
+    // Được đánh giá khi đơn đã Completed (policy 7) và item chưa bị trả hết, không phải quà tặng
+    // (cùng điều kiện với OrderCompletionRules.CanReview)
     public async Task<bool> HasUserHasPurchasedProduct(int userId, int productId)
     {
         return await _dbSet.AnyAsync(x =>
             x.UserID == userId &&
-            x.OrderFulfillmentStatus != OrderFulfillmentStatus.Cancelled &&
+            x.OrderFulfillmentStatus == OrderFulfillmentStatus.Completed &&
             x.OrderItems.Any(i =>
                 i.ProductVariants.ProductID == productId &&
                 !i.IsGift &&
-                (i.ReceiptStatus == OrderItemReceiptStatus.Delivered ||
-                 i.ReceiptStatus == OrderItemReceiptStatus.Confirmed ||
-                 i.ReceiptStatus == OrderItemReceiptStatus.AutoConfirmed)));
+                i.ReturnedQuantity < i.Quantity));
     }
 
     public async Task RemoveFulfillmentAsync(int orderId)
@@ -56,21 +55,28 @@ public class OrderRepository
         _storeDbContext.RemoveRange(warehouses);
     }
 
-    public async Task<List<int>> GetUnpaidOnlineOrderIdsCreatedBeforeAsync(DateTime cutoff, int take)
+    public async Task<List<int>> GetUnpaidOnlineOrderIdsExpiredAsync(DateTime now, DateTime legacyCreatedBefore, int take)
     {
-        return await _storeDbContext.Set<Payment>()
+        var orderIds = await _storeDbContext.Set<Payment>()
             .AsNoTracking()
             .Where(x =>
                 x.PaymentStatus == PaymentStatus.Pending &&
                 x.PaymentMethods.PaymentMethodType == PaymentMethodType.Online &&
                 x.Orders.OrderFulfillmentStatus == OrderFulfillmentStatus.PendingConfirmation &&
                 x.Orders.PaymentStatus != PaymentStatus.Paid &&
-                x.Orders.CreatedAt < cutoff)
+                (x.Orders.PaymentExpiresAt != null
+                    ? x.Orders.PaymentExpiresAt <= now
+                    : x.Orders.CreatedAt < legacyCreatedBefore) &&
+                // QueryDR chưa chắc chắn → chờ tới NextReconcileAt (backoff), đơn khác không bị chặn
+                (x.NextReconcileAt == null || x.NextReconcileAt <= now))
+            .OrderBy(x => x.NextReconcileAt != null)
+            .ThenBy(x => x.NextReconcileAt)
+            .ThenBy(x => x.OrderId)
             .Select(x => x.OrderId)
-            .Distinct()
-            .OrderBy(x => x)
             .Take(take)
             .ToListAsync();
+
+        return orderIds.Distinct().ToList();
     }
 
     public async Task<List<int>> GetOrderIdsWithDueReceiptItemsAsync(DateTime now, int take)

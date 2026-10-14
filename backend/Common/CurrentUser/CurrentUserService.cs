@@ -13,7 +13,7 @@ public class CurrentUserService : ICurrentUserService
         get
         {
             var userId = _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if(String.IsNullOrEmpty(userId)) throw new UnauthorizedAccessException("sdchưa đăng nhập.");
+            if(String.IsNullOrEmpty(userId)) throw new UnauthorizedAccessException("Chưa đăng nhập.");
             return int.Parse(userId);
         }
     }
@@ -23,7 +23,7 @@ public class CurrentUserService : ICurrentUserService
         get
         {
             var Role = _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Role);
-            if(String.IsNullOrEmpty(Role)) throw new UnauthorizedAccessException("sdchưa đăng nhập.");
+            if(String.IsNullOrEmpty(Role)) throw new UnauthorizedAccessException("Chưa đăng nhập.");
             return Role;
         }
     }

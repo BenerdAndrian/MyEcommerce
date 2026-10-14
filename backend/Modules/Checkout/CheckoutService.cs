@@ -809,7 +809,9 @@ private async Task<CheckoutResultDto>
     var (shippingFee, shippingDiscount) =
         CheckoutPricing.CalculateSelectedShippingFee(
             core.ItemShippingOptions
-                .Select(x => (x.ProductVariantId, x.ShippingMethods)));
+                .Select(x => (x.ProductVariantId, x.ShippingMethods)),
+            promotion,
+            _orderCurrency);
 
     var discountOnTotal =
         CheckoutPricing.RoundDiscount(promotion.TotalDiscountAmount, _orderCurrency);
@@ -1187,7 +1189,9 @@ private decimal CalculateSelectedShippingFee(
     return CheckoutPricing
         .CalculateSelectedShippingFee(
             itemShippingOptions
-                .Select(x => (x.ProductVariantId, x.ShippingMethods)))
+                .Select(x => (x.ProductVariantId, x.ShippingMethods)),
+                null,
+                _orderCurrency)
         .ShippingFee;
 }
 

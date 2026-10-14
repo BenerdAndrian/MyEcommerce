@@ -70,4 +70,17 @@ public interface IAfterSalesService
     Task<AfterSaleDetailDto> RejectAfterSalesRequestAsync(
     int afterSalesId,
     CancellationToken cancellationToken);
+
+    // Kiểm định hàng trả về kho. Return đạt → ghi số lượng đã trả + nghĩa vụ hoàn tiền (refund ledger)
+    Task<InspectionResultDto> ApproveInspection(int afterSaleId, string? note);
+    Task<InspectionResultDto> RejectInspection(int afterSaleId, string? note, InspectionReason reason);
+
+    // Ghi bù nghĩa vụ hoàn cho return đã kiểm định đạt (idempotent)
+    Task RefundToUser(int afterSaleId);
+
+    // Hạn bàn giao hàng trả (policy 7.2): admin xử lý ngoại lệ
+    Task<AfterSaleDetailDto> ExtendReturnHandoverAsync(int afterSalesId, int extraDays, string note, CancellationToken cancellationToken);
+    Task<AfterSaleDetailDto> MarkReturnHandedOverAsync(int afterSalesId, DateTime handedOverAt, string note, CancellationToken cancellationToken);
+    Task<AfterSaleDetailDto> CloseNotReturnedAsync(int afterSalesId, string note, CancellationToken cancellationToken);
+    Task<int> FlagOverdueReturnHandoversAsync(CancellationToken cancellationToken);
 }

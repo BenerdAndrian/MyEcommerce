@@ -22,6 +22,15 @@ namespace es
 
         public decimal TotalPrice => UnitPrice * Quantity;
 
+        // Snapshot tiền thực trả lúc đặt (OrderItemPricing; policy 5.2/6, cơ sở hoàn tiền):
+        // tổng giảm giá hàng của dòng (cấp item + phần cấp đơn) và riêng phần cấp đơn
+        public decimal ProductDiscountAmount{set;get;}
+        public decimal OrderProductDiscountAmount{set;get;}
+        // Phí ship gốc của dòng (đã chia theo shipment), giảm của reward cấp item, freeship cấp đơn phân bổ
+        public decimal ShippingFeeAmount{set;get;}
+        public decimal ShippingDiscountAmount{set;get;}
+        public decimal OrderShippingDiscountAmount{set;get;}
+
         // Quà tặng của promotion (decision 10): UnitPrice = 0, không có giá trị hoàn tiền
         public bool IsGift{set;get;}
         public int? GiftPromotionId{set;get;}

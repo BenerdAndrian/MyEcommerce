@@ -1,4 +1,5 @@
 using es;
+using Microsoft.EntityFrameworkCore;
 
 public class PaymentRefundDto
 {
@@ -6,15 +7,40 @@ public class PaymentRefundDto
     public int PaymentId { get; set; }
     public int OrderId { get; set; }
     public int? PaymentTransactionId { get; set; }
+    public int? AfterSaleId { get; set; }
+    public int? OrderItemId { get; set; }
+    public int? RefundedQuantity { get; set; }
     public decimal Amount { get; set; }
+    public decimal ProductAmount { get; set; }
+    public decimal ShippingAmount { get; set; }
+    public decimal OtherAmount { get; set; }
     public string Currency { get; set; } = string.Empty;
     public PaymentRefundReason Reason { get; set; }
     public PaymentRefundStatus Status { get; set; }
     public string? ProviderReference { get; set; }
     public string? Note { get; set; }
+    public string? FailureReason { get; set; }
     public DateTime CreatedAt { get; set; }
+    public DateTime? ApprovedAt { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public DateTime? ProviderAcceptedAt { get; set; }
+    public DateTime? FailedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
     public int? CompletedByUserId { get; set; }
+}
+
+public class PaymentRefundEventDto
+{
+    public int Id { get; set; }
+    public PaymentRefundStatus? FromStatus { get; set; }
+    public PaymentRefundStatus ToStatus { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = string.Empty;
+    public string? ProviderReference { get; set; }
+    public string? Note { get; set; }
+    public DateTime OccurredAt { get; set; }
+    public DateTime RecordedAt { get; set; }
+    public int? ActorUserId { get; set; }
 }
 
 public class CompletePaymentRefundDto
@@ -24,20 +50,45 @@ public class CompletePaymentRefundDto
     public string? Note { get; set; }
 }
 
+public class PaymentRefundNoteDto
+{
+    public string? Note { get; set; }
+}
+
+public class FailPaymentRefundDto
+{
+    public string Reason { get; set; } = string.Empty;
+    public string? ProviderReference { get; set; }
+}
+
 public interface IPaymentRefundService
 {
     // Thêm nghĩa vụ hoàn tiền vào unit of work hiện tại (caller SaveChanges). false = đã có (idempotent).
+    // Không truyền productAmount/shippingAmount: toàn bộ ghi vào OtherAmount.
     Task<bool> AddObligationAsync(
         Payment payment,
         PaymentTransaction? transaction,
         decimal amount,
         string currency,
         PaymentRefundReason reason,
-        string idempotencyKey);
+        string idempotencyKey,
+        decimal? productAmount = null,
+        decimal? shippingAmount = null);
+
+    // Trả hàng đạt kiểm định: hoàn tiền hàng thực trả + phí ship thực trả đã phân bổ của số lượng trả
+    // (policy 6). Chạy trong transaction của caller (caller SaveChanges). null = không có gì để hoàn
+    // (chưa thanh toán, quà tặng, giá 0) hoặc đã ghi trước đó.
+    Task<PaymentRefund?> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity);
 
     Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take);
+    Task<List<PaymentRefundEventDto>> GetEventsAsync(int refundId);
 
+    // Admin duyệt: CHƯA phải hoàn thành công
+    Task<PaymentRefundDto> ApproveAsync(int refundId, string? note, CancellationToken cancellationToken = default);
+    // Xác nhận tiền đã hoàn (mã tham chiếu bắt buộc) → Completed
     Task<PaymentRefundDto> CompleteAsync(int refundId, CompletePaymentRefundDto dto, CancellationToken cancellationToken = default);
+    Task<PaymentRefundDto> FailAsync(int refundId, FailPaymentRefundDto dto, CancellationToken cancellationToken = default);
+    Task<PaymentRefundDto> CancelAsync(int refundId, string? note, CancellationToken cancellationToken = default);
 }
 
 public class PaymentRefundService : IPaymentRefundService
@@ -45,6 +96,7 @@ public class PaymentRefundService : IPaymentRefundService
     private const int MaxTake = 200;
 
     private readonly IBaseRepository<PaymentRefund> _refundRepository;
+    private readonly IBaseRepository<PaymentRefundEvent> _eventRepository;
     private readonly IPaymentRepository _paymentRepository;
     private readonly IPaymentTransactionRepository _paymentTransactionRepository;
     private readonly IOrderRepository _orderRepository;
@@ -54,6 +106,7 @@ public class PaymentRefundService : IPaymentRefundService
 
     public PaymentRefundService(
         IBaseRepository<PaymentRefund> refundRepository,
+        IBaseRepository<PaymentRefundEvent> eventRepository,
         IPaymentRepository paymentRepository,
         IPaymentTransactionRepository paymentTransactionRepository,
         IOrderRepository orderRepository,
@@ -62,6 +115,7 @@ public class PaymentRefundService : IPaymentRefundService
         TimeProvider timeProvider)
     {
         _refundRepository = refundRepository;
+        _eventRepository = eventRepository;
         _paymentRepository = paymentRepository;
         _paymentTransactionRepository = paymentTransactionRepository;
         _orderRepository = orderRepository;
@@ -76,7 +130,9 @@ public class PaymentRefundService : IPaymentRefundService
         decimal amount,
         string currency,
         PaymentRefundReason reason,
-        string idempotencyKey)
+        string idempotencyKey,
+        decimal? productAmount = null,
+        decimal? shippingAmount = null)
     {
         if (amount <= 0)
             return false;
@@ -85,20 +141,109 @@ public class PaymentRefundService : IPaymentRefundService
         if (existing.Count > 0)
             return false;
 
-        await _refundRepository.AddAsync(new PaymentRefund
+        var product = Math.Max(0m, productAmount ?? 0m);
+        var shipping = Math.Max(0m, shippingAmount ?? 0m);
+
+        // Phân rã không khớp tổng (đơn cũ không có snapshot): phần chênh vào OtherAmount
+        if (product + shipping > amount)
+        {
+            product = 0m;
+            shipping = 0m;
+        }
+
+        await AddRefundAsync(new PaymentRefund
         {
             Payment = payment,
             OrderId = payment.OrderId,
             PaymentTransaction = transaction,
             Amount = amount,
+            ProductAmount = product,
+            ShippingAmount = shipping,
+            OtherAmount = amount - product - shipping,
             Currency = currency,
             Reason = reason,
-            Status = PaymentRefundStatus.Pending,
-            IdempotencyKey = idempotencyKey,
-            CreatedAt = _timeProvider.GetUtcNow().UtcDateTime
+            IdempotencyKey = idempotencyKey
         });
 
         return true;
+    }
+
+    public async Task<PaymentRefund?> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity)
+    {
+        var idempotencyKey = $"aftersale:{afterSaleId}:return";
+
+        var existing = await _refundRepository.GetAllAsync(q => q.Where(x => x.IdempotencyKey == idempotencyKey));
+        if (existing.Count > 0)
+            return null;
+
+        if (orderItem.IsGift || quantity <= 0)
+            return null;
+
+        var payment = await _paymentRepository.GetPaymentByOrderId(orderItem.OrderID);
+
+        // Chưa thu tiền (COD chưa đối soát, online chưa trả) thì không có gì để hoàn bằng tiền
+        if (payment == null ||
+            payment.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.PartiallyRefunded))
+        {
+            return null;
+        }
+
+        var order = await _orderRepository.GetByIdAsync(orderItem.OrderID)
+            ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
+
+        // Các lần hoàn trước của cùng dòng hàng (không tính nghĩa vụ đã hủy): hoàn lũy kế theo đơn vị
+        var previous = await _refundRepository.GetAllAsync(q => q.Where(x =>
+            x.OrderItemId == orderItem.Id &&
+            x.Reason == PaymentRefundReason.AfterSaleReturn &&
+            x.Status != PaymentRefundStatus.Cancelled));
+
+        var refundedUnits = previous.Sum(x => x.RefundedQuantity ?? 0);
+
+        var product = OrderItemPricing.ShareForUnits(
+            OrderItemPricing.PaidProductAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);
+
+        var shipping = OrderItemPricing.ShareForUnits(
+            OrderItemPricing.PaidShippingAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);
+
+        // Không hoàn vượt số tiền đã thu của payment
+        var alreadyCommitted = (await _refundRepository.GetAllAsync(q => q.Where(x =>
+                x.PaymentId == payment.Id &&
+                x.PaymentTransactionId == null &&
+                x.Status != PaymentRefundStatus.Cancelled)))
+            .Sum(x => x.Amount);
+
+        var available = Math.Max(0m, payment.Amount - alreadyCommitted);
+        string? note = null;
+
+        if (product + shipping > available)
+        {
+            note = $"Giới hạn theo số tiền còn có thể hoàn của payment ({available}).";
+            product = Math.Min(product, available);
+            shipping = Math.Min(shipping, available - product);
+        }
+
+        if (product + shipping <= 0m)
+            return null;
+
+        var refund = new PaymentRefund
+        {
+            Payment = payment,
+            OrderId = order.Id,
+            AfterSaleId = afterSaleId,
+            OrderItemId = orderItem.Id,
+            RefundedQuantity = quantity,
+            Amount = product + shipping,
+            ProductAmount = product,
+            ShippingAmount = shipping,
+            OtherAmount = 0m,
+            Currency = order.Currency,
+            Reason = PaymentRefundReason.AfterSaleReturn,
+            IdempotencyKey = idempotencyKey,
+            Note = note
+        };
+
+        await AddRefundAsync(refund);
+        return refund;
     }
 
     public async Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take)
@@ -112,7 +257,47 @@ public class PaymentRefundService : IPaymentRefundService
         return refunds.Select(ToDto).ToList();
     }
 
-    // Admin đã hoàn tiền ở cổng merchant: chốt nghĩa vụ + trạng thái Refunded tương ứng
+    public async Task<List<PaymentRefundEventDto>> GetEventsAsync(int refundId)
+    {
+        _ = await _refundRepository.GetByIdAsync(refundId)
+            ?? throw new NotFoundException("Không tìm thấy yêu cầu hoàn tiền.");
+
+        var events = await _eventRepository.GetAllAsync(q => q
+            .Where(x => x.PaymentRefundId == refundId)
+            .OrderBy(x => x.RecordedAt)
+            .ThenBy(x => x.Id));
+
+        return events.Select(x => new PaymentRefundEventDto
+        {
+            Id = x.Id,
+            FromStatus = x.FromStatus,
+            ToStatus = x.ToStatus,
+            Amount = x.Amount,
+            Currency = x.Currency,
+            ProviderReference = x.ProviderReference,
+            Note = x.Note,
+            OccurredAt = x.OccurredAt,
+            RecordedAt = x.RecordedAt,
+            ActorUserId = x.ActorUserId
+        }).ToList();
+    }
+
+    public async Task<PaymentRefundDto> ApproveAsync(int refundId, string? note, CancellationToken cancellationToken = default)
+    {
+        var refund = await GetForUpdateAsync(refundId);
+        var now = Now();
+
+        await TransitionAsync(refund, PaymentRefundStatus.Approved, $"refund:{refund.Id}:approved:{refund.FailedAt?.Ticks ?? 0}", now, note, null);
+
+        refund.ApprovedAt = now;
+        refund.ApprovedByUserId = _currentUserService.UserId;
+        refund.FailureReason = null;
+
+        await SaveAsync(cancellationToken);
+        return ToDto(refund);
+    }
+
+    // Admin đã hoàn ở cổng merchant (hoặc provider xác nhận): chốt Completed + trạng thái payment
     public async Task<PaymentRefundDto> CompleteAsync(
         int refundId,
         CompletePaymentRefundDto dto,
@@ -121,30 +306,124 @@ public class PaymentRefundService : IPaymentRefundService
         if (string.IsNullOrWhiteSpace(dto.ProviderReference))
             throw new BadRequestException("Phải nhập mã giao dịch hoàn tiền.");
 
-        var refund = await _refundRepository.GetByIdAsync(refundId)
-            ?? throw new NotFoundException("Không tìm thấy yêu cầu hoàn tiền.");
+        var refund = await GetForUpdateAsync(refundId);
 
-        if (refund.Status != PaymentRefundStatus.Pending)
-            throw new ConflictException("Yêu cầu hoàn tiền đã được xử lý.");
+        if (refund.Status == PaymentRefundStatus.Pending)
+            throw new BadRequestException("Yêu cầu hoàn tiền phải được duyệt trước khi xác nhận đã hoàn.");
 
-        refund.Status = PaymentRefundStatus.Completed;
-        refund.ProviderReference = dto.ProviderReference.Trim();
-        refund.Note = dto.Note;
-        refund.CompletedAt = _timeProvider.GetUtcNow().UtcDateTime;
+        var now = Now();
+        var reference = dto.ProviderReference.Trim();
+
+        await TransitionAsync(refund, PaymentRefundStatus.Completed, $"refund:{refund.Id}:completed", now, dto.Note, reference);
+
+        refund.ProviderReference = reference;
+        refund.Note = dto.Note ?? refund.Note;
+        refund.CompletedAt = now;
         refund.CompletedByUserId = _currentUserService.UserId;
 
-        if (refund.Reason is PaymentRefundReason.OrderCancelled or PaymentRefundReason.PaymentAfterCancellation)
-        {
-            // Hoàn toàn bộ tiền của đơn đã hủy
-            var payment = await _paymentRepository.GetByIdAsync(refund.PaymentId);
-            if (payment != null)
-                payment.PaymentStatus = PaymentStatus.Refunded;
+        await ApplyPaymentRefundStatusAsync(refund);
 
-            var order = await _orderRepository.GetByIdAsync(refund.OrderId);
-            if (order != null)
-                order.PaymentStatus = PaymentStatus.Refunded;
+        await SaveAsync(cancellationToken);
+        return ToDto(refund);
+    }
+
+    public async Task<PaymentRefundDto> FailAsync(int refundId, FailPaymentRefundDto dto, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Reason))
+            throw new BadRequestException("Phải nhập lý do thất bại.");
+
+        var refund = await GetForUpdateAsync(refundId);
+        var now = Now();
+
+        await TransitionAsync(refund, PaymentRefundStatus.Failed, $"refund:{refund.Id}:failed:{now.Ticks}", now, dto.Reason, dto.ProviderReference);
+
+        refund.FailedAt = now;
+        refund.FailureReason = dto.Reason.Trim();
+
+        await SaveAsync(cancellationToken);
+        return ToDto(refund);
+    }
+
+    public async Task<PaymentRefundDto> CancelAsync(int refundId, string? note, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(note))
+            throw new BadRequestException("Phải nhập lý do hủy nghĩa vụ hoàn tiền.");
+
+        var refund = await GetForUpdateAsync(refundId);
+
+        await TransitionAsync(refund, PaymentRefundStatus.Cancelled, $"refund:{refund.Id}:cancelled", Now(), note, null);
+
+        refund.Note = note;
+
+        await SaveAsync(cancellationToken);
+        return ToDto(refund);
+    }
+
+    private async Task AddRefundAsync(PaymentRefund refund)
+    {
+        var now = Now();
+
+        refund.Status = PaymentRefundStatus.Pending;
+        refund.CreatedAt = now;
+
+        await _refundRepository.AddAsync(refund);
+
+        await _eventRepository.AddAsync(new PaymentRefundEvent
+        {
+            PaymentRefund = refund,
+            FromStatus = null,
+            ToStatus = PaymentRefundStatus.Pending,
+            Amount = refund.Amount,
+            Currency = refund.Currency,
+            IdempotencyKey = $"{refund.IdempotencyKey}:created",
+            Note = refund.Note,
+            OccurredAt = now,
+            RecordedAt = now,
+            ActorUserId = _currentUserService.UserId == 0 ? null : _currentUserService.UserId
+        });
+    }
+
+    // Chuyển trạng thái theo state machine + ghi event. Event trùng key: request lặp → 409.
+    private async Task TransitionAsync(
+        PaymentRefund refund,
+        PaymentRefundStatus to,
+        string eventKey,
+        DateTime occurredAt,
+        string? note,
+        string? providerReference)
+    {
+        if (!PaymentRefundStateMachine.CanMove(refund.Status, to))
+        {
+            throw new ConflictException(
+                $"Không thể chuyển yêu cầu hoàn tiền từ {refund.Status} sang {to}.");
         }
 
+        var duplicate = await _eventRepository.GetAllAsync(q => q.Where(x => x.IdempotencyKey == eventKey));
+        if (duplicate.Count > 0)
+            throw new ConflictException("Thao tác hoàn tiền này đã được ghi nhận.");
+
+        await _eventRepository.AddAsync(new PaymentRefundEvent
+        {
+            PaymentRefundId = refund.Id,
+            FromStatus = refund.Status,
+            ToStatus = to,
+            Amount = refund.Amount,
+            Currency = refund.Currency,
+            IdempotencyKey = eventKey,
+            ProviderReference = providerReference,
+            Note = note,
+            OccurredAt = occurredAt,
+            RecordedAt = Now(),
+            ActorUserId = _currentUserService.UserId
+        });
+
+        refund.Status = to;
+    }
+
+    // Payment/order Refunded khi tổng đã hoàn thành công = số đã thu; ít hơn → PartiallyRefunded.
+    // Giao dịch trùng/số tiền cũ chỉ đánh dấu giao dịch đó (tiền thừa, không phải tiền của đơn).
+    private async Task ApplyPaymentRefundStatusAsync(PaymentRefund refund)
+    {
         if (refund.PaymentTransactionId != null)
         {
             var transaction = await _paymentTransactionRepository.GetByIdAsync(refund.PaymentTransactionId.Value);
@@ -152,10 +431,51 @@ public class PaymentRefundService : IPaymentRefundService
                 transaction.PaymentStatus = PaymentStatus.Refunded;
         }
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        if (refund.Reason is PaymentRefundReason.DuplicatePayment or PaymentRefundReason.SupersededAmount)
+            return;
 
-        return ToDto(refund);
+        var payment = await _paymentRepository.GetByIdAsync(refund.PaymentId);
+        if (payment == null)
+            return;
+
+        var completed = (await _refundRepository.GetAllAsync(q => q.Where(x =>
+                x.PaymentId == payment.Id &&
+                x.Id != refund.Id &&
+                x.Status == PaymentRefundStatus.Completed &&
+                (x.Reason == PaymentRefundReason.OrderCancelled ||
+                 x.Reason == PaymentRefundReason.PaymentAfterCancellation ||
+                 x.Reason == PaymentRefundReason.AfterSaleReturn))))
+            .Sum(x => x.Amount) + refund.Amount;
+
+        var status = completed >= payment.Amount
+            ? PaymentStatus.Refunded
+            : PaymentStatus.PartiallyRefunded;
+
+        payment.PaymentStatus = status;
+
+        var order = await _orderRepository.GetByIdAsync(refund.OrderId);
+        if (order != null)
+            order.PaymentStatus = status;
     }
+
+    private async Task<PaymentRefund> GetForUpdateAsync(int refundId) =>
+        await _refundRepository.GetByIdAsync(refundId)
+        ?? throw new NotFoundException("Không tìm thấy yêu cầu hoàn tiền.");
+
+    private async Task SaveAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException != null)
+        {
+            // Trạng thái vừa bị người khác đổi, hoặc event cùng key vừa được ghi (unique index)
+            throw new ConflictException("Yêu cầu hoàn tiền vừa được xử lý ở nơi khác, vui lòng tải lại.");
+        }
+    }
+
+    private DateTime Now() => _timeProvider.GetUtcNow().UtcDateTime;
 
     private static PaymentRefundDto ToDto(PaymentRefund x) => new()
     {
@@ -163,13 +483,24 @@ public class PaymentRefundService : IPaymentRefundService
         PaymentId = x.PaymentId,
         OrderId = x.OrderId,
         PaymentTransactionId = x.PaymentTransactionId,
+        AfterSaleId = x.AfterSaleId,
+        OrderItemId = x.OrderItemId,
+        RefundedQuantity = x.RefundedQuantity,
         Amount = x.Amount,
+        ProductAmount = x.ProductAmount,
+        ShippingAmount = x.ShippingAmount,
+        OtherAmount = x.OtherAmount,
         Currency = x.Currency,
         Reason = x.Reason,
         Status = x.Status,
         ProviderReference = x.ProviderReference,
         Note = x.Note,
+        FailureReason = x.FailureReason,
         CreatedAt = x.CreatedAt,
+        ApprovedAt = x.ApprovedAt,
+        SubmittedAt = x.SubmittedAt,
+        ProviderAcceptedAt = x.ProviderAcceptedAt,
+        FailedAt = x.FailedAt,
         CompletedAt = x.CompletedAt,
         CompletedByUserId = x.CompletedByUserId
     };

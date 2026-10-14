@@ -24,6 +24,9 @@ public class WarehouseResponseDto
 
     public string? CountryName { get; set; }
 
+    // ISO-2 (gửi provider vận chuyển); null nếu Country chưa load: ShippingRateService tra theo CountryId
+    public string? CountryCode { get; set; }
+
     public double? Latitude { get; set; }
 
     public double? Longitude { get; set; }

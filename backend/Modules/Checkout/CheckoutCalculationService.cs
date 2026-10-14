@@ -430,7 +430,9 @@ public class CheckoutCalculationService : ICheckoutCalculationService
         var (shippingFee, shippingDiscount) =
             CheckoutPricing.CalculateSelectedShippingFee(
                 session.Shipments
-                    .Select(x => (x.ProductVariantId, x.ShippingMethods)));
+                    .Select(x => (x.ProductVariantId, x.ShippingMethods)),
+                session.LastPromotionEvaluation,
+                session.Currency);
 
         session.TotalShippingFee = shippingFee;
         session.DiscountShippingFee = shippingDiscount;

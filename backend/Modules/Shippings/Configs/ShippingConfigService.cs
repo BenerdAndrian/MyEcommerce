@@ -16,6 +16,15 @@ public interface IShippingConfigService
         int shippingMethodId,
         bool isActive,
         CancellationToken cancellationToken = default);
+
+    // Provider (tích hợp) mỗi kho được dùng + mã shop của kho ở provider (policy 12)
+    Task<List<WarehouseShippingProviderDto>> GetWarehouseProvidersAsync(int warehouseId);
+
+    Task<WarehouseShippingProviderDto> SetWarehouseProviderAsync(
+        int warehouseId,
+        string providerCode,
+        SetWarehouseShippingProviderDto dto,
+        CancellationToken cancellationToken = default);
 }
 
 // Admin nhập cấu hình checkout/đóng gói cần (không có giá trị mặc định trong code: giới hạn parcel,
@@ -29,6 +38,10 @@ public class ShippingConfigService : IShippingConfigService
     private readonly IShipmentMethodRepository _shipmentMethodRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
+    private readonly IBaseRepository<WarehouseShippingProvider> _warehouseProviderRepository;
+    private readonly IBaseRepository<ShipmentProvider> _shipmentProviderRepository;
+    private readonly IEnumerable<IShippingProvider> _providerAdapters;
+    private readonly ICurrentUserService _currentUserService;
 
     public ShippingConfigService(
         IParcelSystemConfigRepository parcelSystemConfigRepository,
@@ -37,8 +50,16 @@ public class ShippingConfigService : IShippingConfigService
         IWarehouseRepository warehouseRepository,
         IShipmentMethodRepository shipmentMethodRepository,
         IUnitOfWork unitOfWork,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IBaseRepository<WarehouseShippingProvider> warehouseProviderRepository,
+        IBaseRepository<ShipmentProvider> shipmentProviderRepository,
+        IEnumerable<IShippingProvider> providerAdapters,
+        ICurrentUserService currentUserService)
     {
+        _warehouseProviderRepository = warehouseProviderRepository;
+        _shipmentProviderRepository = shipmentProviderRepository;
+        _providerAdapters = providerAdapters;
+        _currentUserService = currentUserService;
         _parcelSystemConfigRepository = parcelSystemConfigRepository;
         _shippingSystemConfigRepository = shippingSystemConfigRepository;
         _warehouseShippingMethodRepository = warehouseShippingMethodRepository;
@@ -184,6 +205,122 @@ public class ShippingConfigService : IShippingConfigService
 
         link.ShippingMethod = method;
         return ToDto(link);
+    }
+
+    public async Task<List<WarehouseShippingProviderDto>> GetWarehouseProvidersAsync(int warehouseId)
+    {
+        _ = await _warehouseRepository.GetByIdAsync(warehouseId)
+            ?? throw new NotFoundException("Không tìm thấy warehouse.");
+
+        var catalog = await _shipmentProviderRepository.GetAllAsync(q => q.OrderBy(x => x.Id));
+        var links = await _warehouseProviderRepository.GetAllAsync(q => q.Where(x => x.WarehouseId == warehouseId));
+
+        // Liệt kê cả provider trong danh mục chưa bật cho kho, kèm trạng thái tích hợp thực tế
+        return catalog
+            .Select(provider => ToProviderDto(
+                warehouseId,
+                provider,
+                links.FirstOrDefault(x => x.ShipmentProviderId == provider.Id)))
+            .ToList();
+    }
+
+    // Bật/tắt provider cho 1 kho. Chỉ bật được provider active, có adapter và đủ credentials;
+    // không đụng tới kho khác (mỗi dòng theo warehouse + provider).
+    public async Task<WarehouseShippingProviderDto> SetWarehouseProviderAsync(
+        int warehouseId,
+        string providerCode,
+        SetWarehouseShippingProviderDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        _ = await _warehouseRepository.GetByIdAsync(warehouseId)
+            ?? throw new NotFoundException("Không tìm thấy warehouse.");
+
+        var provider = (await _shipmentProviderRepository.GetAllAsync(q => q
+                .Where(x => x.ShipmentProviderCode == providerCode)))
+            .FirstOrDefault()
+            ?? throw new NotFoundException($"Không có nhà vận chuyển '{providerCode}' trong danh mục.");
+
+        var shopId = string.IsNullOrWhiteSpace(dto.ExternalShopId) ? null : dto.ExternalShopId.Trim();
+
+        if (shopId is { Length: > 50 })
+            throw new BadRequestException("Mã shop của nhà vận chuyển tối đa 50 ký tự.");
+
+        if (dto.IsEnabled)
+        {
+            if (!provider.IsActive)
+                throw new BadRequestException($"Nhà vận chuyển '{providerCode}' đang bị tắt trong danh mục.");
+
+            var adapter = FindAdapter(provider.ShipmentProviderCode)
+                ?? throw new BadRequestException($"Nhà vận chuyển '{providerCode}' chưa được tích hợp (không có adapter).");
+
+            if (!adapter.IsConfigured)
+                throw new BadRequestException($"Nhà vận chuyển '{providerCode}' chưa có cấu hình credentials.");
+        }
+
+        var link = (await _warehouseProviderRepository.GetAllAsync(q => q
+                .Where(x => x.WarehouseId == warehouseId && x.ShipmentProviderId == provider.Id)))
+            .FirstOrDefault();
+
+        if (link == null)
+        {
+            link = new WarehouseShippingProvider
+            {
+                WarehouseId = warehouseId,
+                ShipmentProviderId = provider.Id
+            };
+
+            await _warehouseProviderRepository.AddAsync(link);
+        }
+        else
+        {
+            await _warehouseProviderRepository.UpdateAsync(link);
+        }
+
+        link.IsEnabled = dto.IsEnabled;
+        link.ExternalShopId = shopId;
+        link.UpdatedAt = _timeProvider.GetUtcNow().UtcDateTime;
+        link.UpdatedByUserId = CurrentUserIdOrNull();
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return ToProviderDto(warehouseId, provider, link);
+    }
+
+    // API admin luôn có user; seed Development lúc khởi động không có HttpContext → null = hệ thống
+    private int? CurrentUserIdOrNull()
+    {
+        try
+        {
+            return _currentUserService.UserId;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private IShippingProvider? FindAdapter(string code) =>
+        _providerAdapters.FirstOrDefault(x => string.Equals(x.ShippingCode, code, StringComparison.OrdinalIgnoreCase));
+
+    private WarehouseShippingProviderDto ToProviderDto(
+        int warehouseId,
+        ShipmentProvider provider,
+        WarehouseShippingProvider? link)
+    {
+        var adapter = FindAdapter(provider.ShipmentProviderCode);
+
+        return new WarehouseShippingProviderDto
+        {
+            WarehouseId = warehouseId,
+            ProviderCode = provider.ShipmentProviderCode,
+            ProviderName = provider.ShipmentProviderName,
+            IsProviderActive = provider.IsActive,
+            HasAdapter = adapter != null,
+            IsConfigured = adapter?.IsConfigured ?? false,
+            IsEnabled = link?.IsEnabled ?? false,
+            ExternalShopId = link?.ExternalShopId,
+            UpdatedAt = link?.UpdatedAt
+        };
     }
 
     private static void EnsurePositive(params decimal[] values)

@@ -55,4 +55,25 @@ public class ShippingConfigController : ControllerBase
             dto.IsActive,
             cancellationToken));
     }
+
+    // Nhà vận chuyển (tích hợp) của kho: danh mục + trạng thái adapter/credentials + bật/tắt theo kho
+    [HttpGet("warehouses/{warehouseId:int}/providers")]
+    public async Task<IActionResult> GetWarehouseProviders(int warehouseId)
+    {
+        return Ok(await _shippingConfigService.GetWarehouseProvidersAsync(warehouseId));
+    }
+
+    [HttpPut("warehouses/{warehouseId:int}/providers/{providerCode}")]
+    public async Task<IActionResult> SetWarehouseProvider(
+        int warehouseId,
+        string providerCode,
+        [FromBody] SetWarehouseShippingProviderDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _shippingConfigService.SetWarehouseProviderAsync(
+            warehouseId,
+            providerCode,
+            dto,
+            cancellationToken));
+    }
 }

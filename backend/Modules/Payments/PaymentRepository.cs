@@ -14,6 +14,26 @@ public class PaymentRepository
         return await _dbSet.FirstOrDefaultAsync(x=>x.OrderId == orderId);
     }
 
+    public async Task<List<Payment>> GetUnresolvedOnlinePaymentsAsync(
+        DateTime now,
+        bool reviewOnly,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbSet
+            .AsNoTracking()
+            .Include(x => x.Orders)
+            .Where(x =>
+                x.PaymentStatus == PaymentStatus.Pending &&
+                x.PaymentMethods.PaymentMethodType == PaymentMethodType.Online &&
+                x.Orders.OrderFulfillmentStatus == OrderFulfillmentStatus.PendingConfirmation &&
+                (x.ReconcileAttempts > 0 || (x.Orders.PaymentExpiresAt != null && x.Orders.PaymentExpiresAt <= now)) &&
+                (!reviewOnly || x.ReconcileReviewRequiredAt != null))
+            .OrderByDescending(x => x.ReconcileReviewRequiredAt != null)
+            .ThenBy(x => x.OrderId)
+            .Take(500)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task UpdateOrderPaymentMethod(int paymentId, int paymentMethodId)
     {
         var payment = await _dbSet.FirstOrDefaultAsync(x=>x.Id == paymentId);

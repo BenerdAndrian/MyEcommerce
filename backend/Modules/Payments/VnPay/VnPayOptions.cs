@@ -18,6 +18,15 @@ public class VnPayOptions
 
     public int ExpireMinutes { get; set; } = 15;
 
+    // API truy vấn/hoàn tiền (QueryDR) của merchant, mặc định sandbox
+    public string ApiUrl { get; set; } =
+        "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction";
+
+    public int ApiTimeoutSeconds { get; set; } = 15;
+
+    // vnp_IpAddr của QueryDR = IP máy chủ gọi API
+    public string ServerIpAddress { get; set; } = "127.0.0.1";
+
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(TmnCode) &&
         !string.IsNullOrWhiteSpace(HashSecret) &&

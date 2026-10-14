@@ -6,6 +6,9 @@ public interface IAfterSalesRepository : IBaseRepository<AfterSales>
     // Order item đang có yêu cầu after-sale chưa xử lý xong (chờ duyệt, hoặc đã duyệt chờ kiểm định)
     Task<HashSet<int>> GetOpenAfterSaleOrderItemIdsAsync(int orderId);
 
+    // Request đã duyệt, chờ hàng trả, quá hạn bàn giao, chưa đánh dấu (tracked, cho worker)
+    Task<List<AfterSales>> GetAwaitingReturnPastHandoverAsync(DateTime now, int take, CancellationToken cancellationToken);
+
     Task<PagedResult<AfterSales>> QueryAfterSalesAsync(
         AfterSalesQueryDto request,
         CancellationToken cancellationToken);

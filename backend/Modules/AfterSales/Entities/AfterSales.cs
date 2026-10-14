@@ -39,5 +39,21 @@ public class AfterSales : Entity
     public decimal ReturnShipmentRate{set;get;}
     public DateTime RequestedAt{set;get;}
 
+    // Deadline (policy 7.2, snapshot để đổi cấu hình sau này không đổi quyền lợi của request đã tạo):
+    // - RequestDeadlineSnapshot: hạn mở yêu cầu của item lúc tạo request (giao + RequestWindowDays)
+    // - ReturnHandoverDeadline: hạn khách bàn giao hàng cho carrier = ApprovedAt + ReturnHandoverDays.
+    //   Chỉ là hạn bàn giao, KHÔNG phải cam kết hàng về kho hay carrier chắc chắn tới lấy.
+    public DateTime? RequestDeadlineSnapshot { get; set; }
+    public DateTime? ApprovedAt { get; set; }
+    public int? ReturnHandoverDaysSnapshot { get; set; }
+    public DateTime? ReturnHandoverDeadline { get; set; }
+    // Thời điểm carrier nhận hàng trả (giờ sự kiện của carrier, không phải lúc webhook tới) hoặc
+    // admin xác nhận thủ công khi tracking không cập nhật
+    public DateTime? ReturnHandedOverAt { get; set; }
+    // Worker đánh dấu quá hạn bàn giao mà chưa thấy hàng: chờ admin xử lý (gia hạn / xác nhận đã
+    // bàn giao / đóng request). Không tự hủy vì carrier có thể tới lấy trễ hoặc webhook chậm.
+    public DateTime? HandoverOverdueAt { get; set; }
+    public string? ResolutionNote { get; set; }
+
     public ICollection<AfterSaleShipment> AfterSaleShipments = new List<AfterSaleShipment>();
 }

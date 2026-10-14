@@ -1,6 +1,14 @@
 public class EasyPostProvider : IShippingProvider
 {
     public string ShippingCode => "EasyPost";
+
+    // EasyPost test account trả 0 rate cho tuyến nội địa Việt Nam (live probe session 7): không giả định
+    // EasyPost phục vụ VN→VN chỉ vì adapter tồn tại. Tuyến quốc tế giữ cho EasyPost.
+    public bool SupportsRoute(string fromCountryCode, string toCountryCode) =>
+        !(string.Equals(fromCountryCode, "VN", StringComparison.OrdinalIgnoreCase) &&
+          string.Equals(toCountryCode, "VN", StringComparison.OrdinalIgnoreCase));
+
+    public bool IsConfigured => _httpClient.DefaultRequestHeaders.Authorization != null;
     public readonly HttpClient _httpClient;
 
     // Body JSON buffer sẵn (có Content-Length). PostAsJsonAsync gửi chunked (không Content-Length) và

@@ -150,9 +150,15 @@ public Task RecalculateStatuses(Order order)
                 warehouse.Shipments.ToList());
     }
 
-    order.OrderFulfillmentStatus =
+    var computed =
         _orderFulfillmentStatusCalculator.Calculate(
             order.OrderWarehouses.ToList());
+
+    order.OrderFulfillmentStatus =
+        OrderCompletionRules.ResolveRecalculated(
+            order,
+            computed,
+            DateTime.UtcNow);
 
     return Task.CompletedTask;
 }

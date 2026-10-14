@@ -34,6 +34,7 @@ public partial class OrderService : IOrderService
     private readonly ICodAvailabilityPolicy _codAvailabilityPolicy;
     private readonly IStockRepository _stockRepository;
     private readonly UnpaidOrderOptions _unpaidOrderOptions;
+    private readonly IBusinessSettingsService _businessSettings;
     private readonly TimeProvider _timeProvider;
     private readonly ICurrentUserService _currentUserService;
     private readonly IRedisService _redisService;
@@ -66,6 +67,7 @@ public partial class OrderService : IOrderService
         ICodAvailabilityPolicy codAvailabilityPolicy,
         IStockRepository stockRepository,
         IOptions<UnpaidOrderOptions> unpaidOrderOptions,
+        IBusinessSettingsService businessSettings,
         TimeProvider timeProvider,
         ICurrentUserService currentUserService,
         IRedisService redisService,
@@ -98,6 +100,7 @@ public partial class OrderService : IOrderService
         _codAvailabilityPolicy = codAvailabilityPolicy;
         _stockRepository = stockRepository;
         _unpaidOrderOptions = unpaidOrderOptions.Value;
+        _businessSettings = businessSettings;
         _timeProvider = timeProvider;
         _currentUserService = currentUserService;
         _redisService = redisService;
@@ -196,7 +199,9 @@ public partial class OrderService : IOrderService
         var (shippingFee, shippingDiscount) =
             CheckoutPricing.CalculateSelectedShippingFee(
                 plan.ItemOptions
-                    .Select(x => (x.ProductVariantId, x.ShippingMethods)));
+                    .Select(x => (x.ProductVariantId, x.ShippingMethods)),
+                evaluation,
+                _orderCurrency);
 
         EnsureSameAmount(shippingFee, session.TotalShippingFee);
         EnsureSameAmount(shippingDiscount, session.DiscountShippingFee);
@@ -263,6 +268,17 @@ public partial class OrderService : IOrderService
                     giftAllocations);
 
             order.PromotionEvaluationJson = JsonSerializer.Serialize(evaluation);
+
+            // Snapshot tiền thực trả theo item (cơ sở hoàn tiền, policy 5.2/6)
+            ApplyItemPricingSnapshot(order, evaluation, discountOnTotal, plan.ItemOptions);
+
+            // Hạn thanh toán chốt lúc tạo đơn (policy 8): admin đổi timeout sau đó chỉ áp cho đơn mới.
+            // COD/không trả trước: không có hạn.
+            if (paymentMethod.PaymentMethodType == PaymentMethodType.Online)
+            {
+                order.PaymentExpiresAt = order.CreatedAt.AddMinutes(
+                    await _businessSettings.GetIntAsync(BusinessSettingKeys.UnpaidOnlineOrderTimeoutMinutes));
+            }
 
             await _orderRepository.AddAsync(order);
             await _unitOfWork.SaveChangesAsync();
@@ -716,6 +732,26 @@ public partial class OrderService : IOrderService
         return draft;
     }
 
+    private static void ApplyItemPricingSnapshot(
+        Order order,
+        PromotionEvaluationResultDto evaluation,
+        decimal productDiscount,
+        IEnumerable<ItemShippingOptionDto> itemOptions)
+    {
+        var items = order.OrderItems.ToList();
+        var lineVariants = items.Where(x => !x.IsGift).Select(x => x.ProductVariantID).ToHashSet();
+
+        OrderItemPricing.ApplyProductDiscounts(items, evaluation, productDiscount, order.Currency);
+
+        OrderItemPricing.ApplyShippingSnapshot(
+            items,
+            itemOptions
+                .Where(x => lineVariants.Contains(x.ProductVariantId))
+                .ToDictionary(
+                    x => x.ProductVariantId,
+                    x => CheckoutPricing.GetSelectedMethod(x.ProductVariantId, x.ShippingMethods)));
+    }
+
     internal sealed record ShippingFeePiece(
         int VariantId,
         OrderWarehouseShipment Shipment,
@@ -773,8 +809,16 @@ public partial class OrderService : IOrderService
         var externalShipments = shipmentPlan.ShippingReponse.Shipments;
         var parcels = shipment.Parcels.ToList();
 
+        // Chỉ shipment tạo sẵn của chính provider báo giá rate đã chọn (EasyPost); provider tạo đơn
+        // lúc mua label (GHN) không có gì để map ở bước đặt hàng
+        var providerCode = rate.ProviderCode ?? shipmentPlan.ShippingReponse.ExternalProviderCode ?? "EasyPost";
+
         if (externalShipments.Count == 0 ||
-            externalShipments.Count != parcels.Count)
+            externalShipments.Count != parcels.Count ||
+            !string.Equals(
+                shipmentPlan.ShippingReponse.ExternalProviderCode ?? "EasyPost",
+                providerCode,
+                StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -782,7 +826,7 @@ public partial class OrderService : IOrderService
         var provider = new OrderWarehouseShipmentProvider
         {
             OrderWarehouseShipment = shipment,
-            Provider = "EasyPost",
+            Provider = providerCode,
             ExternalOrderId = shipmentPlan.ShippingReponse.ExternalOrderId
         };
 
@@ -1073,7 +1117,9 @@ public partial class OrderService : IOrderService
         if (order.OrderFulfillmentStatus == OrderFulfillmentStatus.Cancelled)
             return;
 
-        if (order.OrderFulfillmentStatus is OrderFulfillmentStatus.Delivered or OrderFulfillmentStatus.Completed)
+        if (order.OrderFulfillmentStatus is OrderFulfillmentStatus.Delivered
+            or OrderFulfillmentStatus.CustomerReceived
+            or OrderFulfillmentStatus.Completed)
         {
             throw new BadRequestException(
                 "Hàng đã được giao đến bạn, không thể hủy đơn. Nếu hàng có vấn đề, vui lòng yêu cầu trả hàng. Xin cảm ơn khách yêu ạ.");
@@ -1147,17 +1193,28 @@ public partial class OrderService : IOrderService
     // Đơn VNPay bỏ dở giữ tồn kho + lượt promotion vô thời hạn -> hủy sau TimeoutMinutes.
     // Dùng chung lõi hủy đơn; payment + giao dịch Pending -> Failed (giữ lại để audit).
     // Nếu IPN thành công tới sau khi đã hủy, VnPayService ghi nhận và log cần hoàn tiền.
+    // Trước khi hủy: QueryDR các giao dịch VNPay Pending (IPN trễ) — đã thanh toán thì ghi nhận, chưa rõ thì hoãn.
 
     public async Task<List<int>> GetExpirableUnpaidOrderIdsAsync()
     {
-        var cutoff = _timeProvider.GetUtcNow().UtcDateTime
-            .AddMinutes(-_unpaidOrderOptions.TimeoutMinutes);
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
 
-        return await _orderRepository.GetUnpaidOnlineOrderIdsCreatedBeforeAsync(cutoff, 200);
+        // Đơn cũ (trước khi có PaymentExpiresAt): CreatedAt + Orders:UnpaidOnline:TimeoutMinutes
+        return await _orderRepository.GetUnpaidOnlineOrderIdsExpiredAsync(
+            now,
+            now.AddMinutes(-_unpaidOrderOptions.TimeoutMinutes),
+            200);
     }
 
-    public async Task<bool> ExpireUnpaidOrderAsync(int orderId)
+    public async Task<bool> ExpireUnpaidOrderAsync(int orderId, CancellationToken cancellationToken = default)
     {
+        // Gọi VNPay ngoài DB transaction; bước hủy bên dưới kiểm lại ShouldExpire trên trạng thái mới
+        if (!await ReconcileBeforeExpiryAsync(orderId, cancellationToken))
+            return false;
+
+        // Entity đã track từ bước đối soát là trạng thái cũ: IPN có thể vừa ghi Paid ở request khác
+        _unitOfWork.ClearChangeTracker();
+
         await _unitOfWork.BeginTransactionAsync();
 
         try
@@ -1204,10 +1261,96 @@ public partial class OrderService : IOrderService
 
             return true;
         }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            // IPN/thao tác khác đổi payment/tồn kho giữa lúc kiểm và lúc ghi: không hủy, lượt sau xét lại
+            await _unitOfWork.RollbackTransactionAsync();
+            _logger.LogWarning("Đơn {OrderId}: trạng thái thanh toán vừa thay đổi khi hủy quá hạn, hoãn tới lượt sau.", orderId);
+            return false;
+        }
         catch
         {
             await _unitOfWork.RollbackTransactionAsync();
             throw;
+        }
+    }
+
+    // false = không hủy lượt này: chưa tới hạn, VNPay báo đã thanh toán (đã ghi nhận) hoặc chưa chắc chắn
+    private async Task<bool> ReconcileBeforeExpiryAsync(int orderId, CancellationToken cancellationToken)
+    {
+        var order = await _orderRepository.GetByIdAsync(orderId);
+        var payment = order == null ? null : await _paymentRepository.GetPaymentByOrderId(orderId);
+        var paymentMethod = payment == null ? null : await _paymentMethodRepository.GetByIdAsync(payment.PaymentMethodId);
+
+        if (order == null || payment == null || paymentMethod == null)
+            return false;
+
+        var transactions =
+            await _paymentTransactionRepository.GetAllPaymentTransactionByPaymentIdAsync(payment.Id);
+
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        if (!UnpaidOrderExpiryRules.ShouldExpire(order, payment, paymentMethod, transactions, now, _unpaidOrderOptions))
+            return false;
+
+        var result = await _vnPayService.ReconcileBeforeExpiryAsync(orderId, now, cancellationToken);
+
+        if (result.Outcome == VnPayReconcileOutcome.Paid)
+            _logger.LogInformation("Đơn {OrderId} đã thanh toán tại VNPay (QueryDR), không hủy.", orderId);
+        else if (result.Outcome == VnPayReconcileOutcome.Unknown)
+            await RecordUnresolvedReconcileAsync(orderId, result.Reason, now);
+
+        return result.Outcome == VnPayReconcileOutcome.NotPaid;
+    }
+
+    // QueryDR chưa chắc chắn: không hủy; ghi lần thử + lý do, hẹn lần sau (backoff có trần),
+    // đủ ReconcileReviewAfterAttempts lần thì đánh dấu cần admin xem. Lượt thử vẫn tiếp tục.
+    private async Task RecordUnresolvedReconcileAsync(int orderId, string reason, DateTime now)
+    {
+        // Bước đối soát có thể để lại entity bẩn (xung đột ghi): đọc lại trạng thái mới
+        _unitOfWork.ClearChangeTracker();
+
+        var payment = await _paymentRepository.GetPaymentByOrderId(orderId);
+
+        if (payment == null || payment.PaymentStatus != PaymentStatus.Pending)
+            return;
+
+        payment.ReconcileAttempts++;
+        payment.LastReconcileResult = reason.Length > 200 ? reason[..200] : reason;
+        payment.NextReconcileAt = now + UnpaidOrderExpiryRules.ReconcileBackoff(payment.ReconcileAttempts, _unpaidOrderOptions);
+
+        var needsReview =
+            payment.ReconcileReviewRequiredAt == null &&
+            payment.ReconcileAttempts >= Math.Max(1, _unpaidOrderOptions.ReconcileReviewAfterAttempts);
+
+        if (needsReview)
+            payment.ReconcileReviewRequiredAt = now;
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            // Payment vừa đổi trạng thái (IPN): lượt sau xét trên trạng thái mới
+            return;
+        }
+
+        if (needsReview)
+        {
+            _logger.LogError(
+                "Đơn {OrderId}: VNPay chưa xác định được thanh toán sau {Attempts} lần ({Reason}); cần admin kiểm tra (api/admin/payments/vnpay/reconciliation).",
+                orderId,
+                payment.ReconcileAttempts,
+                payment.LastReconcileResult);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Đơn {OrderId}: chưa xác định được thanh toán VNPay ({Reason}), hoãn hủy tới {NextAt:o}.",
+                orderId,
+                payment.LastReconcileResult,
+                payment.NextReconcileAt);
         }
     }
 
@@ -1504,7 +1647,9 @@ public partial class OrderService : IOrderService
                 CheckoutPricing.CalculateSelectedShippingFee(
                     plan.ItemOptions
                         .Where(x => selectedMethods.ContainsKey(x.ProductVariantId))
-                        .Select(x => (x.ProductVariantId, x.ShippingMethods)));
+                        .Select(x => (x.ProductVariantId, x.ShippingMethods)),
+                    evaluation,
+                    order.Currency);
 
             var productDiscount =
                 CheckoutPricing.RoundDiscount(evaluation.TotalDiscountAmount, order.Currency);
@@ -1567,6 +1712,13 @@ public partial class OrderService : IOrderService
             order.DiscountAmount = productDiscount + shippingDiscount;
             order.TotalAmount = total;
             order.UpdatedAt = DateTime.UtcNow;
+
+            // Snapshot tiền thực trả theo item theo phí ship mới
+            ApplyItemPricingSnapshot(
+                order,
+                evaluation,
+                productDiscount,
+                plan.ItemOptions.Where(x => selectedMethods.ContainsKey(x.ProductVariantId)));
 
             if (!isPaid && payment.Amount != total)
             {

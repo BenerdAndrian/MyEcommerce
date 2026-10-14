@@ -1,25 +1,41 @@
 using es;
 using Microsoft.Extensions.Options;
 
-// Section "Orders:UnpaidOnline": đơn thanh toán online (VNPay) không được thanh toán sẽ bị hủy
-// tự động để trả tồn kho và lượt promotion đang giữ chỗ. Mặc định 60 phút là giá trị tạm,
-// CHƯA được người dùng xác nhận (xem docs/project-recovery.md).
+// Đơn thanh toán online (VNPay) không được thanh toán trước Order.PaymentExpiresAt bị hủy tự động
+// để trả tồn kho và lượt promotion đang giữ chỗ. Timeout hiện hành là BusinessSetting
+// "Orders.UnpaidOnlineTimeoutMinutes" (admin đổi được; chốt 60 phút), chốt vào đơn lúc tạo.
+// Section "Orders:UnpaidOnline" chỉ còn chu kỳ worker, grace và fallback cho đơn cũ.
 public class UnpaidOrderOptions
 {
     public const string SectionName = "Orders:UnpaidOnline";
 
-    // Tuổi tối thiểu của đơn (tính từ lúc đặt) trước khi bị hủy
+    // Chỉ cho đơn tạo trước khi có PaymentExpiresAt: tuổi tối thiểu (tính từ lúc đặt) trước khi hủy
     public int TimeoutMinutes { get; set; } = 60;
 
     // Không hủy nếu vừa tạo URL thanh toán trong khoảng này (khách có thể đang thanh toán;
-    // phải >= VnPay:ExpireMinutes, mặc định 15)
+    // phải >= VnPay:ExpireMinutes, mặc định 15). Hết grace vẫn QueryDR VNPay trước khi hủy.
     public int ActivePaymentGraceMinutes { get; set; } = 20;
 
     public int IntervalMinutes { get; set; } = 5;
+
+    // QueryDR chưa chắc chắn: thử lại sau IntervalMinutes x 2^(n-1), tối đa ReconcileMaxBackoffMinutes;
+    // sau ReconcileReviewAfterAttempts lần thì đánh dấu cần admin xem (vẫn tiếp tục thử, không hủy mù)
+    public int ReconcileMaxBackoffMinutes { get; set; } = 60;
+
+    public int ReconcileReviewAfterAttempts { get; set; } = 6;
 }
 
 public static class UnpaidOrderExpiryRules
 {
+    // Khoảng chờ trước lần QueryDR thứ attempts + 1 (attempts >= 1)
+    public static TimeSpan ReconcileBackoff(int attempts, UnpaidOrderOptions options)
+    {
+        var interval = Math.Max(1, options.IntervalMinutes);
+        var cap = Math.Max(interval, options.ReconcileMaxBackoffMinutes);
+        var exponent = Math.Clamp(attempts - 1, 0, 20);
+        return TimeSpan.FromMinutes(Math.Min(cap, interval * Math.Pow(2, exponent)));
+    }
+
     public static bool ShouldExpire(
         Order order,
         Payment payment,
@@ -37,7 +53,9 @@ public static class UnpaidOrderExpiryRules
             return false;
         }
 
-        if (order.CreatedAt > now.AddMinutes(-options.TimeoutMinutes))
+        var expiresAt = order.PaymentExpiresAt ?? order.CreatedAt.AddMinutes(options.TimeoutMinutes);
+
+        if (now < expiresAt)
             return false;
 
         var graceStart = now.AddMinutes(-options.ActivePaymentGraceMinutes);
@@ -92,7 +110,7 @@ public class UnpaidOrderExpiryWorker : BackgroundService
 
                         if (await scope.ServiceProvider
                                 .GetRequiredService<IOrderService>()
-                                .ExpireUnpaidOrderAsync(orderId))
+                                .ExpireUnpaidOrderAsync(orderId, stoppingToken))
                         {
                             _logger.LogInformation("Đã hủy đơn {OrderId} do quá hạn thanh toán online.", orderId);
                         }

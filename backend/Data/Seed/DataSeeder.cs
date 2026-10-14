@@ -633,11 +633,20 @@ public static class SeedData
                 ShipmentProviderName = "Giao Hàng Nhanh",
                 IsActive = true
             },
+            // Chưa có adapter: chỉ là danh mục dự kiến, không được dùng (IsActive = false)
             new ShipmentProvider
             {
                 Id = 2,
                 ShipmentProviderCode = "GHTK",
                 ShipmentProviderName = "Giao Hàng Tiết Kiệm",
+                IsActive = false
+            },
+            // Adapter EasyPost: tuyến quốc tế (không phục vụ VN→VN, xem EasyPostProvider.SupportsRoute)
+            new ShipmentProvider
+            {
+                Id = 3,
+                ShipmentProviderCode = "EasyPost",
+                ShipmentProviderName = "EasyPost (quốc tế)",
                 IsActive = true
             }
         );

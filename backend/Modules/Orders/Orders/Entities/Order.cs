@@ -47,9 +47,19 @@ namespace es
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
 
+        // Hạn thanh toán online, chốt lúc tạo đơn từ BusinessSettings (null = COD/không trả trước,
+        // hoặc đơn cũ trước khi có cột này). Đổi timeout sau đó không làm đổi hạn của đơn đã tạo.
+        public DateTime? PaymentExpiresAt { get; set; }
+
+        // Mốc vòng đời (OrderCompletionRules): carrier giao xong mọi warehouse /
+        // khách bấm "đã nhận hàng" / đơn hoàn tất (mọi item đã chốt)
+        public DateTime? DeliveredAt { get; set; }
+        public DateTime? CustomerReceivedAt { get; set; }
+        public DateTime? CompletedAt { get; set; }
+
         public virtual ICollection<OrderItem> OrderItems { get; set; }
             = new List<OrderItem>();
-            
+
          public virtual ICollection<OrderWarehouse> OrderWarehouses { get; set; }
             = new List<OrderWarehouse>();
     }

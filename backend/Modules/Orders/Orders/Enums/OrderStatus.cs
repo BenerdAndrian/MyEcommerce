@@ -17,5 +17,8 @@ public enum OrderFulfillmentStatus
     PartiallyCancelled,
     Cancelled,
     PartiallyReturned,
-    Returned
+    Returned,
+    // Khách chủ động xác nhận đã nhận hàng sau khi carrier báo Delivered. Completed chỉ khi
+    // mọi item đã chốt (OrderCompletionRules). Thêm cuối enum: giữ nguyên giá trị int đã lưu.
+    CustomerReceived
 }

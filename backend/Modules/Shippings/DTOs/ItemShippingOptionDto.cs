@@ -19,7 +19,10 @@ public class ItemShippingMethodDto
 
     // Phần phí của item trong các shipment chứa nó (đã quy đổi sang tiền tệ của order)
     public decimal TotalShippingFee { get; set; }
+    // Phí sau mọi giảm phí ship (reward cấp item rồi freeship cấp đơn)
     public decimal TotalPromotionAppliedShippingFee{set;get;}
+    // Phần giảm của promotion shipping cấp đơn phân bổ cho item (policy 5.2; chỉ method đang chọn)
+    public decimal OrderShippingDiscount { get; set; }
 
     public string Currency { get; set; } = string.Empty;
 

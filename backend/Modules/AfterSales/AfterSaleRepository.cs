@@ -235,10 +235,31 @@ public class AfterSalesRepository
                 x.AfterSaleRequestStatus !=
                     AfterSaleRequestStatus.Cancelled &&
                 x.AfterSaleRequestStatus !=
-                    AfterSaleRequestStatus.Declined)
+                    AfterSaleRequestStatus.Declined &&
+                x.AfterSaleRequestStatus !=
+                    AfterSaleRequestStatus.ClosedNotReturned)
             .SumAsync(
                 x => (int?)x.Item.ReturnQuantity,
                 cancellationToken) ?? 0;
+    }
+
+    public async Task<List<AfterSales>> GetAwaitingReturnPastHandoverAsync(
+        DateTime now,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        return await _dbSet
+            .AsTracking()
+            .Where(x =>
+                x.AfterSaleRequestStatus == AfterSaleRequestStatus.Approved &&
+                x.InspectionStatus == InspectionStatus.Pending &&
+                x.ReturnHandedOverAt == null &&
+                x.HandoverOverdueAt == null &&
+                x.ReturnHandoverDeadline != null &&
+                x.ReturnHandoverDeadline < now)
+            .OrderBy(x => x.Id)
+            .Take(take)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<HashSet<int>> GetOpenAfterSaleOrderItemIdsAsync(int orderId)
@@ -273,7 +294,9 @@ public class AfterSalesRepository
                 x.AfterSaleRequestStatus !=
                     AfterSaleRequestStatus.Cancelled &&
                 x.AfterSaleRequestStatus !=
-                    AfterSaleRequestStatus.Declined)
+                    AfterSaleRequestStatus.Declined &&
+                x.AfterSaleRequestStatus !=
+                    AfterSaleRequestStatus.ClosedNotReturned)
             .SumAsync(
                 x => (int?)x.Item.ReturnQuantity,
                 cancellationToken) ?? 0;

@@ -41,6 +41,20 @@ public static class ApplicationServiceRegistration
             }
         });
 
+        // GHN (nội địa VN). Token/ShopId/WebhookToken từ user-secrets section "GHN"; mặc định staging.
+        // Header Token/ShopId gắn theo từng request (ShopId theo kho), không đặt ở DefaultRequestHeaders.
+        services.Configure<GhnOptions>(configuration.GetSection(GhnOptions.SectionName));
+        services.AddHttpClient<GhnProvider>((sp, client) =>
+        {
+            var ghn = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<GhnOptions>>().Value;
+
+            if (Uri.TryCreate(ghn.BaseUrl, UriKind.Absolute, out var baseUri))
+                client.BaseAddress = baseUri;
+
+            // Không retry tự động: tạo đơn có client_order_code nên retry an toàn chỉ khi có chủ đích
+            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(ghn.TimeoutSeconds, 5, 100));
+        });
+
         //add context for taking out current user
         services.AddHttpContextAccessor();
         //add swagger
@@ -170,6 +184,9 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IOrderItemLifecycleService, OrderItemLifecycleService>();
         services.AddHostedService<OrderItemFinalizationWorker>();
 
+        // Cấu hình nghiệp vụ admin đổi được (timeout thanh toán, hạn after-sale): api/admin/business-settings
+        services.AddScoped<IBusinessSettingsService, BusinessSettingsService>();
+
         // Hủy đơn online quá hạn chưa thanh toán (section "Orders:UnpaidOnline")
         services.Configure<UnpaidOrderOptions>(configuration.GetSection(UnpaidOrderOptions.SectionName));
         services.AddHostedService<UnpaidOrderExpiryWorker>();
@@ -177,6 +194,12 @@ public static class ApplicationServiceRegistration
         // Payment (VNPay sandbox; TmnCode/HashSecret/ReturnUrl lấy từ section "VnPay" trong user-secrets)
         services.Configure<VnPayOptions>(configuration.GetSection(VnPayOptions.SectionName));
         services.AddScoped<IVnPayService, VnPayService>();
+        // QueryDR (merchant_webapi) đối soát trước khi hủy đơn quá hạn; không retry tự động
+        services.AddHttpClient<IVnPayQueryClient, VnPayQueryClient>((sp, client) =>
+        {
+            var vnPay = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<VnPayOptions>>().Value;
+            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(vnPay.ApiTimeoutSeconds, 1, 60));
+        });
 
         // COD theo thị trường + provider vận chuyển (section "Payments:Cod")
         services.Configure<CodOptions>(configuration.GetSection(CodOptions.SectionName));
@@ -189,6 +212,16 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
         services.AddScoped<ICurrencyConverter, CurrencyConverter>();
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
+        // Tỷ giá tham khảo tự động (section "ExchangeRates:Refresh", mặc định tắt)
+        services.Configure<ExchangeRateRefreshOptions>(configuration.GetSection(ExchangeRateRefreshOptions.SectionName));
+        services.AddHttpClient<IExchangeRateProvider, OpenErApiExchangeRateProvider>((sp, client) =>
+        {
+            var refresh = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<ExchangeRateRefreshOptions>>().Value;
+            client.BaseAddress = new Uri(refresh.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(refresh.TimeoutSeconds, 1, 120) + 5);
+        });
+        services.AddScoped<IExchangeRateRefreshService, ExchangeRateRefreshService>();
+        services.AddHostedService<ExchangeRateRefreshWorker>();
         services.AddScoped<IShippingConfigService, ShippingConfigService>();
         services.AddScoped<IPaymentRefundService, PaymentRefundService>();
 
@@ -198,7 +231,9 @@ public static class ApplicationServiceRegistration
 
         // Shipping
         services.AddScoped<IShippingProvider>(sp => sp.GetRequiredService<EasyPostProvider>());
+        services.AddScoped<IShippingProvider>(sp => sp.GetRequiredService<GhnProvider>());
         services.AddScoped<IShippingProviderFactory, ShippingProviderFactory>();
+        services.AddScoped<IShippingProviderAvailability, ShippingProviderAvailability>();
         services.AddScoped<IShippingRateService, ShippingRateService>();
         services.AddScoped<IShippingCalculationService, ShippingCalculationService>();
         services.AddScoped<IShippingMethodIntegrateCalculation, ShippingMethodIntegrateCalculation>();

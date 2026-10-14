@@ -53,6 +53,17 @@ public class OrderItemFinalizationWorker : BackgroundService
                         _logger.LogError(ex, "Không chốt được vòng đời item của order {OrderId}.", orderId);
                     }
                 }
+
+                // Request đã duyệt quá hạn bàn giao hàng trả: chỉ đánh dấu cho admin xử lý (policy 7.2)
+                using (var scope = _scopeFactory.CreateScope())
+                {
+                    var flagged = await scope.ServiceProvider
+                        .GetRequiredService<IAfterSalesService>()
+                        .FlagOverdueReturnHandoversAsync(stoppingToken);
+
+                    if (flagged > 0)
+                        _logger.LogInformation("Đánh dấu {Count} yêu cầu after-sale quá hạn bàn giao hàng trả.", flagged);
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

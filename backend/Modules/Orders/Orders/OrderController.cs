@@ -47,6 +47,16 @@ public class OrderController : ControllerBase
         await _orderItemLifecycleService.ConfirmReceiptAsync(orderId, orderItemId);
         return NoContent();
     }
+
+    // Khách xác nhận đã nhận cả đơn (sau khi carrier báo giao xong). Gửi lại không lỗi.
+    // Trả về trạng thái đơn sau xác nhận: CustomerReceived, hoặc Completed nếu mọi item đã chốt.
+    [Authorize(Roles = "Customer")]
+    [HttpPost("{orderId:int}/confirm-received")]
+    public async Task<IActionResult> ConfirmOrderReceivedAsync(int orderId)
+    {
+        var status = await _orderItemLifecycleService.ConfirmOrderReceivedAsync(orderId);
+        return Ok(new { orderId, orderFulfillmentStatus = status });
+    }
     // Đặt hàng từ checkout session của user hiện tại
     [Authorize(Roles = "Customer")]
     [HttpPost]

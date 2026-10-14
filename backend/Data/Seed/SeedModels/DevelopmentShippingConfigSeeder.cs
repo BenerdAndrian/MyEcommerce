@@ -21,6 +21,9 @@ public static class DevelopmentShippingConfigSeeder
         if (!isDevelopment || options == null)
             return report;
 
+        // Dữ liệu demo (SKU dev, tỉnh/phường cho kho + địa chỉ demo)
+        await DevelopmentCatalogSeeder.SeedAsync(services, options, report, cancellationToken);
+
         var config = services.GetRequiredService<IShippingConfigService>();
         var current = await config.GetLimitsAsync();
 
@@ -46,6 +49,22 @@ public static class DevelopmentShippingConfigSeeder
 
             await config.SetWarehouseMethodAsync(link.WarehouseId, link.ShippingMethodId, true, cancellationToken);
             report.WarehouseMethods++;
+        }
+
+        // Kho bật provider: chỉ tạo khi kho chưa có dòng cho provider đó (không đè cấu hình admin).
+        // ExternalShopId để trống = shop mặc định của provider (vd. GHN:ShopId trong user-secrets).
+        foreach (var link in options.WarehouseProviders)
+        {
+            var existing = await config.GetWarehouseProvidersAsync(link.WarehouseId);
+            if (existing.Any(x => x.UpdatedAt != null && string.Equals(x.ProviderCode, link.ProviderCode, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            await config.SetWarehouseProviderAsync(
+                link.WarehouseId,
+                link.ProviderCode,
+                new SetWarehouseShippingProviderDto { IsEnabled = true, ExternalShopId = link.ExternalShopId },
+                cancellationToken);
+            report.WarehouseProviders++;
         }
 
         var packagingSpecRepository = services.GetRequiredService<IPackagingSpecRepository>();
@@ -130,14 +149,25 @@ public class DevSeedShippingOptions
     public ParcelLimitsDto? ParcelLimits { get; set; }
     public OversizedLimitsDto? OversizedLimits { get; set; }
     public List<DevSeedWarehouseMethod> WarehouseMethods { get; set; } = [];
+    public List<DevSeedWarehouseProvider> WarehouseProviders { get; set; } = [];
     public List<DevSeedPackagingSpec> PackagingSpecs { get; set; } = [];
     public List<DevSeedExchangeRate> ExchangeRates { get; set; } = [];
+    public List<DevSeedCatalogItem> CatalogItems { get; set; } = [];
+    public List<DevSeedLocation> WarehouseLocations { get; set; } = [];
+    public List<DevSeedLocation> AddressWards { get; set; } = [];
 }
 
 public class DevSeedWarehouseMethod
 {
     public int WarehouseId { get; set; }
     public int ShippingMethodId { get; set; }
+}
+
+public class DevSeedWarehouseProvider
+{
+    public int WarehouseId { get; set; }
+    public string ProviderCode { get; set; } = string.Empty;
+    public string? ExternalShopId { get; set; }
 }
 
 public class DevSeedPackagingSpec
@@ -162,9 +192,12 @@ public class DevSeedShippingReport
     public int ParcelLimitsVersions { get; set; }
     public int OversizedLimitsVersions { get; set; }
     public int WarehouseMethods { get; set; }
+    public int WarehouseProviders { get; set; }
     public int PackagingSpecs { get; set; }
     public int ExchangeRates { get; set; }
+    public int CatalogItems { get; set; }
+    public int Locations { get; set; }
 
     public override string ToString() =>
-        $"parcel limits +{ParcelLimitsVersions}, oversized limits +{OversizedLimitsVersions}, warehouse methods +{WarehouseMethods}, packaging specs +{PackagingSpecs}, exchange rates +{ExchangeRates}";
+        $"parcel limits +{ParcelLimitsVersions}, oversized limits +{OversizedLimitsVersions}, warehouse methods +{WarehouseMethods}, warehouse providers +{WarehouseProviders}, packaging specs +{PackagingSpecs}, exchange rates +{ExchangeRates}, catalog items +{CatalogItems}, locations +{Locations}";
 }

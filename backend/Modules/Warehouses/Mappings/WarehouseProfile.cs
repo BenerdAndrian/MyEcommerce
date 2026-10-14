@@ -11,7 +11,8 @@ public class WarehouseProfile : Profile
                 opt => opt.MapFrom(src => src.Id))
             .ForMember(x => x.ProvinceName, opt => opt.MapFrom(x => x.Province != null ? x.Province.FullName : null))
             .ForMember(x => x.WardName, opt => opt.MapFrom(x => x.Ward != null ? x.Ward.FullName : null))
-            .ForMember(x => x.CountryName, opt => opt.MapFrom(x => x.Country != null ? x.Country.CountryName : null));
+            .ForMember(x => x.CountryName, opt => opt.MapFrom(x => x.Country != null ? x.Country.CountryName : null))
+            .ForMember(x => x.CountryCode, opt => opt.MapFrom(x => x.Country != null ? x.Country.CountryCode : null));
 
         CreateMap<CreateWarehouseDto, Warehouse>()
             .ForMember(x => x.Id, opt => opt.Ignore())

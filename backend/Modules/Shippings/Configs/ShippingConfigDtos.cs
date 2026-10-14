@@ -40,3 +40,25 @@ public class SetWarehouseShippingMethodDto
 {
     public bool IsActive { get; set; }
 }
+
+public class WarehouseShippingProviderDto
+{
+    public int WarehouseId { get; set; }
+    public string ProviderCode { get; set; } = string.Empty;
+    public string ProviderName { get; set; } = string.Empty;
+    // Danh mục bật provider; HasAdapter = đã tích hợp; IsConfigured = có credentials
+    public bool IsProviderActive { get; set; }
+    public bool HasAdapter { get; set; }
+    public bool IsConfigured { get; set; }
+    // Kho này có dùng provider không
+    public bool IsEnabled { get; set; }
+    public string? ExternalShopId { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+}
+
+public class SetWarehouseShippingProviderDto
+{
+    public bool IsEnabled { get; set; }
+    // Mã shop/điểm lấy hàng của kho ở provider (GHN ShopId). Không phải token. null = shop mặc định
+    public string? ExternalShopId { get; set; }
+}

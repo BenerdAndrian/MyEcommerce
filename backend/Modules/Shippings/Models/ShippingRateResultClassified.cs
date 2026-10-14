@@ -1,6 +1,8 @@
 public class ShippingRateResultClassified
 {
     public string RateId{set;get;}=null!;
+    // Provider tạo ra rate (ShippingRateService gắn): mua label/đối soát/hủy qua đúng provider này
+    public string? ProviderCode{set;get;}
     public ShippingMethodType Method{set;get;} = ShippingMethodType.NotClassiFied;
 
     public string Service { get; set; } = null!;

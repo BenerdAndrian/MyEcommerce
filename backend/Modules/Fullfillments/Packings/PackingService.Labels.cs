@@ -107,16 +107,20 @@ public partial class PackingService
                     shipment.OrderWarehouse.Warehouse,
                     parcelSpecs);
 
-        // Provider trả external shipment theo đúng thứ tự parcel gửi lên
-        if (rates.Shipments.Count != parcels.Count)
+        // Provider tạo shipment lúc báo giá (EasyPost) trả external shipment theo đúng thứ tự parcel.
+        // Provider tạo đơn lúc mua label (GHN) không có Shipments.
+        if (rates.Shipments.Count > 0)
         {
-            throw new BadRequestException(
-                "Số external shipment provider trả về không khớp số parcel.");
-        }
+            if (rates.Shipments.Count != parcels.Count)
+            {
+                throw new BadRequestException(
+                    "Số external shipment provider trả về không khớp số parcel.");
+            }
 
-        for (var i = 0; i < parcels.Count; i++)
-        {
-            rates.Shipments[i].ParcelId = parcels[i].Id;
+            for (var i = 0; i < parcels.Count; i++)
+            {
+                rates.Shipments[i].ParcelId = parcels[i].Id;
+            }
         }
 
         await _redisService.SetAsync(
@@ -217,24 +221,49 @@ public partial class PackingService
         // BUILD REQUEST
         // ==========================================
 
+        // Mua qua đúng provider đã báo giá rate này (mã shop theo kho)
+        var providerCode = selectedRate.ProviderCode ?? LegacyProviderCode;
+        var (provider, providerShopId) =
+            await _providerAvailability.GetProviderForWarehouseAsync(
+                shipment.OrderWarehouse.WarehouseId,
+                providerCode);
+
+        var preCreated =
+            provider.RequiresPreCreatedShipments &&
+            string.Equals(cache.ActualRates!.ExternalProviderCode ?? LegacyProviderCode, providerCode, StringComparison.OrdinalIgnoreCase);
+
         var buyLabelRequest = new BuyLabelRequest
         {
             OrderWarehouseShipmentId = shipment.Id,
-            ExternalOrderId = cache.ActualRates!.ExternalOrderId
+            ExternalOrderId = preCreated ? cache.ActualRates!.ExternalOrderId : null,
+            ProviderShopId = providerShopId,
+            Details = await BuildLabelDetailsAsync(shipment, parcels)
         };
 
         foreach (var parcel in parcels)
         {
-            var externalShipment =
-                cache.ActualRates.Shipments
-                    .FirstOrDefault(x => x.ParcelId == parcel.Id)
-                ?? throw new BadRequestException(
-                    $"Rate đã cache không có parcel {parcel.Id}, vui lòng lấy rates lại.");
+            // EasyPost: shipment tạo lúc báo giá. GHN: mã tham chiếu ổn định (client_order_code) do
+            // ta sinh, lưu ở bước ý định để đối soát được khi kết quả mua không rõ ràng.
+            string externalShipmentId;
+
+            if (provider.RequiresPreCreatedShipments)
+            {
+                externalShipmentId =
+                    (preCreated
+                        ? cache.ActualRates!.Shipments.FirstOrDefault(x => x.ParcelId == parcel.Id)?.ShipmentId
+                        : null)
+                    ?? throw new BadRequestException(
+                        $"Rate đã cache không có parcel {parcel.Id}, vui lòng lấy rates lại.");
+            }
+            else
+            {
+                externalShipmentId = provider.BuildParcelReference(shipment.Id, parcel.Id);
+            }
 
             buyLabelRequest.Parcels.Add(new ParcelBuyLabelRequest
             {
                 ParcelId = parcel.Id,
-                ExternalShipmentId = externalShipment.ShipmentId,
+                ExternalShipmentId = externalShipmentId,
                 ExternalRateId = selectedRate.RateId,
                 RequestBody = new LabelBuyRequestBody
                 {
@@ -267,7 +296,7 @@ public partial class PackingService
         try
         {
             shipmentProvider =
-                await GetOrCreateShipmentProviderAsync(shipment);
+                await GetOrCreateShipmentProviderAsync(shipment, providerCode);
 
             shipmentProvider.ExternalOrderId =
                 buyLabelRequest.ExternalOrderId;
@@ -317,7 +346,7 @@ public partial class PackingService
             result =
                 await _shippingCalculationService.BuyLabelAsync(
                     buyLabelRequest,
-                    ShippingProviderCode,
+                    providerCode,
                     cancellationToken);
         }
         catch (HttpRequestException ex)
@@ -422,11 +451,18 @@ public partial class PackingService
             .OrderBy(x => x.Id)
             .ToList();
 
+        // Đối soát qua đúng provider đã ghi ở bước ý định
+        var providerCode = shipment.ShippingProviderCode ?? LegacyProviderCode;
+        var (_, providerShopId) =
+            await _providerAvailability.GetProviderForWarehouseAsync(
+                shipment.OrderWarehouse.WarehouseId,
+                providerCode);
+
         var shipmentProvider =
             await _orderWarehouseShipmentProviderRepository
                 .GetByShipmentIdAndProviderAsync(
                     shipment.Id,
-                    ShippingProviderCode);
+                    providerCode);
 
         var intents = parcels
             .Select(parcel => shipmentProvider?.Parcels
@@ -450,6 +486,7 @@ public partial class PackingService
         {
             OrderWarehouseShipmentId = shipment.Id,
             ExternalOrderId = shipmentProvider.ExternalOrderId,
+            ProviderShopId = providerShopId,
             Parcels = parcels
                 .Select((parcel, i) => new ParcelBuyLabelRequest
                 {
@@ -468,7 +505,7 @@ public partial class PackingService
         var found =
             await _shippingCalculationService.LookupPurchasedLabelsAsync(
                 lookupRequest,
-                ShippingProviderCode,
+                providerCode,
                 cancellationToken);
 
         if (found.ExternalShipments.Count == 0)
@@ -523,20 +560,24 @@ public partial class PackingService
     }
 
     private async Task<OrderWarehouseShipmentProvider> GetOrCreateShipmentProviderAsync(
-        OrderWarehouseShipment shipment)
+        OrderWarehouseShipment shipment,
+        string providerCode)
     {
+        // Ghi provider ở bước ý định: đối soát/hủy/tracking dùng lại đúng provider này
+        shipment.ShippingProviderCode = providerCode;
+
         var shipmentProvider =
             await _orderWarehouseShipmentProviderRepository
                 .GetByShipmentIdAndProviderAsync(
                     shipment.Id,
-                    ShippingProviderCode);
+                    providerCode);
 
         if (shipmentProvider == null)
         {
             shipmentProvider = new OrderWarehouseShipmentProvider
             {
                 OrderWarehouseShipment = shipment,
-                Provider = ShippingProviderCode
+                Provider = providerCode
             };
 
             await _orderWarehouseShipmentProviderRepository
@@ -544,6 +585,76 @@ public partial class PackingService
         }
 
         return shipmentProvider;
+    }
+
+    // Dữ liệu tạo đơn cho provider không tạo shipment lúc báo giá (GHN): người nhận từ snapshot
+    // địa chỉ của order, người gửi = kho, kiện + hàng (tên, số lượng, giá thực trả/đơn vị).
+    // COD = 0: thu hộ chưa được bật (Payments:Cod) và chưa có đối soát tiền COD.
+    private async Task<LabelShipmentDetails> BuildLabelDetailsAsync(
+        OrderWarehouseShipment shipment,
+        List<Parcel> parcels)
+    {
+        var order = shipment.OrderWarehouse.Order;
+        var warehouse = shipment.OrderWarehouse.Warehouse;
+        var toCountry = await _countryRepository.GetByIdAsync(order.ShippingCountryId);
+
+        var orderItems = shipment.OrderWarehouse.Items
+            .Where(x => x.OrderItem != null)
+            .Select(x => x.OrderItem)
+            .DistinctBy(x => x.Id)
+            .ToDictionary(x => x.Id);
+
+        decimal UnitPaid(int orderItemId) =>
+            orderItems.TryGetValue(orderItemId, out var item) && item.Quantity > 0
+                ? OrderItemPricing.PaidProductAmount(item) / item.Quantity
+                : 0m;
+
+        return new LabelShipmentDetails
+        {
+            FromAddress = new Address
+            {
+                Street = warehouse.AddressDetail,
+                FirstUnitLocation = warehouse.Province?.FullName ?? warehouse.StateProvince ?? string.Empty,
+                SecondUnitLocation = warehouse.Ward?.FullName ?? warehouse.City ?? string.Empty,
+                Country = warehouse.Country?.CountryCode ?? string.Empty,
+                Zip = warehouse.PostalCode,
+                ContactName = warehouse.WarehouseName
+            },
+            ToAddress = new Address
+            {
+                Street = order.ShippingAddressDetail,
+                FirstUnitLocation = order.ShippingProvinceName ?? order.ShippingStateProvince ?? string.Empty,
+                SecondUnitLocation = order.ShippingWardName ?? order.ShippingCity ?? string.Empty,
+                Country = toCountry?.CountryCode ?? string.Empty,
+                Zip = order.ShippingPostalCode,
+                ContactName = order.ReceiverName,
+                ContactPhone = order.ReceiverPhone
+            },
+            CodAmount = 0m,
+            Parcels = parcels
+                .Select(parcel => new LabelParcelDetails
+                {
+                    ParcelId = parcel.Id,
+                    Weight = parcel.ParcelWeight,
+                    Length = parcel.ParcelLength,
+                    Width = parcel.ParcelWidth,
+                    Height = parcel.ParcelHeight,
+                    DeclaredValue = parcel.ParcelItems.Sum(x => UnitPaid(x.OrderItemId) * x.Quantity),
+                    Items = parcel.ParcelItems
+                        .Where(x => x.Quantity > 0)
+                        .Select(x => new LabelItemDetails
+                        {
+                            Name = x.ProductVariant?.Product?.ProductName is { Length: > 0 } name
+                                ? name
+                                : $"SKU {x.ProductVariant?.SKU ?? x.ProductVariantId.ToString()}",
+                            Code = x.ProductVariant?.SKU,
+                            Quantity = x.Quantity,
+                            UnitPrice = UnitPaid(x.OrderItemId)
+                        })
+                        .ToList()
+                })
+                .ToList()
+        };
     }
 
     private static OrderWarehouseShipmentParcelProvider GetOrCreateParcelProvider(
@@ -755,7 +866,7 @@ public partial class PackingService
                 .GetByShipmentIdAsync(shipment.Id);
 
         var shipmentProvider = providers
-            .FirstOrDefault(x => x.Provider == ShippingProviderCode);
+            .FirstOrDefault(x => x.Provider == (shipment.ShippingProviderCode ?? LegacyProviderCode));
 
         return new ShipmentManagementModelData
         {

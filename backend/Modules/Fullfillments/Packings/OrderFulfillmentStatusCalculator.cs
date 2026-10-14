@@ -60,7 +60,9 @@ public class OrderFulfillmentStatusCalculator
         if (statuses.All(
             x => x == OrderWarehouseStatus.Delivered))
         {
-            return OrderFulfillmentStatus.Completed;
+            // Carrier giao xong chưa phải Completed: CustomerReceived/Completed do
+            // OrderCompletionRules quyết định (khách xác nhận / mọi item đã chốt)
+            return OrderFulfillmentStatus.Delivered;
         }
 
         if (statuses.Any(

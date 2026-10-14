@@ -13,13 +13,12 @@ public enum OrderItemReceiptStatus
     Returned = 4
 }
 
-// Section "AfterSales"
+// Section "AfterSales". Hạn yêu cầu after-sale và hạn bàn giao hàng trả là BusinessSettings
+// (AfterSales.RequestWindowDays = 15, AfterSales.ReturnHandoverDays = 6; chốt 2026-10-14),
+// không còn đọc từ appsettings.
 public class AfterSalesWindowOptions
 {
     public const string SectionName = "AfterSales";
-
-    // Hạn yêu cầu after-sale tính từ lúc giao (đã chốt: 5 ngày)
-    public int EligibilityDays { get; set; } = 5;
 
     // Chu kỳ worker tự xác nhận item hết hạn và chốt lượt dùng promotion
     public int FinalizationIntervalMinutes { get; set; } = 15;

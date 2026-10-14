@@ -14,6 +14,7 @@ public class ShipmentTrackingService
     private readonly IFulfillmentService _fulfillmentService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOrderItemLifecycleService _orderItemLifecycleService;
+    private readonly IAfterSalesRepository _afterSalesRepository;
 
     public ShipmentTrackingService(
         IOrderWarehouseShipmentRepository shipmentRepository,
@@ -24,9 +25,11 @@ public class ShipmentTrackingService
         IInventoryService inventoryService,
         IFulfillmentService fulfillmentService,
         IUnitOfWork unitOfWork,
-        IOrderItemLifecycleService orderItemLifecycleService)
+        IOrderItemLifecycleService orderItemLifecycleService,
+        IAfterSalesRepository afterSalesRepository)
     {
         _orderItemLifecycleService = orderItemLifecycleService;
+        _afterSalesRepository = afterSalesRepository;
         _parcelProviderRepository = parcelProviderRepository;
         _inventoryService = inventoryService;
         _fulfillmentService = fulfillmentService;
@@ -124,7 +127,19 @@ public class ShipmentTrackingService
 
         try
         {
-            if (leavesWarehouse)
+            if (leavesWarehouse && shipment.ShippingType == ShippingType.ReturnShipment)
+            {
+                // Hàng trả rời tay khách: không đụng tồn kho (hàng chưa về kho, chưa kiểm định),
+                // chỉ ghi nhận đã bàn giao theo giờ sự kiện của carrier
+                if (shipment.AftersaleId.HasValue)
+                {
+                    var afterSale = await _afterSalesRepository.GetByIdAsync(shipment.AftersaleId.Value);
+
+                    if (afterSale != null)
+                        AfterSaleDeadlineRules.MarkHandedOver(afterSale, update.OccurredAt);
+                }
+            }
+            else if (leavesWarehouse)
             {
                 foreach (var item in parcel.ParcelItems)
                 {
@@ -156,7 +171,7 @@ public class ShipmentTrackingService
             await _fulfillmentService.RecalculateStatuses(order);
 
             // Item giao đủ -> bắt đầu hạn after-sale 5 ngày (decision 8)
-            _orderItemLifecycleService.MarkDeliveredItems(order);
+            await _orderItemLifecycleService.MarkDeliveredItemsAsync(order);
 
             order.UpdatedAt = DateTime.UtcNow;
 

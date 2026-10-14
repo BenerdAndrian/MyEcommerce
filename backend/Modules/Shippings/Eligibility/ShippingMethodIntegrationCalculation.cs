@@ -60,13 +60,20 @@ public class ShippingMethodIntegrateCalculation : IShippingMethodIntegrateCalcul
         return warehouseFulfillments;
     }
 
-    //phân loại giao hàng oversized
-    private static bool IsOversized(PackagingSpec packagingSpec, ShippingSystemConfig sysConfigs)
+    // Phân loại hàng cồng kềnh NỘI BỘ (ngưỡng ShippingSystemConfig, không phải giới hạn carrier):
+    // so 1 đơn vị đã đóng gói, cạnh đã chuẩn hóa L ≥ W ≥ H để không phụ thuộc thứ tự nhập.
+    // Carrier vẫn có thể nhận/tính phụ phí/từ chối kiện cồng kềnh theo dịch vụ của họ.
+    internal static bool IsOversized(PackagingSpec packagingSpec, ShippingSystemConfig sysConfigs)
     {
+        var (length, width, height) = PackagingDimensions.Normalize(
+            packagingSpec.Length, packagingSpec.Width, packagingSpec.Height);
+
         return
         packagingSpec.Weight >= sysConfigs.OversizedMaxWeight
-        || packagingSpec.Height >= sysConfigs.OversizedMaxHeight
-        || packagingSpec.Width >= sysConfigs.OversizedMaxWidth
-        || packagingSpec.Length >= sysConfigs.OversizedMaxLength;
+        || height >= sysConfigs.OversizedMaxHeight
+        || width >= sysConfigs.OversizedMaxWidth
+        || length >= sysConfigs.OversizedMaxLength
+        || (sysConfigs.OversizedMaxDimensionSum > 0 &&
+            length + width + height >= sysConfigs.OversizedMaxDimensionSum);
     }
 }

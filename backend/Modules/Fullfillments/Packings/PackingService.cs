@@ -14,7 +14,8 @@ namespace Ecommerce.Application.Services;
 // và chưa mua label; sau khi confirm packing thì chỉ còn thao tác rate/label.
 public partial class PackingService : IPackingService
 {
-    private const string ShippingProviderCode = "EasyPost";
+    // Shipment/cache cũ (trước khi rate có ProviderCode) đều qua EasyPost
+    private const string LegacyProviderCode = "EasyPost";
 
     // Đối soát mua label chỉ sau khi claim đủ cũ (lớn hơn timeout HttpClient 100s của provider)
     internal static readonly TimeSpan LabelPurchaseReconcileDelay = TimeSpan.FromMinutes(5);
@@ -29,6 +30,7 @@ public partial class PackingService : IPackingService
     private readonly IFulfillmentService _fulfillmentService;
     private readonly IShippingAllocationService _shippingAllocationService;
     private readonly IShippingCalculationService _shippingCalculationService;
+    private readonly IShippingProviderAvailability _providerAvailability;
     private readonly IBaseRepository<Countries> _countryRepository;
     private readonly IRedisService _redisService;
     private readonly IUnitOfWork _unitOfWork;
@@ -45,6 +47,7 @@ public partial class PackingService : IPackingService
         IFulfillmentService fulfillmentService,
         IShippingAllocationService shippingAllocationService,
         IShippingCalculationService shippingCalculationService,
+        IShippingProviderAvailability providerAvailability,
         IBaseRepository<Countries> countryRepository,
         IRedisService redisService,
         IUnitOfWork unitOfWork,
@@ -61,6 +64,7 @@ public partial class PackingService : IPackingService
         _fulfillmentService = fulfillmentService;
         _shippingAllocationService = shippingAllocationService;
         _shippingCalculationService = shippingCalculationService;
+        _providerAvailability = providerAvailability;
         _countryRepository = countryRepository;
         _redisService = redisService;
         _unitOfWork = unitOfWork;

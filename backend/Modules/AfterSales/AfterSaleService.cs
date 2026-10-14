@@ -42,6 +42,9 @@ public class AfterSalesService : IAfterSalesService
     private readonly IRedisService _redisService;
     private readonly IShippingCalculationService _shippingCalculation;
     private readonly IOrderItemLifecycleService _orderItemLifecycleService;
+    private readonly IBusinessSettingsService _businessSettings;
+    private readonly IPaymentRefundService _paymentRefundService;
+    private readonly TimeProvider _timeProvider;
 
     // ============================================================
     // CONSTRUCTOR
@@ -74,9 +77,15 @@ public class AfterSalesService : IAfterSalesService
         IShippingCalculationService shippingCalculation,
         IAftersaleImageService aftersaleImageService,
         ICountriesRepository countriesRepository,
-        IOrderItemLifecycleService orderItemLifecycleService)
+        IOrderItemLifecycleService orderItemLifecycleService,
+        IBusinessSettingsService businessSettings,
+        IPaymentRefundService paymentRefundService,
+        TimeProvider timeProvider)
     {
         _orderItemLifecycleService = orderItemLifecycleService;
+        _businessSettings = businessSettings;
+        _paymentRefundService = paymentRefundService;
+        _timeProvider = timeProvider;
         _aftersaleImageService = aftersaleImageService;
         _countriesRepository = countriesRepository;
         _afterSalesRepository = afterSalesRepository;
@@ -339,6 +348,13 @@ public class AfterSalesService : IAfterSalesService
             Note = request.Note,
 
             RequestedAt = DateTime.UtcNow,
+
+            // Hạn mở yêu cầu của item tại thời điểm tạo (policy 7.2)
+            RequestDeadlineSnapshot = orderItem.AfterSalesDeadline,
+
+            // Enum mặc định (0) là Approved: phải đặt Pending, trước đây request được "duyệt" ngay khi tạo
+            AfterSaleRequestStatus = AfterSaleRequestStatus.Pending,
+            InspectionStatus = InspectionStatus.Pending,
 
             Item = new AfterSalesItem
             {
@@ -708,6 +724,13 @@ public class AfterSalesService : IAfterSalesService
 
             RequestedAt = DateTime.UtcNow,
 
+            // Hạn mở yêu cầu của item tại thời điểm tạo (policy 7.2)
+            RequestDeadlineSnapshot = orderItem.AfterSalesDeadline,
+
+            // Enum mặc định (0) là Approved: phải đặt Pending, trước đây request được "duyệt" ngay khi tạo
+            AfterSaleRequestStatus = AfterSaleRequestStatus.Pending,
+            InspectionStatus = InspectionStatus.Pending,
+
             Item = new AfterSalesItem
             {
                 OrderItemId = orderItem.Id,
@@ -932,21 +955,101 @@ public class AfterSalesService : IAfterSalesService
             throw new NotFoundException(
                 "Không tìm thấy yêu cầu After-Sales.");
 
-        if (afterSale.AfterSaleRequestStatus !=
-            AfterSaleRequestStatus.Pending)
-        {
-            throw new BadRequestException(
-                "Yêu cầu hiện tại không ở trạng thái có thể được chấp nhận.");
-        }
-
-        afterSale.AfterSaleRequestStatus =
-            AfterSaleRequestStatus.Approved;
-
+        // Duyệt + snapshot hạn bàn giao hàng trả (AfterSales.ReturnHandoverDays tại lúc duyệt)
+        AfterSaleDeadlineRules.Approve(
+            afterSale,
+            Now(),
+            await _businessSettings.GetIntAsync(
+                BusinessSettingKeys.AfterSalesReturnHandoverDays,
+                cancellationToken));
 
         await _unitOfWork.SaveChangesAsync();
 
         return MapToAfterSaleDetailDto(afterSale);
     }
+
+    // ============================================================
+    // RETURN HANDOVER DEADLINE (Admin)
+    // ============================================================
+
+    public async Task<AfterSaleDetailDto> ExtendReturnHandoverAsync(
+        int afterSalesId,
+        int extraDays,
+        string note,
+        CancellationToken cancellationToken)
+    {
+        var afterSale = await GetAfterSaleOrThrowAsync(afterSalesId, cancellationToken);
+
+        AfterSaleDeadlineRules.ExtendHandover(afterSale, Now(), extraDays, note);
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return MapToAfterSaleDetailDto(afterSale);
+    }
+
+    // Tracking không cập nhật nhưng có bằng chứng khách đã bàn giao (biên nhận của carrier)
+    public async Task<AfterSaleDetailDto> MarkReturnHandedOverAsync(
+        int afterSalesId,
+        DateTime handedOverAt,
+        string note,
+        CancellationToken cancellationToken)
+    {
+        var afterSale = await GetAfterSaleOrThrowAsync(afterSalesId, cancellationToken);
+
+        if (!AfterSaleDeadlineRules.IsAwaitingReturn(afterSale))
+            throw new BadRequestException("Yêu cầu không còn chờ hàng trả.");
+
+        var at = handedOverAt.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(handedOverAt, DateTimeKind.Utc)
+            : handedOverAt.ToUniversalTime();
+
+        if (at > Now())
+            throw new BadRequestException("Thời điểm bàn giao không được ở tương lai.");
+
+        AfterSaleDeadlineRules.MarkHandedOver(afterSale, at);
+        afterSale.ResolutionNote = note;
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return MapToAfterSaleDetailDto(afterSale);
+    }
+
+    // Quá hạn bàn giao, admin đã xem xét: đóng request, item chốt theo hạn của nó (decision 8)
+    public async Task<AfterSaleDetailDto> CloseNotReturnedAsync(
+        int afterSalesId,
+        string note,
+        CancellationToken cancellationToken)
+    {
+        var afterSale = await GetAfterSaleOrThrowAsync(afterSalesId, cancellationToken);
+
+        AfterSaleDeadlineRules.CloseNotReturned(afterSale, Now(), note);
+
+        await SaveAndFinalizeOrderAsync(
+            afterSale.OrderId,
+            "Đóng yêu cầu after-sale do khách không gửi trả hàng");
+
+        return MapToAfterSaleDetailDto(afterSale);
+    }
+
+    // Worker: đánh dấu request quá hạn bàn giao (không tự đóng)
+    public async Task<int> FlagOverdueReturnHandoversAsync(CancellationToken cancellationToken)
+    {
+        var now = Now();
+        var candidates = await _afterSalesRepository.GetAwaitingReturnPastHandoverAsync(now, 200, cancellationToken);
+
+        var flagged = candidates.Count(x => AfterSaleDeadlineRules.FlagIfOverdue(x, now));
+
+        if (flagged > 0)
+            await _unitOfWork.SaveChangesAsync();
+
+        return flagged;
+    }
+
+    private async Task<AfterSales> GetAfterSaleOrThrowAsync(int afterSalesId, CancellationToken cancellationToken) =>
+        await _afterSalesRepository.GetByIdAsync(afterSalesId, cancellationToken)
+        ?? throw new NotFoundException("Không tìm thấy yêu cầu After-Sales.");
+
+    private DateTime Now() => _timeProvider.GetUtcNow().UtcDateTime;
 
     // ============================================================
     // REJECT RETURN / EXCHANGE REQUEST
@@ -1091,6 +1194,8 @@ public class AfterSalesService : IAfterSalesService
         {
             ShipmentNumber = (orderWarehouse?.Shipments.Count ?? 0) + 1,
             ShippingType = ShippingType.ReturnShipment,
+            // Liên kết để tracking ghi nhận lúc khách bàn giao hàng trả (AfterSaleDeadlineRules)
+            AftersaleId = afterSale.Id,
             Status = OrderWarehouseShipmentStatus.Returned,
             Parcels = parcels
         };
@@ -1185,6 +1290,9 @@ public class AfterSalesService : IAfterSalesService
                     afterSale.Item.OrderItemId,
                     afterSale.Item.ReturnQuantity,
                     "Trả hàng đạt kiểm định");
+
+                // Nghĩa vụ hoàn tiền theo giá thực trả (policy 6), cùng transaction với kiểm định
+                await AddReturnRefundObligationAsync(afterSale);
             }
             else
             {
@@ -1391,7 +1499,23 @@ public class AfterSalesService : IAfterSalesService
         if (aftersale == null) throw new NotFoundException("Khong tim thay thong tin afterSale");
         if (aftersale.InspectionStatus != InspectionStatus.Approved) throw new BadRequestException("trạng thái inspect ko được chấp thuận nên ko đc refund");
         if (aftersale.AfterSaleType != AfterSaleType.Return) throw new BadRequestException("cần phải là return request để có thể refund. nếu là exchange request, thì phải process theo exchange");
-        //... kiểm tra tài khoản user đã có chưa,chưa có thì throw, gọi provider payment...
+
+        // Ghi nghĩa vụ hoàn (idempotent theo after-sale) cho return đã kiểm định trước khi có ledger;
+        // tiền thực sự đi qua api/admin/payment-refunds (approve → complete)
+        await AddReturnRefundObligationAsync(aftersale);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    private async Task AddReturnRefundObligationAsync(AfterSales afterSale)
+    {
+        var orderItem =
+            await _orderItemRepository.GetByIdAsync(afterSale.Item.OrderItemId)
+            ?? throw new NotFoundException("Không tìm thấy sản phẩm của yêu cầu trả hàng.");
+
+        await _paymentRefundService.AddAfterSaleReturnAsync(
+            afterSale.Id,
+            orderItem,
+            afterSale.Item.ReturnQuantity);
     }
 
     // xử lý gap giữa các price
@@ -2203,7 +2327,7 @@ public async Task<LogisticDeliveryData> GetDeliveryShipmentData(
 
 
             AfterSaleExchangeItems =
-
+                afterSale.ExchangeItem == null ? null! :
                         new AfterSaleExchangeItemDto
                         {
                             ProductVariantId =
@@ -2254,6 +2378,7 @@ public async Task<LogisticDeliveryData> GetDeliveryShipmentData(
 
 
             DeliveryAddress =
+                afterSale.AfterSaleDeliveryAddressSnapshot == null ? null! :
                 new AfterSaleAddressSnapshotDto
                 {
                     ReceiverName =

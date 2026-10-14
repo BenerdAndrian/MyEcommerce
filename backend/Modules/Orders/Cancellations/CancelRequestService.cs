@@ -12,6 +12,7 @@ public class CancelRequestService : ICancelRequestService
     private readonly IOrderRepository _orderRepository;
     private readonly IOrderWarehouseShipmentProviderRepository _orderWarehouseShipmentProviderRepository;
     private readonly IShippingProviderFactory _shippingProviderFactory;
+    private readonly IShippingProviderAvailability _providerAvailability;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly IPaymentRefundService _paymentRefundService;
@@ -27,8 +28,10 @@ public class CancelRequestService : ICancelRequestService
         ICurrentUserService currentUserService,
         ICancelRequestRepository cancelRequestRepository,
         IMapper mapper,
-        IPaymentRefundService paymentRefundService)
+        IPaymentRefundService paymentRefundService,
+        IShippingProviderAvailability providerAvailability)
     {
+        _providerAvailability = providerAvailability;
         _paymentRefundService = paymentRefundService;
         _orderService = orderService;
         _paymentRepository = paymentRepository;
@@ -147,6 +150,7 @@ public class CancelRequestService : ICancelRequestService
             case OrderFulfillmentStatus.Completed:
                 throw new BadRequestException("Đơn hàng đã hoàn tất.");
 
+            case OrderFulfillmentStatus.CustomerReceived:
             case OrderFulfillmentStatus.Delivered:
             case OrderFulfillmentStatus.PartiallyDelivered:
             case OrderFulfillmentStatus.PartiallyReturned:
@@ -312,13 +316,16 @@ public class CancelRequestService : ICancelRequestService
         // rồi chốt qua api/admin/payment-refunds). Lưu cùng transaction hủy đơn của caller.
         if (payment.PaymentStatus == PaymentStatus.Paid)
         {
+            // Tách tiền hàng / phí ship theo snapshot item (đơn cũ không có snapshot → OtherAmount)
             await _paymentRefundService.AddObligationAsync(
                 payment,
                 transaction: null,
                 payment.Amount,
                 order.Currency,
                 PaymentRefundReason.OrderCancelled,
-                $"cancel:payment:{payment.Id}");
+                $"cancel:payment:{payment.Id}",
+                productAmount: order.OrderItems.Sum(OrderItemPricing.PaidProductAmount),
+                shippingAmount: order.OrderItems.Sum(OrderItemPricing.PaidShippingAmount));
         }
     }
 
@@ -381,6 +388,10 @@ public class CancelRequestService : ICancelRequestService
 
         try
         {
+            // Mã shop của kho ở provider (GHN: đơn thuộc shop nào thì hủy bằng shop đó)
+            request.ProviderShopId =
+                (await _providerAvailability.GetProviderForWarehouseAsync(shipment.OrderWarehouse.WarehouseId, mapping.Provider)).ShopId;
+
             var provider = _shippingProviderFactory.Get(mapping.Provider);
 
             result = request.Parcels.Count == 1

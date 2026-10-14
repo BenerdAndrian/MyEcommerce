@@ -56,6 +56,9 @@ public class OrderWarehouseShipment : Entity
 
     public string? FulfillmentShippingMethodName { get; set; }
     public LabelPurchaseStatus LabelPurchaseStatus { get; set; }
+    // Provider dùng để mua label (mã adapter: GHN/EasyPost), ghi ở bước ý định trước khi gọi provider;
+    // đối soát/hủy/tracking dùng lại đúng provider này. null = shipment cũ (EasyPost).
+    public string? ShippingProviderCode { get; set; }
 
     public int? AftersaleId{set;get;}
     public virtual AfterSales? Aftersale{set;get;}

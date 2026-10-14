@@ -1,18 +1,28 @@
+// Lấy rate qua provider phù hợp với kho + tuyến (IShippingProviderAvailability), không hardcode
+// provider: VN→VN qua provider nội địa kho đã bật (GHN), quốc tế qua EasyPost. Mỗi rate mang
+// ProviderCode để mua label/đối soát/hủy đúng provider. Provider lỗi chỉ làm mất rate của nó
+// (log), không có provider nào → không có rate (checkout fail closed).
 public class ShippingRateService : IShippingRateService
 {
     private readonly IShippingCalculationService
         _shippingCalculationService;
     private readonly ICurrencyConverter _currencyConverter;
+    private readonly IShippingProviderAvailability _providerAvailability;
+    private readonly ICountriesRepository _countriesRepository;
     private readonly ILogger<ShippingRateService> _logger;
 
     public ShippingRateService(
         IShippingCalculationService shippingCalculationService,
         ICurrencyConverter currencyConverter,
+        IShippingProviderAvailability providerAvailability,
+        ICountriesRepository countriesRepository,
         ILogger<ShippingRateService> logger)
     {
         _shippingCalculationService =
             shippingCalculationService;
         _currencyConverter = currencyConverter;
+        _providerAvailability = providerAvailability;
+        _countriesRepository = countriesRepository;
         _logger = logger;
     }
 
@@ -22,27 +32,14 @@ public class ShippingRateService : IShippingRateService
             Warehouse warehouse,
             List<ParcelSpecDto> parcelSpecs)
     {
+        var fromCountryCode =
+            warehouse.Country?.CountryCode
+            ?? await CountryCodeAsync(warehouse.CountryId);
+
         var createShippingRateDto =
             new CreateShippingRateDto
             {
-                ToAddress = new Address
-                {
-                    Street = userAddress.AddressDetail,
-
-                    FirstUnitLocation =
-                        userAddress.ProvinceName
-                        ?? userAddress.StateProvince,
-
-                    SecondUnitLocation =
-                        userAddress.WardName
-                        ?? userAddress.City,
-
-                    Country =
-                        userAddress.Country.CountryCode,
-
-                    Zip =
-                        userAddress.PostalCode
-                },
+                ToAddress = ToAddress(userAddress),
 
                 // Province/Ward của warehouse là FK tuỳ chọn (kho ngoài VN, kho seed): dùng text khi null
                 FromAddress = new Address
@@ -57,20 +54,18 @@ public class ShippingRateService : IShippingRateService
                         warehouse.Ward?.FullName
                         ?? warehouse.City,
 
-                    Country =
-                        warehouse.Country.CountryCode,
+                    Country = fromCountryCode!,
 
                     Zip =
-                        warehouse.PostalCode
+                        warehouse.PostalCode,
+
+                    ContactName = warehouse.WarehouseName
                 },
 
                 ParcelSpec = parcelSpecs
             };
 
-        return await _shippingCalculationService
-            .GetShippingRatesAsync(
-                createShippingRateDto,
-                "EasyPost");
+        return await GetRoutedRatesAsync(warehouse.Id, createShippingRateDto);
     }
 
     public async Task<List<List<FulfillmentShipments>>>
@@ -90,11 +85,15 @@ public class ShippingRateService : IShippingRateService
                             fulfillmentParcel,
                             toAddress);
 
+                    request.FromAddress.Country =
+                        fulfillmentParcel.Warehouse.CountryCode
+                        ?? await CountryCodeAsync(fulfillmentParcel.Warehouse.CountryId)
+                        ?? string.Empty;
+
                     var response =
-                        await _shippingCalculationService
-                            .GetShippingRatesAsync(
-                                request,
-                                "EasyPost");
+                        await GetRoutedRatesAsync(
+                            fulfillmentParcel.Warehouse.WarehouseID,
+                            request);
 
                     await ConvertRatesToOrderCurrencyAsync(response);
 
@@ -106,6 +105,97 @@ public class ShippingRateService : IShippingRateService
 
         return fulfillmentShipments;
     }
+
+    // Gọi mọi provider kho dùng được cho tuyến và gộp rate. Shipment tạo sẵn (EasyPost) chỉ lấy từ
+    // 1 provider và gắn ExternalProviderCode để không dùng nhầm cho rate của provider khác.
+    private async Task<ShippingRateResponse> GetRoutedRatesAsync(
+        int warehouseId,
+        CreateShippingRateDto request)
+    {
+        var merged = new ShippingRateResponse();
+
+        var providers = await _providerAvailability.GetProvidersForRouteAsync(
+            warehouseId,
+            request.FromAddress.Country,
+            request.ToAddress.Country);
+
+        if (providers.Count == 0)
+        {
+            _logger.LogWarning(
+                "Kho {WarehouseId} không có provider vận chuyển cho tuyến {From} -> {To}.",
+                warehouseId,
+                request.FromAddress.Country,
+                request.ToAddress.Country);
+
+            return merged;
+        }
+
+        foreach (var (provider, shopId) in providers)
+        {
+            request.ProviderShopId = shopId;
+
+            ShippingRateResponse response;
+
+            try
+            {
+                response = await _shippingCalculationService.GetShippingRatesAsync(
+                    request,
+                    provider.ShippingCode);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Provider {Provider} không trả được rate cho kho {WarehouseId}.",
+                    provider.ShippingCode,
+                    warehouseId);
+                continue;
+            }
+
+            foreach (var rate in response.Rates)
+                rate.ProviderCode = provider.ShippingCode;
+
+            merged.Rates.AddRange(response.Rates);
+
+            if (provider.RequiresPreCreatedShipments &&
+                merged.ExternalProviderCode == null &&
+                response.Shipments.Count > 0)
+            {
+                merged.ExternalProviderCode = provider.ShippingCode;
+                merged.ExternalOrderId = response.ExternalOrderId;
+                merged.Shipments = response.Shipments;
+            }
+        }
+
+        request.ProviderShopId = null;
+        return merged;
+    }
+
+    private async Task<string?> CountryCodeAsync(int countryId) =>
+        (await _countriesRepository.GetByIdAsync(countryId))?.CountryCode;
+
+    private static Address ToAddress(UserAddress userAddress) =>
+        new()
+        {
+            Street = userAddress.AddressDetail,
+
+            FirstUnitLocation =
+                userAddress.ProvinceName
+                ?? userAddress.StateProvince,
+
+            SecondUnitLocation =
+                userAddress.WardName
+                ?? userAddress.City,
+
+            Country =
+                userAddress.Country.CountryCode,
+
+            Zip =
+                userAddress.PostalCode,
+
+            ContactName = userAddress.ReceiverName,
+            ContactPhone = userAddress.ReceiverPhone
+        };
 
     // Rate tính tiền cho khách (checkout/đặt hàng) phải cùng tiền tệ với order.
     // Rate không có tỷ giá hợp lệ bị loại (fail closed): allocation thiếu rate cho method
@@ -150,25 +240,7 @@ public class ShippingRateService : IShippingRateService
     {
         return new CreateShippingRateDto
         {
-            ToAddress = new Address
-            {
-                Street =
-                    toAddress.AddressDetail,
-
-                FirstUnitLocation =
-                    toAddress.ProvinceName
-                    ?? toAddress.StateProvince,
-
-                SecondUnitLocation =
-                    toAddress.WardName
-                    ?? toAddress.City,
-
-                Country =
-                    toAddress.Country.CountryCode,
-
-                Zip =
-                    toAddress.PostalCode
-            },
+            ToAddress = ToAddress(toAddress),
 
             FromAddress = new Address
             {
@@ -184,7 +256,8 @@ public class ShippingRateService : IShippingRateService
                     ?? fulfillmentParcel.Warehouse.City,
 
                 Country =
-                    fulfillmentParcel.Warehouse.CountryName,
+                    // Mã ISO (trước đây gửi tên quốc gia); GetShippingRatesAsync bù khi DTO chưa có
+                    fulfillmentParcel.Warehouse.CountryCode ?? string.Empty,
 
                 Zip =
                     fulfillmentParcel.Warehouse.PostalCode

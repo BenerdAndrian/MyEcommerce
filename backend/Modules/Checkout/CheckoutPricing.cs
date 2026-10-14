@@ -22,6 +22,9 @@ public static class CheckoutPricing
 
         foreach (var shippingMethod in shippingMethods)
         {
+            // Tính lại từ phí gốc: phần freeship cấp đơn được áp lại sau (ApplyOrderShippingPromotions)
+            shippingMethod.OrderShippingDiscount = 0m;
+
             // Giảm theo % có thể ra số lẻ: làm tròn theo tiền tệ của phí ship
             shippingMethod.TotalPromotionAppliedShippingFee =
                 CurrencyPrecision.Round(
@@ -40,28 +43,34 @@ public static class CheckoutPricing
             || reward.RewardType == PromotionRewardTypes.DiscountFixedPriceOnShipping;
     }
 
+    // Áp lần lượt các reward shipping lên một khoản phí. Giá trị % / số tiền lấy từ
+    // ShippingPromotion.DiscountOnShippingFee (PromotionEngine để DiscountAmount = 0 cho reward
+    // shipping: trước đây giảm %/cố định trên phí ship không bao giờ có tác dụng). Trần giảm
+    // MaxDiscountShippingFee (nếu có) áp cho mọi loại, kể cả "freeship tối đa X".
     public static decimal ApplyShippingRewards(
         decimal shippingFee,
         List<PromotionRewardResultDto> rewards)
     {
-        var fee = shippingFee;
+        var fee = Math.Max(0m, shippingFee);
 
         foreach (var reward in rewards)
         {
-            switch (reward.RewardType)
+            var value = reward.ShippingPromotion?.DiscountOnShippingFee ?? reward.DiscountAmount;
+
+            var discount = reward.RewardType switch
             {
-                case PromotionRewardTypes.FreeShipping:
-                    fee = 0m;
-                    break;
+                PromotionRewardTypes.FreeShipping => fee,
+                PromotionRewardTypes.DiscountPercentageOnShipping => fee * value / 100m,
+                PromotionRewardTypes.DiscountFixedPriceOnShipping => value,
+                _ => 0m
+            };
 
-                case PromotionRewardTypes.DiscountPercentageOnShipping:
-                    fee -= fee * reward.DiscountAmount / 100m;
-                    break;
+            var max = reward.ShippingPromotion?.MaxDiscountShippingFee;
 
-                case PromotionRewardTypes.DiscountFixedPriceOnShipping:
-                    fee -= reward.DiscountAmount;
-                    break;
-            }
+            if (max is > 0m)
+                discount = Math.Min(discount, max.Value);
+
+            fee -= Math.Min(fee, Math.Max(0m, discount));
 
             if (fee <= 0m)
             {
@@ -69,7 +78,74 @@ public static class CheckoutPricing
             }
         }
 
-        return Math.Max(0m, fee);
+        return fee;
+    }
+
+    // Reward shipping của promotion cấp đơn (không có target item): freeship/giảm phí ship cho
+    // cả checkout. Reward shipping cấp item nằm ở Items[].Promotions, không lẫn vào đây.
+    public static List<PromotionRewardResultDto> GetOrderShippingRewards(
+        PromotionEvaluationResultDto? evaluation)
+    {
+        return evaluation?.Order?.Promotions
+                .SelectMany(x => x.Rewards)
+                .Where(IsShippingReward)
+                .ToList()
+            ?? [];
+    }
+
+    // Policy 5.2: freeship/giảm phí ship cấp đơn.
+    //  1. Phí đủ điều kiện của mỗi item = phí ship (gốc, đã chia theo shipment) sau reward cấp item.
+    //  2. Tổng giảm = reward cấp đơn áp trên tổng phí đủ điều kiện, làm tròn theo tiền tệ.
+    //  3. Phân bổ tổng giảm theo tỷ lệ phí đủ điều kiện (largest remainder ở đơn vị nhỏ nhất,
+    //     hòa thì theo thứ tự item): tổng phần chia = đúng tổng giảm, không phần nào vượt phí của item.
+    // Ghi vào method đang chọn: OrderShippingDiscount và TotalPromotionAppliedShippingFee (đã trừ).
+    // Idempotent: luôn khôi phục phần giảm cũ trước khi tính lại; method không chọn trả về 0.
+    // Trả về tổng giảm cấp đơn.
+    public static decimal ApplyOrderShippingPromotions(
+        IReadOnlyList<(int ProductVariantId, List<ItemShippingMethodDto> Methods)> items,
+        PromotionEvaluationResultDto? evaluation,
+        string currency)
+    {
+        var eligible = new List<(int ProductVariantId, ItemShippingMethodDto Method, decimal Fee)>();
+
+        foreach (var (productVariantId, methods) in items)
+        {
+            foreach (var method in methods.Where(x => x.OrderShippingDiscount != 0m))
+            {
+                method.TotalPromotionAppliedShippingFee += method.OrderShippingDiscount;
+                method.OrderShippingDiscount = 0m;
+            }
+
+            var selected = GetSelectedMethod(productVariantId, methods);
+            eligible.Add((productVariantId, selected, Math.Max(0m, selected.TotalPromotionAppliedShippingFee)));
+        }
+
+        var rewards = GetOrderShippingRewards(evaluation);
+        var baseFee = eligible.Sum(x => x.Fee);
+
+        if (rewards.Count == 0 || baseFee <= 0m)
+            return 0m;
+
+        var discount = Math.Min(
+            baseFee,
+            CurrencyPrecision.Round(baseFee - ApplyShippingRewards(baseFee, rewards), currency));
+
+        if (discount <= 0m)
+            return 0m;
+
+        var shares = MoneyAllocator.Allocate(
+            discount,
+            eligible.Select((x, index) => (index, x.Fee)).ToList(),
+            currency);
+
+        for (var i = 0; i < eligible.Count; i++)
+        {
+            var share = Math.Min(shares[i], eligible[i].Fee);
+            eligible[i].Method.OrderShippingDiscount = share;
+            eligible[i].Method.TotalPromotionAppliedShippingFee -= share;
+        }
+
+        return discount;
     }
 
     // Chọn shipping method cho item: giữ method user đã chọn nếu còn,
@@ -114,14 +190,21 @@ public static class CheckoutPricing
                 $"Sản phẩm {productVariantId} chưa có phương thức vận chuyển được chọn.");
     }
 
-    // Phí ship gốc và phí sau promotion của các method đang được chọn
+    // Phí ship gốc và tổng giảm phí ship (reward cấp item + freeship cấp đơn, policy 5.2) của các
+    // method đang được chọn. Luôn áp lại phần cấp đơn trước khi cộng (idempotent).
     public static (decimal ShippingFee, decimal ShippingDiscount) CalculateSelectedShippingFee(
-        IEnumerable<(int ProductVariantId, List<ItemShippingMethodDto> Methods)> items)
+        IEnumerable<(int ProductVariantId, List<ItemShippingMethodDto> Methods)> items,
+        PromotionEvaluationResultDto? evaluation,
+        string currency)
     {
+        var list = items.ToList();
+
+        ApplyOrderShippingPromotions(list, evaluation, currency);
+
         decimal shippingFee = 0m;
         decimal discountedFee = 0m;
 
-        foreach (var (productVariantId, methods) in items)
+        foreach (var (productVariantId, methods) in list)
         {
             var selected = GetSelectedMethod(productVariantId, methods);
 

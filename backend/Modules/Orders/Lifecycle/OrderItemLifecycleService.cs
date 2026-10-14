@@ -3,12 +3,17 @@ using Microsoft.Extensions.Options;
 
 public interface IOrderItemLifecycleService
 {
-    // Tracking: item đã giao đủ -> Delivered + hạn after-sale. Order phải load kèm parcel item.
+    // Tracking: item đã giao đủ -> Delivered + hạn after-sale (snapshot từ BusinessSetting
+    // "AfterSales.RequestWindowDays" lúc giao). Order phải load kèm parcel item.
     // Không SaveChanges (chạy trong transaction tracking của caller).
-    void MarkDeliveredItems(Order order);
+    Task MarkDeliveredItemsAsync(Order order);
 
-    // Khách xác nhận đã nhận và hài lòng (tự mở transaction)
+    // Khách xác nhận đã nhận và hài lòng với 1 item (tự mở transaction)
     Task ConfirmReceiptAsync(int orderId, int orderItemId);
+
+    // Khách xác nhận đã nhận cả đơn: Delivered -> CustomerReceived, xác nhận các item đã giao
+    // không có after-sale mở, rồi Completed nếu mọi item đã chốt. Idempotent (tự mở transaction).
+    Task<OrderFulfillmentStatus> ConfirmOrderReceivedAsync(int orderId);
 
     // Kiểm tra item còn được yêu cầu trả/đổi không (gọi khi tạo after-sale)
     void EnsureAfterSalesAllowed(OrderItem orderItem);
@@ -39,7 +44,7 @@ public class OrderItemLifecycleService : IOrderItemLifecycleService
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
-    private readonly AfterSalesWindowOptions _options;
+    private readonly IBusinessSettingsService _businessSettings;
 
     public OrderItemLifecycleService(
         IOrderRepository orderRepository,
@@ -49,7 +54,7 @@ public class OrderItemLifecycleService : IOrderItemLifecycleService
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider,
-        IOptions<AfterSalesWindowOptions> options)
+        IBusinessSettingsService businessSettings)
     {
         _orderRepository = orderRepository;
         _afterSalesRepository = afterSalesRepository;
@@ -58,12 +63,13 @@ public class OrderItemLifecycleService : IOrderItemLifecycleService
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
-        _options = options.Value;
+        _businessSettings = businessSettings;
     }
 
-    public void MarkDeliveredItems(Order order)
+    public async Task MarkDeliveredItemsAsync(Order order)
     {
         var now = Now();
+        var windowDays = await _businessSettings.GetIntAsync(BusinessSettingKeys.AfterSalesRequestWindowDays);
 
         var parcelItems = order.OrderWarehouses
             .SelectMany(x => x.Shipments)
@@ -80,7 +86,7 @@ public class OrderItemLifecycleService : IOrderItemLifecycleService
             if (item.ReceiptStatus == OrderItemReceiptStatus.AwaitingDelivery &&
                 OrderItemLifecycleRules.IsFullyDelivered(item, parcelItems))
             {
-                OrderItemLifecycleRules.MarkDelivered(item, now, _options.EligibilityDays);
+                OrderItemLifecycleRules.MarkDelivered(item, now, windowDays);
             }
         }
     }
@@ -108,6 +114,8 @@ public class OrderItemLifecycleService : IOrderItemLifecycleService
 
             await _promotionUsageService.SettleAsync(order, openIds, "Khách xác nhận đã nhận hàng");
 
+            OrderCompletionRules.TryComplete(order, openIds, Now());
+
             order.UpdatedAt = Now();
 
             await _unitOfWork.SaveChangesAsync();
@@ -118,6 +126,52 @@ public class OrderItemLifecycleService : IOrderItemLifecycleService
             await _unitOfWork.RollbackTransactionAsync();
             throw;
         }
+    }
+
+    public async Task<OrderFulfillmentStatus> ConfirmOrderReceivedAsync(int orderId)
+    {
+        var order =
+            await _orderRepository.GetWithFulfillmentAsync(orderId)
+            ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
+
+        if (order.UserID != _currentUserService.UserId)
+            throw new ForbiddenException("Đơn hàng không thuộc về bạn.");
+
+        await _unitOfWork.BeginTransactionAsync();
+
+        try
+        {
+            var now = Now();
+
+            if (OrderCompletionRules.MarkCustomerReceived(order, now))
+            {
+                var openIds = await _afterSalesRepository.GetOpenAfterSaleOrderItemIdsAsync(orderId);
+
+                // Item đang có after-sale mở giữ nguyên để return/exchange hợp lệ chạy tiếp
+                foreach (var item in order.OrderItems.Where(x =>
+                    x.ReceiptStatus == OrderItemReceiptStatus.Delivered &&
+                    !openIds.Contains(x.Id)))
+                {
+                    OrderItemLifecycleRules.ConfirmReceipt(item, now, hasOpenAfterSale: false);
+                }
+
+                await _promotionUsageService.SettleAsync(order, openIds, "Khách xác nhận đã nhận đơn hàng");
+
+                OrderCompletionRules.TryComplete(order, openIds, now);
+
+                order.UpdatedAt = now;
+                await _unitOfWork.SaveChangesAsync();
+            }
+
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
+
+        return order.OrderFulfillmentStatus;
     }
 
     public void EnsureAfterSalesAllowed(OrderItem orderItem)
@@ -197,6 +251,8 @@ public class OrderItemLifecycleService : IOrderItemLifecycleService
         }
 
         await _promotionUsageService.SettleAsync(order, openIds, reason);
+
+        changed |= OrderCompletionRules.TryComplete(order, openIds, now);
 
         if (changed)
             order.UpdatedAt = now;
