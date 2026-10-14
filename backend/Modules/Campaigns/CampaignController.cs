@@ -21,7 +21,7 @@ namespace es.Controllers
         // Lấy tất cả Campaigns
         // =========================================================
         [HttpGet]
-        public async Task<IActionResult> GetAllCampaigns(QueryCampaignDto dto)
+        public async Task<IActionResult> GetAllCampaigns([FromQuery] QueryCampaignDto dto)
         {
             var Campaigns = await _CampaignService.GetAllCampaigns(dto);
 

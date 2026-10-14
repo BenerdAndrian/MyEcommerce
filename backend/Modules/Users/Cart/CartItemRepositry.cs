@@ -7,7 +7,19 @@ public class CartItemRepository : BaseRepository<CartItem>, ICartItemRepository
     public CartItemRepository(StoreDbContext context) : base(context){}
     public async Task<List<CartItem>?>GetCartItemsByCartId(int cartId)
     {
-        return await _dbSet.Where(x=>x.CartID == cartId).ToListAsync();
+        // Kèm thông tin sản phẩm cho response giỏ hàng (tên, giá, ảnh, option)
+        return await _dbSet
+            .Where(x => x.CartID == cartId)
+            .Include(x => x.ProductVariants)
+                .ThenInclude(x => x.Product)
+            .Include(x => x.ProductVariants)
+                .ThenInclude(x => x.ProductImages)
+            .Include(x => x.ProductVariants)
+                .ThenInclude(x => x.ProductVariantValues)
+                    .ThenInclude(x => x.OptionValue)
+                        .ThenInclude(x => x.ProductOptions)
+            .AsSplitQuery()
+            .ToListAsync();
     }
 
     public async Task<CartItem?> GetByCartIdAndProductVariantIdAsync(int cartId, int productVariantId)
@@ -27,6 +39,20 @@ public class CartItemRepository : BaseRepository<CartItem>, ICartItemRepository
 {
     return await _dbSet.FirstOrDefaultAsync(x =>
         x.CartID == cartId &&
-        x.CartItemID == cartItemId);
+        x.Id == cartItemId);
 }
+
+    public async Task<List<CartItem>> GetCartItemsByIdsAsync(
+        int cartId,
+        List<int> cartItemIds)
+    {
+        if (cartItemIds.Count == 0)
+            return [];
+
+        return await _dbSet
+            .Where(x =>
+                x.CartID == cartId &&
+                cartItemIds.Contains(x.Id))
+            .ToListAsync();
+    }
 }

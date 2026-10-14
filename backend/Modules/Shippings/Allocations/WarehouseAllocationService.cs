@@ -1,15 +1,32 @@
+using AutoMapper;
+
 public class WarehouseAllocationService
     : IWarehouseAllocationService
 {
     private readonly IStockRepository _stockRepository;
     private readonly IWarehouseRepository _warehouseRepository;
+    private readonly IMapper _mapper;
 
     public WarehouseAllocationService(
         IStockRepository stockRepository,
-        IWarehouseRepository warehouseRepository)
+        IWarehouseRepository warehouseRepository,
+        IMapper mapper)
     {
         _stockRepository = stockRepository;
         _warehouseRepository = warehouseRepository;
+        _mapper = mapper;
+    }
+
+    private async Task<Dictionary<int, WarehouseResponseDto>> LoadWarehousesAsync(
+        IEnumerable<int> warehouseIds)
+    {
+        var warehouses =
+            await _warehouseRepository.GetByWarehouseIds(
+                warehouseIds.Distinct().ToList());
+
+        return warehouses.ToDictionary(
+            x => x.Id,
+            x => _mapper.Map<WarehouseResponseDto>(x));
     }
 
     public async Task<List<List<FullFillWarehouse>>>
@@ -66,6 +83,9 @@ public class WarehouseAllocationService
         var result =
             new List<List<FullFillWarehouse>>();
 
+        var warehouses =
+            await LoadWarehousesAsync(stocks.Select(x => x.WarehouseID));
+
         foreach (var warehouseStock
             in stocks.GroupBy(x => x.WarehouseID))
         {
@@ -96,17 +116,18 @@ public class WarehouseAllocationService
                             item.ProductVariantId,
 
                         Quantity =
-                            item.Quantity
+                            item.Quantity,
+
+                        AvailableQuantity =
+                            stock.Available
                     });
             }
 
             if (!isAvailable)
                 continue;
 
-            var warehouse =
-                await _warehouseRepository
-                    .GetByWarehouseId(
-                        warehouseStock.Key);
+            if (!warehouses.TryGetValue(warehouseStock.Key, out var warehouse))
+                continue;
 
             result.Add(
                 new List<FullFillWarehouse>
@@ -114,7 +135,6 @@ public class WarehouseAllocationService
                     new FullFillWarehouse
                     {
                         Warehouse = warehouse,
-                        WarehouseId = warehouseStock.Key,
                         OrderItemAvailables =
                             orderItemAvailables
                     }
@@ -140,6 +160,9 @@ public class WarehouseAllocationService
         var result =
             new List<FullFillWarehouse>();
 
+        var warehouses =
+            await LoadWarehousesAsync(stocks.Select(x => x.WarehouseID));
+
         foreach (var warehouseStock
             in stocks.GroupBy(x => x.WarehouseID))
         {
@@ -153,7 +176,7 @@ public class WarehouseAllocationService
                         x => x.ProductVariantID
                             == item.ProductVariantId);
 
-                if (stock?.Available <= 0)
+                if (stock == null || stock.Available <= 0)
                     continue;
 
                 orderItemAvailable.Add(
@@ -170,11 +193,13 @@ public class WarehouseAllocationService
             if (!orderItemAvailable.Any())
                 continue;
 
+            if (!warehouses.TryGetValue(warehouseStock.Key, out var warehouse))
+                continue;
+
             result.Add(
                 new FullFillWarehouse
                 {
-                    WarehouseId =
-                        warehouseStock.Key,
+                    Warehouse = warehouse,
 
                     OrderItemAvailables =
                         orderItemAvailable

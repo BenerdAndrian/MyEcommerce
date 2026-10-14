@@ -18,8 +18,10 @@ public class CartService : ICartService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
-    public CartService(IInventoryService inventoryService,IStockRepository stockRepository,ICartRepository cartRepository, ICartItemRepository cartItemRepository, IMapper mapper, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IProductVariantRepository productVariantRepository)
+    public CartService(IInventoryService inventoryService,IStockRepository stockRepository,ICartRepository cartRepository, ICartItemRepository cartItemRepository, IMapper mapper, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IProductVariantRepository productVariantRepository, IPromotionEngine promotionEngine, IRedisService redisService)
     {
+        _promotionEngine = promotionEngine;
+        _redisService = redisService;
         _cartRepository = cartRepository;
         _inventoryService = inventoryService;
         _cartItemRepository = cartItemRepository;
@@ -36,7 +38,7 @@ public class CartService : ICartService
         System.Console.WriteLine($"kết đây userId: {userId}");
         var cart = await _cartRepository.GetByUserIdAsync(userId);
         if (cart == null) return [];
-        var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.CartID);
+        var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.Id);
         return _mapper.Map<List<CartItemResponseDto>>(cartItems);
 
     }
@@ -45,8 +47,7 @@ public class CartService : ICartService
 public async Task<CartCalculationResponseDto?>
     UpdateCartItemQuantityAsync(
         int cartItemId,
-        UpdateCartItemQuantityRequest request,
-        List<PromotionImplementation> implementations)
+        UpdateCartItemQuantityRequest request)
 {
     var userId =
         _currentUserService.UserId;
@@ -121,9 +122,9 @@ public async Task<CartCalculationResponseDto?>
     // 4. RECALCULATE
     // ============================================================
 
-    return await SelectCartItem(
+    return await RecalculateSelectedItemsAsync(
         selectedItems,
-        implementations);
+        request.Implementations);
 }
 
 //update quantity(khi item ko đc chọn)
@@ -225,6 +226,12 @@ private async Task<CartItem> UpdateQuantityAsync(
             OrderRewards =
                 evaluation.OrderRewards,
 
+            // Voucher/coupon user đã áp dụng (cũ + mới), để checkout từ giỏ dùng lại
+            UserAppliedImplementations =
+                implementations
+                    .Append(newImplementation)
+                    .ToList(),
+
             CalculatedAt =
                 DateTime.UtcNow
         };
@@ -278,7 +285,7 @@ private async Task<CartItem> UpdateQuantityAsync(
         var cartItem =
             await _cartItemRepository
                 .GetByCartIdAndProductVariantIdAsync(
-                    cart.CartID,
+                    cart.Id,
                     dto.ProductVariantId);
 
         // 5. Chưa có → tạo CartItem
@@ -287,7 +294,7 @@ private async Task<CartItem> UpdateQuantityAsync(
             
             cartItem = new CartItem
             {
-                CartID = cart.CartID,
+                CartID = cart.Id,
                 ProductVariantID = dto.ProductVariantId,
                 Quantity = dto.Quantity
             };
@@ -309,8 +316,37 @@ private async Task<CartItem> UpdateQuantityAsync(
         return _mapper.Map<CartItemResponseDto>(cartItem);
     }
 
+//select/deselect cart item: chỉ tin các CartItemId client gửi lên,
+//số lượng/sản phẩm luôn lấy lại từ DB của cart hiện tại
 public async Task<CartCalculationResponseDto>
-    SelectCartItem(
+    SelectCartItemsAsync(
+        List<int> cartItemIds,
+        List<PromotionImplementation> implementations)
+{
+    var userId = _currentUserService.UserId;
+
+    var cart =
+        await _cartRepository.GetByUserIdAsync(userId);
+
+    if (cart == null)
+    {
+        throw new NotFoundException(
+            "Không tìm thấy giỏ hàng của người dùng hiện tại.");
+    }
+
+    var selectedItems =
+        await _cartItemRepository
+            .GetCartItemsByIdsAsync(
+                cart.Id,
+                cartItemIds.Distinct().ToList());
+
+    return await RecalculateSelectedItemsAsync(
+        selectedItems,
+        implementations);
+}
+
+private async Task<CartCalculationResponseDto>
+    RecalculateSelectedItemsAsync(
         List<CartItem> items,
         List<PromotionImplementation> implementations)
 {
@@ -357,7 +393,7 @@ public async Task<CartCalculationResponseDto>
     // - Resolve User Applied Promotion conflicts
     // - Calculate final promotion result
     var promotionResult =
-        await _promotionEngine.RecalculateAsync(
+        await _promotionEngine.RecalculatePromotionsAsync(
             orderItems,
             implementations,
             userId);
@@ -393,6 +429,10 @@ public async Task<CartCalculationResponseDto>
 
             OrderRewards =
                 evaluation.OrderRewards,
+
+            // Voucher/coupon user đã áp dụng, để checkout từ giỏ dùng lại
+            UserAppliedImplementations =
+                implementations,
 
             CalculatedAt =
                 DateTime.UtcNow
@@ -516,7 +556,7 @@ public async Task<CartCalculationResponseDto>
         return new CartCalculationResponseDto();
     }
 
-    return await SelectCartItem(
+    return await RecalculateSelectedItemsAsync(
         selectedItems,
         implementations);
 }
@@ -526,9 +566,9 @@ public async Task<CartCalculationResponseDto>
         var userId = _currentUserService.UserId;
         var cart = await _cartRepository.GetByUserIdAsync(userId);
         if (cart == null) throw new NotFoundException("Không tìm thấy giỏ hàng của người dùng hiện tại.");
-        var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.CartID);
+        var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.Id);
         if (cartItems == null) return;
-        await _cartItemRepository.DeleteByCartIdAsync(cart.CartID);
+        await _cartItemRepository.DeleteByCartIdAsync(cart.Id);
         cart.UpdatedAt = DateTime.UtcNow;
     }
     
@@ -538,13 +578,9 @@ public async Task<CartCalculationResponseDto>
         await _unitOfWork.SaveChangesAsync();
     }
    
-    public async Task ApplyPromotionsOnCartItems()
-    {
-        
-    }
 private static string GetCartCalculationCacheKey(int userId)
 {
-    return $"cart:calculation:{userId}";
+    return RedisKeys.CartCalculation(userId);
 }
 
 private CartCalculationResponseDto

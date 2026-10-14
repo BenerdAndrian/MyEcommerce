@@ -6,8 +6,25 @@ public class UserProfile : Profile
 {
     public UserProfile()
     {
-        CreateMap<CreateUserDto, User>();
-        CreateMap<UpdateUserDto, User>();
-        CreateMap<User, UserResponseDto>();
+        CreateMap<CreateUserDto, User>()
+            .ForMember(x => x.Id, opt => opt.Ignore())
+            .ForMember(x => x.CreatedAt, opt => opt.Ignore())
+            .ForMember(x => x.UpdatedAt, opt => opt.Ignore())
+            .ForMember(x => x.HashedPassword, opt => opt.Ignore())
+            .ForMember(x => x.AvatarUrl, opt => opt.Ignore())
+            .ForMember(x => x.Role, opt => opt.Ignore())
+            .ForMember(x => x.UserAddresses, opt => opt.Ignore());
+        CreateMap<UpdateUserDto, User>()
+            .ForMember(x => x.Id, opt => opt.Ignore())
+            .ForMember(x => x.CreatedAt, opt => opt.Ignore())
+            .ForMember(x => x.UpdatedAt, opt => opt.Ignore())
+            .ForMember(x => x.HashedPassword, opt => opt.Ignore())
+            .ForMember(x => x.AvatarUrl, opt => opt.Ignore())
+            .ForMember(x => x.Role, opt => opt.Ignore())
+            .ForMember(x => x.UserAddresses, opt => opt.Ignore())
+            .ForMember(x => x.RoleID, opt => opt.Ignore());
+        CreateMap<User, UserResponseDto>()
+            .ForMember(x => x.UserID, opt => opt.MapFrom(x => x.Id))
+            .ForMember(x => x.RoleName, opt => opt.MapFrom(x => x.Role != null ? x.Role.RoleName : string.Empty));
     }
 }

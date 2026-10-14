@@ -11,7 +11,11 @@ public class OrderWarehouseShipmentRepository
 
     public async Task<List<OrderWarehouseShipment>> GetByOrderIdAsync(int orderId)
     {
-        return await _dbSet.Where(x=>x.OrderWarehouse.OrderId == orderId).ToListAsync();
+        return await _dbSet
+            .Include(x => x.Parcels)
+                .ThenInclude(p => p.ParcelItems)
+            .Where(x=>x.OrderWarehouse.OrderId == orderId)
+            .ToListAsync();
     }
 
     public async Task<OrderWarehouseShipment> GetReturnShipmentByAfterSaleAsync(int aftersaleId, int warehouseId)
@@ -35,4 +39,13 @@ public class OrderWarehouseShipmentRepository
         .AsNoTracking()
         .ToListAsync();
 }
+
+    public async Task<List<OrderWarehouseShipment>> GetByOrderWarehouseIdAsync(
+        int orderWarehouseId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbSet
+            .Where(x => x.OrderWarehouseId == orderWarehouseId)
+            .ToListAsync(cancellationToken);
+    }
 }

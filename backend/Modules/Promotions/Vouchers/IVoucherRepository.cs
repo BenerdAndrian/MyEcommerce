@@ -22,4 +22,7 @@ public interface IVoucherRepository
     Task<int> GetAssignedCountAsync(int voucherId);
 
     Task<int> GetUsedCountAsync(int voucherId);
+
+    // Voucher (tracked) kèm Promotion, dùng khi giữ chỗ voucher lúc đặt hàng
+    Task<List<PromotionVoucher>> GetVoucherByIdsAsync(List<int> voucherIds);
 }

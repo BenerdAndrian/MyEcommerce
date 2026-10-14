@@ -17,4 +17,10 @@ public interface IOrderWarehouseShipmentParcelProviderRepository
     Task<OrderWarehouseShipmentParcelProvider?>
         GetByExternalShipmentIdAsync(
             string externalShipmentId);
+
+    // Theo mã tracking của carrier, kèm Parcel(+ParcelItems) và
+    // OrderWarehouseShipment(+OrderWarehouse), có tracking
+    Task<OrderWarehouseShipmentParcelProvider?>
+        GetByTrackingNumberAsync(
+            string trackingNumber);
 }

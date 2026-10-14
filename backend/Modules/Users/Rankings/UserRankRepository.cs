@@ -52,7 +52,7 @@ public class UserRankRepository : BaseRepository<UserRank>, IUserRankRepository
         return await _dbSet
             .Include(x => x.User)
             .Include(x => x.Rank)
-            .FirstOrDefaultAsync(x => x.UserRankId == id);
+            .FirstOrDefaultAsync(x => x.Id == id);
     }
 
     public async Task<bool> HasCurrentRankAsync(int userId)

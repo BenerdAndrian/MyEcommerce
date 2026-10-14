@@ -30,7 +30,9 @@ public class ProductVariants : Entity
     //thuộc tính hỗ trợ đóng gói, ko cần expose thuộc tính này.
     public bool IsRequiredSeparateParcel { get; set; }
     public bool IsActive{set;get;}
-    public virtual PackagingSpec PackagingSpec{set;get;} =null!;
+    // Không map EF: 1 variant có nhiều PackagingSpec (theo Quantity); repository gán spec đơn vị
+    [NotMapped]
+    public PackagingSpec? PackagingSpec{set;get;}
     public virtual ICollection<ProductVariantValue> ProductVariantValues{set;get;} 
     = new List<ProductVariantValue>();
     public virtual ICollection<ProductImage> ProductImages{set;get;} = new List<ProductImage>();

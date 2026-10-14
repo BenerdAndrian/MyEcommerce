@@ -15,7 +15,7 @@ public class ParcelRepository
     {
         return await _dbSet
             .AsNoTracking()
-            .Where(x => x.ShipmentId == shipmentId)
+            .Where(x => x.OrderWarehouseShipmentId == shipmentId)
             .ToListAsync();
     }
 
@@ -24,9 +24,9 @@ public class ParcelRepository
         int parcelId)
     {
         return await _dbSet
-            .Include(x => x.Shipment)
+            .Include(x => x.OrderWarehouseShipment)
             .FirstOrDefaultAsync(x =>
                 x.Id == parcelId &&
-                x.ShipmentId == shipmentId);
+                x.OrderWarehouseShipmentId == shipmentId);
     }
 }

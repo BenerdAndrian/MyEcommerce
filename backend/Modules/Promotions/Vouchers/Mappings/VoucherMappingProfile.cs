@@ -11,7 +11,7 @@ public class VoucherMappingProfile : Profile
 
         CreateMap<CreateVoucherDto, PromotionVoucher>()
             .ForMember(
-                dest => dest.PromotionVoucherId,
+                dest => dest.Id,
                 opt => opt.Ignore())
 
             .ForMember(
@@ -28,6 +28,14 @@ public class VoucherMappingProfile : Profile
 
             .ForMember(
                 dest => dest.UsedCount,
+                opt => opt.Ignore())
+
+            .ForMember(
+                dest => dest.ReserveQuantity,
+                opt => opt.Ignore())
+
+            .ForMember(
+                dest => dest.UpdatedAt,
                 opt => opt.Ignore());
 
         // =====================================================
@@ -35,6 +43,10 @@ public class VoucherMappingProfile : Profile
         // =====================================================
 
         CreateMap<PromotionVoucher, VoucherResponseDto>()
+            .ForMember(
+                dest => dest.PromotionVoucherId,
+                opt => opt.MapFrom(
+                    src => src.Id))
             .ForMember(
                 dest => dest.AssignedCount,
                 opt => opt.MapFrom(
@@ -45,6 +57,10 @@ public class VoucherMappingProfile : Profile
         // =====================================================
 
         CreateMap<PromotionVoucher, VoucherDetailResponseDto>()
+            .ForMember(
+                dest => dest.PromotionVoucherId,
+                opt => opt.MapFrom(
+                    src => src.Id))
             .ForMember(
                 dest => dest.AssignedCount,
                 opt => opt.MapFrom(
@@ -64,7 +80,11 @@ public class VoucherMappingProfile : Profile
         // USER VOUCHER
         // =====================================================
 
-        CreateMap<UserVoucher, UserVoucherResponseDto>()
+                CreateMap<UserVoucher, UserVoucherResponseDto>()
+            .ForMember(
+                dest => dest.UserVoucherId,
+                opt => opt.MapFrom(
+                    src => src.Id))
             .ForMember(
                 dest => dest.Username,
                 opt => opt.MapFrom(

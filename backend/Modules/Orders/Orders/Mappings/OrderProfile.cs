@@ -9,23 +9,31 @@ public class OrderProfile : Profile
         // Command -> Entity
         // ==========================================
 
-        CreateMap<CreateOrderCommand, Order>();
+        // CreateOrderCommand/OrderItemCommand -> entity: đã bỏ (OrderService dựng Order trực tiếp)
 
-        CreateMap<OrderItemCommand, OrderItem>();
+        
 
 
         // ==========================================
         // Order -> OrderResponseDto
         // ==========================================
 
-        CreateMap<Order, OrderResponseDto>();
+        CreateMap<Order, OrderResponseDto>()
+            .ForMember(x => x.OrderID, opt => opt.MapFrom(x => x.Id))
+            .ForMember(x => x.PaymentState, opt => opt.MapFrom(x => x.PaymentStatus))
+            // Order có thể giao từ nhiều kho: không còn 1 tên kho cho cả order
+            .ForMember(x => x.WarehouseName, opt => opt.Ignore());
 
 
         // ==========================================
         // OrderItem -> OrderItemResponseDto
         // ==========================================
 
-       CreateMap<OrderItem, OrderItemResponseDto>()
+              CreateMap<OrderItem, OrderItemResponseDto>()
+    .ForMember(
+        dest => dest.OrderItemID,
+        opt => opt.MapFrom(src => src.Id)
+    )
     .ForMember(
         dest => dest.ProductId,
         opt => opt.MapFrom(src => src.ProductVariants.ProductID)

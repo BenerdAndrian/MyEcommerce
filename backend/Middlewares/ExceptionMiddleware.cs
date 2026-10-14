@@ -19,28 +19,66 @@ public class ExceptionMiddleware
             await _next(context);
         }catch(Exception ex)
         {
-            _logger.LogError(ex, ex.Message);
+            // Lỗi nghiệp vụ/của client (4xx) là bình thường: 1 dòng Information, không stack trace
+            // (trước đây log Error kèm stack cho cả 401/404, che mất lỗi thật). 5xx: Error kèm stack.
+            // Không log query string (IPN/redirect có tham số thanh toán).
+            if (GetStatusCode(ex) >= StatusCodes.Status500InternalServerError)
+            {
+                _logger.LogError(ex, "Unhandled exception for {Method} {Path}", context.Request.Method, context.Request.Path);
+            }
+            else
+            {
+                _logger.LogInformation(
+                    "{ExceptionType} for {Method} {Path}: {Message}",
+                    ex.GetType().Name,
+                    context.Request.Method,
+                    context.Request.Path,
+                    ex.Message);
+            }
+
             await HandleException(context, ex);
         }
+    }
+
+    private static int GetStatusCode(Exception ex)
+    {
+        return ex switch
+        {
+            NotFoundException => StatusCodes.Status404NotFound,
+            UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
+            UnauthorizedException => StatusCodes.Status401Unauthorized,
+            BadRequestException => StatusCodes.Status400BadRequest,
+            ForbiddenException => StatusCodes.Status403Forbidden,
+            ConflictException => StatusCodes.Status409Conflict,
+            // Dữ liệu (vd. tồn kho) bị request khác sửa cùng lúc: khách thử lại
+            Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException => StatusCodes.Status409Conflict,
+            _ => StatusCodes.Status500InternalServerError
+        };
     }
 
     public async Task HandleException(HttpContext context, Exception ex)
     {
         context.Response.ContentType = "application/json";
        
-        int statusCode = ex switch
+        int statusCode = GetStatusCode(ex);
+
+        // Trước đây không set status code: mọi lỗi trả HTTP 200
+        context.Response.StatusCode = statusCode;
+
+        var message = ex switch
         {
-            NotFoundException => StatusCodes.Status404NotFound,
-            UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
-            BadRequestException => StatusCodes.Status400BadRequest,
-            ForbiddenException => StatusCodes.Status403Forbidden,
-            ConflictException => StatusCodes.Status409Conflict,
-             _ => StatusCodes.Status500InternalServerError
+            Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException =>
+                "Dữ liệu vừa được cập nhật bởi thao tác khác, vui lòng thử lại.",
+            // Lỗi không lường trước: không trả chi tiết nội bộ cho client (đã log ở trên)
+            _ when statusCode == StatusCodes.Status500InternalServerError =>
+                "Đã có lỗi xảy ra, vui lòng thử lại sau.",
+            _ => ex.Message
         };
+
         var response = new
         {
             statusCode,
-           message = ex.Message
+           message
         };
          await context.Response.WriteAsync(
         JsonSerializer.Serialize(response));

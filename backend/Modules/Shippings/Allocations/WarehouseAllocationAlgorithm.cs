@@ -16,8 +16,67 @@ public static class WarehouseAllocationAlgorithm
 
         foreach (var group in groups)
         {
-            if (CanFulfillOrder(group, items))
-                result.Add(group);
+            if (!CanFulfillOrder(group, items))
+                continue;
+
+            var allocated = AssignQuantities(group, items);
+
+            // Group có warehouse không phải giao gì là group thừa
+            // (đã có group nhỏ hơn đáp ứng được) -> bỏ.
+            if (allocated != null)
+                result.Add(allocated);
+        }
+
+        return result;
+    }
+
+    // Phân bổ số lượng cần giao cho từng warehouse trong group (lần lượt theo thứ tự group).
+    // Trả về null nếu có warehouse không được phân bổ sản phẩm nào.
+    private static List<FullFillWarehouse>? AssignQuantities(
+        List<FullFillWarehouse> warehouseGroup,
+        List<OrderItemDto> items)
+    {
+        var remaining = items
+            .GroupBy(x => x.ProductVariantId)
+            .ToDictionary(x => x.Key, x => x.Sum(i => i.Quantity));
+
+        var result = new List<FullFillWarehouse>();
+
+        foreach (var warehouse in warehouseGroup)
+        {
+            var allocatedItems = new List<OrderItemAvailable>();
+
+            foreach (var item in warehouse.OrderItemAvailables)
+            {
+                if (!remaining.TryGetValue(item.productVariantId, out var need) ||
+                    need <= 0)
+                    continue;
+
+                var take = Math.Min(need, item.AvailableQuantity);
+
+                if (take <= 0)
+                    continue;
+
+                remaining[item.productVariantId] = need - take;
+
+                allocatedItems.Add(new OrderItemAvailable
+                {
+                    ProductId = item.ProductId,
+                    productVariantId = item.productVariantId,
+                    Quantity = take,
+                    AvailableQuantity = item.AvailableQuantity,
+                    Classification = item.Classification
+                });
+            }
+
+            if (allocatedItems.Count == 0)
+                return null;
+
+            result.Add(new FullFillWarehouse
+            {
+                Warehouse = warehouse.Warehouse,
+                OrderItemAvailables = allocatedItems
+            });
         }
 
         return result;

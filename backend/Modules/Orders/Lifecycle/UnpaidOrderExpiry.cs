@@ -1,0 +1,116 @@
+using es;
+using Microsoft.Extensions.Options;
+
+// Section "Orders:UnpaidOnline": đơn thanh toán online (VNPay) không được thanh toán sẽ bị hủy
+// tự động để trả tồn kho và lượt promotion đang giữ chỗ. Mặc định 60 phút là giá trị tạm,
+// CHƯA được người dùng xác nhận (xem docs/project-recovery.md).
+public class UnpaidOrderOptions
+{
+    public const string SectionName = "Orders:UnpaidOnline";
+
+    // Tuổi tối thiểu của đơn (tính từ lúc đặt) trước khi bị hủy
+    public int TimeoutMinutes { get; set; } = 60;
+
+    // Không hủy nếu vừa tạo URL thanh toán trong khoảng này (khách có thể đang thanh toán;
+    // phải >= VnPay:ExpireMinutes, mặc định 15)
+    public int ActivePaymentGraceMinutes { get; set; } = 20;
+
+    public int IntervalMinutes { get; set; } = 5;
+}
+
+public static class UnpaidOrderExpiryRules
+{
+    public static bool ShouldExpire(
+        Order order,
+        Payment payment,
+        PaymentMethods paymentMethod,
+        IEnumerable<PaymentTransaction> transactions,
+        DateTime now,
+        UnpaidOrderOptions options)
+    {
+        // COD không trả trước nên không hết hạn; đơn đã xác nhận/hủy/đã trả thì không đụng
+        if (paymentMethod.PaymentMethodType != PaymentMethodType.Online ||
+            payment.PaymentStatus != PaymentStatus.Pending ||
+            order.PaymentStatus == PaymentStatus.Paid ||
+            order.OrderFulfillmentStatus != OrderFulfillmentStatus.PendingConfirmation)
+        {
+            return false;
+        }
+
+        if (order.CreatedAt > now.AddMinutes(-options.TimeoutMinutes))
+            return false;
+
+        var graceStart = now.AddMinutes(-options.ActivePaymentGraceMinutes);
+
+        return !transactions.Any(x =>
+            x.PaymentStatus == PaymentStatus.Pending &&
+            x.CreatedAt > graceStart);
+    }
+}
+
+// Mỗi lượt: lấy danh sách đơn quá hạn, hủy từng đơn trong scope riêng (lỗi đơn này không ảnh hưởng đơn khác)
+public class UnpaidOrderExpiryWorker : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<UnpaidOrderExpiryWorker> _logger;
+    private readonly TimeSpan _interval;
+
+    public UnpaidOrderExpiryWorker(
+        IServiceScopeFactory scopeFactory,
+        IOptions<UnpaidOrderOptions> options,
+        ILogger<UnpaidOrderExpiryWorker> logger)
+    {
+        _scopeFactory = scopeFactory;
+        _logger = logger;
+        _interval = TimeSpan.FromMinutes(Math.Max(1, options.Value.IntervalMinutes));
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(_interval);
+
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                List<int> orderIds;
+
+                using (var scope = _scopeFactory.CreateScope())
+                {
+                    orderIds = await scope.ServiceProvider
+                        .GetRequiredService<IOrderService>()
+                        .GetExpirableUnpaidOrderIdsAsync();
+                }
+
+                foreach (var orderId in orderIds)
+                {
+                    stoppingToken.ThrowIfCancellationRequested();
+
+                    try
+                    {
+                        using var scope = _scopeFactory.CreateScope();
+
+                        if (await scope.ServiceProvider
+                                .GetRequiredService<IOrderService>()
+                                .ExpireUnpaidOrderAsync(orderId))
+                        {
+                            _logger.LogInformation("Đã hủy đơn {OrderId} do quá hạn thanh toán online.", orderId);
+                        }
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger.LogError(ex, "Không hủy được đơn quá hạn thanh toán {OrderId}.", orderId);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Lỗi khi quét đơn quá hạn thanh toán.");
+            }
+        }
+    }
+}

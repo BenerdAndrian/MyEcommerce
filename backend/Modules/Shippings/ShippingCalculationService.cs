@@ -2,10 +2,10 @@ using es;
 
 public class ShippingCalculationService : IShippingCalculationService
 {
-    private readonly ShippingProviderFactory _providerFactory;
+    private readonly IShippingProviderFactory _providerFactory;
 
     public ShippingCalculationService(
-        ShippingProviderFactory providerFactory)
+        IShippingProviderFactory providerFactory)
     {
         _providerFactory = providerFactory;
     }
@@ -22,27 +22,6 @@ public class ShippingCalculationService : IShippingCalculationService
 
     return await provider.GetMultiParcelShippingRatesAsync(request);
 }
-// tạo một hàm nhận shipmentId và lấy cache ra -> map vô buylabelRequest và gọi hàm buy này
-public async Task<LabelBoughtResult> BuyLabelFromCheckoutCacheAsync(
-    int shipmentId,
-    CancellationToken cancellationToken)
-{
-       var shipment =
-        await _orderWarehouseShipmentRepository.GetByShipmentId(
-            shipmentId,
-            cancellationToken);
-
-          ValidateCanBuyLabel(shipment);
-
-    var shippingData = await _checkoutCacheService
-        .GetShippingDataAsync(shipmentId, cancellationToken);
-
-    ValidateShippingData(shippingData);
-    var request = _mapper.Map<BuyLabelRequest>(shippingData);
-
-    return await BuyLabelAsync(request,"Easypost", cancellationToken);
-}
-
 //buy
 public async Task<LabelBoughtResult> BuyLabelAsync(
     BuyLabelRequest request,
@@ -64,55 +43,12 @@ public async Task<LabelBoughtResult> BuyLabelAsync(
         cancellationToken);
 }
 
-public async Task<VoidShippingPurchaseResult> VoidShippingPurchaseAsync(
-    int shipmentId,
-    CancellationToken cancellationToken = default)
-{
-    var shipment =
-        await _orderWarehouseShipmentRepository.GetByShipmentId(
-            shipmentId,
-            cancellationToken);
-
-    ValidateCanVoidShippingPurchase(shipment);
-
-    var shippingData =
-        await _checkoutCacheService.GetShippingDataAsync(
-            shipmentId,
-            cancellationToken);
-
-    ValidateShippingData(shippingData);
-
-    var provider =
-        _providerFactory.Get(shipment.ShippingCode);
-
-    return await provider.VoidShippingPurchaseAsync(
-        shippingData,
-        cancellationToken);
-}
-private void ValidateCanBuyLabel(
-    OrderWarehouseShipment shipment)
-{
-    if (shipment == null)
-        throw new NotFoundException(
-            "Shipment không tồn tại.");
-
-    if (shipment.Status != OrderWarehouseShipmentStatus.Packed)
-        throw new BusinessException(
-            "Shipment chưa được packing hoàn tất.");
-
-    if (shipment.Parcels == null || !shipment.Parcels.Any())
-        throw new BusinessException(
-            "Shipment chưa có parcel.");
-
-    foreach (var parcel in shipment.Parcels)
-    {
-        if (parcel.Items == null || !parcel.Items.Any())
-        {
-            throw new BusinessException(
-                $"Parcel {parcel.Id} chưa có item.");
-        }
-    }
-}
+public Task<LabelBoughtResult> LookupPurchasedLabelsAsync(
+    BuyLabelRequest request,
+    string shippingCode,
+    CancellationToken cancellationToken) =>
+    _providerFactory.Get(shippingCode)
+        .LookupPurchasedLabelsAsync(request, cancellationToken);
 
 
     //Hàm này tính tổng tiền ship, ngày giao muộn nhất và số shipment của từng tổ hợp warehouse
@@ -126,7 +62,7 @@ private void ValidateCanBuyLabel(
         {
             var rates = allocationGroup
                 .SelectMany(x => x.FulfillmentParcels)
-                .SelectMany(x => x.ShippingRates)
+                .SelectMany(x => x.ShippingReponse.Rates)
                 .Where(x => x.Method == shippingMethod)
                 .ToList();
 
@@ -154,13 +90,16 @@ private void ValidateCanBuyLabel(
         return result;
     }
 
-    private BestWarehouseAllocation FindCheapestAllocation(
+    private BestWarehouseAllocation? FindCheapestAllocation(
         List<List<FulfillmentShipments>> allocations)
     {
         var evaluations = EvaluateAllocations(
             allocations,
             ShippingMethodType.Economy
         );
+
+        if (evaluations.Count == 0)
+            return null;
 
         var best = evaluations
             .OrderBy(x => x.TotalShippingCost)
@@ -175,13 +114,16 @@ private void ValidateCanBuyLabel(
         };
     }
 
-    private BestWarehouseAllocation FindFastestAllocation(
+    private BestWarehouseAllocation? FindFastestAllocation(
         List<List<FulfillmentShipments>> allocations)
     {
         var evaluations = EvaluateAllocations(
             allocations,
             ShippingMethodType.Fastest
         );
+
+        if (evaluations.Count == 0)
+            return null;
 
         var best = evaluations
             .OrderBy(x => x.MaxDeliveryDays)
@@ -200,19 +142,21 @@ private void ValidateCanBuyLabel(
         List<List<FulfillmentShipments>> allocations)
     {
 
+        var result = new List<BestWarehouseAllocation>();
+
         var cheapest = FindCheapestAllocation(allocations);
+        if (cheapest != null)
+            result.Add(cheapest);
 
         var fastest = FindFastestAllocation(allocations);
+        if (fastest != null)
+            result.Add(fastest);
 
-        return new List<BestWarehouseAllocation>
-    {
-        cheapest,
-        fastest
-    };
+        return result;
     }
 
-   public ShippingRateResult? OptimizeEconomicalShipping(
-    List<ShippingRateResult> rates)
+   public ShippingRateResultClassified? OptimizeEconomicalShipping(
+    List<ShippingRateResultClassified> rates)
 {
     var rate = rates
         .Where(x => x.Method == ShippingMethodType.NotClassiFied)
@@ -223,22 +167,12 @@ private void ValidateCanBuyLabel(
     if (rate == null)
         return null;
 
-    return new ShippingRateResult
-    {
-        RateId = rate.RateId,
-        Rate = rate.Rate,
-        Currency = rate.Currency,
-        Carrier = rate.Carrier,
-        Service = rate.Service,
-        DeliveryDays = rate.DeliveryDays,
-        DeliveryDateGuaranteed = rate.DeliveryDateGuaranteed,
-        Method = ShippingMethodType.Economy
-    };
+    return rate.CloneAs(ShippingMethodType.Economy);
 }
 
 
-public ShippingRateResult? OptimizeSpeedShipping(
-    List<ShippingRateResult> rates)
+public ShippingRateResultClassified? OptimizeSpeedShipping(
+    List<ShippingRateResultClassified> rates)
 {
     var fastestRate = rates
         .Where(x => x.Method == ShippingMethodType.NotClassiFied)
@@ -249,34 +183,29 @@ public ShippingRateResult? OptimizeSpeedShipping(
     if (fastestRate == null)
         return null;
 
-    return new ShippingRateResult
-    {
-        RateId = fastestRate.RateId,
-        Rate = fastestRate.Rate,
-        Currency = fastestRate.Currency,
-        Carrier = fastestRate.Carrier,
-        Service = fastestRate.Service,
-        DeliveryDays = fastestRate.DeliveryDays,
-        DeliveryDateGuaranteed = fastestRate.DeliveryDateGuaranteed,
-        Method = ShippingMethodType.Fastest
-    };
+    return fastestRate.CloneAs(ShippingMethodType.Fastest);
 }
 
 
 
-    public ShippingRateResult? FindSuperFastShipping(
-    List<ShippingRateResult> rates,
+    public ShippingRateResultClassified? FindSuperFastShipping(
+    List<ShippingRateResultClassified> rates,
     UserAddress userAddress,
-    WarehouseResponseDto warehouse,
+    double? warehouseLatitude,
+    double? warehouseLongitude,
     ShippingMethod method)
 {
     var distance = GeoDistanceCalculator.HaversineDistanceKm(
-        warehouse.Latitude,
-        warehouse.Longitude,
+        warehouseLatitude,
+        warehouseLongitude,
         userAddress.Latitude,
         userAddress.Longitude);
 
-    if (distance > method.MaxDistance)
+    // Không xác định được khoảng cách → không đảm bảo được hỏa tốc
+    if (distance == null)
+        return null;
+
+    if (method.MaxDistance.HasValue && distance > method.MaxDistance.Value)
         return null;
 
     var superFastRate = rates
@@ -289,9 +218,8 @@ public ShippingRateResult? OptimizeSpeedShipping(
     if (superFastRate == null)
         return null;
 
-    superFastRate.Method = ShippingMethodType.Superfast;
-
-    return superFastRate;
+    // Trả bản sao: rate gốc (NotClassiFied) vẫn giữ nguyên trong danh sách
+    return superFastRate.CloneAs(ShippingMethodType.Superfast);
 }
 
 
@@ -307,7 +235,7 @@ public ShippingRateResult? OptimizeSpeedShipping(
     {
         return parcels.Max(x => x.ParcelSpecDto.Width);
     }
-    public decimal CalculateHeight(List<ParcelFullfillment> parcels)
+    public decimal CalculateLength(List<ParcelFullfillment> parcels)
     {
         return parcels.Max(x => x.ParcelSpecDto.Length);
     }

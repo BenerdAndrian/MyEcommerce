@@ -20,7 +20,7 @@ namespace es.Controllers
         // Lấy tất cả coupons
         // =========================================================
         [HttpGet]
-        public async Task<IActionResult> GetAllCoupons(QueryCouponDto dto)
+        public async Task<IActionResult> GetAllCoupons([FromQuery] QueryCouponDto dto)
         {
             var coupons = await _couponService.GetAllCoupons(dto);
 

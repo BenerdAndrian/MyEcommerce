@@ -23,6 +23,11 @@ namespace ef
         public int? BrandId { set; get; }
         public virtual Brand? Brand { set; get; }
         public bool IsActive{set;get;}
+        // Regular / Gift (không quyết định việc hiển thị, xem IsActive)
+        public ProductType ProductType{set;get;} = ProductType.Regular;
+        // Không map EF: spec của product đi qua PackagingSpec.ProductId (nhiều spec theo Quantity);
+        // map navigation này tạo thêm quan hệ 1-1 với cột shadow ProductId1
+        [NotMapped]
         public virtual PackagingSpec PackagingSpec{set;get;} =null!;
         public virtual ICollection<ProductVariants> ProductVariants { get; set; }
             = new List<ProductVariants>();

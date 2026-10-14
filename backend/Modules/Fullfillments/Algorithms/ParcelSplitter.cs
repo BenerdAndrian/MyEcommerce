@@ -1,25 +1,28 @@
 public class ParcelSplitter : IParcelSplitter
 {
-    private readonly ParcelMaxDimension _maxDimension;
     private readonly IParcelSystemConfigRepository _parcelSystemConfigRepository;
     private readonly IParcelSpecificationCalculator
         _specificationCalculator;
 
     public ParcelSplitter(
-        ParcelMaxDimension maxDimension,
+        IParcelSystemConfigRepository parcelSystemConfigRepository,
         IParcelSpecificationCalculator
             specificationCalculator)
     {
-        _maxDimension = maxDimension;
+        _parcelSystemConfigRepository = parcelSystemConfigRepository;
         _specificationCalculator =
             specificationCalculator;
     }
 
-    public List<EstimateParcel> Split(
+    public async Task<List<EstimateParcel>> SplitAsync(
         List<ProductVariantInOrder> items)
     {
-        var parcelSystemConfig = await _parcelSystemConfig.GetConfigs();
-        if(parcelSystemConfig) throw new BadRequestException("admin chưa config max spec cho parcel");
+        var parcelSystemConfig =
+            await _parcelSystemConfigRepository.GetCurrentAsync();
+
+        if (parcelSystemConfig == null)
+            throw new BadRequestException("admin chưa config max spec cho parcel");
+
         if (items == null || items.Count == 0)
             return [];
 
@@ -245,16 +248,24 @@ public class ParcelSplitter : IParcelSplitter
 
             Message = message,
 
-            OrderItems =
+            EstimateStatus = status,
+
+            EstimatedItems =
                 items
                     .Select(x =>
-                        new OrderItemAvailable
+                        new EstimateParcelItem
                         {
-                            productVariantId =
+                            ProductId =
+                                x.ProductID,
+
+                            ProductVariantId =
                                 x.ProductVariantId,
 
                             Quantity =
-                                x.Quantity
+                                x.Quantity,
+
+                            UnitWeight =
+                                x.PackagingSpec?.Weight ?? 0m
                         })
                     .ToList()
         };

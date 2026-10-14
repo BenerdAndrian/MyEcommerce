@@ -10,7 +10,7 @@ public class RankRepository : BaseRepository<Rank>, IRankRepository
     
     public async Task<bool> IsDuplicatedRank(int rankId, string RankName)
     {
-        return await _dbSet.AnyAsync(x=>x.RankId != rankId && x.RankName == RankName);
+        return await _dbSet.AnyAsync(x=>x.Id != rankId && x.RankName == RankName);
     }
 
       public async Task<Rank?> GetByNameAsync(string rankName)
@@ -28,7 +28,7 @@ public class RankRepository : BaseRepository<Rank>, IRankRepository
     public async Task<Rank?> GetRankByIdAsync(int id)
     {
         return await _dbSet
-            .FirstOrDefaultAsync(x => x.RankId == id);
+            .FirstOrDefaultAsync(x => x.Id == id);
     }
 
    

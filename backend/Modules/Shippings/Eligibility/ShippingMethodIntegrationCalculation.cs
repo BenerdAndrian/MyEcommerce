@@ -2,55 +2,66 @@ using es;
 
 public class ShippingMethodIntegrateCalculation : IShippingMethodIntegrateCalculation
 {
-    public ShippingMethodIntegrateCalculation() { }
+    private readonly IWarehouseShippingMethodRepository _warehouseShippingMethodRepository;
+    private readonly IShippingSystemConfigRepository _shippingSystemConfigRepository;
+    private readonly IPackagingSpecRepository _packagingSpecRepository;
 
+    public ShippingMethodIntegrateCalculation(
+        IWarehouseShippingMethodRepository warehouseShippingMethodRepository,
+        IShippingSystemConfigRepository shippingSystemConfigRepository,
+        IPackagingSpecRepository packagingSpecRepository)
+    {
+        _warehouseShippingMethodRepository = warehouseShippingMethodRepository;
+        _shippingSystemConfigRepository = shippingSystemConfigRepository;
+        _packagingSpecRepository = packagingSpecRepository;
+    }
+
+    // Phân loại từng item trong mỗi warehouse thành Normal/Oversized
+    // theo spec đóng gói và ngưỡng oversized của hệ thống.
     public async Task<List<List<FullFillWarehouse>>> ShipmentClassified(List<List<FullFillWarehouse>> warehouseFulfillments, UserAddress userAddress)
     {
+        var sysConfigs = await _shippingSystemConfigRepository.GetSystemConfigAsync();
+
+        if (sysConfigs == null)
+            throw new BadRequestException("Admin chưa cấu hình ngưỡng oversized cho vận chuyển.");
+
         foreach (var fullfillWarehouseGroup in warehouseFulfillments)
         {
             foreach (var warehouse in fullfillWarehouseGroup)
             {
-                //calculate theo warehouse 
+                //calculate theo warehouse
                 var eligibleShippingMethods = await _warehouseShippingMethodRepository.GetEligibleMethodsByWarehouseId(warehouse.Warehouse.WarehouseID);
                 if (eligibleShippingMethods == null || !eligibleShippingMethods.Any()) throw new BadRequestException("Warehouse này hiện không hỗ trợ shipping method nào cả.");
-                //phân loại theo oversized
-                var sysConfigs = await _shippingSystemConfigRepository.GetSystemConfigAsync();
-                var orderItems = warehouse.OrderItemAvailables;
 
-                warehouse.OrderItemAvailables = orderItems.Select(x =>
+                var classifiedItems = new List<OrderItemAvailable>();
+
+                foreach (var item in warehouse.OrderItemAvailables)
                 {
                     //các sản phẩm có thể lưu spec ở cấp productId/productVariantId
-                    var packagingSpecs = await _packagingSpecRepository.GetByProductVariantOrProductId(x.productVariantId, x.ProductId);
-                    if (packagingSpecs == null) throw new BadRequestException("Sản phẩm này chưa được cấu hình thông số đóng gói.");
-                    var IsOverSized = Compare(packagingSpecs, sysConfigs);
-                   
-                    if (IsOverSized)
-                    {
-                        return new OrderItemAvailable
-                        {
-                            productVariantId = x.productVariantId,
-                            ProductId = x.ProductId,
-                            Quantity = x.Quantity,
-                            Classification = ParcelClassification.Oversized
-                        };
-                    }
-               
-                    return new OrderItemAvailable
-                    {
-                        productVariantId = x.productVariantId,
-                        ProductId = x.ProductId,
-                        Quantity = x.Quantity,
-                        Classification = ParcelClassification.Normal
-                    };
-                });
-            }
+                    var packagingSpec = await _packagingSpecRepository.GetByProductVariantOrProductId(item.productVariantId, item.ProductId);
+                    if (packagingSpec == null) throw new BadRequestException("Sản phẩm này chưa được cấu hình thông số đóng gói.");
 
+                    classifiedItems.Add(new OrderItemAvailable
+                    {
+                        productVariantId = item.productVariantId,
+                        ProductId = item.ProductId,
+                        Quantity = item.Quantity,
+                        AvailableQuantity = item.AvailableQuantity,
+                        Classification = IsOversized(packagingSpec, sysConfigs)
+                            ? ParcelClassification.Oversized
+                            : ParcelClassification.Normal
+                    });
+                }
+
+                warehouse.OrderItemAvailables = classifiedItems;
+            }
         }
+
         return warehouseFulfillments;
     }
-     
-     //phân loại giao hàng oversized
-    private bool Compare(PackagingSpec packagingSpec, ShippingSystemConfig sysConfigs)
+
+    //phân loại giao hàng oversized
+    private static bool IsOversized(PackagingSpec packagingSpec, ShippingSystemConfig sysConfigs)
     {
         return
         packagingSpec.Weight >= sysConfigs.OversizedMaxWeight
@@ -58,21 +69,4 @@ public class ShippingMethodIntegrateCalculation : IShippingMethodIntegrateCalcul
         || packagingSpec.Width >= sysConfigs.OversizedMaxWidth
         || packagingSpec.Length >= sysConfigs.OversizedMaxLength;
     }
-
-    // phân loại giao hỏa tốc
-    // private bool Compare(List<WarehouseShippingMethod> warehouseShippingMethod, Warehouse warehouse, UserAddress userAddress)
-    // {
-    //     var distance = GeoDistanceCalculator.HaversineDistanceKm(
-    // userAddress.Latitude,
-    // userAddress.Longitude,
-    // warehouse.Latitude,
-    // warehouse.Longitude);
-
-    //     //hiện tại chỉ mới phân loại, chưa gọi rates nên chưa kiểm tra điều kiện MaxDeliveryDates đc.
-    //     var superFastShippingMethod = warehouseShippingMethod.Any(x => x.ShippingMethod.ShipmentMethodType == ShippingMethodType.Fastest &&
-    //     distance < x.ShippingMethod.MaxDistance);
-    //     if (superFastShippingMethod) return true;
-    //     return false;
-
-    // }
 }

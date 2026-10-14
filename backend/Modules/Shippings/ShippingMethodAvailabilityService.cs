@@ -1,10 +1,22 @@
+using es;
+
 public class ShippingMethodAvailabilityService
     : IShippingMethodAvailabilityService
 {
-    public List<ItemShippingOptionDto> GetItemShippingOptions(
+    private readonly IShipmentMethodRepository _shippingMethodRepository;
+
+    public ShippingMethodAvailabilityService(
+        IShipmentMethodRepository shippingMethodRepository)
+    {
+        _shippingMethodRepository = shippingMethodRepository;
+    }
+
+    public async Task<List<ItemShippingOptionDto>> GetItemShippingOptionsAsync(
         List<BestWarehouseAllocation> allocations)
     {
         var itemOptions = new Dictionary<int, ItemShippingOptionDto>();
+
+        var shippingMethods = await _shippingMethodRepository.GetAllAsync();
 
         foreach (var allocation in allocations)
         {
@@ -50,10 +62,12 @@ public class ShippingMethodAvailabilityService
 
             //nếu 2 product X cùng nằm chung 1 allocation -> cùng method -> trả về tổng rates với 1 method shipping đó
             //nếu 2 product nằm 2 allocation khác nhau -> trả về 2 model có cùng product id
-                var shippingMethodOptions = 
+                var shippingMethodOptions =
                     BuildShippingMethodOptions(
+                        productVariantId,
                         shipmentList,
-                        allocation.OptimizeType);
+                        allocation.OptimizeType,
+                        shippingMethods);
 
                 itemOption.ShippingMethods.AddRange(
                     shippingMethodOptions);
@@ -153,6 +167,8 @@ private Dictionary<int, List<ItemShipmentData>>
 
                         Quantity = quantity,
 
+                        Shipment = shipment,
+
                         ShippingResponse =
                             shipment.ShippingReponse
                     });
@@ -163,16 +179,13 @@ private Dictionary<int, List<ItemShipmentData>>
     return result;
 }
     //lấy các shipment cấp shipment (scope allocation) chuyển đổi sang -> các shipment cấp warehouse (scope allocation)
-    private async Task<List<ItemShippingMethodDto>>
+    private static List<ItemShippingMethodDto>
         BuildShippingMethodOptions(
+            int productVariantId,
             List<ItemShipmentData> shipments,
-            ShippingOptimizationType optimizationType)
+            ShippingOptimizationType optimizationType,
+            List<ShippingMethod> shippingMethods)
     {
-        var result =
-            new List<ItemShippingMethodDto>();
-        
-        var shippingMethods = await _shippingMethodRepository.GetAllAsync();
-        
         var method =
             optimizationType switch
             {
@@ -185,7 +198,7 @@ private Dictionary<int, List<ItemShipmentData>>
                 _ => ShippingMethodType.NotClassiFied
             };
 
-        var IsdefaultMethod = shippingMethods.First(x=>x.ShippingMethodType == method).IsDefault;
+        var IsdefaultMethod = shippingMethods.FirstOrDefault(x => x.ShipmentMethodType == method)?.IsDefault ?? false;
         //phần này là đang kiểm tra xem shipping method X có tồn tại mở các warehouse với item đó ko, nếu chỉ 1 cái ko => method ko khả dụng
         foreach (var shipment in shipments)
         {
@@ -202,17 +215,24 @@ private Dictionary<int, List<ItemShipmentData>>
           
         }
 
-        var rates = shipments
-            .Select(shipment =>
-                shipment.ShippingResponse.Rates
+        var shipmentRates = shipments
+            .Select(shipment => (
+                Shipment: shipment,
+                Rate: shipment.ShippingResponse.Rates
                     .FirstOrDefault(
-                        x => x.Method == method))
-            .Where(x => x != null)
-            .Cast<ShippingRateResult>()
+                        x => x.Method == method)))
+            .Where(x => x.Rate != null)
             .ToList();
 
-        if (rates.Count != shipments.Count)
+        if (shipmentRates.Count != shipments.Count)
             return [];
+
+        var rates = shipmentRates.Select(x => x.Rate!).ToList();
+
+        // Rate là phí cả shipment: item chỉ trả phần của nó trong mỗi shipment chứa nó
+        var itemFee = shipmentRates.Sum(x =>
+            ShipmentFeeAllocation.Allocate(x.Shipment.Shipment, x.Rate!)
+                .GetValueOrDefault(productVariantId));
 
         return
         [
@@ -220,17 +240,18 @@ private Dictionary<int, List<ItemShipmentData>>
             {
                 Method = method,
 
-                TotalShippingFee =
-                    rates.Sum(x => x.Rate),
+                TotalShippingFee = itemFee,
+
+                Currency = rates[0].Currency,
 
                 MaxDeliveryDays =
                     rates.Max(x => x.DeliveryDays),
 
+                // Ước tính ngày giao từ số ngày giao lâu nhất của các shipment
                 DeliveryDate =
-                    rates
-                        .Where(x => x.DeliveryDate.HasValue)
-                        .Select(x => x.DeliveryDate)
-                        .Max(),
+                    rates.Any(x => x.DeliveryDays.HasValue)
+                        ? DateTime.UtcNow.Date.AddDays(rates.Max(x => x.DeliveryDays ?? 0))
+                        : null,
 
                 DeliveryDateGuaranteed =
                     rates.All(
@@ -247,6 +268,8 @@ private Dictionary<int, List<ItemShipmentData>>
         public string WarehouseName{set;get;}=null!;
         public AddressSnapshot WarehouseAddress{set;get;} = null!;
         public int Quantity { get; set; }
+
+        public FulfillmentParcel Shipment { get; set; } = null!;
 
         public ShippingRateResponse ShippingResponse
         {

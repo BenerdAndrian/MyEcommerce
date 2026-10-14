@@ -1,34 +1,30 @@
 using Application.Addresses.DTOs;
 
-
-   public interface IUserAddressService
+public interface IUserAddressService
 {
     Task<List<UserAddressResponseDto>> GetMyAddresses();
 
     Task<List<UserAddressResponseDto>> GetUserAddressesByUserIdAsync(
         int userId);
 
-    Task<UserAddressResponseDto> AddUserAddressAsync(
-        CreateUserAddressDto dto);
+    Task<UserAddressResponseDto> CreateAsync(
+        CreateUserAddressDto dto,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> UpdateAsync(
+        int addressId,
+        UpdateUserAddressDto dto,
+        CancellationToken cancellationToken = default);
 
     Task ToggleUserAddressDefaultAsync(int addressId);
 
-    Task UpdateUserAddressByIdAsync(
-        int addressId,
-        UpdateUserAddressDto dto);
-
     Task DeleteUserAddressByIdAsync(int addressId);
-
-    Task<AddressGeocodingPreviewDto> PreviewAsync(
-        PreviewAddressDto dto,
-        CancellationToken cancellationToken = default);
 
     Task<List<UserAddressChange>> CheckoutReconcile(
         List<UserAddressReconcileInput> inputs);
 
-   
+    // Địa chỉ phải tồn tại và thuộc về user
     Task<UserAddress> ValidateUserAddressAsync(
-    int userAddressId,
-    int userId);
-       
+        int userAddressId,
+        int userId);
 }

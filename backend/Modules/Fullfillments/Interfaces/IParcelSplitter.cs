@@ -1,5 +1,5 @@
 public interface IParcelSplitter
 {
-    List<EstimateParcel> Split(
+    Task<List<EstimateParcel>> SplitAsync(
         List<ProductVariantInOrder> items);
 }

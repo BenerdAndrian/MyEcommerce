@@ -10,7 +10,7 @@ public class PackingItemDto
 
     public string? ImageUrl { get; set; }
 
-    public List<ProductOptionValueDto> OptionValues { get; set; } = [];
+    public List<OptionValueDto> OptionValues { get; set; } = [];
 
     //giữ price để phục vụ COD, giá này là đã áp dụng mọi promotion(auto/applied) và chia ra theo quantity
 

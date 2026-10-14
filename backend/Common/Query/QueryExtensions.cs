@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 
 public static class QueryableExtensions
 {
+    public const int MaxPageSize = 100;
+
     public static IQueryable<T> ApplyIncludes<T>(
     this IQueryable<T> query,
     Func<IQueryable<T>, IQueryable<T>>? include = null)
@@ -18,6 +20,11 @@ public static class QueryableExtensions
         int page,
         int pageSize) where T : class
     {
+        // Chặn tham số phân trang từ client: page <= 0 làm Skip âm (500), pageSize 0 chia cho 0,
+        // pageSize quá lớn đọc cả bảng. Giới hạn 1-100 như validate sẵn có của coupon/promotion.
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+
         var totalItems = await query.CountAsync();
 
         var items = await query

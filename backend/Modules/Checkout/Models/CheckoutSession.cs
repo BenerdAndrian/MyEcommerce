@@ -1,6 +1,14 @@
 public class CheckoutSession
 {
   public Guid CheckoutSessionId { get; set; }
+  // Chủ session; key Redis cũng gắn userId (RedisKeys.CheckoutSession)
+  public int UserId { get; set; }
+  // Tiền tệ của mọi số tiền trong session (= tiền tệ của order, StoreCurrencyOptions.BaseCurrency)
+  public string Currency { get; set; } = string.Empty;
+  // Checkout từ giỏ hàng: đặt hàng xong xóa các cart item đã mua
+  public bool IsFromCart { get; set; }
+  // Voucher/coupon user đã áp dụng; dùng lại khi đặt hàng để evaluate lại bằng PromotionEngine
+  public List<PromotionImplementation> UserAppliedImplementations { get; set; } = [];
   public List<AlignedPromotion> AutoPromotions { get; set; } = [];
   public UserAddress? UserAddress { get; set; }
   public UserLocationSnapshot UserLocationSnapshot { set; get; } = null!;
@@ -34,6 +42,8 @@ public class CheckoutSession
   public List<UserAppliedPromotionCache>? UserAppliedPromotions { get; set; }
 
   public List<GiftedItem>? OrderGifted { get; set; }
+  // Kết quả PromotionEngine gần nhất; dùng để áp reward shipping khi tính lại phí ship
+  public PromotionEvaluationResultDto? LastPromotionEvaluation { get; set; }
 
   public decimal TotalOrderSubtotal { get; set; }
 

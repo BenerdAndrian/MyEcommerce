@@ -2,6 +2,10 @@ public class PromotionTargetResponseDto
 {
     public int PromotionTargetId { get; set; }
 
+    public PromotionTargetType TargetType { get; set; }
+
+    public int? ProductVariantId { get; set; }
+
     public int? ProductId { get; set; }
 
     public string? ProductName { get; set; }

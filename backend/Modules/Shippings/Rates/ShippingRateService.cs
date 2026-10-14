@@ -2,12 +2,18 @@ public class ShippingRateService : IShippingRateService
 {
     private readonly IShippingCalculationService
         _shippingCalculationService;
+    private readonly ICurrencyConverter _currencyConverter;
+    private readonly ILogger<ShippingRateService> _logger;
 
     public ShippingRateService(
-        IShippingCalculationService shippingCalculationService)
+        IShippingCalculationService shippingCalculationService,
+        ICurrencyConverter currencyConverter,
+        ILogger<ShippingRateService> logger)
     {
         _shippingCalculationService =
             shippingCalculationService;
+        _currencyConverter = currencyConverter;
+        _logger = logger;
     }
 
     public async Task<ShippingRateResponse>
@@ -24,11 +30,11 @@ public class ShippingRateService : IShippingRateService
                     Street = userAddress.AddressDetail,
 
                     FirstUnitLocation =
-                        userAddress.Province.FullName
+                        userAddress.ProvinceName
                         ?? userAddress.StateProvince,
 
                     SecondUnitLocation =
-                        userAddress.Ward.FullName
+                        userAddress.WardName
                         ?? userAddress.City,
 
                     Country =
@@ -38,16 +44,17 @@ public class ShippingRateService : IShippingRateService
                         userAddress.PostalCode
                 },
 
+                // Province/Ward của warehouse là FK tuỳ chọn (kho ngoài VN, kho seed): dùng text khi null
                 FromAddress = new Address
                 {
                     Street = warehouse.AddressDetail,
 
                     FirstUnitLocation =
-                        warehouse.Province.FullName
+                        warehouse.Province?.FullName
                         ?? warehouse.StateProvince,
 
                     SecondUnitLocation =
-                        warehouse.Ward.FullName
+                        warehouse.Ward?.FullName
                         ?? warehouse.City,
 
                     Country =
@@ -89,6 +96,8 @@ public class ShippingRateService : IShippingRateService
                                 request,
                                 "EasyPost");
 
+                    await ConvertRatesToOrderCurrencyAsync(response);
+
                     fulfillmentParcel.ShippingReponse =
                         response;
                 }
@@ -96,6 +105,42 @@ public class ShippingRateService : IShippingRateService
         }
 
         return fulfillmentShipments;
+    }
+
+    // Rate tính tiền cho khách (checkout/đặt hàng) phải cùng tiền tệ với order.
+    // Rate không có tỷ giá hợp lệ bị loại (fail closed): allocation thiếu rate cho method
+    // đó sẽ bị bỏ qua, không bao giờ cộng thẳng tiền USD vào tổng VND.
+    private async Task ConvertRatesToOrderCurrencyAsync(
+        ShippingRateResponse response)
+    {
+        var orderCurrency = _currencyConverter.BaseCurrency;
+        var converted = new List<ShippingRateResultClassified>();
+
+        foreach (var rate in response.Rates)
+        {
+            var conversion = await _currencyConverter.TryConvertAsync(
+                rate.Rate,
+                rate.Currency,
+                orderCurrency);
+
+            if (conversion == null)
+            {
+                _logger.LogWarning(
+                    "Bỏ rate {RateId} ({Carrier} {Service}): không có tỷ giá hợp lệ {From} -> {To}.",
+                    rate.RateId,
+                    rate.Carrier,
+                    rate.Service,
+                    rate.Currency,
+                    orderCurrency);
+
+                continue;
+            }
+
+            rate.ApplyConversion(conversion);
+            converted.Add(rate);
+        }
+
+        response.Rates = converted;
     }
 
     private static CreateShippingRateDto
@@ -111,11 +156,11 @@ public class ShippingRateService : IShippingRateService
                     toAddress.AddressDetail,
 
                 FirstUnitLocation =
-                    toAddress.Province.FullName
+                    toAddress.ProvinceName
                     ?? toAddress.StateProvince,
 
                 SecondUnitLocation =
-                    toAddress.Ward.FullName
+                    toAddress.WardName
                     ?? toAddress.City,
 
                 Country =

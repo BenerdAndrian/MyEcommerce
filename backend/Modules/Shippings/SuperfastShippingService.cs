@@ -4,22 +4,36 @@ public class SuperFastShippingService
     private readonly IWarehouseAllocationService
         _warehouseAllocationService;
 
-    private readonly IShippingMethodIntegrationCalculationService
+    private readonly IShippingMethodIntegrateCalculation
         _shippingMethodIntegrationCalculationService;
 
-    private readonly IParcelFulfillmentService
+    private readonly IFulfillmentService
         _parcelFulfillmentService;
 
     private readonly IShippingRateService
         _shippingRateService;
 
+    private readonly IWarehouseShippingMethodRepository
+        _warehouseShippingMethodRepository;
+
+    private readonly IShipmentMethodRepository
+        _shipmentMethodRepository;
+
     public SuperFastShippingService(
         IWarehouseAllocationService warehouseAllocationService,
-        IShippingMethodIntegrationCalculationService
+        IShippingMethodIntegrateCalculation
             shippingMethodIntegrationCalculationService,
-        IParcelFulfillmentService parcelFulfillmentService,
-        IShippingRateService shippingRateService)
+        IFulfillmentService parcelFulfillmentService,
+        IShippingRateService shippingRateService,
+        IWarehouseShippingMethodRepository warehouseShippingMethodRepository,
+        IShipmentMethodRepository shipmentMethodRepository)
     {
+        _warehouseShippingMethodRepository =
+            warehouseShippingMethodRepository;
+
+        _shipmentMethodRepository =
+            shipmentMethodRepository;
+
         _warehouseAllocationService =
             warehouseAllocationService;
 
@@ -41,12 +55,20 @@ public class SuperFastShippingService
         var result =
             new List<SuperFastItemShippingOptionDto>();
 
+        // Admin chưa cấu hình phương thức hỏa tốc → không có option hỏa tốc
+        var superFastMethod =
+            await _shipmentMethodRepository.GetSuperFastMethod();
+
+        if (superFastMethod == null)
+            return result;
+
         foreach (var item in items)
         {
             var option =
                 await GetSuperFastOptionForItemAsync(
                     item,
-                    userAddress);
+                    userAddress,
+                    superFastMethod);
 
             if (option != null)
             {
@@ -60,7 +82,8 @@ public class SuperFastShippingService
     private async Task<SuperFastItemShippingOptionDto?>
     GetSuperFastOptionForItemAsync(
         OrderItemDto item,
-        UserAddress userAddress)
+        UserAddress userAddress,
+        es.ShippingMethod superFastMethod)
 {
     // Chỉ allocation cho item này
     var itemList = new List<OrderItemDto>
@@ -72,7 +95,7 @@ public class SuperFastShippingService
         await _warehouseAllocationService
             .GenerateFullfillmentPlanAsync(itemList);
 
-     fulfillmentPlan =await FilterSuperFastAllocationsAsync(fulfillmentPlan,item,userAddress);
+     fulfillmentPlan =await FilterSuperFastAllocationsAsync(fulfillmentPlan,userAddress,superFastMethod);
     
     if (!fulfillmentPlan.Any())
         return null;
@@ -90,7 +113,7 @@ public class SuperFastShippingService
                 classifiedShipments);
 
     var shipmentFulfillment =
-        FulfillShipments(parcelFulfillment);
+        FulfillmentShipmentBuilder.Build(parcelFulfillment);
 
     var shippingRates =
         await _shippingRateService
@@ -103,7 +126,8 @@ public class SuperFastShippingService
     var candidates =
         BuildSuperFastCandidates(
             shippingRates,
-            item);
+            item,
+            superFastMethod);
 
 
     if (!candidates.Any())
@@ -145,6 +169,7 @@ private ItemShippingMethodDto BuildShippingMethodForOptedAllocation(
         .Where(x => x.Method == ShippingMethodType.Superfast)
         .ToList();
 
+    // Allocation hỏa tốc chỉ chứa item này nên item trả trọn rate của các shipment
     return new ItemShippingMethodDto
     {
         Method = ShippingMethodType.Superfast,
@@ -152,20 +177,23 @@ private ItemShippingMethodDto BuildShippingMethodForOptedAllocation(
         TotalShippingFee =
             rates.Sum(x => x.Rate),
 
+        Currency = rates.FirstOrDefault()?.Currency ?? string.Empty,
+
         MaxDeliveryDays =
             rates.Max(x =>
                 x.DeliveryDays ?? int.MaxValue)
     };
 }
 
-//kiểm tra warehouse có eligible ko
+//kiểm tra warehouse có eligible ko:
+//warehouse hỗ trợ hỏa tốc + khoảng cách tới khách nằm trong MaxDistance của phương thức.
+//(Chưa có dữ liệu giới hạn hỏa tốc theo từng sản phẩm nên chưa kiểm tra cấp sản phẩm.)
 private async Task<bool>
     IsSuperFastEligibleAsync(
         FullFillWarehouse warehouse,
-        OrderItemDto item,
-        UserAddress userAddress)
+        UserAddress userAddress,
+        es.ShippingMethod superFastMethod)
 {
-    // 1. Warehouse hỗ trợ SuperFast
     var methods =
         await _warehouseShippingMethodRepository
             .GetEligibleMethodsByWarehouseId(
@@ -173,34 +201,24 @@ private async Task<bool>
 
     var supportsSuperFast =
         methods.Any(x =>
-            x.ShippingMethod.ShippingMethodType == ShippingMethodType.Superfast);
+            x.ShippingMethod.ShipmentMethodType == ShippingMethodType.Superfast);
 
     if (!supportsSuperFast)
         return false;
 
+    var distance = GeoDistanceCalculator.HaversineDistanceKm(
+        warehouse.Warehouse.Latitude,
+        warehouse.Warehouse.Longitude,
+        userAddress.Latitude,
+        userAddress.Longitude);
 
-    // 2. Product có cho phép SuperFast
-    var productAllowed =
-        await _shippingEligibilityService
-            .IsProductAllowedAsync(
-                item.ProductVariantId,
-                ShippingMethodType.Superfast);
-
-    if (!productAllowed)
+    // Không xác định được khoảng cách → không đảm bảo được hỏa tốc
+    if (distance == null)
         return false;
 
-
-    // 4. Distance / SLA / cutoff
-    var distanceValid =
-        await _shippingEligibilityService
-            .IsDistanceValidAsync(
-                warehouse.Warehouse,
-                userAddress,
-                ShippingMethodType.Superfast);
-
-    if (!distanceValid)
+    if (superFastMethod.MaxDistance.HasValue &&
+        distance > superFastMethod.MaxDistance.Value)
         return false;
-
 
     return true;
 }
@@ -208,7 +226,8 @@ private async Task<bool>
 private List<SuperFastCandidate>
     BuildSuperFastCandidates(
         List<List<FulfillmentShipments>> allocations,
-        OrderItemDto item)
+        OrderItemDto item,
+        es.ShippingMethod superFastMethod)
 {
     var result = new List<SuperFastCandidate>();
 
@@ -220,7 +239,8 @@ private List<SuperFastCandidate>
         {
             var hasSuperFast =
                 IsSuperFastSlaSatisfied(
-                    warehouse.FulfillmentParcels);
+                    warehouse.FulfillmentParcels,
+                    superFastMethod.MaxDeliveryDates);
 
             if (!hasSuperFast)
             {
@@ -246,8 +266,9 @@ private List<SuperFastCandidate>
     return result;
 }
 
-private bool IsSuperFastSlaSatisfied(
-    List<FulfillmentParcel> shipments)
+private static bool IsSuperFastSlaSatisfied(
+    List<FulfillmentParcel> shipments,
+    int? maxDeliveryDays)
 {
     foreach (var shipment in shipments)
     {
@@ -260,7 +281,8 @@ private bool IsSuperFastSlaSatisfied(
         if (bestRate == null)
             return false;
 
-        if (bestRate.DeliveryDays > MaxDeliveryDays)
+        if (maxDeliveryDays.HasValue &&
+            bestRate.DeliveryDays > maxDeliveryDays.Value)
             return false;
 
         bestRate.Method = ShippingMethodType.Superfast;
@@ -342,8 +364,8 @@ private SuperFastCandidate?
 private async Task<List<List<FullFillWarehouse>>>
     FilterSuperFastAllocationsAsync(
         List<List<FullFillWarehouse>> fulfillmentPlan,
-        OrderItemDto item,
-        UserAddress userAddress)
+        UserAddress userAddress,
+        es.ShippingMethod superFastMethod)
 {
     var result =
         new List<List<FullFillWarehouse>>();
@@ -357,8 +379,8 @@ private async Task<List<List<FullFillWarehouse>>>
             var eligible =
                 await IsSuperFastEligibleAsync(
                     warehouse,
-                    item,
-                    userAddress);
+                    userAddress,
+                    superFastMethod);
 
             if (!eligible)
             {

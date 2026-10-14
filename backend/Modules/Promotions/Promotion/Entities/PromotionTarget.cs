@@ -17,10 +17,18 @@ public class PromotionTarget : Entity
 
     public int? ProductId { get; set; }
 
+    public virtual Product? Product { get; set; }
+
     public int? ProductVariantId { get; set; }
+
+    public virtual ProductVariants? ProductVariant { get; set; }
 
     public int? CategoryId { get; set; }
 
+    public virtual Category? Category { get; set; }
+
     public int? TagId { get; set; }
+
+    public virtual Tag? Tag { get; set; }
 }
 }

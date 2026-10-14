@@ -18,7 +18,7 @@ public class RatingRepository : BaseRepository<Rating>, IRatingRepository
     }
     public async Task<Rating?> GetRatingById(int id)
     {
-        return await _dbSet.FirstOrDefaultAsync(x => x.RatingID == id);
+        return await _dbSet.FirstOrDefaultAsync(x => x.Id == id);
     }
    
         public async Task<List<Rating>> GetAllRatingsAsync()

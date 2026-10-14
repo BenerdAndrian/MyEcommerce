@@ -18,9 +18,11 @@ public class PackagingSpecService : IPackagingSpecService
      IProductRepository productRepository,
      IProductVariantRepository productVariantRepository,
      IImageDeletionJobService imageDeletionJobService,
+     IImageService imageService,
      IUnitOfWork unitOfWork,
      IMapper mapper)
     {
+        _imageService = imageService;
         _packagingSpecRepository = packagingSpecRepository;
         _productRepository = productRepository;
         _productVariantRepository = productVariantRepository;
@@ -170,8 +172,31 @@ public class PackagingSpecService : IPackagingSpecService
         await CreatePackagingSpecDtoAsync(productPackagingSpec, dto);
     }
 
+    // Tạo spec đơn vị (Quantity = 1) cho product hoặc variant.
+    // Trước đây: không SaveChanges (API báo thành công nhưng không lưu) và IsActive = false (checkout
+    // chỉ đọc spec active) → sửa ở session 7.
     private async Task CreatePackagingSpecDtoAsync(PackagingSpec spec, CreatePackagingSpecDto dto)
     {
+        if (dto.Weight <= 0 || dto.Width <= 0 || dto.Length <= 0 || dto.Height <= 0)
+        {
+            throw new BadRequestException(
+                "Cân nặng (gram) và kích thước (cm) đóng gói phải lớn hơn 0.");
+        }
+
+        // Unique (chủ, Quantity): báo 409 thay vì lỗi unique index của DB
+        var duplicated = await _packagingSpecRepository.GetAllAsync(q => q.Where(x =>
+            x.Quantity == 1 &&
+            (spec.ProductVariantId != null
+                ? x.ProductVariantId == spec.ProductVariantId
+                : x.ProductId == spec.ProductId && x.ProductVariantId == null)));
+
+        if (duplicated.Count > 0)
+        {
+            throw new ConflictException(
+                "Sản phẩm này đã có thông số đóng gói, hãy dùng chức năng cập nhật.");
+        }
+
+        spec.IsActive = true;
 
         spec.Width = dto.Width;
         spec.Weight = dto.Weight;
@@ -195,6 +220,7 @@ public class PackagingSpecService : IPackagingSpecService
             spec.PublicId = uploadedImage.PublicId;
         }
         await _packagingSpecRepository.AddAsync(spec);
+        await _unitOfWork.SaveChangesAsync();
 
     }
 

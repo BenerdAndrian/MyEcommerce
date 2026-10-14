@@ -25,13 +25,13 @@ public class StockRepository
 
     public async Task UpdateQuantityAsync(int stockId, int onHand)
     {
-        var stock = await _dbSet.FirstOrDefaultAsync(x => x.StockID == stockId);
+        var stock = await _dbSet.FirstOrDefaultAsync(x => x.Id == stockId);
         stock?.OnHand += onHand;
     }
 
     public async Task UpdateReservedQuantityAsync(int stockId, int reservedQuantity)
     {
-         var stock = await _dbSet.FirstOrDefaultAsync(x=>x.StockID == stockId);
+         var stock = await _dbSet.FirstOrDefaultAsync(x=>x.Id == stockId);
          stock?.ReservedQuantity += reservedQuantity;
     }
 

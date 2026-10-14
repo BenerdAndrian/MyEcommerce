@@ -29,7 +29,7 @@ public class ShippingAllocationService : IShippingAllocationService
             parcelFulfillmentService;
 
         _shippingRateService =
-            shippingService;
+            shippingRateService;
 
         _shippingCalculationService =
             shippingCalculationService;
@@ -80,7 +80,7 @@ public class ShippingAllocationService : IShippingAllocationService
         // ------------------------------------------
 
         var shipmentFulfillment =
-            FulfillShipments(
+            FulfillmentShipmentBuilder.Build(
                 parcelFulfillment);
 
         // ------------------------------------------
@@ -158,7 +158,7 @@ public class ShippingAllocationService : IShippingAllocationService
                     // ----------------------------------
 
                     var economicalRate =
-                        await _shippingCalculationService
+                        _shippingCalculationService
                             .OptimizeEconomicalShipping(
                                 shippingResponse.Rates);
 
@@ -173,7 +173,7 @@ public class ShippingAllocationService : IShippingAllocationService
                     // ----------------------------------
 
                     var fastestRate =
-                        await _shippingCalculationService
+                        _shippingCalculationService
                             .OptimizeSpeedShipping(
                                 shippingResponse.Rates);
 
@@ -187,13 +187,17 @@ public class ShippingAllocationService : IShippingAllocationService
                     // SuperFast
                     // ----------------------------------
 
+                    // Admin chưa cấu hình phương thức hỏa tốc → bỏ qua
                     var superFastRate =
-                        await _shippingCalculationService
-                            .FindSuperFastShipping(
-                                shippingResponse.Rates,
-                                userAddress,
-                                shipment.Warehouse,
-                                superFastMethod);
+                        superFastMethod == null
+                            ? null
+                            : _shippingCalculationService
+                                .FindSuperFastShipping(
+                                    shippingResponse.Rates,
+                                    userAddress,
+                                    shipment.Warehouse.Latitude,
+                                    shipment.Warehouse.Longitude,
+                                    superFastMethod);
 
                     if (superFastRate != null)
                     {
@@ -267,12 +271,15 @@ public class ShippingAllocationService : IShippingAllocationService
                 .GetSuperFastMethod();
 
         var superFastRate =
-            await _shippingCalculationService
-                .FindSuperFastShipping(
-                    response.Rates,
-                    userAddress,
-                    warehouse,
-                    superFastMethod);
+            superFastMethod == null
+                ? null
+                : _shippingCalculationService
+                    .FindSuperFastShipping(
+                        response.Rates,
+                        userAddress,
+                        warehouse.Latitude,
+                        warehouse.Longitude,
+                        superFastMethod);
 
         if (superFastRate != null)
         {
@@ -289,92 +296,6 @@ public class ShippingAllocationService : IShippingAllocationService
     // 5. SPLIT NORMAL / OVERSIZED SHIPMENTS
     // =========================================================
 
-    private List<List<FulfillmentShipments>>
-        FulfillShipments(
-            List<List<FulfillmentParcel>> fulfillmentParcels)
-    {
-        var result =
-            new List<List<FulfillmentShipments>>();
-
-        foreach (var fulfillmentGroup in fulfillmentParcels)
-        {
-            var shipments =
-                new List<FulfillmentShipments>();
-
-            foreach (var fulfillmentParcel in fulfillmentGroup)
-            {
-                var oversizedParcels =
-                    fulfillmentParcel.Parcels
-                        .Where(x =>
-                            x.Classification ==
-                            ParcelClassification.Oversized)
-                        .ToList();
-
-                var normalParcels =
-                    fulfillmentParcel.Parcels
-                        .Where(x =>
-                            x.Classification ==
-                            ParcelClassification.Normal)
-                        .ToList();
-
-                // ----------------------------------
-                // Normal shipment
-                // ----------------------------------
-
-                if (normalParcels.Count > 0)
-                {
-                    shipments.Add(
-                        new FulfillmentShipments
-                        {
-                            FulfillmentParcels =
-                            [
-                                new FulfillmentParcel
-                                {
-                                    Warehouse =
-                                        fulfillmentParcel.Warehouse,
-
-                                    Items =
-                                        fulfillmentParcel.Items,
-
-                                    Parcels =
-                                        normalParcels
-                                }
-                            ]
-                        });
-                }
-
-                // ----------------------------------
-                // Oversized shipment
-                // ----------------------------------
-
-                if (oversizedParcels.Count > 0)
-                {
-                    shipments.Add(
-                        new FulfillmentShipments
-                        {
-                            FulfillmentParcels =
-                            [
-                                new FulfillmentParcel
-                                {
-                                    Warehouse =
-                                        fulfillmentParcel.Warehouse,
-
-                                    Items =
-                                        fulfillmentParcel.Items,
-
-                                    Parcels =
-                                        oversizedParcels
-                                }
-                            ]
-                        });
-                }
-            }
-
-            result.Add(shipments);
-        }
-
-        return result;
-    }
     public async Task<List<List<FulfillmentShipments>>> AllocatingWarehouses(List<OrderItemDto> items,UserAddress deliveryAddress)
     {
          var fulfillmentPlan =
@@ -393,7 +314,7 @@ public class ShippingAllocationService : IShippingAllocationService
                 classifiedShipments);
 
     
-        return FulfillShipments(parcelFulfillment);
+        return FulfillmentShipmentBuilder.Build(parcelFulfillment);
     }
 
 }

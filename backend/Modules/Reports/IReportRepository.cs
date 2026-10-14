@@ -7,4 +7,5 @@ public interface IReportRepository : IBaseRepository<Report>
         int userId,
         QueryReportDto query);
 
+    Task<ReportResponseDto?> GetReportDetailAsync(int reportId);
 }

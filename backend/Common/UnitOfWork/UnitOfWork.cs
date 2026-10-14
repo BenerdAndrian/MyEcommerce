@@ -15,6 +15,8 @@ public class UnitOfWork : IUnitOfWork
         await _context.Database.BeginTransactionAsync();
     }
 
+    public bool HasActiveTransaction => _context.Database.CurrentTransaction != null;
+
     //kết thúc transaction khi thành công
     public async Task CommitTransactionAsync()
     {
@@ -31,8 +33,8 @@ public class UnitOfWork : IUnitOfWork
         }
     }
     // cập nhật lên database
-    public Task<int> SaveChangesAsync()
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        return _context.SaveChangesAsync();
+        return _context.SaveChangesAsync(cancellationToken);
     }
 }

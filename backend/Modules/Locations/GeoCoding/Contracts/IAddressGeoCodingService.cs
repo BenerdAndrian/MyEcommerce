@@ -3,7 +3,8 @@ using Infrastructure.Geocoding.Preview;
 
 public interface IAddressGeoCodingService
 {
-    Task<(GeoLocation? Location, Guid Token)> PreviewAsync(
+    // Geocode địa chỉ và lưu kết quả tạm (preview token) để user xác nhận khi lưu địa chỉ
+    Task<AddressGeocodingPreviewDto> PreviewAsync(
         PreviewAddressDto address,
         CancellationToken cancellationToken = default);
      Task DeleteAsync(

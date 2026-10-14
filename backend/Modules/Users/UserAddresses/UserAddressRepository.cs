@@ -5,20 +5,46 @@ public class UserAddressRepository : BaseRepository<UserAddress>, IUserAddressRe
 {
     public UserAddressRepository(StoreDbContext context):base(context){}
 
-    public async Task ToggleUserAddressDefaultAsync(int addressId)
+    public async Task<List<UserAddress>> GetUserAddressesByUserIdAsync(int userId)
     {
-        var userAddress = await _dbSet.FirstOrDefaultAsync(x=>x.AddressID == addressId);
-        if(userAddress != null) userAddress.IsDefault = !userAddress.IsDefault;
-    }
-    public async Task<List<UserAddress>> GetUserAddressesByUserIdAsync(int UserId)
-    {
-        var userAddresses = await _dbSet.Where(x=>x.UserID == UserId).ToListAsync();
-        if(!userAddresses.Any()) return [];
-        return userAddresses;
+        return await _dbSet
+            .Where(x => x.UserId == userId)
+            .OrderByDescending(x => x.IsDefault)
+            .ThenBy(x => x.Id)
+            .ToListAsync();
     }
 
-    public async Task<UserAddress?> GetCurrentDefaultAddressAsync()
+    public async Task<UserAddress?> GetCurrentDefaultAddressAsync(
+        int userId,
+        CancellationToken cancellationToken = default)
     {
-        return await _dbSet.FirstOrDefaultAsync(x=>x.IsDefault == true);
+        return await _dbSet
+            .Include(x => x.Country)
+            .FirstOrDefaultAsync(
+                x => x.UserId == userId && x.IsDefault,
+                cancellationToken);
+    }
+
+    public async Task<UserAddress?> GetByIdAndUserIdAsync(
+        int addressId,
+        int userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbSet
+            .Include(x => x.Country)
+            .FirstOrDefaultAsync(
+                x => x.Id == addressId && x.UserId == userId,
+                cancellationToken);
+    }
+
+    public async Task<List<UserAddress>> GetForCheckoutReconcileAsync(List<int> addressIds)
+    {
+        if (addressIds.Count == 0)
+            return [];
+
+        return await _dbSet
+            .AsNoTracking()
+            .Where(x => addressIds.Contains(x.Id))
+            .ToListAsync();
     }
 }

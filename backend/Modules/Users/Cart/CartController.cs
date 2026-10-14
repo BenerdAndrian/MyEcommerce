@@ -66,8 +66,7 @@ public class CartController : ControllerBase
         var result =
             await _cartService.UpdateCartItemQuantityAsync(
                 cartItemId,
-                request,
-                request.Implementations);
+                request);
 
         if (result == null)
         {
@@ -139,8 +138,8 @@ public class CartController : ControllerBase
         [FromBody] SelectCartItemsRequest request)
     {
         var result =
-            await _cartService.SelectCartItem(
-                request.Items,
+            await _cartService.SelectCartItemsAsync(
+                request.CartItemIds,
                 request.Implementations);
 
         return Ok(result);

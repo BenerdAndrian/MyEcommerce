@@ -17,8 +17,11 @@ public class ItemShippingMethodDto
 {
     public ShippingMethodType Method { get; set; }
 
+    // Phần phí của item trong các shipment chứa nó (đã quy đổi sang tiền tệ của order)
     public decimal TotalShippingFee { get; set; }
     public decimal TotalPromotionAppliedShippingFee{set;get;}
+
+    public string Currency { get; set; } = string.Empty;
 
     public int? MaxDeliveryDays { get; set; }
 

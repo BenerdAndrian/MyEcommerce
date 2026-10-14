@@ -4,15 +4,16 @@ using Polly.Retry;
 public class ImageDeletionWorker : BackgroundService
 {
     private readonly IImageDeletionQueue _queue;
-    private readonly ICloudStorageService _cloudStorageService;
+    // Worker là singleton, ICloudStorageService là scoped -> tạo scope cho mỗi job
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly ResiliencePipeline _retryPipeline;
 
     public ImageDeletionWorker(
         IImageDeletionQueue queue,
-        ICloudStorageService cloudStorageService)
+        IServiceScopeFactory scopeFactory)
     {
         _queue = queue;
-        _cloudStorageService = cloudStorageService;
+        _scopeFactory = scopeFactory;
 
         _retryPipeline =
             new ResiliencePipelineBuilder()
@@ -36,10 +37,15 @@ public class ImageDeletionWorker : BackgroundService
 
             try
             {
+                using var scope = _scopeFactory.CreateScope();
+
+                var cloudStorageService =
+                    scope.ServiceProvider.GetRequiredService<ICloudStorageService>();
+
                 await _retryPipeline.ExecuteAsync(
                     async cancellationToken =>
                     {
-                        await _cloudStorageService
+                        await cloudStorageService
                             .DeleteAsync(job.PublicId);
                     },
                     stoppingToken);

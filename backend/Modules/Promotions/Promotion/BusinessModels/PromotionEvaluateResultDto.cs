@@ -50,6 +50,8 @@ public class RewardResultDto
 {
     public int ProductId { get; set; }
 
+    public int ProductVariantId { get; set; }
+
     public string? PrimaryImageUrl{set;get;}
 
     public int Quantity { get; set; }

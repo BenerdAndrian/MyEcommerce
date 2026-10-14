@@ -10,9 +10,9 @@ public class ParcelConfiguration
 
         builder.HasKey(x => x.Id);
 
-        builder.HasOne(x => x.Shipment)
+        builder.HasOne(x => x.OrderWarehouseShipment)
             .WithMany(x => x.Parcels)
-            .HasForeignKey(x => x.ShipmentId)
+            .HasForeignKey(x => x.OrderWarehouseShipmentId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.Property(x => x.ParcelWidth)
@@ -31,6 +31,6 @@ public class ParcelConfiguration
             .HasPrecision(18, 2)
             .IsRequired();
 
-        builder.HasIndex(x => x.ShipmentId);
+        builder.HasIndex(x => x.OrderWarehouseShipmentId);
     }
 }

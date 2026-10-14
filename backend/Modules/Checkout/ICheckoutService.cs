@@ -1,5 +1,31 @@
 public interface ICheckoutService
 {
-    Task<CheckOutResultDto>CheckoutItemAsync(CheckoutItemDto dto);
-    Task<CheckOutResultDto>CheckoutMyCartAsync(CheckoutCartDto dto);
+    // Mua ngay 1 sản phẩm
+    Task<CheckoutResultDto> CheckoutItemAsync(int productVariantId, CheckoutItemDto dto);
+
+    // Checkout các CartItem đã chọn (dựa trên CartCalculationCache trong Redis)
+    Task<CheckoutResultDto> CheckoutMyCartAsync();
+
+    // Thao tác trên checkout session đã tạo (của user hiện tại)
+    Task<CheckoutResultDto> GetCheckoutAsync(Guid checkoutSessionId);
+
+    Task<CheckoutResultDto> ChangeShippingMethodAsync(
+        Guid checkoutSessionId,
+        ChangeCheckoutShippingMethodRequest request);
+
+    Task<CheckoutResultDto> ChangePaymentMethodAsync(
+        Guid checkoutSessionId,
+        int paymentMethodId);
+
+    Task<CheckoutResultDto> ChangeAddressAsync(
+        Guid checkoutSessionId,
+        int userAddressId);
+
+    Task<CheckoutResultDto> ApplyPromotionAsync(
+        Guid checkoutSessionId,
+        PromotionImplementation implementation);
+
+    Task<CheckoutResultDto> RemovePromotionAsync(
+        Guid checkoutSessionId,
+        PromotionImplementation implementation);
 }

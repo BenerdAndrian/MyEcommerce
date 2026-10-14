@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
 
 public class ReportService : IReportService
 {
@@ -13,12 +12,14 @@ public class ReportService : IReportService
 
     public ReportService(
         IReportRepository reportRepository,
+        IUserRepository userRepository,
         IUserReportRepository userReportRepository,
         IReportReasonTemplateRepository reportReasonTemplateRepository,
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork)
     {
         _reportRepository = reportRepository;
+        _userRepository = userRepository;
         _userReportRepository = userReportRepository;
         _reportReasonTemplateRepository =
             reportReasonTemplateRepository;
@@ -53,13 +54,21 @@ public class ReportService : IReportService
         QueryReportAsync(QueryReportDto query)
     {
         NormalizeQuery(query);
-        if (!AllowedSortFields.Contains(query.SortBy))
+        if (!string.IsNullOrWhiteSpace(query.SortBy) &&
+            !AllowedSortFields.Contains(query.SortBy))
         {
             throw new BadRequestException("SortBy không hợp lệ");
         }
 
         return await _reportRepository.QueryAsync(query);
 
+    }
+
+    public async Task<ReportResponseDto> GetByIdAsync(int reportId)
+    {
+        var report = await _reportRepository.GetReportDetailAsync(reportId);
+        if (report == null) throw new NotFoundException("Không tìm thấy report.");
+        return report;
     }
 
     public async Task<PagedResult<ReportResponseDto>>
@@ -76,10 +85,13 @@ public class ReportService : IReportService
     public async Task<UserReportResponseDto>
         GetReportsByUserIdAsync(int userId)
     {
-        var user = await _userRepository.GetByIDAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId);
         if(user == null) throw new NotFoundException("khong tim thay user");
-        return await _userReportRepository
+        var result = await _userReportRepository
             .GetReportsByUserIdAsync(userId);
+        result.UserName = user.UserName;
+        result.AvatarUrl = user.AvatarUrl;
+        return result;
     }
 
     public async Task<List<ReportReasonTemplateResponseDto>>
@@ -98,7 +110,7 @@ public class ReportService : IReportService
         {
             var template =
                 await _reportReasonTemplateRepository
-                    .GetByIDAsync(
+                    .GetByIdAsync(
                         request.ReportReasonTemplateId.Value);
 
             if (template == null)
@@ -134,7 +146,7 @@ public class ReportService : IReportService
 
         await _unitOfWork.SaveChangesAsync();
 
-        return report.ReportId;
+        return report.Id;
     }
 
     public async Task UpdateStatusAsync(
@@ -142,7 +154,7 @@ public class ReportService : IReportService
         ReportStatus status)
     {
         var report =
-            await _reportRepository.GetByIDAsync(reportId);
+            await _reportRepository.GetByIdAsync(reportId);
 
         if (report == null)
             throw new NotFoundException(
@@ -170,7 +182,7 @@ public class ReportService : IReportService
                 "Không tìm thấy report của bạn.");
 
         await _userReportRepository
-            .DeleteByIdAsync(userReport.UserReportId);
+            .DeleteByIdAsync(userReport.Id);
 
         await _unitOfWork.SaveChangesAsync();
     }

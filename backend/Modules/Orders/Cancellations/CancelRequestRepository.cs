@@ -9,4 +9,9 @@ public class CancelRequestRepository : BaseRepository<CancellationRequest>, ICan
     {
         return await _dbSet.Where(x=>x.UserID == userId).ToListAsync();
     }
+
+    public async Task<CancellationRequest?> GetByOrderIdAsync(int orderId)
+    {
+        return await _dbSet.FirstOrDefaultAsync(x => x.OrderId == orderId);
+    }
 }

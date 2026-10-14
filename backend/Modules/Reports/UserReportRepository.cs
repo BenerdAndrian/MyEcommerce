@@ -28,15 +28,17 @@ public class UserReportRepository
         return new UserReportResponseDto
         {
             UserId = userId,
-            UserName = reports[0].User.UserName,
-            AvatarUrl = reports[0].User.AvatarUrl,
+            // User chưa có report nào: trước đây reports[0] → 500 (session 7). Service điền lại user.
+            UserName = reports.FirstOrDefault()?.User.UserName ?? string.Empty,
+            AvatarUrl = reports.FirstOrDefault()?.User.AvatarUrl,
             UserReports = reports.Select(x=> new UserReportDto
             {
                 ReportId = x.ReportId,
-                TargetId = x.Report.ReportReasonTemplate.ReportTarget.ReportTargetId,
-                TargetName = x.Report.ReportReasonTemplate.ReportTarget.TargetName,
-                ReportMessage =x.Report.ReportReasonTemplate.Message,
-                ReportTitle = x.Report.ReportReasonTemplate.ReportTitle,
+                // Lý do report là FK tuỳ chọn
+                TargetId = x.Report.ReportReasonTemplate?.ReportTarget?.Id ?? 0,
+                TargetName = x.Report.ReportReasonTemplate?.ReportTarget?.TargetName ?? string.Empty,
+                ReportMessage = x.Report.ReportReasonTemplate?.Message ?? string.Empty,
+                ReportTitle = x.Report.ReportReasonTemplate?.ReportTitle ?? string.Empty,
                 Data = x.Data,
                 Status = x.Report.ReportStatus
             }).ToList()

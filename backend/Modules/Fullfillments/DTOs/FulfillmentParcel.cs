@@ -22,6 +22,9 @@ public class FulfillmentItem
 {
     public int ProductVariantId { get; set; }
     public int Quantity { get; set; }
+
+    // Cân nặng 1 đơn vị theo PackagingSpec (gram): trọng số chia phí ship của shipment
+    public decimal UnitWeight { get; set; }
 }
 
 public class ParcelSpecDto

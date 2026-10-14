@@ -338,7 +338,10 @@ public class CheckoutChangeBuilder : ICheckoutChangeBuilder
                         .ShippingMethodUnavailable,
 
                 ShippingChangeType
-                    .ShippingRateChanged =>
+                    .ShippingRateChanged or
+
+                ShippingChangeType
+                    .ShippingRateExpired =>
                     CheckoutChangeType
                         .ShippingFeeChanged,
 

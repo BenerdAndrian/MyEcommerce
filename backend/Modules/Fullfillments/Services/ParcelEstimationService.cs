@@ -76,7 +76,7 @@ public class ParcelEstimationService
                 .Cast<ProductVariantInOrder>()
                 .ToList();
 
-        return _parcelSplitter.Split(
+        return await _parcelSplitter.SplitAsync(
             productVariantInOrders);
     }
     

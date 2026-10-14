@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AutoMapper;
 using es;
 
@@ -23,7 +24,7 @@ public class PaymentService : IPaymentService
 
     public async Task<Payment> CreateAsync(CreatePaymentRequest request)
     {
-        var paymentMethod = await _paymentMethodRepository.GetByIDAsync(request.PaymentMethodId);
+        var paymentMethod = await _paymentMethodRepository.GetByIdAsync(request.PaymentMethodId);
         if (paymentMethod == null) throw new NotFoundException("Phương thức thanh toán ko tồn tại");
 
         var payment = new Payment
@@ -42,9 +43,9 @@ public class PaymentService : IPaymentService
     //Tạo một instance provider phù hợp với phương thức người dùng lựa chọn và gọi 
     // public async Task<PaymentCreationResult> InitiatePaymentAsync(int paymentId)
     // {
-    //     var payment = await _paymentRepository.GetByIDAsync(paymentId);
+    //     var payment = await _paymentRepository.GetByIdAsync(paymentId);
     //     if (payment == null) throw new NotFoundException("trạng thái thanh toán đơn hàng ko tồn tại.");
-    //     var paymentMethod = await _paymentMethodRepository.GetByIDAsync(payment?.PaymentMethodId);
+    //     var paymentMethod = await _paymentMethodRepository.GetByIdAsync(payment?.PaymentMethodId);
     //     if (paymentMethod == null) throw new NotFoundException("không tìm thấy phương thức thanh toán.");
     //     if (paymentMethod.PaymentCode == "COD") return new PaymentCreationResult
     //     {
@@ -92,18 +93,18 @@ public class PaymentService : IPaymentService
 
     public async Task UpdateOrderPaymentMethod(int paymentId, int paymentMethodId)
     {
-        var payment = await _paymentRepository.GetByIDAsync(paymentId);
+        var payment = await _paymentRepository.GetByIdAsync(paymentId);
         if (payment == null) throw new NotFoundException("không tìm thấy thông tin thanh toán đơn.");
-        var paymentMethod = await _paymentMethodRepository.GetByIDAsync(paymentMethodId);
+        var paymentMethod = await _paymentMethodRepository.GetByIdAsync(paymentMethodId);
         if (paymentMethod == null) throw new NotFoundException("Không tìm thấy thông tin phương thức thanh toán.");
-        if (payment.PaymentMethodId != paymentMethod.PaymentMethodId) throw new BadRequestException("thông tin phương thức thanh toán không giống trong thông tin payment.");
+        if (payment.PaymentMethodId != paymentMethod.Id) throw new BadRequestException("thông tin phương thức thanh toán không giống trong thông tin payment.");
         await _paymentRepository.UpdateOrderPaymentMethod(paymentId, paymentMethodId);
 
     }
 
     public async Task SwitchPaymentMethodStatusActive(int paymentMethodId)
     {
-        var paymentMethod = await _paymentMethodRepository.GetByIDAsync(paymentMethodId);
+        var paymentMethod = await _paymentMethodRepository.GetByIdAsync(paymentMethodId);
         if (paymentMethod == null) throw new NotFoundException("không tìm thấy thông tin thanh toán đơn.");
         if (paymentMethod?.isActive == true) throw new BadRequestException("phương thức thanh toán hiện tại đang active.");
 
@@ -112,14 +113,14 @@ public class PaymentService : IPaymentService
 
     public async Task SwitchPaymentMethodStatusDeActive(int paymentMethodId)
     {
-        var paymentMethod = await _paymentMethodRepository.GetByIDAsync(paymentMethodId);
+        var paymentMethod = await _paymentMethodRepository.GetByIdAsync(paymentMethodId);
         if (paymentMethod == null) throw new NotFoundException("không tìm thấy thông tin thanh toán đơn.");
         await _paymentMethodRepository.DeActivatePaymentMethodByPaymentMethodId(paymentMethodId);
     }
 
     public async Task<List<PaymentTransactionResultDto>> GetAllPaymentTransactionByPaymentId(int paymentId)
     {
-        var paymentMethod = await _paymentRepository.GetByIDAsync(paymentId);
+        var paymentMethod = await _paymentRepository.GetByIdAsync(paymentId);
         if (paymentMethod == null) throw new NotFoundException("không tìm thấy thông tin thanh toán đơn.");
         var paymentTransactions = await _paymentTransactionRepository.GetAllPaymentTransactionByPaymentIdAsync(paymentId);
         return _mapper.Map<List<PaymentTransactionResultDto>>(paymentTransactions);
@@ -154,7 +155,7 @@ public class PaymentService : IPaymentService
         ];
     }
 
-    if (!paymentMethod.IsActive)
+    if (!paymentMethod.isActive)
     {
         return
         [
@@ -229,7 +230,7 @@ public class PaymentService : IPaymentService
         });
     }
 
-    if (input.IsOnline != paymentMethod.IsOnline)
+    if (input.IsOnline != (paymentMethod.PaymentMethodType == PaymentMethodType.Online))
     {
         changes.Add(new PaymentChange
         {
@@ -243,7 +244,7 @@ public class PaymentService : IPaymentService
                 input.IsOnline.ToString(),
 
             NewValue =
-                paymentMethod.IsOnline.ToString(),
+                (paymentMethod.PaymentMethodType == PaymentMethodType.Online).ToString(),
 
             Message =
                 "Payment method type has changed."
@@ -252,4 +253,19 @@ public class PaymentService : IPaymentService
 
     return changes;
 }
+
+    public async Task<PaymentMethods> ValidatePaymentMethodAsync(
+        int paymentMethodId)
+    {
+        var paymentMethod =
+            await _paymentMethodRepository.GetByIdAsync(paymentMethodId);
+
+        if (paymentMethod == null)
+            throw new NotFoundException("Phương thức thanh toán không tồn tại.");
+
+        if (!paymentMethod.isActive)
+            throw new BadRequestException("Phương thức thanh toán hiện không khả dụng.");
+
+        return paymentMethod;
+    }
 }

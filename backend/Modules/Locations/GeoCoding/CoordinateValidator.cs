@@ -2,6 +2,14 @@ namespace Application.Common.Geocoding;
 
 public static class CoordinateValidator
 {
+    public static bool IsValid(
+        double latitude,
+        double longitude)
+    {
+        return latitude is >= -90 and <= 90
+            && longitude is >= -180 and <= 180;
+    }
+
     public static void Validate(
         double? latitude,
         double? longitude)

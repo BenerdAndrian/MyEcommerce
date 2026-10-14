@@ -31,9 +31,11 @@ public class PromotionService : IPromotionService
         IOrderRepository orderRepository,
         IVoucherRepository voucherRepository,
         IPromotionCouponRepository couponRepository,
+        IUserRepository userRepository,
         IUnitOfWork unitOfWork,
         IMapper mapper)
     {
+        _userRepository = userRepository;
         _promotionRepository = promotionRepository;
         _orderRepository = orderRepository;
         _voucherRepository = voucherRepository;
@@ -103,6 +105,9 @@ public class PromotionService : IPromotionService
         dto.LogicalOperator);
 
     ValidateRewards(
+        dto.PromotionRewards);
+
+    await ResolveGiftVariantsAsync(
         dto.PromotionRewards);
 
     if (await _promotionRepository
@@ -191,6 +196,9 @@ public class PromotionService : IPromotionService
         dto.LogicalOperator);
 
     ValidateRewards(
+        dto.PromotionRewards);
+
+    await ResolveGiftVariantsAsync(
         dto.PromotionRewards);
 
     if (await _promotionRepository
@@ -447,7 +455,7 @@ public class PromotionService : IPromotionService
 
         var vouchers =
             await _voucherRepository
-                .GetVoucherByPromotionId(promotionId);
+                .GetVoucherByPromotionIdAsync(promotionId);
 
         return _mapper.Map<List<VoucherResponseDto>>(
             vouchers);
@@ -575,6 +583,28 @@ private static void ValidateRule(
 
    
 
+    // Quà tặng phải là variant có thật; ProductId luôn lấy theo variant
+    private async Task ResolveGiftVariantsAsync(
+        List<CreatePromotionRewardDto> rewards)
+    {
+        foreach (var reward in rewards.Where(x =>
+                     x.PromotionRewardTypes == PromotionRewardTypes.Gifting))
+        {
+            var variant =
+                await _productVariantRepository.GetByIdAsync(reward.ProductVariantId!.Value)
+                ?? throw new BadRequestException(
+                    $"Không tìm thấy variant quà tặng {reward.ProductVariantId}.");
+
+            if (reward.ProductId.HasValue && reward.ProductId != variant.ProductID)
+            {
+                throw new BadRequestException(
+                    "ProductId của quà tặng không khớp với variant.");
+            }
+
+            reward.ProductId = variant.ProductID;
+        }
+    }
+
     private static void ValidateRewards(
         List<CreatePromotionRewardDto> rewards)
     {
@@ -658,10 +688,11 @@ private static void ValidateRule(
         if (reward.PromotionRewardTypes
             == PromotionRewardTypes.Gifting)
         {
-            if (!reward.ProductId.HasValue)
+            if (!reward.ProductVariantId.HasValue ||
+                reward.ProductVariantId <= 0)
             {
                 throw new BadRequestException(
-                    "Gifting phải có ProductId.");
+                    "Gifting phải có ProductVariantId của quà tặng.");
             }
 
             if (!reward.Quantity.HasValue ||
@@ -684,6 +715,9 @@ private static void ValidateRule(
         {
             var count = 0;
 
+            if (target.ProductVariantId.HasValue)
+                count++;
+
             if (target.ProductId.HasValue)
                 count++;
 
@@ -696,7 +730,14 @@ private static void ValidateRule(
             if (count != 1)
             {
                 throw new BadRequestException(
-                    "Mỗi PromotionTarget phải có đúng một trong ProductId, CategoryId hoặc TagId.");
+                    "Mỗi PromotionTarget phải có đúng một trong ProductVariantId, ProductId, CategoryId hoặc TagId.");
+            }
+
+            if (target.ProductVariantId <= 0 &&
+                target.ProductVariantId.HasValue)
+            {
+                throw new BadRequestException(
+                    "ProductVariantId không hợp lệ.");
             }
 
             if (target.ProductId <= 0 &&
@@ -855,11 +896,12 @@ public List<PromotionCandidate> GetUserAppliedPromotionCandidates(
 
     foreach (var promotion in userAppliedPromotions)
     {
-        var matchedTargets = targetItems
+        // Các target của promotion khớp với ít nhất 1 item
+        var matchedTargets = promotion.Targets
             .Where(target =>
-                IsPromotionTargetMatch(
-                    promotion,
-                    target))
+                IsTargetMatched(
+                    target,
+                    targetItems))
             .ToList();
 
         // Promotion không có target
@@ -1018,12 +1060,16 @@ private PromotionData MapToPromotionData(
                             reward.MaxDiscountAmount
                     },
 
+                // Quà tặng cũ chỉ có ProductId (không có variant) không giao được -> bỏ qua
                 Gift =
-                    reward.ProductId.HasValue
+                    reward.ProductId.HasValue && reward.ProductVariantId.HasValue
                         ? new Reward
                         {
                             ProductId =
                                 reward.ProductId.Value,
+
+                            ProductVariantId =
+                                reward.ProductVariantId.Value,
 
                             Quantity =
                                 reward.Quantity ?? 0
@@ -1174,7 +1220,7 @@ public async Task<List<PromotionChange>>
         // EXPIRED
         // =========================
 
-        if (promotion.EndDate < now)
+        if (promotion.EndedAt.HasValue && promotion.EndedAt.Value < now)
         {
             changes.Add(new PromotionChange
             {
@@ -1188,7 +1234,7 @@ public async Task<List<PromotionChange>>
                     input.EndDate.ToString("O"),
 
                 NewValue =
-                    promotion.EndDate.ToString("O"),
+                    promotion.EndedAt?.ToString("O"),
 
                 Message =
                     "Promotion has expired."
@@ -1363,14 +1409,20 @@ private static List<PromotionRuleSnapshot>
     BuildRuleSnapshots(
         Promotion promotion)
 {
-    return promotion.Rules
+    return promotion.PromotionRules
         .Select(x => new PromotionRuleSnapshot
         {
             RuleId = x.Id,
-            Type = x.Type,
-            Operator = x.Operator,
-            Value = x.Value,
-            StringValue = x.StringValue
+            Type = x.PromotionRuleType,
+            Operator = x.PromotionOperator.ToString(),
+            Value = decimal.TryParse(
+                x.Value,
+                System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var number)
+                ? number
+                : null,
+            StringValue = x.Value
         })
         .ToList();
 }
@@ -1378,17 +1430,15 @@ private static List<PromotionRewardSnapshot>
     BuildRewardSnapshots(
         Promotion promotion)
 {
-    return promotion.Rewards
+    return promotion.PromotionRewards
         .Select(x => new PromotionRewardSnapshot
         {
             RewardId = x.Id,
-            Type = x.Type,
+            Type = x.PromotionRewardTypes,
             Value = x.Value,
             MaxDiscountAmount =
                 x.MaxDiscountAmount,
-            Scope = x.Scope,
-            GiftProductVariantId =
-                x.GiftProductVariantId
+            Scope = x.RewardApplicationScope
         })
         .ToList();
 }
@@ -1397,12 +1447,12 @@ private static List<PromotionTargetSnapshot>
     BuildTargetSnapshots(
         Promotion promotion)
 {
-    return promotion.Targets
+    return promotion.PromotionTargets
         .Select(x => new PromotionTargetSnapshot
         {
             TargetId = x.Id,
 
-            Type = x.Type,
+            Type = x.TargetType,
 
             ProductId =
                 x.ProductId,

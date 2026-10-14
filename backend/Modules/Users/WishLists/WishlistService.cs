@@ -72,7 +72,7 @@ public class WishlistService : IWishlistService
 
         return new WishlistItemResponseDto
         {
-            ProductId = product.ProductID,
+            ProductId = product.Id,
             ProductName = product.ProductName,
             MinPrice = product.ProductVariants.Any()
                 ? product.ProductVariants.Min(x => x.Price)
@@ -103,7 +103,7 @@ public class WishlistService : IWishlistService
 
     public async Task<WishlistResponseDto> GetWishlistByUserId(int userId)
     {
-        var user = await _userRepository.GetByIDAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId);
 
         if (user == null)
             throw new NotFoundException("Không tìm thấy user.");

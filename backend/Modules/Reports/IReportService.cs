@@ -4,6 +4,8 @@ public interface IReportService
         QueryReportDto query);
 
 
+    Task<ReportResponseDto> GetByIdAsync(int reportId);
+
     Task<PagedResult<ReportResponseDto>> GetMyReportsAsync(
         QueryReportDto query);
 

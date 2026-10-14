@@ -30,13 +30,13 @@ public class BaseRepository<T> : IBaseRepository<T> where T : class
 
     return await query.ToListAsync();
 }
-    //GetByID
+    //GetByID: có tracking, để các service theo kiểu load → sửa → SaveChanges
+    //lưu được thay đổi (giống GetByIDAsync/FindAsync cũ).
    public async Task<T?> GetByIdAsync(
         int id,
         Func<IQueryable<T>, IQueryable<T>>? include = null)
     {
         IQueryable<T> query = _dbSet
-            .AsNoTracking()
             .ApplyIncludes(include);
 
         return await query.FirstOrDefaultAsync(

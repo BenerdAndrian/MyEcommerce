@@ -1,4 +1,9 @@
-public class ShippingProviderFactory
+public interface IShippingProviderFactory
+{
+    IShippingProvider Get(string shippingCode);
+}
+
+public class ShippingProviderFactory : IShippingProviderFactory
 {
     private readonly IEnumerable<IShippingProvider> _providers;
 

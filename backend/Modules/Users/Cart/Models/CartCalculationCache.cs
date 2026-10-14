@@ -18,5 +18,8 @@ public class CartCalculationCache
 
     public List<PromotionRewardResultDto>? OrderRewards { get; set; }
 
+    // Voucher/coupon user đã áp dụng; PromotionEngine tự resolve conflict mỗi lần evaluate
+    public List<PromotionImplementation> UserAppliedImplementations { get; set; } = [];
+
     public DateTime CalculatedAt { get; set; }
 }

@@ -11,10 +11,22 @@ public class PromotionEngine : IPromotionEngine
 {
     private readonly IPromotionService _promotionService;
     private readonly IProductVariantRepository _productVariantRepository;
-    
-    public PromotionEngine(List<CheckoutItem> items)
-    {
+    private readonly IPromotionVoucherRepository _promotionVoucherRepository;
+    private readonly IPromotionCouponRepository _promotionCouponRepository;
+    private readonly IUserVoucherRepository _userVoucherRepository;
 
+    public PromotionEngine(
+        IPromotionService promotionService,
+        IProductVariantRepository productVariantRepository,
+        IPromotionVoucherRepository promotionVoucherRepository,
+        IPromotionCouponRepository promotionCouponRepository,
+        IUserVoucherRepository userVoucherRepository)
+    {
+        _userVoucherRepository = userVoucherRepository;
+        _promotionService = promotionService;
+        _productVariantRepository = productVariantRepository;
+        _promotionVoucherRepository = promotionVoucherRepository;
+        _promotionCouponRepository = promotionCouponRepository;
     }
 
 
@@ -214,17 +226,18 @@ public class PromotionEngine : IPromotionEngine
         // 5. Thêm promotion chỉ có Order Scope
         // ============================================
 
-        foreach (var promotion in orderOnlyPromotions)
+        // Promotion cấp order/toàn sàn cũng theo quy tắc Priority + không stack
+        // mặc định (trước đây mọi promotion cấp order đều được cộng dồn)
+        var orderLevelWinners = ResolveStackingForItem(
+            orderOnlyPromotions
+                .Concat(globalPromotions)
+                .ToList());
+
+        foreach (var promotion in orderLevelWinners)
         {
             var promotionId =
                 promotion.Evaluation.Promotion.Id;
 
-            result[promotionId] = promotion;
-        }
-
-        foreach (var promotion in globalPromotions)
-        {
-            var promotionId = promotion.Evaluation.Promotion.Id;
             result[promotionId] = promotion;
         }
 
@@ -642,11 +655,13 @@ public class PromotionEngine : IPromotionEngine
         }
 
         if (reward.RewardType ==
-            PromotionRewardTypes.Gifting)
+            PromotionRewardTypes.Gifting &&
+            reward.Gift != null)
         {
             result.Gift = new RewardResultDto
             {
                 ProductId = reward.Gift.ProductId,
+                ProductVariantId = reward.Gift.ProductVariantId,
                 Quantity = reward.Gift.Quantity
             };
         }
@@ -693,11 +708,13 @@ public class PromotionEngine : IPromotionEngine
         };
 
         if (reward.RewardType ==
-            PromotionRewardTypes.Gifting)
+            PromotionRewardTypes.Gifting &&
+            reward.Gift != null)
         {
             result.Gift = new RewardResultDto
             {
                 ProductId = reward.Gift.ProductId,
+                ProductVariantId = reward.Gift.ProductVariantId,
                 Quantity = reward.Gift.Quantity
             };
 
@@ -851,9 +868,11 @@ public class PromotionEngine : IPromotionEngine
 
     private async Task<List<Promotion>>
         GetUserAppliedPromotionsAsync(
-            List<PromotionImplementation> implementations)
+            List<PromotionImplementation> implementations,
+            int userId)
     {
         var promotions = new List<Promotion>();
+        var now = DateTime.UtcNow;
 
 
         // ------------------------------------------------------------
@@ -888,9 +907,14 @@ public class PromotionEngine : IPromotionEngine
                 await _promotionVoucherRepository
                     .GetByVoucherIdsAsync(voucherIds);
 
-            promotions.AddRange(
-                promotionVouchers
-                    .Select(x => x.Promotion));
+            // Chỉ voucher user sở hữu, chưa dùng, còn hiệu lực và còn lượt
+            foreach (var voucher in promotionVouchers)
+            {
+                if (await GetVoucherInvalidReasonAsync(voucher, userId, now) == null)
+                {
+                    promotions.Add(voucher.Promotion);
+                }
+            }
         }
 
 
@@ -904,9 +928,14 @@ public class PromotionEngine : IPromotionEngine
                 await _promotionCouponRepository
                     .GetByCouponIdsAsync(couponIds);
 
-            promotions.AddRange(
-                promotionCoupons
-                    .Select(x => x.Promotion));
+            // Chỉ coupon còn hiệu lực, còn lượt và user chưa từng dùng
+            foreach (var coupon in promotionCoupons)
+            {
+                if (await GetCouponInvalidReasonAsync(coupon, userId, now) == null)
+                {
+                    promotions.Add(coupon.Promotion);
+                }
+            }
         }
 
 
@@ -925,11 +954,13 @@ public class PromotionEngine : IPromotionEngine
          PromotionContext promotionContext,
          List<PromotionTargetItem> targetItems,
          List<AlignedPromotion> autoPromotions,
-         List<PromotionImplementation> existingImplementations)
+         List<PromotionImplementation> existingImplementations,
+         int userId)
     {
         var userAppliedPromotions =
             await GetUserAppliedPromotionsAsync(
-                existingImplementations);
+                existingImplementations,
+                userId);
 
         var userAppliedCandidates =
             _promotionService.GetUserAppliedPromotionCandidates(
@@ -1059,6 +1090,9 @@ public class PromotionEngine : IPromotionEngine
         PromotionImplementation newImplementation,
         int userId)
 {
+    // Voucher/coupon user vừa áp dụng phải hợp lệ với user này
+    await EnsureUserImplementationValidAsync(newImplementation, userId);
+
     // ============================================================
     // 1. BUILD PROMOTION CONTEXT
     // ============================================================
@@ -1095,7 +1129,8 @@ public class PromotionEngine : IPromotionEngine
             promotionContext,
             targetItems,
             autoPromotions,
-            existingImplementations);
+            existingImplementations,
+                userId);
 
 
     // ============================================================
@@ -1163,7 +1198,8 @@ public class PromotionEngine : IPromotionEngine
                 promotionContext,
                 targetItems,
                 autoPromotions,
-                existingImplementations);
+                existingImplementations,
+                userId);
 
         var evaluationResult =
             await AppliedPromotionCheckoutData(
@@ -1187,9 +1223,14 @@ public class PromotionEngine : IPromotionEngine
             List<OrderItemDto> items,
             List<AlignedPromotion> autoPromotions,
             List<PromotionImplementation> existingImplementations,
-            PromotionImplementation newImplementation,
+            PromotionImplementation? newImplementation,
             int userId)
     {
+        // Voucher/coupon user vừa áp dụng phải hợp lệ với user này. null = không có mã mới
+        // (checkout giỏ không áp mã): trước đây NullReferenceException → checkout 500
+        if (newImplementation != null)
+            await EnsureUserImplementationValidAsync(newImplementation, userId);
+
         // Build context
 
         var promotionEvaluateItems =
@@ -1206,9 +1247,11 @@ public class PromotionEngine : IPromotionEngine
                 promotionEvaluateItems);
 
         var allImplementations =
-      existingImplementations
-          .Append(newImplementation)
-          .ToList();
+            newImplementation == null
+                ? existingImplementations.ToList()
+                : existingImplementations
+                    .Append(newImplementation)
+                    .ToList();
 
         // Chỉ xử lý UserApplied
         var userAppliedResult =
@@ -1216,7 +1259,8 @@ public class PromotionEngine : IPromotionEngine
                 promotionContext,
                 targetItems,
                 autoPromotions,
-                allImplementations);
+                allImplementations,
+                userId);
 
         // Tính lại reward trên tập promotion cuối cùng
         var evaluationResult =
@@ -1625,8 +1669,11 @@ public class PromotionEngine : IPromotionEngine
             };
         }
 
+        // Giá trị rule lưu dạng chuỗi -> parse theo InvariantCulture (không phụ thuộc culture server)
         if (!decimal.TryParse(
                 rule.Value,
+                System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture,
                 out var expectedValue))
         {
             throw new BadRequestException(
@@ -1778,5 +1825,112 @@ public class PromotionEngine : IPromotionEngine
 
             _ => null
         };
+    }
+
+    // ============================================================
+    // USER APPLIED VALIDATION (voucher / coupon)
+    // ============================================================
+    //
+    // Cùng quy tắc với VoucherService/CouponService. Voucher/coupon vừa được
+    // user áp dụng mà không hợp lệ -> báo lỗi; cái đã áp dụng trước đó mà nay
+    // hết hợp lệ -> bị bỏ khi evaluate lại.
+
+    private async Task EnsureUserImplementationValidAsync(
+        PromotionImplementation implementation,
+        int userId)
+    {
+        var now = DateTime.UtcNow;
+
+        if (implementation.VoucherId.HasValue)
+        {
+            var voucher =
+                (await _promotionVoucherRepository
+                    .GetByVoucherIdsAsync([implementation.VoucherId.Value]))
+                .FirstOrDefault()
+                ?? throw new NotFoundException("Không tìm thấy voucher.");
+
+            var reason = await GetVoucherInvalidReasonAsync(voucher, userId, now);
+
+            if (reason != null)
+                throw new BadRequestException(reason);
+        }
+
+        if (implementation.CouponId.HasValue)
+        {
+            var coupon =
+                (await _promotionCouponRepository
+                    .GetByCouponIdsAsync([implementation.CouponId.Value]))
+                .FirstOrDefault()
+                ?? throw new NotFoundException("Không tìm thấy coupon.");
+
+            var reason = await GetCouponInvalidReasonAsync(coupon, userId, now);
+
+            if (reason != null)
+                throw new BadRequestException(reason);
+        }
+    }
+
+    private async Task<string?> GetVoucherInvalidReasonAsync(
+        PromotionVoucher voucher,
+        int userId,
+        DateTime now)
+    {
+        if (!voucher.IsActive)
+            return "Voucher đã bị vô hiệu hóa.";
+
+        if (voucher.Promotion == null || !voucher.Promotion.IsActive)
+            return "Chương trình khuyến mãi của voucher đã bị vô hiệu hóa.";
+
+        if (voucher.StartedAt > now)
+            return "Voucher chưa đến thời gian sử dụng.";
+
+        if ((voucher.EndedAt.HasValue && voucher.EndedAt.Value < now) ||
+            (voucher.ValidTimeDays.HasValue && voucher.StartedAt + voucher.ValidTimeDays.Value < now))
+            return "Voucher đã hết hạn.";
+
+        if (voucher.UsageLimit > 0 &&
+            voucher.UsedCount + voucher.ReserveQuantity >= voucher.UsageLimit)
+            return "Voucher đã hết lượt sử dụng.";
+
+        var userVoucher =
+            await _userVoucherRepository.GetByUserIdAndVoucherIdAsync(userId, voucher.Id);
+
+        if (userVoucher == null)
+            return "Bạn không sở hữu voucher này.";
+
+        if (userVoucher.IsUsed)
+            return "Bạn đã sử dụng voucher này.";
+
+        if (userVoucher.ExpiredAt.HasValue && userVoucher.ExpiredAt.Value < now)
+            return "Voucher của bạn đã hết hạn.";
+
+        return null;
+    }
+
+    private async Task<string?> GetCouponInvalidReasonAsync(
+        PromotionCoupon coupon,
+        int userId,
+        DateTime now)
+    {
+        if (!coupon.IsActive)
+            return "Coupon này đã bị vô hiệu hóa.";
+
+        if (coupon.Promotion == null || !coupon.Promotion.IsActive)
+            return "Chương trình khuyến mãi của coupon đã bị vô hiệu hóa.";
+
+        if (coupon.StartedAt > now)
+            return "Coupon chưa có hiệu lực.";
+
+        if (coupon.EndedAt.HasValue && coupon.EndedAt.Value < now)
+            return "Coupon đã hết hạn.";
+
+        if (coupon.UsageLimit.HasValue &&
+            coupon.UsedCount + coupon.ReservedCount >= coupon.UsageLimit.Value)
+            return "Coupon đã hết lượt sử dụng.";
+
+        if (await _promotionCouponRepository.HasUserUsedCouponAsync(coupon.Id, userId))
+            return "Bạn đã từng sử dụng coupon này, không thể sử dụng lại.";
+
+        return null;
     }
 }

@@ -68,7 +68,7 @@ public class AttributeService : IAttributeService
 
         if (attribute == null)
         {
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 $"Attribute with id {id} was not found.");
         }
 
@@ -92,7 +92,7 @@ public class AttributeService : IAttributeService
 
         if (attribute == null)
         {
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 $"Attribute with id {id} was not found.");
         }
 
@@ -130,7 +130,7 @@ public class AttributeService : IAttributeService
 
         if (attribute == null)
         {
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 $"Attribute with id {id} was not found.");
         }
 

@@ -6,10 +6,30 @@ public class ProductVariantProfile : Profile
 {
     public ProductVariantProfile()
     {
-        CreateMap<CreateProductVariantDto, ProductVariants>();
-        CreateMap<UpdateProductVariantDto, ProductVariants>();
-        
-        CreateMap<ProductVariants, GetProductVariantResponseDto>().ForMember(
+        // Variant mới đang bán; ProductID do service gán; option values tạo riêng
+        CreateMap<CreateProductVariantDto, ProductVariants>()
+            .ForMember(x => x.IsActive, opt => opt.MapFrom(_ => true))
+            .ForMember(x => x.Id, opt => opt.Ignore())
+            .ForMember(x => x.ProductID, opt => opt.Ignore())
+            .ForMember(x => x.Product, opt => opt.Ignore())
+            .ForMember(x => x.IsRequiredSeparateParcel, opt => opt.Ignore())
+            .ForMember(x => x.PackagingSpec, opt => opt.Ignore())
+            .ForMember(x => x.ProductVariantValues, opt => opt.Ignore())
+            .ForMember(x => x.ProductImages, opt => opt.Ignore())
+            .ForMember(x => x.Stock, opt => opt.Ignore());
+        CreateMap<UpdateProductVariantDto, ProductVariants>()
+            .ForMember(x => x.IsActive, opt => opt.Ignore())
+            .ForMember(x => x.Id, opt => opt.Ignore())
+            .ForMember(x => x.ProductID, opt => opt.Ignore())
+            .ForMember(x => x.Product, opt => opt.Ignore())
+            .ForMember(x => x.IsRequiredSeparateParcel, opt => opt.Ignore())
+            .ForMember(x => x.PackagingSpec, opt => opt.Ignore())
+            .ForMember(x => x.ProductVariantValues, opt => opt.Ignore())
+            .ForMember(x => x.ProductImages, opt => opt.Ignore())
+            .ForMember(x => x.Stock, opt => opt.Ignore());
+        CreateMap<ProductVariants, GetProductVariantResponseDto>()
+        .ForMember(x => x.ProductVariantID, opt => opt.MapFrom(x => x.Id))
+        .ForMember(
             dest => dest.OptionValues,
             opt => opt.MapFrom(src => src.ProductVariantValues.Select(x =>
                x.OptionValueID

@@ -6,8 +6,6 @@ namespace es
     [Table("Provinces")]
     public class Province : Entity
     {
-        [Key]
-        public int ProvinceId{set;get;}
         
         public int CountryId{set;get;}
         [ForeignKey(nameof(CountryId))]

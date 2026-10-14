@@ -2,7 +2,7 @@
 public class ShipmentSummaryDto
 {
     public int Id { get; set; }
-    public ShipmentStatus Status { get; set; }
+    public OrderWarehouseShipmentStatus Status { get; set; }
     public string? ShippingMethod { get; set; }
 
     public decimal CheckoutShippingCost { get; set; }

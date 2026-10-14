@@ -1,0 +1,58 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+// Cấu hình checkout/đóng gói cần mà trước đây không có cách nhập (không seed, không API).
+[ApiController]
+[Route("api/admin/shipping-config")]
+[Authorize(Roles = "Admin")]
+public class ShippingConfigController : ControllerBase
+{
+    private readonly IShippingConfigService _shippingConfigService;
+
+    public ShippingConfigController(IShippingConfigService shippingConfigService)
+    {
+        _shippingConfigService = shippingConfigService;
+    }
+
+    [HttpGet("limits")]
+    public async Task<IActionResult> GetLimits()
+    {
+        return Ok(await _shippingConfigService.GetLimitsAsync());
+    }
+
+    [HttpPost("parcel-limits")]
+    public async Task<IActionResult> SetParcelLimits(
+        [FromBody] ParcelLimitsDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _shippingConfigService.SetParcelLimitsAsync(dto, cancellationToken));
+    }
+
+    [HttpPost("oversized-limits")]
+    public async Task<IActionResult> SetOversizedLimits(
+        [FromBody] OversizedLimitsDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _shippingConfigService.SetOversizedLimitsAsync(dto, cancellationToken));
+    }
+
+    [HttpGet("warehouses/{warehouseId:int}/methods")]
+    public async Task<IActionResult> GetWarehouseMethods(int warehouseId)
+    {
+        return Ok(await _shippingConfigService.GetWarehouseMethodsAsync(warehouseId));
+    }
+
+    [HttpPut("warehouses/{warehouseId:int}/methods/{shippingMethodId:int}")]
+    public async Task<IActionResult> SetWarehouseMethod(
+        int warehouseId,
+        int shippingMethodId,
+        [FromBody] SetWarehouseShippingMethodDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _shippingConfigService.SetWarehouseMethodAsync(
+            warehouseId,
+            shippingMethodId,
+            dto.IsActive,
+            cancellationToken));
+    }
+}

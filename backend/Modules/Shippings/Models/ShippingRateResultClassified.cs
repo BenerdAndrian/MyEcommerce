@@ -2,11 +2,12 @@ public class ShippingRateResultClassified
 {
     public string RateId{set;get;}=null!;
     public ShippingMethodType Method{set;get;} = ShippingMethodType.NotClassiFied;
-    
+
     public string Service { get; set; } = null!;
-    
+
     public string Carrier { get; set; } = string.Empty;
 
+    // Sau ShippingRateService: đã quy đổi sang tiền tệ của order (Currency)
     public decimal Rate { get; set; }
 
     public string Currency { get; set; } = string.Empty;
@@ -14,4 +15,37 @@ public class ShippingRateResultClassified
     public int? DeliveryDays { get; set; }
 
     public bool DeliveryDateGuaranteed { get; set; }
+
+    // Rate gốc của provider và tỷ giá đã dùng (audit)
+    public decimal? OriginalRate { get; set; }
+
+    public string? OriginalCurrency { get; set; }
+
+    public decimal? ExchangeRate { get; set; }
+
+    public string? ExchangeRateSource { get; set; }
+
+    public DateTime? ExchangeRateEffectiveAt { get; set; }
+
+    public int? ExchangeRateId { get; set; }
+
+    // Bản sao gắn method mới; rate gốc (NotClassiFied) giữ nguyên trong danh sách
+    public ShippingRateResultClassified CloneAs(ShippingMethodType method)
+    {
+        var clone = (ShippingRateResultClassified)MemberwiseClone();
+        clone.Method = method;
+        return clone;
+    }
+
+    public void ApplyConversion(CurrencyConversion conversion)
+    {
+        OriginalRate = conversion.OriginalAmount;
+        OriginalCurrency = conversion.OriginalCurrency;
+        ExchangeRate = conversion.Rate;
+        ExchangeRateSource = conversion.Source;
+        ExchangeRateEffectiveAt = conversion.RateEffectiveAt;
+        ExchangeRateId = conversion.ExchangeRateId;
+        Rate = conversion.Amount;
+        Currency = conversion.Currency;
+    }
 }

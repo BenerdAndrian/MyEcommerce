@@ -18,6 +18,6 @@ public class WardRepository
 
     public async Task<bool> IsValidWardAsync(int? wardId, int? provinceId)
     {
-        return await _dbSet.AnyAsync(x=>x.WardId == wardId && x.ProvinceId == provinceId);
+        return await _dbSet.AnyAsync(x=>x.Id == wardId && x.ProvinceId == provinceId);
     }
 }

@@ -9,8 +9,10 @@ public class ShipmentManagementModelData
 
     public string? LabelUrl { get; set; }
 
-    // Rates vừa lấy từ provider
-    public List<ShippingRateResponse>? AvailableRates { get; set; }
+    public bool IsManuallyAdjusted { get; set; }
+
+    // Rates vừa lấy từ provider (null nếu cache rate đã hết hạn)
+    public ShippingRateResponse? AvailableRates { get; set; }
 
     // Rate đã thực sự mua label
     public PurchasedShippingRateDto? PurchasedRate { get; set; }
@@ -18,15 +20,16 @@ public class ShipmentManagementModelData
     // Rate snapshot tại checkout
     public CheckoutShippingInfoDto? CheckoutRate { get; set; }
 
-    public WarehouseResponseDto Warehouse { get; set; } = null!;
+    public string? WarehouseName { get; set; }
 
-    public UserAddressResponseDto UserAddress { get; set; } = null!;
+    // Địa chỉ giao hàng snapshot của order
+    public string? ShippingAddress { get; set; }
 
     public List<ParcelDto> Parcels { get; set; } = [];
 
     public DateTime? LabelPurchasedAt { get; set; }
 
-    public ShipmentStatus ShipmentStatus { get; set; }
+    public OrderWarehouseShipmentStatus ShippingStatus { get; set; }
     
 }
 

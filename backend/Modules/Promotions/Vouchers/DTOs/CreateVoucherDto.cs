@@ -28,4 +28,8 @@ public class CreateVoucherDto
     public TimeSpan? ValidTimeDays { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    // Tổng số lượt dùng tối đa của voucher; 0 = không giới hạn
+    [Range(0, int.MaxValue)]
+    public int UsageLimit { get; set; }
 }

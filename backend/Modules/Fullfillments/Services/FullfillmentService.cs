@@ -9,6 +9,11 @@ public class FulfillmentService : IFulfillmentService
 
     private readonly IMapper _mapper;
 
+    // Calculator không có state → dùng instance riêng
+    private readonly ShipmentStatusCalculator _shipmentStatusCalculator = new();
+    private readonly OrderWarehouseStatusCalculator _warehouseStatusCalculator = new();
+    private readonly OrderFulfillmentStatusCalculator _orderFulfillmentStatusCalculator = new();
+
     public FulfillmentService(
         IParcelEstimationService parcelEstimationService,
         IMapper mapper)
@@ -109,37 +114,47 @@ public class FulfillmentService : IFulfillmentService
             Length = parcel.ParcelLength
         },
         Classification = parcel.Classification,
-        Status = parcel.ParcelEstimationStatus,
-        Items = parcel.OrderItems
+        Items = parcel.EstimatedItems
             .Select(x => new FulfillmentItem
             {
-                ProductVariantId = x.productVariantId,
-                Quantity = x.Quantity
+                ProductVariantId = x.ProductVariantId,
+                Quantity = x.Quantity,
+                UnitWeight = x.UnitWeight
             })
             .ToList()
     };
 }
 
-//hàm tính lại các status sau khi webhook gửi event mới
-private void RecalculateStatuses(Order order)
+//hàm tính lại các status sau khi webhook gửi event mới (parcel → shipment → warehouse → order)
+public Task RecalculateStatuses(Order order)
 {
     foreach (var warehouse in order.OrderWarehouses)
     {
         foreach (var shipment in warehouse.Shipments)
         {
+            // Shipment rỗng (vừa tạo khi đóng gói) vẫn đang Packing;
+            // calculator yêu cầu ít nhất 1 parcel
+            if (shipment.Parcels.Count == 0)
+            {
+                shipment.Status = OrderWarehouseShipmentStatus.Packing;
+                continue;
+            }
+
             shipment.Status =
                 _shipmentStatusCalculator.Calculate(
-                    shipment.Parcels);
+                    shipment.Parcels.ToList());
         }
 
         warehouse.Status =
             _warehouseStatusCalculator.Calculate(
-                warehouse.Shipments);
+                warehouse.Shipments.ToList());
     }
 
     order.OrderFulfillmentStatus =
         _orderFulfillmentStatusCalculator.Calculate(
-            order.OrderWarehouses);
+            order.OrderWarehouses.ToList());
+
+    return Task.CompletedTask;
 }
 
 }

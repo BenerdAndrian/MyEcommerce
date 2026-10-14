@@ -8,6 +8,8 @@ public class VoucherService : IVoucherService
     private readonly IOrderRepository _orderRepository;
     private readonly IUserRepository _userRepository;
     private readonly IUserVoucherRepository _userVoucherRepository;
+    private readonly IPromotionVoucherRepository _promotionVoucherRepository;
+    private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
@@ -30,9 +32,13 @@ public class VoucherService : IVoucherService
         IOrderRepository orderRepository,
         IUserRepository userRepository,
         IUserVoucherRepository userVoucherRepository,
+        IPromotionVoucherRepository promotionVoucherRepository,
+        ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork,
         IMapper mapper)
     {
+        _promotionVoucherRepository = promotionVoucherRepository;
+        _currentUserService = currentUserService;
         _voucherRepository = voucherRepository;
         _promotionRepository = promotionRepository;
         _orderRepository = orderRepository;
@@ -352,7 +358,7 @@ public class VoucherService : IVoucherService
 
         var user =
             await _userRepository
-                .GetByIDAsync(userId);
+                .GetByIdAsync(userId);
 
         if (user == null)
         {
@@ -420,7 +426,7 @@ public class VoucherService : IVoucherService
             new UserVoucher
             {
                 PromotionVoucherId =
-                    voucher.PromotionVoucherId,
+                    voucher.Id,
 
                 UserId =
                     userId,
@@ -458,7 +464,7 @@ public class VoucherService : IVoucherService
 
         var user =
             await _userRepository
-                .GetByIDAsync(userId);
+                .GetByIdAsync(userId);
 
         if (user == null)
         {
@@ -494,41 +500,175 @@ public class VoucherService : IVoucherService
                 "Voucher đã được sử dụng, không thể thu hồi.");
         }
 
-        await _userVoucherRepository
-            .DeleteAsync(userVoucher);
+        _userVoucherRepository
+            .Delete(userVoucher);
 
         await _unitOfWork
             .SaveChangesAsync();
     }
-    //lúc order
-    public async Task UseVoucher(List<UserAppliedPromotionCache> Voucher)
+    //lúc order: giữ chỗ (ReserveQuantity++) cho các voucher user áp dụng.
+    //Không SaveChanges: chạy trong transaction tạo order của caller.
+    public async Task UseVoucher(List<UserAppliedPromotionCache> appliedPromotions)
     {
+        var voucherIds = appliedPromotions
+            .Where(x => x.VoucherId.HasValue)
+            .Select(x => x.VoucherId!.Value)
+            .Distinct()
+            .ToList();
 
-        var voucherIds = Voucher.Select(x => x.VoucherId).Where(x => x < 0).ToList();
-        if (voucherIds.Any()) throw new BadRequestException("một hoặc một vài voucher có id là sô âm ko hợp lệ.");
+        if (voucherIds.Count == 0)
+            return;
+
         var vouchers = await _voucherRepository.GetVoucherByIdsAsync(voucherIds);
-        vouchers.Select(x =>
-        {
-            if (x == null) throw new NotFoundException("ko tìm thấy voucher.");
-            if (x.UsedCount >= x.UsageLimit) throw new BadRequestException("voucher đã hết lượt sử dụng.");
-            ValidateVoucherAgainstPromotion(x.StartedAt, x.EndedAt, x.ValidTimeDays, x.Promotion);
-            x.ReserveQuantity++;
-        });
 
-        await _unitOfWork.SaveChangesAsync();
+        if (vouchers.Count != voucherIds.Count)
+            throw new NotFoundException("ko tìm thấy voucher.");
+
+        foreach (var voucher in vouchers)
+        {
+            if (voucher.UsageLimit > 0 &&
+                voucher.UsedCount + voucher.ReserveQuantity >= voucher.UsageLimit)
+                throw new BadRequestException("voucher đã hết lượt sử dụng.");
+
+            ValidateVoucherAgainstPromotion(voucher.StartedAt, voucher.EndedAt, voucher.ValidTimeDays, voucher.Promotion);
+
+            voucher.ReserveQuantity++;
+        }
     }
 
-    public async Task ApplyVoucherToOrder(int voucherId)
+    //lúc đặt hàng: giữ chỗ voucher (ReserveQuantity++) và đánh dấu voucher của user đã dùng,
+    //để cùng 1 voucher không áp được cho nhiều order. Không SaveChanges (transaction của caller).
+    //order bị hủy: trả chỗ đã giữ (ReserveQuantity--) và trả lại voucher cho user.
+    //Không SaveChanges: chạy trong transaction hủy order của caller.
+    public async Task ReleaseVouchersAsync(List<int> voucherIds, int userId)
     {
-        var userId = _currentUser.UserId;
+        voucherIds = voucherIds.Distinct().ToList();
+
+        if (voucherIds.Count == 0)
+            return;
+
+        var vouchers = await _voucherRepository.GetVoucherByIdsAsync(voucherIds);
+
+        foreach (var voucher in vouchers)
+        {
+            voucher.ReserveQuantity = Math.Max(0, voucher.ReserveQuantity - 1);
+
+            var userVoucher =
+                await _userVoucherRepository.GetByUserIdAndVoucherIdAsync(userId, voucher.Id);
+
+            if (userVoucher != null)
+            {
+                userVoucher.IsUsed = false;
+                userVoucher.UsedAt = null;
+            }
+        }
+    }
+
+    // =========================================================
+    // CHECKOUT
+    // =========================================================
+
+    // Điều kiện để user được dùng voucher (cùng rule với CheckoutReconcile)
+    // + user phải được phát voucher và chưa dùng.
+    private async Task ValidateVoucherForUserAsync(
+        PromotionVoucher voucher,
+        int userId)
+    {
+        var now = DateTime.UtcNow;
+
+        if (!voucher.IsActive)
+            throw new BadRequestException("Voucher đã bị vô hiệu hóa.");
+
+        if (!voucher.Promotion.IsActive)
+            throw new BadRequestException("Chương trình khuyến mãi của voucher đã bị vô hiệu hóa.");
+
+        if (voucher.StartedAt > now)
+            throw new BadRequestException("Voucher chưa đến thời gian sử dụng.");
+
+        if (IsExpired(voucher, now))
+            throw new BadRequestException("Voucher đã hết hạn.");
+
+        if (voucher.UsageLimit > 0 &&
+            voucher.UsedCount + voucher.ReserveQuantity >= voucher.UsageLimit)
+            throw new BadRequestException("Voucher đã hết lượt sử dụng.");
+
+        var userVoucher =
+            await _userVoucherRepository
+                .GetByUserIdAndVoucherIdAsync(userId, voucher.Id);
+
+        if (userVoucher == null)
+            throw new BadRequestException("Bạn không sở hữu voucher này.");
+
+        if (userVoucher.IsUsed)
+            throw new BadRequestException("Bạn đã sử dụng voucher này.");
+
+        if (userVoucher.ExpiredAt.HasValue && userVoucher.ExpiredAt.Value < now)
+            throw new BadRequestException("Voucher của bạn đã hết hạn.");
+    }
+
+    public async Task<bool> ValidateVoucherApplicationAsync(
+        int voucherId,
+        CheckoutSession session)
+    {
         ValidateId(voucherId);
-        var voucher = await _voucherRepository.GetByIdAsync(voucherId);
-        if(voucher ==null) throw new NotFoundException("Không tìm thấy voucher.");
-        if (voucher.UsedCount >= voucher.UsageLimit) throw new BadRequestException("voucher đã hết lượt sử dụng.");
-        var userVoucher = await _userVoucherRepository.GetByUserIdAndVoucherIdAsync(userId,voucherId);
-        if(userVoucher == null) throw new NotFoundException("bạn hiện ko có voucher này.");
-        await _checkoutService.ApplyVoucherToCheckout(voucherId);
-        
+
+        if (session.UserAppliedPromotions?.Any(x => x.VoucherId == voucherId) == true)
+            throw new BadRequestException("Voucher này đã được áp dụng cho đơn hàng.");
+
+        var voucher =
+            (await _promotionVoucherRepository
+                .GetByVoucherIdsAsync([voucherId]))
+            .FirstOrDefault();
+
+        if (voucher == null)
+            throw new NotFoundException("Không tìm thấy voucher.");
+
+        await ValidateVoucherForUserAsync(voucher, _currentUserService.UserId);
+
+        return true;
+    }
+
+    public Task<bool> ValidateVoucherRemoveAsync(
+        int voucherId,
+        CheckoutSession session)
+    {
+        var isApplied =
+            session.UserAppliedPromotions?
+                .Any(x => x.VoucherId == voucherId) == true;
+
+        if (!isApplied)
+            throw new BadRequestException("Voucher này chưa được áp dụng cho đơn hàng.");
+
+        return Task.FromResult(true);
+    }
+
+    // Nạp lại các voucher đang áp dụng; voucher không còn hợp lệ sẽ bị loại khỏi checkout.
+    public async Task<List<UserAppliedPromotionCache>> RecalculateCheckoutVouchersAsync(
+        List<int> voucherIds,
+        CheckoutSession session)
+    {
+        var vouchers =
+            await _promotionVoucherRepository
+                .GetByVoucherIdsAsync(voucherIds);
+
+        var userId = _currentUserService.UserId;
+        var result = new List<UserAppliedPromotionCache>();
+
+        foreach (var voucher in vouchers)
+        {
+            try
+            {
+                await ValidateVoucherForUserAsync(voucher, userId);
+            }
+            catch (BadRequestException)
+            {
+                continue;
+            }
+
+            result.Add(PromotionSnapshotMapper.ToUserAppliedCache(voucher));
+        }
+
+        return result;
     }
     
     // =========================================================
@@ -542,6 +682,12 @@ public class VoucherService : IVoucherService
         {
             throw new BadRequestException(
                 "PromotionId không hợp lệ.");
+        }
+
+        if (dto.UsageLimit < 0)
+        {
+            throw new BadRequestException(
+                "Số lượt dùng tối đa không được âm.");
         }
 
         if (string.IsNullOrWhiteSpace(
@@ -798,7 +944,7 @@ public class VoucherService : IVoucherService
     {
         var voucher =
             await _voucherRepository
-                .GetByIDAsync(id);
+                .GetByIdAsync(id);
 
         if (voucher == null)
         {
@@ -1106,9 +1252,8 @@ private static string
 
     if (input.ValidTimeDays.HasValue)
     {
-        return (
-            input.StartedAt +
-            input.ValidTimeDays.Value)
+        return input.StartedAt
+            .AddDays(input.ValidTimeDays.Value)
             .ToString("O");
     }
 

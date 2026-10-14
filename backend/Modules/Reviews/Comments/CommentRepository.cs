@@ -17,7 +17,7 @@ public class CommentRepository : BaseRepository<Comment>, ICommentRepository
             var comment = await _dbSet.Include(x=>x.Product)
                            .Include(x=>x.User)
                            .Include(x=>x.CommentImages)
-                           .FirstOrDefaultAsync(x=>x.CommentId == commentId);
+                           .FirstOrDefaultAsync(x=>x.Id == commentId);
                 
            return comment;
                            

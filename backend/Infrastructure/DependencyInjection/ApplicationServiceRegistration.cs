@@ -1,0 +1,266 @@
+using System.Text;
+using AutoMapper;
+using FluentValidation;
+using Infrastructure.Geocoding;
+using Infrastructure.Storage.Contracts;
+using Checkout;
+using Ecommerce.Application.Interfaces.Services;
+using Ecommerce.Application.Services;
+using Ecommerce.Application.Features.Shipping.Shipments;
+using Features.Catalog.Products.Contracts;
+using Features.Catalog.Products.Services;
+using Features.Marketing.Campaigns.Contracts;
+using Features.Comments.Contracts;
+using InteractHub.Api.Services;
+using es.Services;
+using YourProject.Features.Shipping.Allocation;
+
+// Đăng ký DI của ứng dụng (tách khỏi Program.cs để test kiểm tra được wiring bằng ValidateOnBuild).
+// Program.cs vẫn lo phần hạ tầng: Redis, DbContext, controller, swagger, auth.
+public static class ApplicationServiceRegistration
+{
+    public static IServiceCollection AddApplicationServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        //config easyPost api call
+        services.AddHttpClient<EasyPostProvider>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.easypost.com/v2/");
+
+            // EasyPost dùng Basic auth với API key làm username; key lấy từ
+            // configuration/user-secrets ("EasyPost:ApiKey"), không commit vào repo
+            var easyPostApiKey = configuration["EasyPost:ApiKey"];
+
+            if (!string.IsNullOrWhiteSpace(easyPostApiKey))
+            {
+                client.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue(
+                        "Basic",
+                        Convert.ToBase64String(Encoding.UTF8.GetBytes(easyPostApiKey + ":")));
+            }
+        });
+
+        //add context for taking out current user
+        services.AddHttpContextAccessor();
+        //add swagger
+        services.AddEndpointsApiExplorer();
+        //Add geocoding
+        services.AddGeocoding(
+            configuration);
+
+        //dtoValidation
+        services.AddValidatorsFromAssemblyContaining<CreateBrandValidator>();
+        services.AddValidatorsFromAssemblyContaining<UpdateBrandValidator>();
+        //đăng ký DI cho jwtSetting và cloudinary(ko phải lấy data trong appsetting ra)
+        services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
+        services.Configure<CloudinarySettings>(configuration.GetSection("CloudinarySettings"));
+
+        //Mapping
+        services.AddAutoMapper(
+            _ => { },
+            typeof(CategoryProfile).Assembly,
+            typeof(OrderProfile).Assembly
+        );
+        //background service
+        services.AddSingleton<IImageDeletionQueue, ImageDeletionQueue>();
+        // Xóa ảnh trên cloud: dùng DB outbox (ImageDeletionJob). Hàng đợi in-memory cũ
+        // (IImageDeletionQueue + ImageDeletionWorker) không còn ai dùng nên không chạy worker đó nữa.
+        services.AddHostedService<ImageDeletionOutboxWorker>();
+        // Repositories
+        services.AddScoped<IWarehouseRepository,
+            WarehouseRepository>();
+        services.AddScoped<ICancelRequestRepository, CancelRequestRepository>();
+        services.AddScoped<IProductVariantValueRepository, ProductVariantValueRepository>();
+        services.AddScoped<IShipmentTrackingEventsRepository,ShipmentTrackingEventsRepository>();
+        services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IOptionValueRepository, OptionValueRepository>();
+        services.AddScoped<IProductImageRepository, ProductImageRepository>();
+        services.AddScoped<IProductOptionRepository, ProductOptionRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IProductVariantRepository, ProductVariantRepository>();
+        services.AddScoped<ICountriesRepository, CountriesRepository>();
+        services.AddScoped<IFirstLocationRepository, FirstLocationUnitRepository>();
+        services.AddScoped<ISecondLocationRepository, SecondLocationUnitRepository>();
+        services.AddScoped<IPaymentMethodRepository, PaymentMethodRepository>();
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IPaymentTransactionRepository, PaymentTransactionRepository>();
+        services.AddScoped<IShipmentMethodRepository, ShipmentMethodRepository>();
+        services.AddScoped<IShipmentProviderRepository, ShipmentProviderRepository>();
+        services.AddScoped<ICartItemRepository, CartItemRepository>();
+        services.AddScoped<ICartRepository, CartRepository>();
+        services.AddScoped<IInventoryTransactionRepository, InventoryTransactionRepository>();
+        services.AddScoped<IOrderItemRepository, OrderItemRepository>();
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IProvinceRepository, ProvinceRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<IStockRepository, StockRepository>();
+        services.AddScoped<IUserAddressRepository, UserAddressRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IWardRepository, WardRepository>();
+        services.AddScoped<IOrderAllocationRepository, OrderAllocationRepository>();
+        services.AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>));
+        // Services
+        services.AddScoped<ICancelRequestService, CancelRequestService>();
+        services.AddScoped<IWarehouseService,
+            WarehouseService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<ICloudStorageService, CloudStorageService>();
+        services.AddScoped<IImageService, ImageService>();
+        services.AddScoped<IOptionValueService, OptionValueService>();
+        services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<IProductOptionService, ProductOptionService>();
+        services.AddScoped<IProductVariantService, ProductVariantService>();
+        services.AddScoped<IRoleService, RoleService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<ILocationService, LocationService>();
+        services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IShippingAllocationService, ShippingAllocationService>();
+        services.AddScoped<IUserAddressService, UserAddressService>();
+        services.AddScoped<ICartService, CartService>();
+
+        // ---- Đăng ký bổ sung (Phase B, 2026-10-13): các service/repository controller cần mà trước đây chưa đăng ký ----
+        // Catalog
+        services.AddScoped<IBrandRepository, BrandRepository>();
+        services.AddScoped<IBrandService, BrandService>();
+        services.AddScoped<IAttributeRepository, AttributeRepository>();
+        services.AddScoped<IAttributeService, AttributeService>();
+        services.AddScoped<IProductAttributeRepository, ProductAttributeRepository>();
+        services.AddScoped<IProductAttributeService, ProductAttributeService>();
+        services.AddScoped<IProductVariantSpecificationRepository, ProductVariantSpecificationRepository>();
+        services.AddScoped<IProductVariantSpecificationService, ProductVariantSpecificationService>();
+        services.AddScoped<IProductImageService, ProductImageService>();
+        services.AddScoped<IProductTagRepository, ProductTagRepository>();
+        services.AddScoped<ITagRepository, TagRepository>();
+        services.AddScoped<ITagService, TagService>();
+        services.AddScoped<IPackagingSpecRepository, PackagingSpecRepository>();
+        services.AddScoped<IPackagingSpecService, PackagingSpecService>();
+
+        // Image outbox
+        services.AddScoped<IImageDeletionJobRepository, ImageDeletionJobRepository>();
+        services.AddScoped<IImageDeletionJobService, ImageDeletionJobService>();
+
+        // Campaign
+        services.AddScoped<ICampaignRepository, CampaignRepository>();
+        services.AddScoped<ICampaignImageRepository, CampaignImageRepository>();
+        services.AddScoped<ICampaingPromotionRepository, CampaignPromotionRepository>();
+        services.AddScoped<ICampaignImageService, CampaignImageService>();
+        services.AddScoped<ICampaignService, CampaignService>();
+
+        // Promotion / voucher / coupon
+        services.AddScoped<IPromotionRepository, PromotionRepository>();
+        services.AddScoped<IPromotionService, PromotionService>();
+        services.AddScoped<IPromotionEngine, PromotionEngine>();
+        services.AddScoped<IVoucherRepository, VoucherRepository>();
+        services.AddScoped<IUserVoucherRepository, UserVoucherRepository>();
+        services.AddScoped<IPromotionVoucherRepository, PromotionVoucherRepository>();
+        services.AddScoped<IVoucherService, VoucherService>();
+        services.AddScoped<IPromotionCouponRepository, PromotionCouponRepository>();
+        services.AddScoped<ICouponService, CouponService>();
+
+        // Lượt dùng promotion (giữ chỗ -> dùng/trả) + vòng đời nhận hàng của item (section "AfterSales")
+        services.Configure<AfterSalesWindowOptions>(configuration.GetSection(AfterSalesWindowOptions.SectionName));
+        services.AddScoped<IPromotionUsageRepository, PromotionUsageRepository>();
+        services.AddScoped<IPromotionUsageService, PromotionUsageService>();
+        services.AddScoped<IOrderItemLifecycleService, OrderItemLifecycleService>();
+        services.AddHostedService<OrderItemFinalizationWorker>();
+
+        // Hủy đơn online quá hạn chưa thanh toán (section "Orders:UnpaidOnline")
+        services.Configure<UnpaidOrderOptions>(configuration.GetSection(UnpaidOrderOptions.SectionName));
+        services.AddHostedService<UnpaidOrderExpiryWorker>();
+
+        // Payment (VNPay sandbox; TmnCode/HashSecret/ReturnUrl lấy từ section "VnPay" trong user-secrets)
+        services.Configure<VnPayOptions>(configuration.GetSection(VnPayOptions.SectionName));
+        services.AddScoped<IVnPayService, VnPayService>();
+
+        // COD theo thị trường + provider vận chuyển (section "Payments:Cod")
+        services.Configure<CodOptions>(configuration.GetSection(CodOptions.SectionName));
+        services.AddScoped<ICodAvailabilityPolicy, CodAvailabilityPolicy>();
+
+        // Currency: tiền tệ order (section "Store") + tỷ giá admin nhập (section "ExchangeRates")
+        services.AddSingleton(TimeProvider.System);
+        services.Configure<StoreCurrencyOptions>(configuration.GetSection(StoreCurrencyOptions.SectionName));
+        services.Configure<ExchangeRateOptions>(configuration.GetSection(ExchangeRateOptions.SectionName));
+        services.AddScoped<IExchangeRateRepository, ExchangeRateRepository>();
+        services.AddScoped<ICurrencyConverter, CurrencyConverter>();
+        services.AddScoped<IExchangeRateService, ExchangeRateService>();
+        services.AddScoped<IShippingConfigService, ShippingConfigService>();
+        services.AddScoped<IPaymentRefundService, PaymentRefundService>();
+
+        // Checkout
+        services.AddScoped<ICheckoutService, CheckoutService>();
+        services.AddScoped<ICheckoutCalculationService, CheckoutCalculationService>();
+
+        // Shipping
+        services.AddScoped<IShippingProvider>(sp => sp.GetRequiredService<EasyPostProvider>());
+        services.AddScoped<IShippingProviderFactory, ShippingProviderFactory>();
+        services.AddScoped<IShippingRateService, ShippingRateService>();
+        services.AddScoped<IShippingCalculationService, ShippingCalculationService>();
+        services.AddScoped<IShippingMethodIntegrateCalculation, ShippingMethodIntegrateCalculation>();
+        services.AddScoped<IShippingMethodAvailabilityService, ShippingMethodAvailabilityService>();
+        services.AddScoped<ISuperFastShippingService, SuperFastShippingService>();
+        services.AddScoped<IShippingOptionService, ShippingOptionService>();
+        services.AddScoped<IWarehouseAllocationService, WarehouseAllocationService>();
+        services.AddScoped<IWarehouseShippingMethodRepository, WarehouseShippingMethodRepository>();
+        services.AddScoped<IShippingSystemConfigRepository, ShippingSystemConfigRepository>();
+        services.AddScoped<IShippingMethodService, ShippingMethodService>();
+        services.AddScoped<IShippingProviderService, ShippingProviderService>();
+        services.AddScoped<IShipmentService, ShipmentService>();
+        services.AddScoped<IShipmentTrackingService, ShipmentTrackingService>();
+
+        // Fulfillment / packing
+        services.AddScoped<IFulfillmentService, FulfillmentService>();
+        services.AddScoped<IParcelEstimationService, ParcelEstimationService>();
+        services.AddScoped<IParcelSpecificationCalculator, ParcelSpecificationCalculator>();
+        services.AddScoped<IParcelSplitter, ParcelSplitter>();
+        services.AddScoped<IParcelSystemConfigRepository, ParcelSystemConfigRepository>();
+        services.AddScoped<IOrderWarehouseRepository, OrderWarehouseRepository>();
+        services.AddScoped<IOrderWarehouseItemRepository, OrderWarehouseItemRepository>();
+        services.AddScoped<IOrderWarehouseShipmentRepository, OrderWarehouseShipmentRepository>();
+        services.AddScoped<IOrderWarehouseShipmentProviderRepository, OrderWarehouseShipmentProviderRepository>();
+        services.AddScoped<IOrderWarehouseShipmentParcelProviderRepository, OrderWarehouseShipmentParcelProviderRepository>();
+        services.AddScoped<IPackingRepository, PackingRepository>();
+        services.AddScoped<IPackingService, PackingService>();
+
+        // After-sales
+        services.AddScoped<IAfterSalesRepository, AfterSalesRepository>();
+        services.AddScoped<IAfterSaleShipmentRepository, AfterSaleShipmentRepository>();
+        services.AddScoped<IAfterSaleImageRepository, AfterSaleImageRepository>();
+        services.AddScoped<IAftersaleImageService, AfterSaleImageService>();
+        services.AddScoped<IAfterSalesService, AfterSalesService>();
+
+        // Reviews / social
+        services.AddScoped<ICommentRepository, CommentRepository>();
+        services.AddScoped<ICommentLikeRepository, CommentLikeRepository>();
+        services.AddScoped<ICommentImageRepository, CommentImageRepository>();
+        services.AddScoped<ICommentImageService, CommentImageService>();
+        services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<IRatingRepository, RatingRepository>();
+        services.AddScoped<IRatingService, RatingService>();
+        services.AddScoped<IWishlistRepository, WishlistRepository>();
+        services.AddScoped<IWishlistService, WishlistService>();
+        services.AddScoped<IReportRepository, ReportRepository>();
+        services.AddScoped<IReportReasonTemplateRepository, ReportReasonTemplateRepository>();
+        services.AddScoped<IUserReportRepository, UserReportRepository>();
+        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
+        services.AddScoped<INotificationService, NotificationService>();
+
+        // User rank
+        services.AddScoped<IRankRepository, RankRepository>();
+        services.AddScoped<IUserRankRepository, UserRankRepository>();
+        services.AddScoped<IRankService, RankService>();
+
+
+        // Unit of Work
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        return services;
+    }
+}

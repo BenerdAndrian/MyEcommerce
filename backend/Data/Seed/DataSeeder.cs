@@ -13,17 +13,17 @@ public static class SeedData
         modelBuilder.Entity<Role>().HasData(
             new Role
             {
-                RoleId = 1,
+                Id = 1,
                 RoleName = "Admin"
             },
             new Role
             {
-                RoleID = 2,
+                Id = 2,
                 RoleName = "Seller"
             },
             new Role
             {
-                RoleID = 3,
+                Id = 3,
                 RoleName = "Customer"
             }
         );
@@ -33,29 +33,31 @@ public static class SeedData
         // USER
         // =========================================================
 
+        // Không lưu mật khẩu (kể cả hash) trong seed/migration: "!" = khoá đăng nhập.
+        // Development: DemoUserPasswordSeeder đặt mật khẩu từ user-secrets "DevSeed:DemoUserPassword".
         modelBuilder.Entity<User>().HasData(
             new User
             {
-                UserID = 1,
+                Id = 1,
                 UserName = "admin",
                 Email = "admin@gmail.com",
-                HashedPassword = "123456",
+                HashedPassword = PasswordHashing.DisabledPasswordMarker,
                 RoleID = 1,
             },
             new User
             {
-                UserID = 2,
+                Id = 2,
                 UserName = "seller01",
                 Email = "seller@gmail.com",
-                HashedPassword = "123456",
+                HashedPassword = PasswordHashing.DisabledPasswordMarker,
                 RoleID = 2,
             },
             new User
             {
-                UserID = 3,
+                Id = 3,
                 UserName = "minh",
                 Email = "minh@gmail.com",
-                HashedPassword = "123456",
+                HashedPassword = PasswordHashing.DisabledPasswordMarker,
                 RoleID = 3,
             }
         );
@@ -68,19 +70,19 @@ public static class SeedData
         modelBuilder.Entity<Category>().HasData(
             new Category
             {
-                CategoryID = 1,
+                Id = 1,
                 CategoryName = "Điện thoại",
                 CategoryDescription = "Điện thoại và smartphone"
             },
             new Category
             {
-                CategoryID = 2,
+                Id = 2,
                 CategoryName = "Laptop",
                 CategoryDescription = "Laptop và máy tính xách tay"
             },
             new Category
             {
-                CategoryID = 3,
+                Id = 3,
                 CategoryName = "Tai nghe",
                 CategoryDescription = "Tai nghe có dây và không dây"
             }
@@ -94,17 +96,19 @@ public static class SeedData
         modelBuilder.Entity<Warehouse>().HasData(
             new Warehouse
             {
-                WarehouseID = 1,
+                Id = 1,
                 WarehouseName = "Kho Hồ Chí Minh",
-                WarehouseAddress = "Quận 7, TP. Hồ Chí Minh",
+                AddressDetail = "Quận 7, TP. Hồ Chí Minh",
+                CountryId = CountrySeedData.VietnamId,
                 IsActive = true,
                 ProvinceId = null
             },
             new Warehouse
             {
-                WarehouseID = 2,
+                Id = 2,
                 WarehouseName = "Kho Hà Nội",
-                WarehouseAddress = "Cầu Giấy, Hà Nội",
+                AddressDetail = "Cầu Giấy, Hà Nội",
+                CountryId = CountrySeedData.VietnamId,
                 IsActive = true,
                 ProvinceId = null
             }
@@ -118,36 +122,36 @@ public static class SeedData
         modelBuilder.Entity<UserAddress>().HasData(
             new UserAddress
             {
-                AddressID = 1,
-                UserID = 3,
+                Id = 1,
+                UserId = 3,
                 ReceiverName = "Nguyễn Minh",
                 ReceiverPhone = "0900000001",
 
-                CountryId = 243,
+                CountryId = CountrySeedData.VietnamId,
                 StateProvince = "Ho Chi Minh",
                 City = "Ho Chi Minh City",
                 PostalCode = "700000",
 
-                ProvinceID = null,
-                WardID = null,
+                ProvinceName = "Hồ Chí Minh",
+                WardName = string.Empty,
 
                 AddressDetail = "123 Nguyễn Hữu Thọ, Quận 7",
                 IsDefault = true
             },
             new UserAddress
             {
-                AddressID = 2,
-                UserID = 3,
+                Id = 2,
+                UserId = 3,
                 ReceiverName = "Nguyễn Minh",
                 ReceiverPhone = "0900000001",
 
-                CountryId = 243,
+                CountryId = CountrySeedData.VietnamId,
                 StateProvince = "Ha Noi",
                 City = "Ha Noi",
                 PostalCode = "100000",
 
-                ProvinceID = null,
-                WardID = null,
+                ProvinceName = "Hà Nội",
+                WardName = string.Empty,
 
                 AddressDetail = "25 Cầu Giấy, Hà Nội",
                 IsDefault = false
@@ -162,24 +166,27 @@ public static class SeedData
         modelBuilder.Entity<Product>().HasData(
             new Product
             {
-                ProductID = 1,
+                Id = 1,
                 ProductName = "iPhone 15",
                 Description = "Apple iPhone 15",
-                CategoryID = 1
+                CategoryID = 1,
+                IsActive = true
             },
             new Product
             {
-                ProductID = 2,
+                Id = 2,
                 ProductName = "Samsung Galaxy S24",
                 Description = "Samsung Galaxy S24",
-                CategoryID = 1
+                CategoryID = 1,
+                IsActive = true
             },
             new Product
             {
-                ProductID = 3,
+                Id = 3,
                 ProductName = "MacBook Air M3",
                 Description = "Apple MacBook Air M3",
-                CategoryID = 2
+                CategoryID = 2,
+                IsActive = true
             }
         );
 
@@ -191,37 +198,37 @@ public static class SeedData
         modelBuilder.Entity<ProductOptions>().HasData(
             new ProductOptions
             {
-                ProductOptionID = 1,
+                Id = 1,
                 ProductID = 1,
                 OptionName = "Màu sắc"
             },
             new ProductOptions
             {
-                ProductOptionID = 2,
+                Id = 2,
                 ProductID = 1,
                 OptionName = "Dung lượng"
             },
             new ProductOptions
             {
-                ProductOptionID = 3,
+                Id = 3,
                 ProductID = 2,
                 OptionName = "Màu sắc"
             },
             new ProductOptions
             {
-                ProductOptionID = 4,
+                Id = 4,
                 ProductID = 2,
                 OptionName = "Dung lượng"
             },
             new ProductOptions
             {
-                ProductOptionID = 5,
+                Id = 5,
                 ProductID = 3,
                 OptionName = "RAM"
             },
             new ProductOptions
             {
-                ProductOptionID = 6,
+                Id = 6,
                 ProductID = 3,
                 OptionName = "Dung lượng"
             }
@@ -236,13 +243,13 @@ public static class SeedData
             // iPhone 15 - Color
             new OptionValue
             {
-                OptionValueID = 1,
+                Id = 1,
                 ProductOptionID = 1,
                 Value = "Đen"
             },
             new OptionValue
             {
-                OptionValueID = 2,
+                Id = 2,
                 ProductOptionID = 1,
                 Value = "Xanh"
             },
@@ -250,13 +257,13 @@ public static class SeedData
             // iPhone 15 - Storage
             new OptionValue
             {
-                OptionValueID = 3,
+                Id = 3,
                 ProductOptionID = 2,
                 Value = "128GB"
             },
             new OptionValue
             {
-                OptionValueID = 4,
+                Id = 4,
                 ProductOptionID = 2,
                 Value = "256GB"
             },
@@ -264,13 +271,13 @@ public static class SeedData
             // S24 - Color
             new OptionValue
             {
-                OptionValueID = 5,
+                Id = 5,
                 ProductOptionID = 3,
                 Value = "Đen"
             },
             new OptionValue
             {
-                OptionValueID = 6,
+                Id = 6,
                 ProductOptionID = 3,
                 Value = "Tím"
             },
@@ -278,13 +285,13 @@ public static class SeedData
             // S24 - Storage
             new OptionValue
             {
-                OptionValueID = 7,
+                Id = 7,
                 ProductOptionID = 4,
                 Value = "128GB"
             },
             new OptionValue
             {
-                OptionValueID = 8,
+                Id = 8,
                 ProductOptionID = 4,
                 Value = "256GB"
             },
@@ -292,13 +299,13 @@ public static class SeedData
             // MacBook - RAM
             new OptionValue
             {
-                OptionValueID = 9,
+                Id = 9,
                 ProductOptionID = 5,
                 Value = "8GB"
             },
             new OptionValue
             {
-                OptionValueID = 10,
+                Id = 10,
                 ProductOptionID = 5,
                 Value = "16GB"
             },
@@ -306,13 +313,13 @@ public static class SeedData
             // MacBook - Storage
             new OptionValue
             {
-                OptionValueID = 11,
+                Id = 11,
                 ProductOptionID = 6,
                 Value = "256GB"
             },
             new OptionValue
             {
-                OptionValueID = 12,
+                Id = 12,
                 ProductOptionID = 6,
                 Value = "512GB"
             }
@@ -326,43 +333,48 @@ public static class SeedData
         modelBuilder.Entity<ProductVariants>().HasData(
             new ProductVariants
             {
-                ProductVariantID = 1,
+                Id = 1,
                 ProductID = 1,
                 SKU = "IP15-BLK-128",
                 Price = 18990000,
-                SoldQuantity = 15
+                SoldQuantity = 15,
+                IsActive = true
             },
             new ProductVariants
             {
-                ProductVariantID = 2,
+                Id = 2,
                 ProductID = 1,
                 SKU = "IP15-BLU-256",
                 Price = 20990000,
-                SoldQuantity = 8
+                SoldQuantity = 8,
+                IsActive = true
             },
             new ProductVariants
             {
-                ProductVariantID = 3,
+                Id = 3,
                 ProductID = 2,
                 SKU = "S24-BLK-128",
                 Price = 17990000,
-                SoldQuantity = 12
+                SoldQuantity = 12,
+                IsActive = true
             },
             new ProductVariants
             {
-                ProductVariantID = 4,
+                Id = 4,
                 ProductID = 2,
                 SKU = "S24-PUR-256",
                 Price = 19490000,
-                SoldQuantity = 5
+                SoldQuantity = 5,
+                IsActive = true
             },
             new ProductVariants
             {
-                ProductVariantID = 5,
+                Id = 5,
                 ProductID = 3,
                 SKU = "MBA-M3-8-256",
                 Price = 25990000,
-                SoldQuantity = 4
+                SoldQuantity = 4,
+                IsActive = true
             }
         );
 
@@ -376,13 +388,13 @@ public static class SeedData
             // iPhone 15 Black 128GB
             new ProductVariantValue
             {
-                ProductVariantValueId = 1,
+                Id = 1,
                 ProductVariantID = 1,
                 OptionValueID = 1
             },
             new ProductVariantValue
             {
-                ProductVariantValueId = 2,
+                Id = 2,
                 ProductVariantID = 1,
                 OptionValueID = 3
             },
@@ -390,13 +402,13 @@ public static class SeedData
             // iPhone 15 Blue 256GB
             new ProductVariantValue
             {
-                ProductVariantValueId = 3,
+                Id = 3,
                 ProductVariantID = 2,
                 OptionValueID = 2
             },
             new ProductVariantValue
             {
-                ProductVariantValueId = 4,
+                Id = 4,
                 ProductVariantID = 2,
                 OptionValueID = 4
             },
@@ -404,13 +416,13 @@ public static class SeedData
             // S24 Black 128GB
             new ProductVariantValue
             {
-                ProductVariantValueId = 5,
+                Id = 5,
                 ProductVariantID = 3,
                 OptionValueID = 5
             },
             new ProductVariantValue
             {
-                ProductVariantValueId = 6,
+                Id = 6,
                 ProductVariantID = 3,
                 OptionValueID = 7
             },
@@ -418,13 +430,13 @@ public static class SeedData
             // S24 Purple 256GB
             new ProductVariantValue
             {
-                ProductVariantValueId = 7,
+                Id = 7,
                 ProductVariantID = 4,
                 OptionValueID = 6
             },
             new ProductVariantValue
             {
-                ProductVariantValueId = 8,
+                Id = 8,
                 ProductVariantID = 4,
                 OptionValueID = 8
             },
@@ -432,13 +444,13 @@ public static class SeedData
             // MacBook M3 8GB 256GB
             new ProductVariantValue
             {
-                ProductVariantValueId = 9,
+                Id = 9,
                 ProductVariantID = 5,
                 OptionValueID = 9
             },
             new ProductVariantValue
             {
-                ProductVariantValueId = 10,
+                Id = 10,
                 ProductVariantID = 5,
                 OptionValueID = 11
             }
@@ -452,7 +464,7 @@ public static class SeedData
         modelBuilder.Entity<ProductImage>().HasData(
             new ProductImage
             {
-                ProductImageID = 1,
+                Id = 1,
                 ProductID = 1,
                 ProductVariantID = 1,
                 ImageUrl = "https://placehold.co/600x600?text=iPhone+15",
@@ -462,7 +474,7 @@ public static class SeedData
             },
             new ProductImage
             {
-                ProductImageID = 2,
+                Id = 2,
                 ProductID = 2,
                 ProductVariantID = 3,
                 ImageUrl = "https://placehold.co/600x600?text=Galaxy+S24",
@@ -472,7 +484,7 @@ public static class SeedData
             },
             new ProductImage
             {
-                ProductImageID = 3,
+                Id = 3,
                 ProductID = 3,
                 ProductVariantID = 5,
                 ImageUrl = "https://placehold.co/600x600?text=MacBook+Air+M3",
@@ -490,7 +502,7 @@ public static class SeedData
         modelBuilder.Entity<Stock>().HasData(
             new Stock
             {
-                StockID = 1,
+                Id = 1,
                 ProductVariantID = 1,
                 WarehouseID = 1,
                 OnHand = 50,
@@ -498,7 +510,7 @@ public static class SeedData
             },
             new Stock
             {
-                StockID = 2,
+                Id = 2,
                 ProductVariantID = 2,
                 WarehouseID = 1,
                 OnHand = 30,
@@ -506,7 +518,7 @@ public static class SeedData
             },
             new Stock
             {
-                StockID = 3,
+                Id = 3,
                 ProductVariantID = 3,
                 WarehouseID = 2,
                 OnHand = 25,
@@ -514,7 +526,7 @@ public static class SeedData
             },
             new Stock
             {
-                StockID = 4,
+                Id = 4,
                 ProductVariantID = 4,
                 WarehouseID = 2,
                 OnHand = 15,
@@ -522,7 +534,7 @@ public static class SeedData
             },
             new Stock
             {
-                StockID = 5,
+                Id = 5,
                 ProductVariantID = 5,
                 WarehouseID = 1,
                 OnHand = 10,
@@ -538,7 +550,7 @@ public static class SeedData
         modelBuilder.Entity<Cart>().HasData(
             new Cart
             {
-                CartID = 1,
+                Id = 1,
                 UserID = 3,
                 CreatedAt = new DateTime(2026, 8, 15, 10, 0, 0),
                 UpdatedAt = new DateTime(2026, 8, 18, 9, 0, 0)
@@ -553,14 +565,14 @@ public static class SeedData
         modelBuilder.Entity<CartItem>().HasData(
             new CartItem
             {
-                CartItemID = 1,
+                Id = 1,
                 CartID = 1,
                 ProductVariantID = 1,
                 Quantity = 2
             },
             new CartItem
             {
-                CartItemID = 2,
+                Id = 2,
                 CartID = 1,
                 ProductVariantID = 5,
                 Quantity = 1
@@ -572,26 +584,39 @@ public static class SeedData
         // SHIPPING METHOD
         // =========================================================
 
+        // Các loại phương thức pipeline checkout sử dụng:
+        // Economy (mặc định), Fastest, Superfast (giới hạn khoảng cách + số ngày giao).
         modelBuilder.Entity<ShippingMethod>().HasData(
             new ShippingMethod
             {
-                ShipmentMethodId = 1,
-                Name = "Standard",
-                Description = "Giao hàng tiêu chuẩn",
-                BaseFee = 30000,
-                EstimatedMinDays = 3,
-                EstimatedMaxDays = 5,
-                isActive = true
+                Id = 1,
+                Name = "Tiết kiệm",
+                Description = "Giao hàng tiết kiệm",
+                ShipmentMethodType = ShippingMethodType.Economy,
+                MaxDeliveryDates = 5,
+                IsActive = true,
+                IsDefault = true
             },
             new ShippingMethod
             {
-                ShipmentMethodId = 2,
-                Name = "Express",
+                Id = 2,
+                Name = "Giao nhanh",
                 Description = "Giao hàng nhanh",
-                BaseFee = 50000,
-                EstimatedMinDays = 1,
-                EstimatedMaxDays = 2,
-                isActive = true
+                ShipmentMethodType = ShippingMethodType.Fastest,
+                MaxDeliveryDates = 2,
+                IsActive = true,
+                IsDefault = false
+            },
+            new ShippingMethod
+            {
+                Id = 3,
+                Name = "Hỏa tốc",
+                Description = "Giao hỏa tốc trong ngày",
+                ShipmentMethodType = ShippingMethodType.Superfast,
+                MaxDeliveryDates = 1,
+                MaxDistance = 20,
+                IsActive = true,
+                IsDefault = false
             }
         );
 
@@ -603,14 +628,14 @@ public static class SeedData
         modelBuilder.Entity<ShipmentProvider>().HasData(
             new ShipmentProvider
             {
-                ShipmentProviderId = 1,
+                Id = 1,
                 ShipmentProviderCode = "GHN",
                 ShipmentProviderName = "Giao Hàng Nhanh",
                 IsActive = true
             },
             new ShipmentProvider
             {
-                ShipmentProviderId = 2,
+                Id = 2,
                 ShipmentProviderCode = "GHTK",
                 ShipmentProviderName = "Giao Hàng Tiết Kiệm",
                 IsActive = true
@@ -625,24 +650,28 @@ public static class SeedData
         modelBuilder.Entity<PaymentMethods>().HasData(
             new PaymentMethods
             {
-                PaymentMethodId = 1,
+                Id = 1,
                 PaymentName = "Cash On Delivery",
                 PaymentCode = "COD",
+                PaymentMethodType = PaymentMethodType.Cod,
                 isActive = true
             },
             new PaymentMethods
             {
-                PaymentMethodId = 2,
+                Id = 2,
                 PaymentName = "VNPay",
                 PaymentCode = "VNPAY",
+                PaymentMethodType = PaymentMethodType.Online,
                 isActive = true
             },
             new PaymentMethods
             {
-                PaymentMethodId = 3,
+                Id = 3,
                 PaymentName = "MoMo",
                 PaymentCode = "MOMO",
-                isActive = true
+                PaymentMethodType = PaymentMethodType.Online,
+                // Chưa có tích hợp MoMo: bật lại khi có provider
+                isActive = false
             }
         );
 
@@ -654,9 +683,10 @@ public static class SeedData
         modelBuilder.Entity<Order>().HasData(
             new Order
             {
-                OrderID = 1,
+                Id = 1,
                 UserID = 3,
-                OrderState = OrderStatus.Pending,
+                OrderFulfillmentStatus = OrderFulfillmentStatus.PendingConfirmation,
+                PaymentStatus = PaymentStatus.Pending,
 
                 SubTotal = 18990000,
                 ShippingFee = 30000,
@@ -667,6 +697,13 @@ public static class SeedData
                 ReceiverPhone = "0900000001",
                 ShippingAddress =
                     "123 Nguyễn Hữu Thọ, Quận 7, TP. Hồ Chí Minh",
+                ShippingAddressDetail = "123 Nguyễn Hữu Thọ, Quận 7",
+                ShippingProvinceName = "Hồ Chí Minh",
+                ShippingCity = "Ho Chi Minh City",
+                ShippingStateProvince = "Ho Chi Minh",
+                ShippingPostalCode = "700000",
+                ShippingCountryId = CountrySeedData.VietnamId,
+                Currency = "VND",
 
                 ShippingMethodId = 1,
 
@@ -676,9 +713,10 @@ public static class SeedData
 
             new Order
             {
-                OrderID = 2,
+                Id = 2,
                 UserID = 3,
-                OrderState = OrderStatus.Confirmed,
+                OrderFulfillmentStatus = OrderFulfillmentStatus.Confirmed,
+                PaymentStatus = PaymentStatus.Paid,
 
                 SubTotal = 17990000,
                 ShippingFee = 30000,
@@ -689,6 +727,13 @@ public static class SeedData
                 ReceiverPhone = "0900000001",
                 ShippingAddress =
                     "123 Nguyễn Hữu Thọ, Quận 7, TP. Hồ Chí Minh",
+                ShippingAddressDetail = "123 Nguyễn Hữu Thọ, Quận 7",
+                ShippingProvinceName = "Hồ Chí Minh",
+                ShippingCity = "Ho Chi Minh City",
+                ShippingStateProvince = "Ho Chi Minh",
+                ShippingPostalCode = "700000",
+                ShippingCountryId = CountrySeedData.VietnamId,
+                Currency = "VND",
 
                 ShippingMethodId = 1,
 
@@ -705,7 +750,7 @@ public static class SeedData
         modelBuilder.Entity<OrderItem>().HasData(
             new OrderItem
             {
-                OrderItemID = 1,
+                Id = 1,
                 OrderID = 1,
                 ProductVariantID = 1,
                 Quantity = 1,
@@ -715,7 +760,7 @@ public static class SeedData
 
             new OrderItem
             {
-                OrderItemID = 2,
+                Id = 2,
                 OrderID = 2,
                 ProductVariantID = 3,
                 Quantity = 1,
@@ -732,7 +777,7 @@ public static class SeedData
         modelBuilder.Entity<OrderAllocation>().HasData(
             new OrderAllocation
             {
-                OrderAllocationId = 1,
+                Id = 1,
                 OrderItemId = 2,
                 WarehouseId = 2,
                 Quantity = 1
@@ -747,7 +792,7 @@ public static class SeedData
         modelBuilder.Entity<Payment>().HasData(
             new Payment
             {
-                PaymentId = 1,
+                Id = 1,
                 PaymentMethodId = 1,
                 ProviderTransactionId = null,
                 PaymentStatus = PaymentStatus.Pending,
@@ -759,7 +804,7 @@ public static class SeedData
 
             new Payment
             {
-                PaymentId = 2,
+                Id = 2,
                 PaymentMethodId = 2,
                 ProviderTransactionId = "VNPAY-SEED-0001",
                 PaymentStatus = PaymentStatus.Paid,
@@ -771,35 +816,5 @@ public static class SeedData
         );
 
 
-        // =========================================================
-        // SHIPMENT
-        // =========================================================
-
-        modelBuilder.Entity<Shipment>().HasData(
-            new Shipment
-            {
-                ShipmentId = 1,
-
-                OrderId = 2,
-
-                warehouseId = 2,
-
-                ShippingMethodId = 1,
-
-                ShipmentProviderId = 1,
-
-                TrackingNumber = "GHN-SEED-0001",
-
-                ShipmentStatus = ShipmentStatus.Processing,
-
-                ShippingFee = 30000,
-
-                CreatedAt = new DateTime(2026, 8, 17, 15, 0, 0),
-
-                PickedUpAt = null,
-
-                DeliveredAt = null
-            }
-        );
     }
 }

@@ -47,6 +47,21 @@ public class CancelRequestController : ControllerBase
         return Ok();
     }
 
+    // Void các label đã mua trước khi duyệt hủy
+    [Authorize(Roles = "Admin")]
+    [HttpPost("{CancelRequestId}/void-shipping")]
+    public async Task<IActionResult> VoidShippingPurchasesAsync(
+        int CancelRequestId,
+        CancellationToken cancellationToken)
+    {
+        var result =
+            await _CancelRequestService.VoidShippingPurchasesAsync(
+                CancelRequestId,
+                cancellationToken);
+
+        return Ok(result);
+    }
+
     [Authorize(Roles = "Admin")]
     [HttpPost("{CancelRequestId}/Approve")]
     public async Task<IActionResult> ApproveCancelRequestAsync(int CancelRequestId)

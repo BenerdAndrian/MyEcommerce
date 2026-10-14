@@ -3,9 +3,9 @@ namespace es.Services
     public interface ICampaignService
     {
         // Campaign
-        Task<IEnumerable<CampaignResponseDto>> GetAllCampaigns(QueryCampaignDto dto);
+        Task<PagedResult<CampaignResponseDto>> GetAllCampaigns(QueryCampaignDto dto);
 
-        Task<CampaignResponseDto> GetCampaignById(int id);
+        Task<CampaignDetailResponseDto> GetCampaignById(int id);
 
         Task<CampaignResponseDto> CreateCampaign(
             CreateCampaignDto dto);

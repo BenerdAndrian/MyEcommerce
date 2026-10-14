@@ -25,10 +25,14 @@ public class RedisService : IRedisService
         TimeSpan? expiry = null)
     {
         var json = JsonSerializer.Serialize(value, JsonOptions);
-        await _database.StringSetAsync(
-            key,
-            json,
-            expiry);
+
+        if (expiry.HasValue)
+        {
+            await _database.StringSetAsync(key, json, expiry.Value);
+            return;
+        }
+
+        await _database.StringSetAsync(key, json);
     }
 
     public async Task<T?> GetAsync<T>(string key)
@@ -39,7 +43,7 @@ public class RedisService : IRedisService
             return default;
 
         return JsonSerializer.Deserialize<T>(
-            value!,
+            value.ToString(),
             JsonOptions);
     }
 
@@ -67,6 +71,14 @@ public class RedisService : IRedisService
 {
     public static string ShipmentManagement(int shipmentId)
         => $"shipment-management:{shipmentId}";
+
+    // Kết quả tính giỏ hàng (item đã chọn + promotion) của user
+    public static string CartCalculation(int userId)
+        => $"cart:calculation:{userId}";
+
+    // Checkout session gắn với user để không đọc được session của người khác
+    public static string CheckoutSession(int userId, Guid checkoutSessionId)
+        => $"checkout:session:{userId}:{checkoutSessionId}";
         
 //user đưa hàng trả về nơi sản xuất
     public static string logisticReturnShipmentData(int afterSaleId)

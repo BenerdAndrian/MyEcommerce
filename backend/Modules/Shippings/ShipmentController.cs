@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Ecommerce.Application.Features.Shipping.Shipments;
 using es;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,19 +12,18 @@ using Microsoft.AspNetCore.Mvc;
 
 public class ShipmentController : ControllerBase
 {
-    // TODO: GetOrderShipmentsAsync vẫn dùng IShippingService (đã xóa) - chờ quyết định về Shipment entity
-    private readonly IShippingService _ShipmentService;
+    private readonly IShipmentService _shipmentService;
     private readonly IShippingMethodService _shippingMethodService;
     private readonly IShippingProviderService _shippingProviderService;
     private readonly IShipmentTrackingService _shipmentTrackingService;
 
     public ShipmentController(
-        IShippingService ShipmentService,
+        IShipmentService shipmentService,
         IShippingMethodService shippingMethodService,
         IShippingProviderService shippingProviderService,
         IShipmentTrackingService shipmentTrackingService)
     {
-        _ShipmentService = ShipmentService;
+        _shipmentService = shipmentService;
         _shippingMethodService = shippingMethodService;
         _shippingProviderService = shippingProviderService;
         _shipmentTrackingService = shipmentTrackingService;
@@ -33,7 +33,7 @@ public class ShipmentController : ControllerBase
     [HttpGet("{orderId}")]
     public async Task<IActionResult> GetOrderShipmentsAsync(int orderId)
     {
-        var Shipments = await _ShipmentService.GetOrderShipmentsAsync(orderId);
+        var Shipments = await _shipmentService.GetOrderShipmentsAsync(orderId);
         return Ok(Shipments);
     }
 
@@ -79,7 +79,7 @@ public class ShipmentController : ControllerBase
     [HttpGet("ShipmentTrackingEvents/{orderID}")]
     public async Task<IActionResult> GetShipmentTrackingEventsByOrderID(int orderID)
     {
-        var shipmenTrackingEvents = await _shipmentTrackingService.GetAllShippingTrackingEventsAsync(orderID);
+        var shipmenTrackingEvents = await _shipmentTrackingService.GetOrderTrackingEventsAsync(orderID);
         return Ok(shipmenTrackingEvents);
     }
 

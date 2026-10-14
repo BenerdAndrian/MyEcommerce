@@ -4,7 +4,7 @@ public interface ICampaignImageService
 {
     Task<UploadImagesResponseDto> UploadCampaignImageAsync(
         int campaignId,
-        IFormFile file,
+        AddCampaignImageDto dto,
         string folder);
 
     Task DeleteCampaignImageAsync(

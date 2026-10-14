@@ -19,6 +19,7 @@ public class CampaignRepository
         int campaignId)
     {
         return await _dbSet.Include(x=>x.CampaignPromotions)
+                .ThenInclude(x => x.Promotion)
             .FirstOrDefaultAsync(x =>
                 x.Id == campaignId);
     }
@@ -52,10 +53,10 @@ public class CampaignRepository
             _dbSet.AsNoTracking();
 
         // FILTER
-        campaigns = campaigns.ApplyFilter(true,x=>x.IsActive == query.IsActive);
+        campaigns = campaigns.ApplyFilter(query.IsActive.HasValue, x => x.IsActive == query.IsActive);
 
         // SEARCH
-        var search = query.Search.Trim();
+        var search = query.Search?.Trim();
         campaigns = campaigns.ApplyFilter(!string.IsNullOrEmpty(search),x=>x.Title.Contains(search)
         ||
         x.SummaryContent.Contains(search)

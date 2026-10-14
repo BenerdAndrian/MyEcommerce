@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using Application.Common.Geocoding;
+using Infrastructure.Geocoding.Preview;
 using AutoMapper;
 using es;
 
@@ -8,12 +10,24 @@ public class WarehouseService : IWarehouseService
     private readonly IWarehouseRepository _warehouseRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
-    private readonly IGeocodingService _geocodingService;
+    private readonly IGeocodingPreviewStore _geocodingPreviewStore;
+    private readonly IBaseRepository<Countries> _countryRepository;
+    private readonly IProvinceRepository _provinceRepository;
+    private readonly IWardRepository _wardRepository;
+
     public WarehouseService(
         IWarehouseRepository warehouseRepository,
         IUnitOfWork unitOfWork,
-        IMapper mapper)
+        IMapper mapper,
+        IGeocodingPreviewStore geocodingPreviewStore,
+        IBaseRepository<Countries> countryRepository,
+        IProvinceRepository provinceRepository,
+        IWardRepository wardRepository)
     {
+        _geocodingPreviewStore = geocodingPreviewStore;
+        _countryRepository = countryRepository;
+        _provinceRepository = provinceRepository;
+        _wardRepository = wardRepository;
         _warehouseRepository = warehouseRepository;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
@@ -243,7 +257,10 @@ public class WarehouseService : IWarehouseService
         preview.Accuracy;
 
     warehouse.GeocodingSource =
-        preview.Source;
+        GeocodingPreviewConfirmation.ResolveSource(
+            preview,
+            latitude,
+            longitude);
 
     // ============================================================
     // 6. Save
@@ -503,7 +520,10 @@ public async Task<WarehouseResponseDto> UpdateAsync(
             preview.Accuracy;
 
         warehouse.GeocodingSource =
-            preview.Source;
+            GeocodingPreviewConfirmation.ResolveSource(
+            preview,
+            latitude,
+            longitude);
 
         // --------------------------------------------------------
         // Delete preview after successful SaveChanges
@@ -667,7 +687,7 @@ public async Task<WarehouseResponseDto> UpdateAsync(
 
         if (!string.Equals(
                 input.WarehouseName,
-                warehouse.Name,
+                warehouse.WarehouseName,
                 StringComparison.Ordinal))
         {
             changes.Add(new WarehouseChange
@@ -682,7 +702,7 @@ public async Task<WarehouseResponseDto> UpdateAsync(
                     input.WarehouseName,
 
                 NewValue =
-                    warehouse.Name,
+                    warehouse.WarehouseName,
 
                 Message =
                     "Warehouse name has changed."
@@ -732,14 +752,14 @@ public async Task<List<WarehouseDistance>> FindNearestWarehousesAsync(
         .Select(warehouse =>
         {
             var distance = GeoDistanceCalculator.HaversineDistanceKm(
-                warehouse.Lattitude,
-                warehouse.Longtitude,
+                warehouse.Latitude,
+                warehouse.Longitude,
                 request.Lattitude,
                 request.Longtitude);
 
             return new WarehouseDistance
             {
-                WarehouseId = warehouse.WarehouseId,
+                WarehouseId = warehouse.Id,
                 Distance = distance
             };
         })

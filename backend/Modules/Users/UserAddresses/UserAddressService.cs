@@ -1,6 +1,8 @@
+using System.Text.Json;
 using System.ComponentModel.DataAnnotations;
 using Application.Addresses.DTOs;
 using Application.Common.Geocoding;
+using Infrastructure.Geocoding.Preview;
 using AutoMapper;
 using es;
 
@@ -14,13 +16,15 @@ public class UserAddressService : IUserAddressService
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
-    private readonly IGeocodingService _geocodingService;
+    private readonly IGeocodingPreviewStore _geocodingPreviewStore;
 
     public UserAddressService(IWardRepository wardRepository,
     IUserRepository userRepository,
 IProvinceRepository provinceRepository,
-IBaseRepository<Countries> countryRepository, IUserAddressRepository userAddressRepository, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IMapper mapper)
+IBaseRepository<Countries> countryRepository, IUserAddressRepository userAddressRepository, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IMapper mapper,
+    IGeocodingPreviewStore geocodingPreviewStore)
     {
+        _geocodingPreviewStore = geocodingPreviewStore;
         _userAddressRepository = userAddressRepository;
         _userRepository = userRepository;
         _currentUserService = currentUserService;
@@ -68,9 +72,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
     // ============================================================
 
     var country =
-        await _countryRepository.GetByIdAsync(
-            dto.CountryId,
-            cancellationToken);
+        await _countryRepository.GetByIdAsync(dto.CountryId);
 
     if (country == null)
     {
@@ -109,9 +111,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
 
         // Check province
         province =
-            await _provinceRepository.GetByIdAsync(
-                dto.ProvinceId.Value,
-                cancellationToken);
+            await _provinceRepository.GetByIdAsync(dto.ProvinceId.Value);
 
         if (province == null)
         {
@@ -121,9 +121,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
 
         // Check ward
         ward =
-            await _wardRepository.GetByIdAsync(
-                dto.WardId.Value,
-                cancellationToken);
+            await _wardRepository.GetByIdAsync(dto.WardId.Value);
 
         if (ward == null)
         {
@@ -183,7 +181,8 @@ public async Task<UserAddressResponseDto> CreateAsync(
 
     var preview =
         await _geocodingPreviewStore.GetAsync(
-            dto.PreviewToken,
+            dto.PreviewToken ?? throw new ValidationException(
+                "Vui lòng thực hiện geocoding preview trước."),
             cancellationToken);
 
     if (preview == null)
@@ -248,6 +247,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
         var defaultAddress =
             await _userAddressRepository
                 .GetCurrentDefaultAddressAsync(
+                    _currentUserService.UserId,
                     cancellationToken);
 
         if (defaultAddress != null)
@@ -263,8 +263,30 @@ public async Task<UserAddressResponseDto> CreateAsync(
     var userAddress =
         _mapper.Map<UserAddress>(dto);
 
-    userAddress.Id=
+    userAddress.UserId =
         userId;
+
+    // Entity lưu tên tỉnh/phường (snapshot) thay vì Id
+    userAddress.ProvinceName =
+        province?.FullName!;
+
+    userAddress.WardName =
+        ward?.FullName!;
+
+    userAddress.GeocodingProvider =
+        preview.Provider;
+
+    userAddress.GeocodingConfidence =
+        preview.Confidence;
+
+    userAddress.GeocodingAccuracy =
+        preview.Accuracy;
+
+    userAddress.GeocodingSource =
+        GeocodingPreviewConfirmation.ResolveSource(
+            preview,
+            latitude,
+            longitude);
 
     userAddress.Latitude =
         latitude;
@@ -290,7 +312,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
     // ============================================================
 
     await _geocodingPreviewStore.DeleteAsync(
-        dto.PreviewToken,
+        dto.PreviewToken!.Value,
         cancellationToken);
 
     // ============================================================
@@ -304,13 +326,14 @@ public async Task<UserAddressResponseDto> CreateAsync(
     public async Task ToggleUserAddressDefaultAsync(int addressId)
     {
         int userId = _currentUserService.UserId;
-        var defaultAddress = await _userAddressRepository.GetCurrentDefaultAddressAsync();
+        var address = await _userAddressRepository.GetByIdAndUserIdAsync(addressId, userId);
+        if (address == null) throw new NotFoundException("Không tìm thấy thông tin địa chỉ này.");
+        if (address.IsDefault) return;
+        var defaultAddress = await _userAddressRepository.GetCurrentDefaultAddressAsync(userId);
         if (defaultAddress != null)
         {
             defaultAddress.IsDefault = false;
         }
-        var address = await _userAddressRepository.GetByIdAsync(addressId);
-        if (address == null) throw new NotFoundException("Không tìm thấy thông tin địa chỉ này.");
         address.IsDefault = true;
         await _unitOfWork.SaveChangesAsync();
     }
@@ -326,9 +349,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
 
     var address =
         await _userAddressRepository
-            .GetByIdAsync(
-                addressId,
-                cancellationToken);
+            .GetByIdAsync(addressId);
 
     if (address == null)
     {
@@ -344,7 +365,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
         _currentUserService.UserId;
 
     // Make sure this address belongs to current user
-    if (address.UserID != userId)
+    if (address.UserId != userId)
     {
         throw new NotFoundException(
             "Không tìm thấy thông tin địa chỉ này.");
@@ -363,9 +384,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
 
     var country =
         await _countryRepository
-            .GetByIdAsync(
-                dto.CountryId,
-                cancellationToken);
+            .GetByIdAsync(dto.CountryId);
 
     if (country == null)
     {
@@ -393,13 +412,13 @@ public async Task<UserAddressResponseDto> CreateAsync(
                 "StateProvince and City are not used for Vietnam.");
         }
 
-        if (dto.ProvinceID == null)
+        if (dto.ProvinceId == null)
         {
             throw new ValidationException(
                 "Province is required.");
         }
 
-        if (dto.WardID == null)
+        if (dto.WardId == null)
         {
             throw new ValidationException(
                 "Ward is required.");
@@ -408,9 +427,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
         // Check province
         province =
             await _provinceRepository
-                .GetByIdAsync(
-                    dto.ProvinceId.Value,
-                    cancellationToken);
+                .GetByIdAsync(dto.ProvinceId.Value);
 
         if (province == null)
         {
@@ -421,9 +438,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
         // Check ward
         ward =
             await _wardRepository
-                .GetByIdAsync(
-                    dto.WardId.Value,
-                    cancellationToken);
+                .GetByIdAsync(dto.WardId.Value);
 
         if (ward == null)
         {
@@ -477,7 +492,8 @@ public async Task<UserAddressResponseDto> CreateAsync(
     var preview =
         await _geocodingPreviewStore
             .GetAsync(
-                dto.PreviewToken,
+                dto.PreviewToken ?? throw new ValidationException(
+                "Vui lòng thực hiện geocoding preview trước."),
                 cancellationToken);
 
     if (preview == null)
@@ -548,6 +564,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
         var defaultAddress =
             await _userAddressRepository
                 .GetCurrentDefaultAddressAsync(
+                    _currentUserService.UserId,
                     cancellationToken);
 
         if (defaultAddress != null)
@@ -561,9 +578,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
     {
         var addresses =
             await _userAddressRepository
-                .GetUserAddressesByUserIdAsync(
-                    userId,
-                    cancellationToken);
+                .GetUserAddressesByUserIdAsync(userId);
 
         if (addresses.Count <= 1)
         {
@@ -595,11 +610,14 @@ public async Task<UserAddressResponseDto> CreateAsync(
     address.StateProvince =
         dto.StateProvince;
 
-    address.ProvinceID =
-        dto.ProvinceId;
+    address.CountryId =
+        dto.CountryId;
 
-    address.WardID =
-        dto.WardId;
+    address.ProvinceName =
+        province?.FullName!;
+
+    address.WardName =
+        ward?.FullName!;
 
     address.PostalCode =
         dto.PostalCode;
@@ -635,7 +653,7 @@ public async Task<UserAddressResponseDto> CreateAsync(
 
     await _geocodingPreviewStore
         .DeleteAsync(
-            dto.PreviewToken,
+            dto.PreviewToken!.Value,
             cancellationToken);
 
     return true;
@@ -644,12 +662,34 @@ public async Task<UserAddressResponseDto> CreateAsync(
     public async Task DeleteUserAddressByIdAsync(int addressId)
     {
         var userId = _currentUserService.UserId;
-        var addresses = await _userAddressRepository.GetUserAddressesByUserIdAsync(userId);
-        var address = await _userAddressRepository.GetByIdAsync(addressId);
-        if (address.IsDefault && addresses.Any()) addresses[0].IsDefault = true;
+        var address = await _userAddressRepository.GetByIdAndUserIdAsync(addressId, userId);
         if (address == null) throw new NotFoundException("không tìm thấy thông tin địa chỉ này.");
-        await _userAddressRepository.DeleteByIdAsync(addressId);
+
+        // Xóa địa chỉ default → chuyển default sang địa chỉ còn lại đầu tiên
+        if (address.IsDefault)
+        {
+            var nextDefault = (await _userAddressRepository.GetUserAddressesByUserIdAsync(userId))
+                .FirstOrDefault(x => x.Id != addressId);
+            if (nextDefault != null) nextDefault.IsDefault = true;
+        }
+
+        _userAddressRepository.Delete(address);
         await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task<UserAddress> ValidateUserAddressAsync(
+        int userAddressId,
+        int userId)
+    {
+        var address =
+            await _userAddressRepository.GetByIdAndUserIdAsync(
+                userAddressId,
+                userId);
+
+        if (address == null)
+            throw new NotFoundException("Không tìm thấy địa chỉ giao hàng của bạn.");
+
+        return address;
     }
 
 
@@ -748,11 +788,11 @@ private static bool IsSameAddress(
         input.PostalCode ==
             current.PostalCode &&
 
-        input.ProvinceId ==
-            current.ProvinceId &&
+        input.ProvinceName ==
+            current.ProvinceName &&
 
-        input.WardId ==
-            current.WardId &&
+        input.WardName ==
+            current.WardName &&
 
         input.CountryId ==
             current.CountryId &&

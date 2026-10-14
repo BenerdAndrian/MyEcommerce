@@ -22,7 +22,7 @@ public class ProductVariantSpecificationService
                 dto.SpecificationId);
 
         if (specification == null)
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 "Specification not found.");
 
         var exists = await _repository.ExistsAsync(
@@ -73,7 +73,7 @@ public class ProductVariantSpecificationService
             await _repository.GetByIdWithSpecificationAsync(id);
 
         if (entity == null)
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 "Product variant specification not found.");
 
         return Map(entity, entity.Attribute);
@@ -85,7 +85,7 @@ public class ProductVariantSpecificationService
             await _repository.GetByIdWithSpecificationAsync(id);
 
         if (entity == null)
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 "Product variant specification not found.");
 
         await _repository.DeleteByIdAsync(entity.Id);

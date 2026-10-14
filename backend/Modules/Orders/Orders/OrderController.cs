@@ -19,17 +19,41 @@ using Microsoft.AspNetCore.Mvc;
 public class OrderController : ControllerBase
 {
     private readonly IOrderService _OrderService;
+    private readonly IOrderItemLifecycleService _orderItemLifecycleService;
 
-    public OrderController(IOrderService OrderService)
+    public OrderController(
+        IOrderService OrderService,
+        IOrderItemLifecycleService orderItemLifecycleService)
     {
         _OrderService = OrderService;
+        _orderItemLifecycleService = orderItemLifecycleService;
     }
+
+    // Khách đổi địa chỉ giao (chọn địa chỉ đã lưu) trước khi admin xác nhận đơn.
+    // Trả tổng tiền mới và URL thanh toán mới (VNPay, chưa thanh toán).
+    [Authorize(Roles = "Customer")]
+    [HttpPut("{orderId:int}/shipping-address/{userAddressId:int}")]
+    public async Task<IActionResult> ChangeShippingAddressAsync(int orderId, int userAddressId)
+    {
+        return Ok(await _OrderService.ChangeShippingAddressAsync(orderId, userAddressId));
+    }
+
+    // Khách xác nhận đã nhận và hài lòng với 1 sản phẩm: không còn trả/đổi được,
+    // lượt promotion áp lên sản phẩm được chốt khi mọi sản phẩm liên quan đã chốt
+    [Authorize(Roles = "Customer")]
+    [HttpPost("{orderId:int}/items/{orderItemId:int}/confirm-receipt")]
+    public async Task<IActionResult> ConfirmReceiptAsync(int orderId, int orderItemId)
+    {
+        await _orderItemLifecycleService.ConfirmReceiptAsync(orderId, orderItemId);
+        return NoContent();
+    }
+    // Đặt hàng từ checkout session của user hiện tại
     [Authorize(Roles = "Customer")]
     [HttpPost]
-    public async Task<IActionResult> Order()
+    public async Task<IActionResult> PlaceOrderAsync([FromBody] PlaceOrderRequestDto dto)
     {
-         await _OrderService.OrderAsync(); //lấy mọi order của mọi user hiện tại
-        return Ok();
+        var result = await _OrderService.PlaceOrderAsync(dto.CheckoutSessionId);
+        return Ok(result);
     }
 
     [Authorize(Roles = "Admin")]
@@ -65,29 +89,6 @@ public class OrderController : ControllerBase
         return Ok();
     }
 
-    [Authorize(Roles = "Admin")]
-    [HttpPost("{orderId}/Processing")]
-    public async Task<IActionResult> ProcessingOrderAsync(int orderId)
-    {
-        await _OrderService.ProcessingOrderAsync(orderId);
-        return Ok();
-    }
-
-
-    [Authorize(Roles = "Admin")]
-    [HttpPost("{orderId}/Shipping")]
-    public async Task<IActionResult> ShippingOrderAsync(int orderId)
-    {
-        await _OrderService.ShippingOrderAsync(orderId);
-        return Ok();
-    }
-    [Authorize(Roles = "Admin")]
-    [HttpPost("{orderId}/Delivered")]
-    public async Task<IActionResult> DeliverOrderAsync(int orderId)
-    {
-        await _OrderService.DeliverOrderAsync(orderId);
-        return Ok();
-    }
 
     // [Authorize(Roles = "Admin")]
     // [HttpPost("{orderId}/Canceled")]

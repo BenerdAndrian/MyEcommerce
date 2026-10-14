@@ -5,6 +5,25 @@ public class CartProfile : Profile
 {
     public CartProfile()
     {
-        CreateMap<CartItem, CartItemResponseDto>();
+        CreateMap<CartItem, CartItemResponseDto>()
+            .ForMember(x => x.CartItemID, opt => opt.MapFrom(x => x.Id))
+            .ForMember(x => x.ProductID, opt => opt.MapFrom(x => x.ProductVariants.ProductID))
+            .ForMember(x => x.ProductName, opt => opt.MapFrom(x => x.ProductVariants.Product.ProductName))
+            .ForMember(x => x.Description, opt => opt.MapFrom(x => x.ProductVariants.Product.Description))
+            .ForMember(x => x.Price, opt => opt.MapFrom(x => x.ProductVariants.Price))
+            .ForMember(x => x.ImageUrl, opt => opt.MapFrom(x =>
+                x.ProductVariants.ProductImages
+                    .OrderByDescending(i => i.IsPrimary)
+                    .ThenBy(i => i.DisplayOrder)
+                    .Select(i => i.ImageUrl)
+                    .FirstOrDefault()))
+            .ForMember(x => x.Options, opt => opt.MapFrom(x =>
+                x.ProductVariants.ProductVariantValues
+                    .Select(v => new CartItemOptionDto
+                    {
+                        OptionName = v.OptionValue.ProductOptions.OptionName,
+                        OptionValue = v.OptionValue.Value
+                    })))
+            .ForMember(x => x.Subtotal, opt => opt.MapFrom(x => x.ProductVariants.Price * x.Quantity));
     }
 }

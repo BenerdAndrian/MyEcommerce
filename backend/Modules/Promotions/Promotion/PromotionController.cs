@@ -20,7 +20,7 @@ namespace es.Controllers
         // Lấy tất cả promotions
         // =========================================================
         [HttpGet]
-        public async Task<IActionResult> GetAllPromotions(QueryPromotionDto dto)
+        public async Task<IActionResult> GetAllPromotions([FromQuery] QueryPromotionDto dto)
         {
             var promotions = await _promotionService.GetAllPromotions(dto);
 

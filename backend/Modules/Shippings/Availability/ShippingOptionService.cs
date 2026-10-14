@@ -3,18 +3,28 @@ public class ShippingOptionService : IShippingOptionService
     private readonly IShippingAllocationService _shippingAllocationService;
     private readonly IShippingMethodAvailabilityService _shippingMethodAvailabilityService;
     private readonly ISuperFastShippingService _superFastShippingService;
+    private readonly IShippingCalculationService _shippingCalculationService;
 
     public ShippingOptionService(
         IShippingAllocationService shippingAllocationService,
         IShippingMethodAvailabilityService shippingMethodAvailabilityService,
-        ISuperFastShippingService superFastShippingService)
+        ISuperFastShippingService superFastShippingService,
+        IShippingCalculationService shippingCalculationService)
     {
+        _shippingCalculationService = shippingCalculationService;
         _shippingAllocationService = shippingAllocationService;
         _shippingMethodAvailabilityService = shippingMethodAvailabilityService;
         _superFastShippingService = superFastShippingService;
     }
 
     public async Task<List<ItemShippingOptionDto>> GetItemShippingOptionsAsync(
+        List<OrderItemDto> items,
+        UserAddress userAddress)
+    {
+        return (await BuildShippingPlanAsync(items, userAddress)).ItemOptions;
+    }
+
+    public async Task<ShippingPlan> BuildShippingPlanAsync(
         List<OrderItemDto> items,
         UserAddress userAddress)
     {
@@ -25,12 +35,11 @@ public class ShippingOptionService : IShippingOptionService
                     userAddress);
 
         var bestAllocation =
-            _shippingAllocationService
+            _shippingCalculationService
                 .GetBestAllocation(optimizedShipments);
 
         var itemShippingOptions =
-            _shippingMethodAvailabilityService
-                .GetItemShippingOptions(bestAllocation);
+            await _shippingMethodAvailabilityService.GetItemShippingOptionsAsync(bestAllocation);
 
         var superFastOptions =
             await _superFastShippingService
@@ -42,7 +51,12 @@ public class ShippingOptionService : IShippingOptionService
             itemShippingOptions,
             superFastOptions);
 
-        return itemShippingOptions;
+        return new ShippingPlan
+        {
+            ItemOptions = itemShippingOptions,
+            BestAllocations = bestAllocation,
+            SuperFastOptions = superFastOptions
+        };
     }
 
     public void MergeSuperFastOptions(

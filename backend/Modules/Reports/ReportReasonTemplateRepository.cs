@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ef;
 
 public class ReportReasonTemplateRepository
@@ -22,7 +23,7 @@ public class ReportReasonTemplateRepository
             .Select(x => new ReportReasonTemplateResponseDto
             {
                 ReportReasonTemplateId =
-                    x.ReportReasonTemplateId,
+                    x.Id,
 
                 ReportTitle = x.ReportTitle,
 

@@ -6,7 +6,11 @@ public class ShipmentDto
 
     public DateTime CreatedAt { get; set; }
 
-    public ShipmentStatus Status { get; set; }
+    public OrderWarehouseShipmentStatus Status { get; set; }
+
+    public ShipmentPackingStatus PackingStatus { get; set; }
+
+    public LabelPurchaseStatus LabelPurchaseStatus { get; set; }
 
     // Customer checkout
     public string CheckoutShippingMethod { get; set; } = null!;

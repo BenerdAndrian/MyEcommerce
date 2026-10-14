@@ -47,4 +47,17 @@ public class OrderWarehouseShipmentParcelProviderRepository
             .FirstOrDefaultAsync(x =>
                 x.ExternalShipmentId == externalShipmentId);
     }
+
+    public async Task<OrderWarehouseShipmentParcelProvider?>
+        GetByTrackingNumberAsync(
+            string trackingNumber)
+    {
+        return await _dbSet
+            .Include(x => x.Parcel)
+                .ThenInclude(x => x.ParcelItems)
+            .Include(x => x.Parcel)
+                .ThenInclude(x => x.OrderWarehouseShipment)
+                    .ThenInclude(x => x.OrderWarehouse)
+            .FirstOrDefaultAsync(x => x.TrackingNumber == trackingNumber);
+    }
 }

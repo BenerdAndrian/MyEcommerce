@@ -1,3 +1,4 @@
+using System.Globalization;
 using AutoMapper;
 using es;
 
@@ -11,6 +12,12 @@ public class PromotionProfile : Profile
 
         CreateMap<CreatePromotionDto, Promotion>()
             .ForMember(
+                dest => dest.RuleLogicalOperator,
+                opt => opt.MapFrom(src => src.LogicalOperator))
+            .ForMember(
+                dest => dest.Reserve,
+                opt => opt.Ignore())
+            .ForMember(
                 dest => dest.PromotionRules,
                 opt => opt.Ignore())
             .ForMember(
@@ -26,7 +33,7 @@ public class PromotionProfile : Profile
                 dest => dest.PromotionVouchers,
                 opt => opt.Ignore())
             .ForMember(
-                dest => dest.PromotionId,
+                dest => dest.Id,
                 opt => opt.Ignore())
             .ForMember(
                 dest => dest.CreatedAt,
@@ -38,8 +45,18 @@ public class PromotionProfile : Profile
                 dest => dest.UsedCount,
                 opt => opt.Ignore());
 
+        // Kiểu promotion (tự động / áp bằng voucher-coupon) không đổi được khi sửa
         CreateMap<UpdatePromotionDto, Promotion>()
             .ForMember(
+                dest => dest.IsUserAppliedPromotion,
+                opt => opt.Ignore())
+            .ForMember(
+                dest => dest.RuleLogicalOperator,
+                opt => opt.MapFrom(src => src.LogicalOperator))
+            .ForMember(
+                dest => dest.Reserve,
+                opt => opt.Ignore())
+            .ForMember(
                 dest => dest.PromotionRules,
                 opt => opt.Ignore())
             .ForMember(
@@ -55,7 +72,7 @@ public class PromotionProfile : Profile
                 dest => dest.PromotionVouchers,
                 opt => opt.Ignore())
             .ForMember(
-                dest => dest.PromotionId,
+                dest => dest.Id,
                 opt => opt.Ignore())
             .ForMember(
                 dest => dest.CreatedAt,
@@ -67,9 +84,39 @@ public class PromotionProfile : Profile
                 dest => dest.UsedCount,
                 opt => opt.Ignore());
 
-        CreateMap<Promotion, PromotionResponseDto>();
+        CreateMap<Promotion, PromotionResponseDto>()
+            .ForMember(
+                dest => dest.PromotionId,
+                opt => opt.MapFrom(src => src.Id));
 
-        CreateMap<Promotion, PromotionDetailResponseDto>();
+        CreateMap<Promotion, PromotionDetailResponseDto>()
+            .ForMember(
+                dest => dest.PromotionId,
+                opt => opt.MapFrom(src => src.Id))
+            .ForMember(
+                dest => dest.LogicalOperator,
+                opt => opt.MapFrom(src => src.RuleLogicalOperator))
+            .ForMember(
+                dest => dest.unlimitedTimeDays,
+                opt => opt.MapFrom(src => src.IsUnlimitedValidationTime))
+            .ForMember(
+                dest => dest.VoucherCount,
+                opt => opt.MapFrom(src => src.PromotionVouchers.Count))
+            .ForMember(
+                dest => dest.VoucherUsedCount,
+                opt => opt.MapFrom(src => src.PromotionVouchers.Sum(x => x.UsedCount)))
+            .ForMember(
+                dest => dest.CouponCount,
+                opt => opt.MapFrom(src => src.PromotionCoupons.Count))
+            .ForMember(
+                dest => dest.CouponUsedCount,
+                opt => opt.MapFrom(src => src.PromotionCoupons.Sum(x => x.UsedCount)))
+            .ForMember(
+                dest => dest.Vouchers,
+                opt => opt.MapFrom(src => src.PromotionVouchers))
+            .ForMember(
+                dest => dest.Coupons,
+                opt => opt.MapFrom(src => src.PromotionCoupons));
 
         // =====================================================
         // RULE
@@ -77,7 +124,7 @@ public class PromotionProfile : Profile
 
         CreateMap<CreatePromotionRuleDto, PromotionRule>()
             .ForMember(
-                dest => dest.PromotionRuleId,
+                dest => dest.Id,
                 opt => opt.Ignore())
             .ForMember(
                 dest => dest.PromotionId,
@@ -86,25 +133,14 @@ public class PromotionProfile : Profile
                 dest => dest.Promotion,
                 opt => opt.Ignore())
             .ForMember(
-                dest => dest.Product,
-                opt => opt.Ignore())
-            .ForMember(
-                dest => dest.Category,
-                opt => opt.Ignore());
+                dest => dest.Value,
+                opt => opt.MapFrom(
+                    src => src.Value.ToString(CultureInfo.InvariantCulture)));
 
         CreateMap<PromotionRule, PromotionRuleResponseDto>()
             .ForMember(
-                dest => dest.ProductName,
-                opt => opt.MapFrom(
-                    src => src.Product == null
-                        ? null
-                        : src.Product.ProductName))
-            .ForMember(
-                dest => dest.CategoryName,
-                opt => opt.MapFrom(
-                    src => src.Category == null
-                        ? null
-                        : src.Category.CategoryName));
+                dest => dest.PromotionRuleId,
+                opt => opt.MapFrom(src => src.Id));
 
         // =====================================================
         // REWARD
@@ -112,7 +148,7 @@ public class PromotionProfile : Profile
 
         CreateMap<CreatePromotionRewardDto, PromotionReward>()
             .ForMember(
-                dest => dest.PromotionRewardId,
+                dest => dest.Id,
                 opt => opt.Ignore())
             .ForMember(
                 dest => dest.PromotionId,
@@ -122,24 +158,21 @@ public class PromotionProfile : Profile
                 opt => opt.Ignore())
             .ForMember(
                 dest => dest.Product,
-                opt => opt.Ignore())
-            .ForMember(
-                dest => dest.Category,
                 opt => opt.Ignore());
 
         CreateMap<PromotionReward, PromotionRewardResponseDto>()
+            .ForMember(
+                dest => dest.PromotionRewardId,
+                opt => opt.MapFrom(src => src.Id))
+            .ForMember(
+                dest => dest.ProductQuantity,
+                opt => opt.MapFrom(src => src.Quantity))
             .ForMember(
                 dest => dest.ProductName,
                 opt => opt.MapFrom(
                     src => src.Product == null
                         ? null
-                        : src.Product.ProductName))
-            .ForMember(
-                dest => dest.CategoryName,
-                opt => opt.MapFrom(
-                    src => src.Category == null
-                        ? null
-                        : src.Category.CategoryName));
+                        : src.Product.ProductName));
 
         // =====================================================
         // TARGET
@@ -147,7 +180,7 @@ public class PromotionProfile : Profile
 
         CreateMap<CreatePromotionTargetDto, PromotionTarget>()
             .ForMember(
-                dest => dest.PromotionTargetId,
+                dest => dest.Id,
                 opt => opt.Ignore())
             .ForMember(
                 dest => dest.PromotionId,
@@ -159,13 +192,22 @@ public class PromotionProfile : Profile
                 dest => dest.Product,
                 opt => opt.Ignore())
             .ForMember(
+                dest => dest.ProductVariant,
+                opt => opt.Ignore())
+            .ForMember(
                 dest => dest.Category,
                 opt => opt.Ignore())
             .ForMember(
                 dest => dest.Tag,
-                opt => opt.Ignore());
+                opt => opt.Ignore())
+            .ForMember(
+                dest => dest.TargetType,
+                opt => opt.MapFrom(src => ResolveTargetType(src)));
 
         CreateMap<PromotionTarget, PromotionTargetResponseDto>()
+            .ForMember(
+                dest => dest.PromotionTargetId,
+                opt => opt.MapFrom(src => src.Id))
             .ForMember(
                 dest => dest.ProductName,
                 opt => opt.MapFrom(
@@ -184,5 +226,20 @@ public class PromotionProfile : Profile
                     src => src.Tag == null
                         ? null
                         : src.Tag.Title));
+    }
+
+    // Target cụ thể nhất được ưu tiên: variant > product > category > tag
+    private static PromotionTargetType ResolveTargetType(CreatePromotionTargetDto src)
+    {
+        if (src.ProductVariantId.HasValue)
+            return PromotionTargetType.ProductVariant;
+
+        if (src.ProductId.HasValue)
+            return PromotionTargetType.Product;
+
+        if (src.CategoryId.HasValue)
+            return PromotionTargetType.Category;
+
+        return PromotionTargetType.Tag;
     }
 }

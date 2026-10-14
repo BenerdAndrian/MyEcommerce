@@ -2,18 +2,29 @@ using es;
 
 public interface IOrderService
 {
-    Task OrderAsync(List<OrderItem> orderItems);
+    // Đặt hàng từ checkout session (Redis) của user hiện tại
+    Task<PlaceOrderResultDto> PlaceOrderAsync(string checkoutSessionId);
+
     Task<List<OrderResponseDto>> GetOrdersAsync();
     Task<List<OrderResponseDto>> GetMyOrdersAsync();
-    Task CheckoutMyCartAsync(List<OrderItemDto> productVariants);
-    Task CheckoutNowAsync(OrderItemDto dto);
-    Task UpdateOrderByIdAsync(int orderId, UpdateOrderDto dto);
-    Task ConfirmOrderAsync(int orderId);
-    Task ProcessingOrderAsync(int orderId);
-    Task ShippingOrderAsync(int orderId);
-    Task DeliverOrderAsync(int orderId);
-    // Task ReturnOrderAsync(int orderId);
     Task<List<OrderResponseDto>> GetOrdersByUserIdAsync(int userId);
+
+    Task UpdateOrderByIdAsync(int orderId, UpdateOrderDto dto);
+
+    // Khách đổi địa chỉ giao (địa chỉ đã lưu của mình) khi admin chưa xác nhận đơn:
+    // phân bổ kho, shipment, phí ship và tổng tiền được tính lại phía server
+    Task<PlaceOrderResultDto> ChangeShippingAddressAsync(int orderId, int userAddressId);
+
+    // Worker: đơn online quá hạn chưa thanh toán (UnpaidOrderOptions)
+    Task<List<int>> GetExpirableUnpaidOrderIdsAsync();
+
+    // Hủy đơn online quá hạn (kiểm tra lại điều kiện trong transaction). false = không còn đủ điều kiện.
+    Task<bool> ExpireUnpaidOrderAsync(int orderId);
+
+    // Trạng thái fulfillment (Packing → … → Delivered) do OrderFulfillmentStatusCalculator
+    // tính từ OrderWarehouse; admin chỉ xác nhận đơn.
+    Task ConfirmOrderAsync(int orderId);
+
     Task DeleteOrderByIdAsync(int orderId);
     Task DeleteOrderByOrderEntityAsync(Order order);
     Task DeleteOrderItemByOrderItemIdAsync(int orderId, int orderItemId);

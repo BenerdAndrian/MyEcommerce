@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using es;
 using Infrastructure.Storage.Contracts;
 using InteractHub.Api.Infrastructure.Redis;
@@ -15,6 +16,7 @@ public class AfterSalesService : IAfterSalesService
 
     private readonly IAfterSalesRepository _afterSalesRepository;
     private readonly IAftersaleImageService _aftersaleImageService;
+    private readonly ICountriesRepository _countriesRepository;
     private readonly IOrderRepository _orderRepository;
     private readonly IOrderItemRepository _orderItemRepository;
     private readonly IUserAddressRepository _userAddressRepository;
@@ -39,6 +41,7 @@ public class AfterSalesService : IAfterSalesService
     private readonly IShippingAllocationService _shippingAllocationService;
     private readonly IRedisService _redisService;
     private readonly IShippingCalculationService _shippingCalculation;
+    private readonly IOrderItemLifecycleService _orderItemLifecycleService;
 
     // ============================================================
     // CONSTRUCTOR
@@ -68,8 +71,14 @@ public class AfterSalesService : IAfterSalesService
         IParcelEstimationService parcelEstimationService,
         IShippingAllocationService shippingAllocationService,
         IRedisService redisService,
-        IShippingCalculationService shippingCalculation)
+        IShippingCalculationService shippingCalculation,
+        IAftersaleImageService aftersaleImageService,
+        ICountriesRepository countriesRepository,
+        IOrderItemLifecycleService orderItemLifecycleService)
     {
+        _orderItemLifecycleService = orderItemLifecycleService;
+        _aftersaleImageService = aftersaleImageService;
+        _countriesRepository = countriesRepository;
         _afterSalesRepository = afterSalesRepository;
         _orderRepository = orderRepository;
         _orderItemRepository = orderItemRepository;
@@ -201,7 +210,7 @@ public class AfterSalesService : IAfterSalesService
         // 2. GET ORDER
         // ============================================================
 
-        var order = await _orderRepository.GetByIdAsync(
+        var order = await _orderRepository.GetByIdWithItemsAsync(
             request.OrderId);
 
         if (order == null)
@@ -236,7 +245,8 @@ public class AfterSalesService : IAfterSalesService
         // ============================================================
 
         var pickupAddress = await _userAddressRepository.GetByIdAsync(
-            request.PickUpAddressId);
+            request.PickUpAddressId,
+            q => q.Include(x => x.Country));
 
         if (pickupAddress == null)
             throw new NotFoundException(
@@ -251,7 +261,7 @@ public class AfterSalesService : IAfterSalesService
         // 6. CHECK ITEM DELIVERY STATUS
         // ============================================================
 
-        await IsItemDelivered(order.Id, orderItem);
+        _orderItemLifecycleService.EnsureAfterSalesAllowed(orderItem);
 
 
         // ============================================================
@@ -486,7 +496,7 @@ public class AfterSalesService : IAfterSalesService
         // 3. GET ORDER
         // ============================================================
 
-        var order = await _orderRepository.GetByIdAsync(
+        var order = await _orderRepository.GetByIdWithItemsAsync(
             request.ProductExchangeFrom.OrderId);
 
         if (order == null)
@@ -508,7 +518,8 @@ public class AfterSalesService : IAfterSalesService
         // ============================================================
 
         var pickupAddress = await _userAddressRepository.GetByIdAsync(
-            request.PickUpAddressId);
+            request.PickUpAddressId,
+            q => q.Include(x => x.Country));
 
         if (pickupAddress == null)
             throw new NotFoundException(
@@ -529,7 +540,8 @@ public class AfterSalesService : IAfterSalesService
         // ============================================================
 
         var deliveryAddress = await _userAddressRepository.GetByIdAsync(
-            request.DeliveryAddressId);
+            request.DeliveryAddressId,
+            q => q.Include(x => x.Country));
 
         if (deliveryAddress == null)
             throw new NotFoundException(
@@ -564,7 +576,7 @@ public class AfterSalesService : IAfterSalesService
         // 10. CHECK ITEM DELIVERY STATUS
         // ============================================================
 
-        await IsItemDelivered(order.Id, orderItem);
+        _orderItemLifecycleService.EnsureAfterSalesAllowed(orderItem);
 
 
         // ============================================================
@@ -897,7 +909,9 @@ public class AfterSalesService : IAfterSalesService
         afterSale.AfterSaleRequestStatus =
             AfterSaleRequestStatus.Cancelled;
 
-        await _unitOfWork.SaveChangesAsync();
+        await SaveAndFinalizeOrderAsync(
+            afterSale.OrderId,
+            "Khách hủy yêu cầu after-sale");
     }
 
     // ============================================================
@@ -962,7 +976,9 @@ public class AfterSalesService : IAfterSalesService
         afterSale.AfterSaleRequestStatus =
             AfterSaleRequestStatus.Declined;
 
-        await _unitOfWork.SaveChangesAsync();
+        await SaveAndFinalizeOrderAsync(
+            afterSale.OrderId,
+            "Admin từ chối yêu cầu after-sale");
 
         return MapToAfterSaleDetailDto(afterSale);
     }
@@ -1029,7 +1045,7 @@ public class AfterSalesService : IAfterSalesService
             Width = x.ParcelWidth,
             Height = x.ParcelHeight
         }).ToList();
-        var userAddress = _mapper.Map<UserAddress>(pickUpAddress);
+        var userAddress = await ToShippingAddressAsync(pickUpAddress);
 
         var optimizedRates = await _shippingAllocationService.GetAndRecalculateLatestShippingRates(userAddress, warehouse, parcelSpecDtos);
         var returnShipment = await CreateReturnShipment(afterSale, parcels);
@@ -1154,7 +1170,37 @@ public class AfterSalesService : IAfterSalesService
         afterSale.InspectedAt = DateTime.UtcNow;
         afterSale.InspectionNote = note;
 
-        await _unitOfWork.SaveChangesAsync();
+        await _unitOfWork.BeginTransactionAsync();
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+
+            // Return đạt kiểm định: item được tính là đã trả (giải phóng promotion khi trả hết);
+            // đổi hàng: khách giữ quyền lợi promotion (decision 8)
+            if (afterSale.AfterSaleType == AfterSaleType.Return)
+            {
+                await _orderItemLifecycleService.RecordReturnAsync(
+                    afterSale.OrderId,
+                    afterSale.Item.OrderItemId,
+                    afterSale.Item.ReturnQuantity,
+                    "Trả hàng đạt kiểm định");
+            }
+            else
+            {
+                await _orderItemLifecycleService.OnAfterSaleChangedAsync(
+                    afterSale.OrderId,
+                    "Đổi hàng đạt kiểm định");
+            }
+
+            await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
 
         return new InspectionResultDto
         {
@@ -1173,11 +1219,15 @@ public class AfterSalesService : IAfterSalesService
     InspectionReason reason)
     {
         var afterSale = await _afterSalesRepository.GetByIdAsync(afterSaleId);
-        var orderWarehouse = await _orderWarehouseRepository.GetOrderWarehouseAsync(afterSale.OrderId, afterSale.OptedWarehouseId);
-        if (orderWarehouse == null) throw new NotFoundException("Không tìm thấy orderWarehouse.");
 
         if (afterSale == null)
             throw new NotFoundException("Không tìm thấy afterSale");
+
+        if (afterSale.OptedWarehouseId == null)
+            throw new BadRequestException("AfterSale chưa có warehouse nhận hàng.");
+
+        var orderWarehouse = await _orderWarehouseRepository.GetOrderWarehouseAsync(afterSale.OrderId, afterSale.OptedWarehouseId.Value);
+        if (orderWarehouse == null) throw new NotFoundException("Không tìm thấy orderWarehouse.");
 
         if (afterSale.InspectionStatus != InspectionStatus.Pending)
             throw new BadRequestException("Inspection đã được xử lý trước đó.");
@@ -1202,7 +1252,9 @@ public class AfterSalesService : IAfterSalesService
         };
         await _orderWarehouseShipmentRepository.AddAsync(deliveryBackShipment);
 
-        await _unitOfWork.SaveChangesAsync();
+        await SaveAndFinalizeOrderAsync(
+            afterSale.OrderId,
+            "After-sale không đạt kiểm định");
 
         return new InspectionResultDto
         {
@@ -1276,7 +1328,7 @@ public class AfterSalesService : IAfterSalesService
         // ==========================================
 
         var userAddress =
-            _mapper.Map<UserAddress>(
+            await ToShippingAddressAsync(
                 aftersale.AfterSaleDeliveryAddressSnapshot);
 
         // ==========================================
@@ -1352,14 +1404,20 @@ public class AfterSalesService : IAfterSalesService
         var returnItem = aftersale.Item;
         var exchangeItem = aftersale.ExchangeItem;
         var priceGap = (returnItem.ProductVariants.Price * returnItem.ReturnQuantity) - (exchangeItem.ProductVariant.Price * exchangeItem.Quantity);
+        // Các lệnh comment cũ làm "if (priceGap > 0) ;" thành thân của
+        // "if (priceGap < 0)" nên nhánh bằng giá không bao giờ chạy
         if (priceGap < 0)
-            // requestMorePayment(aftersale);
-            if (priceGap > 0) ;
-            // requestRefundGap(aftersale);
-            else if (priceGap == 0)
-            {
-                aftersale.IsPriceGapProcessed = true;
-            }
+        {
+            // TODO: requestMorePayment(aftersale) - chưa có luồng thu thêm tiền
+        }
+        else if (priceGap > 0)
+        {
+            // TODO: requestRefundGap(aftersale) - chưa có luồng hoàn chênh lệch
+        }
+        else
+        {
+            aftersale.IsPriceGapProcessed = true;
+        }
     }
 
     //xử lý exchange, tạo shipment ở các warehouse, bên đó nhận và mở trang quản lý shipment ra và getrate/buy label/add 2 bảng provider 
@@ -1402,7 +1460,7 @@ public class AfterSalesService : IAfterSalesService
         Quantity = aftersale.ExchangeItem.Quantity
     };
 
-    var deliveryAddress = _mapper.Map<UserAddress>(
+    var deliveryAddress = await ToShippingAddressAsync(
         aftersale.AfterSaleDeliveryAddressSnapshot);
 
     // 3. Phân bổ kho
@@ -1638,13 +1696,14 @@ public class AfterSalesService : IAfterSalesService
     .GetAsync<ShippingRateResponse>(
         RedisKeys.logisticReturnShipmentData(afterSaleId));
 
-        var userAddress = _mapper.Map<UserAddress>(aftersale.User);
+        // Hàng trả được lấy từ địa chỉ pickup khách khai (trước đây map nhầm từ entity User)
+        var userAddress = await ToShippingAddressAsync(aftersale.AfterSalePickUpAddressSnapshot);
         var orderWarehouseShipment = await _afterSaleShipmentRepository.GetByAfterSaleIdAsync(afterSaleId);
         // tạo model chứa boughtRate và các thông tin của nó
         return new LogisticReturnData
         {
             Warehouse = aftersale.Warehouse,
-            UserAddress = _mapper.Map<UserAddress>(aftersale.User),
+            UserAddress = userAddress,
             AvailableRates = availableRates,
             //thêm thông tin boughtRate ...
             Item = _mapper.Map<ReturnItem>(aftersale.Item)
@@ -1715,12 +1774,15 @@ public async Task<LogisticDeliveryData> GetDeliveryShipmentData(
         })
         .ToList();
 
+    var deliveryUserAddress =
+        await ToShippingAddressAsync(
+            aftersale.AfterSaleDeliveryAddressSnapshot);
+
     return new LogisticDeliveryData
     {
         Warehouses = warehouses,
 
-        UserAddress = _mapper.Map<UserAddress>(
-            aftersale.AfterSaleDeliveryAddressSnapshot),
+        UserAddress = deliveryUserAddress,
 
        
     };
@@ -1741,7 +1803,7 @@ public async Task<LogisticDeliveryData> GetDeliveryShipmentData(
 
 
         if (afterSale == null)
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 $"AfterSale with id {afterSaleId} not found.");
 
         if (!afterSale.OptedWarehouseId.HasValue)
@@ -1758,7 +1820,7 @@ public async Task<LogisticDeliveryData> GetDeliveryShipmentData(
                 afterSale.OptedWarehouseId.Value);
 
         if (returnShipment == null)
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 "Return shipment not found.");
 
         if (returnShipment.ShippingType != ShippingType.ReturnShipment)
@@ -2231,24 +2293,42 @@ public async Task<LogisticDeliveryData> GetDeliveryShipmentData(
         };
     }
 
-    private async Task<bool> IsItemDelivered(int orderId, OrderItem orderItem)
+    // Lưu thay đổi after-sale rồi chốt vòng đời item/promotion của order trong cùng transaction
+    // (phải lưu trước: việc chốt đọc trạng thái after-sale từ DB)
+    private async Task SaveAndFinalizeOrderAsync(int orderId, string reason)
     {
-        var orderWarehouseShipments =
-           await _orderWarehouseShipmentRepository.GetByOrderIdAsync(
-               orderId);
+        await _unitOfWork.BeginTransactionAsync();
 
-        var isItemDelivered = orderWarehouseShipments
-     .SelectMany(x => x.Parcels)
-     .Where(x => x.Status == ParcelStatus.Delivered)
-     .SelectMany(x => x.ParcelItems)
-     .Any(x => x.OrderItemId == orderItem.Id);
-
-        if (!isItemDelivered)
-            throw new BadRequestException(
-                "Mặt hàng hiện tại chưa được giao tới bạn, " +
-                "bạn không thể yêu cầu trả hàng.");
-
-        return isItemDelivered;
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+            await _orderItemLifecycleService.OnAfterSaleChangedAsync(orderId, reason);
+            await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
     }
 
+    // Snapshot địa chỉ after-sale -> UserAddress dùng để lấy rate (cần Country.CountryCode)
+    private async Task<UserAddress> ToShippingAddressAsync(
+        AfterSaleAddressSnapshot? snapshot)
+    {
+        if (snapshot == null)
+            throw new BadRequestException("Thiếu địa chỉ cho yêu cầu after-sale.");
+
+        var country =
+            await _countriesRepository.GetByNameAsync(snapshot.CountryName)
+            ?? throw new BadRequestException(
+                $"Không tìm thấy quốc gia {snapshot.CountryName} của địa chỉ after-sale.");
+
+        var address = _mapper.Map<UserAddress>(snapshot);
+        address.Country = country;
+        address.CountryId = country.Id;
+
+        return address;
+    }
 }

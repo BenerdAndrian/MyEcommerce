@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations.Schema;
-using Microsoft.EntityFrameworkCore.Metadata.Internal;
 
 //bảng lưu lại thông tin id của provider map vào thực thể thực tế trong hệ thống của mình
 
@@ -33,5 +32,6 @@ public class OrderWarehouseShipmentParcelProvider
     public virtual OrderWarehouseShipmentProvider
         OrderWarehouseShipmentProvider { get; set; } = null!;
 
+    [ForeignKey(nameof(OrderWarehouseShipmentParcelId))]
     public virtual Parcel Parcel { get; set; } = null!;
 }

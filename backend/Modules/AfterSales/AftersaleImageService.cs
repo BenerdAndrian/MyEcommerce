@@ -13,11 +13,13 @@ public class AfterSaleImageService : IAftersaleImageService
 
     public AfterSaleImageService(
         IAfterSaleImageRepository afterSaleImageRepository,
+        IImageService imageService,
         ICloudStorageService cloudStorageService,
         IUnitOfWork unitOfWork,
         IMapper mapper)
     {
         _afterSaleImageRepository = afterSaleImageRepository;
+        _imageService = imageService;
         _cloudStorageService = cloudStorageService;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
@@ -101,7 +103,12 @@ public async Task<UploadImagesResponseDto> UploadAfterSaleImagesAsync(
 
     // 6. Chỉ tạo Uploaded sau khi DB save thành công
     var uploadedSuccess = afterSaleImages
-        .Select(image => _mapper.Map<SuccessUploadResDto>(image))
+        .Select(image => new SuccessUploadResDto
+        {
+            CommentImageId = image.Id,
+            ImageUrl = image.ImageUrl,
+            PublicId = image.PublicId
+        })
         .ToList();
 
     return new UploadImagesResponseDto

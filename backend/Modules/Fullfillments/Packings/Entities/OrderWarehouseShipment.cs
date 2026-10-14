@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
 
 [Table("OrderWarehouseShipments")]
 public class OrderWarehouseShipment : Entity
@@ -11,11 +12,32 @@ public class OrderWarehouseShipment : Entity
     public OrderWarehouseShipmentStatus Status { get; set; }
 
     // Estimate/default snapshot
+    // Phần phí ship (sau reward) khách đã trả cho các item của shipment này, tiền tệ của order
     public decimal CheckoutShippingCost { get; set; }
+
+    // Rate cả shipment lúc checkout (đã quy đổi sang tiền tệ của order, trước reward)
+    public decimal? CheckoutShippingRate { get; set; }
+
+    // Rate gốc của provider + tỷ giá đã dùng để quy đổi (audit)
+    public decimal? CheckoutOriginalShippingRate { get; set; }
+    public string? CheckoutOriginalShippingCurrency { get; set; }
+    // Cùng precision với ExchangeRate.Rate (tỷ giá VND→USD rất nhỏ, (18,2) sẽ thành 0)
+    [Precision(28, 10)]
+    public decimal? CheckoutExchangeRate { get; set; }
+    public string? CheckoutExchangeRateSource { get; set; }
+    public DateTime? CheckoutExchangeRateEffectiveAt { get; set; }
+    public int? CheckoutExchangeRateId { get; set; }
 
     public ShippingMethodType? CheckoutShippingMethod { get; set; }
 
     public string? CheckoutShippingMethodName { get; set; }
+
+    // Snapshot rate khách đã chọn lúc checkout (để so với rate mua label thực tế)
+    public string? CheckoutCarrier { get; set; }
+    public string? CheckoutService { get; set; }
+    public int? CheckoutDeliveryDays { get; set; }
+    public string? CheckoutShippingCurrency { get; set; }
+    public bool? CheckoutDeliveryDateGuaranteed { get; set; }
 
     // Actual/current selection
     public ShippingMethodType? SelectedShippingMethod { get; set; }
@@ -73,4 +95,8 @@ public class OrderWarehouseShipment : Entity
 
     public ICollection<Parcel> Parcels { get; set; }
         = new List<Parcel>();
+
+    // Mapping với shipment/rate bên provider (EasyPost)
+    public ICollection<OrderWarehouseShipmentProvider> ProviderMappings { get; set; }
+        = new List<OrderWarehouseShipmentProvider>();
 }

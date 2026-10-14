@@ -1,0 +1,835 @@
+using Ecommerce.Application.Interfaces.Services;
+using InteractHub.Api.Infrastructure.Redis;
+
+namespace Ecommerce.Application.Services;
+
+// Xác nhận đóng gói, lấy rate (cache Redis 30'), chọn rate, mua label.
+// Rate tạm thời chỉ nằm trong Redis; hết hạn thì kho phải lấy rate lại.
+public partial class PackingService
+{
+    private static readonly TimeSpan ShipmentManagementCacheDuration =
+        TimeSpan.FromMinutes(30);
+
+    public async Task<ShipmentManagementModelData> ConfirmPackingShipmentAsync(
+        int shipmentId,
+        CancellationToken cancellationToken)
+    {
+        var shipment =
+            await GetShipmentForPackingAsync(
+                shipmentId,
+                cancellationToken);
+
+        EnsurePackingEditable(shipment);
+
+        if (shipment.Parcels.Count == 0)
+        {
+            throw new BadRequestException(
+                "Shipment phải có ít nhất một parcel.");
+        }
+
+        foreach (var parcel in shipment.Parcels)
+        {
+            if (!parcel.ParcelItems.Any(x => x.Quantity > 0))
+            {
+                throw new BadRequestException(
+                    $"Parcel {parcel.Id} không có sản phẩm.");
+            }
+
+            if (parcel.ParcelWeight <= 0 ||
+                parcel.ParcelHeight <= 0 ||
+                parcel.ParcelWidth <= 0 ||
+                parcel.ParcelLength <= 0)
+            {
+                throw new BadRequestException(
+                    $"Parcel {parcel.Id} chưa có kích thước/khối lượng, cần nhập spec thực tế.");
+            }
+        }
+
+        shipment.ShipmentPackingStatus = ShipmentPackingStatus.PackingConfirmed;
+        shipment.UpdatedAt = DateTime.UtcNow;
+
+        foreach (var parcel in shipment.Parcels)
+        {
+            parcel.Status = ParcelStatus.PackingConfirmed;
+        }
+
+        await RecalculateOrderStatusesAsync(
+            shipment.OrderWarehouse.OrderId,
+            cancellationToken);
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Parcel đã bị chỉnh tay -> external shipment lúc checkout không còn
+        // đúng, lấy rate mới luôn
+        if (shipment.IsManuallyAdjusted)
+        {
+            return await GetRatesAsync(
+                shipmentId,
+                cancellationToken);
+        }
+
+        return await BuildShipmentManagementAsync(shipment);
+    }
+
+    // Lấy rate mới nhất từ provider cho các parcel của shipment và cache lại
+    public async Task<ShipmentManagementModelData> GetRatesAsync(
+        int shipmentId,
+        CancellationToken cancellationToken)
+    {
+        var shipment =
+            await GetShipmentForPackingAsync(
+                shipmentId,
+                cancellationToken);
+
+        EnsureReadyForLabel(shipment);
+
+        var parcels = shipment.Parcels
+            .OrderBy(x => x.Id)
+            .ToList();
+
+        var parcelSpecs = parcels
+            .Select(x => new ParcelSpecDto
+            {
+                TotalWeight = x.ParcelWeight,
+                Height = x.ParcelHeight,
+                Width = x.ParcelWidth,
+                Length = x.ParcelLength
+            })
+            .ToList();
+
+        var deliveryAddress =
+            await BuildDeliveryAddressAsync(shipment.OrderWarehouse.Order);
+
+        var rates =
+            await _shippingAllocationService
+                .GetAndRecalculateLatestShippingRates(
+                    deliveryAddress,
+                    shipment.OrderWarehouse.Warehouse,
+                    parcelSpecs);
+
+        // Provider trả external shipment theo đúng thứ tự parcel gửi lên
+        if (rates.Shipments.Count != parcels.Count)
+        {
+            throw new BadRequestException(
+                "Số external shipment provider trả về không khớp số parcel.");
+        }
+
+        for (var i = 0; i < parcels.Count; i++)
+        {
+            rates.Shipments[i].ParcelId = parcels[i].Id;
+        }
+
+        await _redisService.SetAsync(
+            RedisKeys.ShipmentManagement(shipment.Id),
+            new ShipmentManagementCache
+            {
+                ShipmentId = shipment.Id,
+                ActualRates = rates,
+                SelectedRateId = null,
+                RateCalculatedAt = DateTime.UtcNow
+            },
+            ShipmentManagementCacheDuration);
+
+        return await BuildShipmentManagementAsync(shipment);
+    }
+
+    // Kho chọn rate trên FE: lưu vào cache và snapshot lựa chọn vào shipment
+    public async Task<ShipmentManagementModelData> SelectShippingRateAsync(
+        int shipmentId,
+        string rateId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(rateId))
+        {
+            throw new BadRequestException(
+                "RateId không được để trống.");
+        }
+
+        var shipment =
+            await GetShipmentForPackingAsync(
+                shipmentId,
+                cancellationToken);
+
+        EnsureReadyForLabel(shipment);
+
+        var cache = await GetRateCacheOrThrowAsync(shipment.Id);
+
+        var selectedRate = FindRateOrThrow(cache, rateId);
+
+        cache.SelectedRateId = rateId;
+
+        await _redisService.SetAsync(
+            RedisKeys.ShipmentManagement(shipment.Id),
+            cache,
+            ShipmentManagementCacheDuration);
+
+        shipment.SelectedShippingMethod = selectedRate.Method;
+        shipment.SelectedCarrier = selectedRate.Carrier;
+        shipment.RateSelectedAt = DateTime.UtcNow;
+        shipment.UpdatedAt = DateTime.UtcNow;
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await BuildShipmentManagementAsync(shipment);
+    }
+
+    // Sau khi mua label, shipment bị khóa đóng gói; chỉ còn quản lý vận chuyển
+    // Mua label, chống mua trùng / mất label (P0):
+    // 1. Giành quyền (UPDATE có điều kiện → PurchaseInProgress, commit ngay): 2 request song song
+    //    chỉ 1 request được gọi provider.
+    // 2. Lưu ý định (external shipment/rate từng parcel + rate đã chọn) TRƯỚC khi gọi provider.
+    // 3. Gọi provider. Provider từ chối rõ ràng (4xx) → trả quyền (Failed), mua lại được.
+    //    Lỗi mơ hồ (timeout, 5xx, mất kết nối, response lạ) → giữ PurchaseInProgress.
+    // 4. Lưu kết quả. Lưu thất bại sau khi provider đã bán → giữ PurchaseInProgress, log critical.
+    // PurchaseInProgress chặn mua lại; xử lý bằng ReconcileLabelPurchaseAsync.
+    public async Task<ShipmentManagementModelData> BuyLabelAsync(
+        int shipmentId,
+        string rateId,
+        CancellationToken cancellationToken)
+    {
+        var shipment =
+            await GetShipmentForPackingAsync(
+                shipmentId,
+                cancellationToken);
+
+        EnsureReadyForLabel(shipment);
+
+        var cache = await GetRateCacheOrThrowAsync(shipment.Id);
+
+        var effectiveRateId =
+            string.IsNullOrWhiteSpace(rateId)
+                ? cache.SelectedRateId
+                : rateId;
+
+        if (string.IsNullOrWhiteSpace(effectiveRateId))
+        {
+            throw new BadRequestException(
+                "Chưa chọn shipping rate.");
+        }
+
+        var selectedRate = FindRateOrThrow(cache, effectiveRateId);
+
+        var parcels = shipment.Parcels
+            .OrderBy(x => x.Id)
+            .ToList();
+
+        // ==========================================
+        // BUILD REQUEST
+        // ==========================================
+
+        var buyLabelRequest = new BuyLabelRequest
+        {
+            OrderWarehouseShipmentId = shipment.Id,
+            ExternalOrderId = cache.ActualRates!.ExternalOrderId
+        };
+
+        foreach (var parcel in parcels)
+        {
+            var externalShipment =
+                cache.ActualRates.Shipments
+                    .FirstOrDefault(x => x.ParcelId == parcel.Id)
+                ?? throw new BadRequestException(
+                    $"Rate đã cache không có parcel {parcel.Id}, vui lòng lấy rates lại.");
+
+            buyLabelRequest.Parcels.Add(new ParcelBuyLabelRequest
+            {
+                ParcelId = parcel.Id,
+                ExternalShipmentId = externalShipment.ShipmentId,
+                ExternalRateId = selectedRate.RateId,
+                RequestBody = new LabelBuyRequestBody
+                {
+                    Carrier = selectedRate.Carrier,
+                    Service = selectedRate.Service
+                }
+            });
+        }
+
+        // ==========================================
+        // 1. CLAIM
+        // ==========================================
+
+        var statusBeforeClaim = shipment.LabelPurchaseStatus;
+
+        if (!await _packingRepository.TryClaimLabelPurchaseAsync(
+                shipment.Id,
+                cancellationToken))
+        {
+            throw new ConflictException(
+                "Shipment đang được mua label hoặc đã mua label.");
+        }
+
+        // ==========================================
+        // 2. INTENT (lưu trước khi gọi provider)
+        // ==========================================
+
+        OrderWarehouseShipmentProvider shipmentProvider;
+
+        try
+        {
+            shipmentProvider =
+                await GetOrCreateShipmentProviderAsync(shipment);
+
+            shipmentProvider.ExternalOrderId =
+                buyLabelRequest.ExternalOrderId;
+
+            foreach (var parcelRequest in buyLabelRequest.Parcels)
+            {
+                var parcelProvider = GetOrCreateParcelProvider(
+                    shipmentProvider,
+                    parcels.First(x => x.Id == parcelRequest.ParcelId));
+
+                parcelProvider.ExternalShipmentId = parcelRequest.ExternalShipmentId;
+                parcelProvider.ExternalRateId = parcelRequest.ExternalRateId;
+                parcelProvider.ActualRate = null;
+                parcelProvider.Currency = null;
+                parcelProvider.TrackingNumber = null;
+                parcelProvider.TrackingUrl = null;
+                parcelProvider.LabelUrl = null;
+            }
+
+            ApplySelectedRate(shipment, selectedRate);
+
+            // Khớp giá trị đã ghi bằng UPDATE claim
+            shipment.LabelPurchaseStatus = LabelPurchaseStatus.PurchaseInProgress;
+            shipment.UpdatedAt = DateTime.UtcNow;
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // Chưa gọi provider → chắc chắn chưa mua
+            await _packingRepository.ReleaseLabelPurchaseClaimAsync(
+                shipment.Id,
+                statusBeforeClaim,
+                CancellationToken.None);
+
+            throw;
+        }
+
+        // ==========================================
+        // 3. BUY LABEL (gọi provider thật)
+        // ==========================================
+
+        LabelBoughtResult result;
+
+        try
+        {
+            result =
+                await _shippingCalculationService.BuyLabelAsync(
+                    buyLabelRequest,
+                    ShippingProviderCode,
+                    cancellationToken);
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode is { } code && (int)code >= 400 && (int)code < 500)
+        {
+            // Provider từ chối rõ ràng: không bán label
+            await _packingRepository.ReleaseLabelPurchaseClaimAsync(
+                shipment.Id,
+                LabelPurchaseStatus.Failed,
+                CancellationToken.None);
+
+            _logger.LogWarning(
+                ex,
+                "Provider từ chối mua label cho shipment {ShipmentId} ({StatusCode}).",
+                shipment.Id,
+                (int)code);
+
+            throw new BadRequestException(
+                $"Nhà vận chuyển từ chối mua label ({(int)code}). Vui lòng lấy rates lại.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Không xác định được kết quả mua label cho shipment {ShipmentId}; giữ PurchaseInProgress, cần đối soát.",
+                shipment.Id);
+
+            throw new ConflictException(
+                "Không xác định được kết quả mua label. Shipment đang chờ đối soát, không mua lại trước khi đối soát.");
+        }
+
+        // ==========================================
+        // 4. LƯU KẾT QUẢ
+        // ==========================================
+
+        try
+        {
+            ApplyLabelResult(
+                shipment,
+                shipmentProvider,
+                parcels,
+                result,
+                selectedRate.Currency);
+
+            var orderWarehouse =
+                await LoadOrderWarehouseOfShipmentAsync(
+                    shipment,
+                    cancellationToken);
+
+            RecalculateOrderWarehouseSummary(orderWarehouse);
+
+            await RecalculateOrderStatusesAsync(
+                orderWarehouse.OrderId,
+                cancellationToken);
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogCritical(
+                ex,
+                "Provider đã bán label cho shipment {ShipmentId} (external {ExternalIds}) nhưng lưu kết quả thất bại; giữ PurchaseInProgress, cần đối soát.",
+                shipment.Id,
+                string.Join(",", buyLabelRequest.Parcels.Select(x => x.ExternalShipmentId)));
+
+            throw new ConflictException(
+                "Đã mua label ở nhà vận chuyển nhưng lưu kết quả thất bại. Shipment đang chờ đối soát, không mua lại.");
+        }
+
+        await _redisService.DeleteAsync(
+            RedisKeys.ShipmentManagement(shipment.Id));
+
+        return await BuildShipmentManagementAsync(shipment);
+    }
+
+    // Đối soát shipment PurchaseInProgress: hỏi provider (chỉ đọc) các external shipment đã lưu ở bước ý định.
+    // Có label cho mọi parcel → ghi nhận như mua thành công. Không parcel nào có label → trả quyền
+    // (NotPurchased), được mua lại. Một phần → giữ nguyên, cần xử lý thủ công.
+    // Chỉ chạy khi claim đã cũ hơn LabelPurchaseReconcileDelay để không đua với request mua còn đang chạy.
+    public async Task<ShipmentManagementModelData> ReconcileLabelPurchaseAsync(
+        int shipmentId,
+        CancellationToken cancellationToken)
+    {
+        var shipment =
+            await GetShipmentForPackingAsync(
+                shipmentId,
+                cancellationToken);
+
+        if (shipment.LabelPurchaseStatus != LabelPurchaseStatus.PurchaseInProgress)
+        {
+            throw new BadRequestException(
+                "Shipment không có giao dịch mua label đang chờ đối soát.");
+        }
+
+        if (shipment.UpdatedAt > DateTime.UtcNow - LabelPurchaseReconcileDelay)
+        {
+            throw new ConflictException(
+                "Giao dịch mua label vừa bắt đầu, vui lòng đối soát lại sau ít phút.");
+        }
+
+        var parcels = shipment.Parcels
+            .OrderBy(x => x.Id)
+            .ToList();
+
+        var shipmentProvider =
+            await _orderWarehouseShipmentProviderRepository
+                .GetByShipmentIdAndProviderAsync(
+                    shipment.Id,
+                    ShippingProviderCode);
+
+        var intents = parcels
+            .Select(parcel => shipmentProvider?.Parcels
+                .FirstOrDefault(x => x.OrderWarehouseShipmentParcelId == parcel.Id))
+            .ToList();
+
+        if (shipmentProvider == null ||
+            intents.Any(x => x == null || string.IsNullOrWhiteSpace(x.ExternalShipmentId)))
+        {
+            // Không có ý định đã lưu → provider chưa từng được gọi cho lần claim này
+            await _packingRepository.ReleaseLabelPurchaseClaimAsync(
+                shipment.Id,
+                LabelPurchaseStatus.NotPurchased,
+                cancellationToken);
+
+            return await BuildShipmentManagementAsync(
+                await GetShipmentForPackingAsync(shipmentId, cancellationToken));
+        }
+
+        var lookupRequest = new BuyLabelRequest
+        {
+            OrderWarehouseShipmentId = shipment.Id,
+            ExternalOrderId = shipmentProvider.ExternalOrderId,
+            Parcels = parcels
+                .Select((parcel, i) => new ParcelBuyLabelRequest
+                {
+                    ParcelId = parcel.Id,
+                    ExternalShipmentId = intents[i]!.ExternalShipmentId,
+                    ExternalRateId = intents[i]!.ExternalRateId ?? string.Empty,
+                    RequestBody = new LabelBuyRequestBody
+                    {
+                        Carrier = shipment.Carrier ?? string.Empty,
+                        Service = shipment.Service ?? string.Empty
+                    }
+                })
+                .ToList()
+        };
+
+        var found =
+            await _shippingCalculationService.LookupPurchasedLabelsAsync(
+                lookupRequest,
+                ShippingProviderCode,
+                cancellationToken);
+
+        if (found.ExternalShipments.Count == 0)
+        {
+            await _packingRepository.ReleaseLabelPurchaseClaimAsync(
+                shipment.Id,
+                LabelPurchaseStatus.NotPurchased,
+                cancellationToken);
+
+            _logger.LogWarning(
+                "Đối soát shipment {ShipmentId}: provider không có label, trả quyền mua.",
+                shipment.Id);
+
+            return await BuildShipmentManagementAsync(
+                await GetShipmentForPackingAsync(shipmentId, cancellationToken));
+        }
+
+        if (found.ExternalShipments.Count != parcels.Count)
+        {
+            throw new ConflictException(
+                "Chỉ một phần parcel có label ở nhà vận chuyển, cần xử lý thủ công.");
+        }
+
+        ApplyLabelResult(
+            shipment,
+            shipmentProvider,
+            parcels,
+            found,
+            fallbackCurrency: null);
+
+        var orderWarehouse =
+            await LoadOrderWarehouseOfShipmentAsync(
+                shipment,
+                cancellationToken);
+
+        RecalculateOrderWarehouseSummary(orderWarehouse);
+
+        await RecalculateOrderStatusesAsync(
+            orderWarehouse.OrderId,
+            cancellationToken);
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        _logger.LogWarning(
+            "Đối soát shipment {ShipmentId}: ghi nhận label đã mua ở provider.",
+            shipment.Id);
+
+        await _redisService.DeleteAsync(
+            RedisKeys.ShipmentManagement(shipment.Id));
+
+        return await BuildShipmentManagementAsync(shipment);
+    }
+
+    private async Task<OrderWarehouseShipmentProvider> GetOrCreateShipmentProviderAsync(
+        OrderWarehouseShipment shipment)
+    {
+        var shipmentProvider =
+            await _orderWarehouseShipmentProviderRepository
+                .GetByShipmentIdAndProviderAsync(
+                    shipment.Id,
+                    ShippingProviderCode);
+
+        if (shipmentProvider == null)
+        {
+            shipmentProvider = new OrderWarehouseShipmentProvider
+            {
+                OrderWarehouseShipment = shipment,
+                Provider = ShippingProviderCode
+            };
+
+            await _orderWarehouseShipmentProviderRepository
+                .AddAsync(shipmentProvider);
+        }
+
+        return shipmentProvider;
+    }
+
+    private static OrderWarehouseShipmentParcelProvider GetOrCreateParcelProvider(
+        OrderWarehouseShipmentProvider shipmentProvider,
+        Parcel parcel)
+    {
+        var parcelProvider = shipmentProvider.Parcels
+            .FirstOrDefault(x =>
+                x.OrderWarehouseShipmentParcelId == parcel.Id);
+
+        if (parcelProvider == null)
+        {
+            parcelProvider = new OrderWarehouseShipmentParcelProvider
+            {
+                OrderWarehouseShipmentProvider = shipmentProvider,
+                Parcel = parcel
+            };
+
+            shipmentProvider.Parcels.Add(parcelProvider);
+        }
+
+        return parcelProvider;
+    }
+
+    // Snapshot rate kho đã chọn (lưu cùng ý định mua, dùng lại khi đối soát)
+    private static void ApplySelectedRate(
+        OrderWarehouseShipment shipment,
+        ShippingRateResultClassified selectedRate)
+    {
+        shipment.ActualDeliveryDays = selectedRate.DeliveryDays;
+        shipment.ActualDeliveryDateGuaranteed = selectedRate.DeliveryDateGuaranteed;
+        shipment.SelectedShippingMethod = selectedRate.Method;
+        shipment.SelectedCarrier = selectedRate.Carrier;
+        shipment.RateSelectedAt ??= DateTime.UtcNow;
+        shipment.FulfillmentShippingMethodName = selectedRate.Method.ToString();
+        shipment.Carrier = selectedRate.Carrier;
+        shipment.Service = selectedRate.Service;
+    }
+
+    // Ghi label provider trả về (mua hoặc đối soát) vào parcel/provider mapping/shipment
+    private static void ApplyLabelResult(
+        OrderWarehouseShipment shipment,
+        OrderWarehouseShipmentProvider shipmentProvider,
+        List<Parcel> parcels,
+        LabelBoughtResult result,
+        string? fallbackCurrency)
+    {
+        if (result?.ExternalShipments == null ||
+            result.ExternalShipments.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "Provider không trả về thông tin label.");
+        }
+
+        var returnedParcelIds = result.ExternalShipments
+            .Select(x => x.ParcelId)
+            .ToHashSet();
+
+        if (!returnedParcelIds.SetEquals(parcels.Select(x => x.Id)))
+        {
+            throw new InvalidOperationException(
+                "Danh sách parcel provider trả về không khớp với shipment.");
+        }
+
+        foreach (var externalShipment in result.ExternalShipments)
+        {
+            var parcel = parcels.First(x => x.Id == externalShipment.ParcelId);
+            var parcelProvider = GetOrCreateParcelProvider(shipmentProvider, parcel);
+
+            parcelProvider.ExternalShipmentId = externalShipment.ExternalShipmentId;
+            parcelProvider.ExternalRateId = externalShipment.ExternalRateId;
+            parcelProvider.ActualRate = externalShipment.Rate;
+            parcelProvider.Currency = externalShipment.Currency;
+            parcelProvider.Carrier = externalShipment.Carrier;
+            parcelProvider.Service = externalShipment.Service;
+            parcelProvider.TrackingNumber = externalShipment.TrackingCode;
+            parcelProvider.TrackingUrl = externalShipment.TrackingUrl;
+            parcelProvider.LabelUrl = externalShipment.LabelUrl;
+
+            parcel.Status = ParcelStatus.LabelPurchased;
+        }
+
+        var firstExternal = result.ExternalShipments
+            .OrderBy(x => x.ParcelId)
+            .First();
+
+        shipment.ActualShippingRate =
+            result.ExternalShipments.Sum(x => x.Rate);
+
+        shipment.ActualShippingCurrency =
+            result.ExternalShipments
+                .Select(x => x.Currency)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .SingleOrDefault()
+            ?? fallbackCurrency;
+
+        shipment.Carrier = firstExternal.Carrier ?? shipment.Carrier;
+        shipment.Service = firstExternal.Service ?? shipment.Service;
+
+        // Shipment nhiều parcel: tracking/label của parcel đầu, chi tiết từng
+        // parcel nằm ở provider mapping
+        shipment.TrackingCode = firstExternal.TrackingCode;
+        shipment.LabelUrl = firstExternal.LabelUrl;
+
+        shipment.LabelPurchaseStatus = LabelPurchaseStatus.Purchased;
+        shipment.LabelPurchasedAt = DateTime.UtcNow;
+        shipment.UpdatedAt = DateTime.UtcNow;
+    }
+
+    // =========================================================
+    // HELPERS
+    // =========================================================
+
+    // Lấy rate/mua label: đã confirm đóng gói và chưa có label hợp lệ
+    private static void EnsureReadyForLabel(
+        OrderWarehouseShipment shipment)
+    {
+        EnsureOrderReadyForPacking(shipment.OrderWarehouse.Order);
+
+        if (shipment.ShipmentPackingStatus !=
+            ShipmentPackingStatus.PackingConfirmed)
+        {
+            throw new BadRequestException(
+                "Shipment chưa được xác nhận đóng gói.");
+        }
+
+        if (shipment.LabelPurchaseStatus == LabelPurchaseStatus.Purchased)
+        {
+            throw new BadRequestException(
+                "Shipment đã mua label.");
+        }
+
+        if (shipment.LabelPurchaseStatus == LabelPurchaseStatus.PurchaseInProgress)
+        {
+            throw new ConflictException(
+                "Shipment đang được mua label hoặc chờ đối soát.");
+        }
+
+        if (shipment.Parcels.Count == 0)
+        {
+            throw new BadRequestException(
+                "Shipment phải có kiện hàng mới lấy rate được.");
+        }
+    }
+
+    private async Task<ShipmentManagementCache> GetRateCacheOrThrowAsync(
+        int shipmentId)
+    {
+        var cache =
+            await _redisService.GetAsync<ShipmentManagementCache>(
+                RedisKeys.ShipmentManagement(shipmentId));
+
+        if (cache?.ActualRates == null || cache.ShipmentId != shipmentId)
+        {
+            throw new BadRequestException(
+                "Shipping rates đã hết hạn. Vui lòng lấy rates lại.");
+        }
+
+        return cache;
+    }
+
+    private static ShippingRateResultClassified FindRateOrThrow(
+        ShipmentManagementCache cache,
+        string rateId)
+    {
+        return cache.ActualRates!.Rates
+                .FirstOrDefault(x => x.RateId == rateId)
+            ?? throw new BadRequestException(
+                "Shipping rate không tồn tại hoặc đã hết hạn.");
+    }
+
+    // Địa chỉ giao hàng dựng từ snapshot trên order (không dùng UserAddress
+    // hiện tại vì user có thể đã sửa/xóa địa chỉ sau khi đặt hàng)
+    private async Task<UserAddress> BuildDeliveryAddressAsync(es.Order order)
+    {
+        var country =
+            await _countryRepository.GetByIdAsync(order.ShippingCountryId)
+            ?? throw new BadRequestException(
+                "Order thiếu quốc gia giao hàng, không lấy được rate.");
+
+        return new UserAddress
+        {
+            UserId = order.UserID,
+            ReceiverName = order.ReceiverName,
+            ReceiverPhone = order.ReceiverPhone,
+            CountryId = country.Id,
+            Country = country,
+            StateProvince = order.ShippingStateProvince,
+            City = order.ShippingCity,
+            PostalCode = order.ShippingPostalCode,
+            ProvinceName = order.ShippingProvinceName!,
+            WardName = order.ShippingWardName!,
+            AddressDetail = order.ShippingAddressDetail,
+            Latitude = order.UserAddressLatitude,
+            Longitude = order.UserAddressLongitude
+        };
+    }
+
+    private async Task<ShipmentManagementModelData> BuildShipmentManagementAsync(
+        OrderWarehouseShipment shipment)
+    {
+        var cache =
+            await _redisService.GetAsync<ShipmentManagementCache>(
+                RedisKeys.ShipmentManagement(shipment.Id));
+
+        var providers =
+            await _orderWarehouseShipmentProviderRepository
+                .GetByShipmentIdAsync(shipment.Id);
+
+        var shipmentProvider = providers
+            .FirstOrDefault(x => x.Provider == ShippingProviderCode);
+
+        return new ShipmentManagementModelData
+        {
+            OrderWarehouseId = shipment.OrderWarehouseId,
+            ShipmentId = shipment.Id,
+            TrackingNumber = shipment.TrackingCode,
+            LabelUrl = shipment.LabelUrl,
+            IsManuallyAdjusted = shipment.IsManuallyAdjusted,
+            AvailableRates = cache?.ActualRates,
+            PurchasedRate =
+                shipment.LabelPurchaseStatus == LabelPurchaseStatus.Purchased
+                    ? BuildPurchasedRate(shipmentProvider, shipment)
+                    : null,
+            CheckoutRate = new CheckoutShippingInfoDto
+            {
+                Method = shipment.CheckoutShippingMethod,
+                Carrier = shipment.CheckoutCarrier,
+                Service = shipment.CheckoutService,
+                DeliveryDays = shipment.CheckoutDeliveryDays,
+                Rate = shipment.CheckoutShippingCost,
+                Currency = shipment.CheckoutShippingCurrency,
+                DeliveryDateGuaranteed = shipment.CheckoutDeliveryDateGuaranteed
+            },
+            WarehouseName = shipment.OrderWarehouse.Warehouse?.WarehouseName,
+            ShippingAddress = shipment.OrderWarehouse.Order?.ShippingAddress,
+            Parcels = MapParcels(shipment),
+            LabelPurchasedAt = shipment.LabelPurchasedAt,
+            ShippingStatus = shipment.Status
+        };
+    }
+
+    private static PurchasedShippingRateDto? BuildPurchasedRate(
+        OrderWarehouseShipmentProvider? shipmentProvider,
+        OrderWarehouseShipment shipment)
+    {
+        var purchasedParcels = shipmentProvider?.Parcels
+            .Where(x =>
+                x.ActualRate.HasValue &&
+                !string.IsNullOrEmpty(x.ExternalRateId))
+            .ToList();
+
+        if (purchasedParcels == null || purchasedParcels.Count == 0)
+        {
+            return null;
+        }
+
+        return new PurchasedShippingRateDto
+        {
+            ExternalOrderId = shipmentProvider!.ExternalOrderId,
+            Method =
+                shipment.SelectedShippingMethod
+                ?? shipment.CheckoutShippingMethod
+                ?? ShippingMethodType.NotClassiFied,
+            Carrier = shipment.Carrier ?? string.Empty,
+            Service = shipment.Service ?? string.Empty,
+            Rate = purchasedParcels.Sum(x => x.ActualRate ?? 0),
+            Currency = shipment.ActualShippingCurrency ?? string.Empty,
+            DeliveryDays = shipment.ActualDeliveryDays,
+            DeliveryDateGuaranteed = shipment.ActualDeliveryDateGuaranteed ?? false,
+            Parcels = purchasedParcels
+                .Select(x => new PurchasedParcelRateDto
+                {
+                    ParcelId = x.OrderWarehouseShipmentParcelId,
+                    ExternalShipmentId = x.ExternalShipmentId,
+                    ExternalRateId = x.ExternalRateId!,
+                    Rate = x.ActualRate ?? 0,
+                    Currency = x.Currency ?? string.Empty,
+                    Carrier = x.Carrier ?? string.Empty,
+                    Service = x.Service ?? string.Empty,
+                    TrackingNumber = x.TrackingNumber,
+                    TrackingUrl = x.TrackingUrl,
+                    LabelUrl = x.LabelUrl
+                })
+                .ToList()
+        };
+    }
+}

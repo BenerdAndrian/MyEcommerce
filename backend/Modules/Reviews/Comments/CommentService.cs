@@ -1,31 +1,31 @@
 using AutoMapper;
 using es;
-using Infrastructure.Storage.Contracts;
+using Features.Comments.Contracts;
 
 public class CommentService : ICommentService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IUserRepository _userRepository;
     private readonly ICommentLikeRepository _commentLikeRepository;
-    private readonly IImageService _imageService;
+    private readonly ICommentImageService _imageService;
     private readonly IProductRepository _productRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly ICloudStorageService _cloudStorageService;
     private readonly ICommentImageRepository _commentImageRepository;
     private readonly IMapper _mapper;
     private readonly ICommentRepository _commentRepository;
-    private readonly IImageDeletionQueue _imageDeletionQueue;
+    private readonly IImageDeletionJobService _imageDeletionJobService;
     public CommentService(
     IUnitOfWork unitOfWork,
     IUserRepository userRepository,
     ICommentLikeRepository commentLikeRepository,
-    IImageService imageService,
+    ICommentImageService imageService,
     IProductRepository productRepository,
     ICurrentUserService currentUserService,
     ICommentImageRepository commentImageRepository,
     IMapper mapper,
     ICommentRepository commentRepository,
-    IImageDeletionQueue imageDeletionQueue)
+    IImageDeletionJobService imageDeletionJobService)
     {
         _unitOfWork = unitOfWork;
         _userRepository = userRepository;
@@ -36,7 +36,7 @@ public class CommentService : ICommentService
         _commentImageRepository = commentImageRepository;
         _mapper = mapper;
         _commentRepository = commentRepository;
-        _imageDeletionQueue = imageDeletionQueue;
+        _imageDeletionJobService = imageDeletionJobService;
     }
 
     public async Task<IEnumerable<CommentResponseDto>> GetAllComments()
@@ -47,7 +47,7 @@ public class CommentService : ICommentService
         {
             result.Add(new CommentResponseDto
             {
-                CommentId = x.CommentId,
+                CommentId = x.Id,
                 ProductId = x.ProductId,
                 ProductName = x.Product.ProductName,
                 UserName = x.User.UserName,
@@ -70,7 +70,7 @@ public class CommentService : ICommentService
 
             new CommentResponseDto
             {
-                CommentId = x.CommentId,
+                CommentId = x.Id,
                 ProductId = x.ProductId,
                 ProductName = x.Product.ProductName,
                 UserName = x.User.UserName,
@@ -91,7 +91,7 @@ public class CommentService : ICommentService
         var comments = await _commentRepository.GetCommentsByUserId(userId);
         var result = comments.Select(x => new CommentResponseDto
         {
-            CommentId = x.CommentId,
+            CommentId = x.Id,
             ProductId = x.ProductId,
             ProductName = x.Product.ProductName,
             UserName = x.User.UserName,
@@ -135,7 +135,7 @@ public class CommentService : ICommentService
         int productId,
         CreateCommentDto dto)
     {
-        var product = await _productRepository.GetByIDAsync(productId);
+        var product = await _productRepository.GetByIdAsync(productId);
         var userId = _currentUserService.UserId;
         if (product == null) throw new NotFoundException("Không tìm thấy sản phẩm này.");
         var images = dto.Images;
@@ -150,7 +150,7 @@ public class CommentService : ICommentService
         await _commentRepository.AddAsync(comment);
         await _unitOfWork.SaveChangesAsync();
         if (dto.Images != null && dto.Images.Any())
-            await _imageService.UploadCommentImagesAsync(comment.CommentId, images,"CommentImages");
+            await _imageService.UploadCommentImagesAsync(comment.Id, images,"CommentImages");
     }
 
 
@@ -162,7 +162,7 @@ public class CommentService : ICommentService
         int commentId,
         UpdateCommentDto dto)
     {
-        var comment = await _commentRepository.GetByIDAsync(commentId);
+        var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
         comment.Content = dto.Content;
         comment.UpdatedAt = DateTime.UtcNow;
@@ -173,7 +173,7 @@ public class CommentService : ICommentService
         int commentId,
         AddCommentImagesDto dto)
     {
-        var comment = await _commentRepository.GetByIDAsync(commentId);
+        var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
         if(dto.Images != null && dto.Images.Any())
         {
@@ -186,27 +186,22 @@ public class CommentService : ICommentService
      public async Task DeleteCommentImages(
        int commentImageId)
     {
-        var commentImage = await _commentImageRepository.GetByIDAsync(commentImageId);
+        var commentImage = await _commentImageRepository.GetByIdAsync(commentImageId);
         if (commentImage == null) throw new NotFoundException("Không tìm thấy commentImage.");
-        var comment = await _commentRepository.GetByIDAsync(commentImage.CommentId);
+        var comment = await _commentRepository.GetByIdAsync(commentImage.CommentId);
         if(comment == null) throw new NotFoundException("Không tìm thấy thông tin comment này.");
         var publicId = commentImage.PublicId;
         await _commentImageRepository.DeleteByIdAsync(commentImageId);
         comment.UpdatedAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
-        //background service
-        await _imageDeletionQueue.EnqueueAsync(new ImageDeletionJob
-        {
-            PublicId = publicId,
-            CreatedAt = DateTime.UtcNow,
-            RetryCount=3,
-        });
+        // Xóa ảnh trên cloud qua DB outbox (ImageDeletionOutboxWorker xử lý, có retry)
+        await _imageDeletionJobService.EnqueueDeletionAsync(publicId);
     }
 
     public async Task ActivateComment(
         int commentId)
     {
-        var comment = await _commentRepository.GetByIDAsync(commentId);
+        var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
         if (comment.IsActive) throw new BadRequestException("comment đang ở trạng thái active.");
         comment.IsActive = true;
@@ -216,7 +211,7 @@ public class CommentService : ICommentService
     public async Task DeactivateComment(
         int commentId)
     {
-        var comment = await _commentRepository.GetByIDAsync(commentId);
+        var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
         if (!comment.IsActive) throw new BadRequestException("comment đang ở trạng thái DeActive.");
         comment.IsActive = false;
@@ -231,7 +226,7 @@ public class CommentService : ICommentService
     public async Task DeleteComment(
         int commentId)
     {
-        var comment = await _commentRepository.GetByIDAsync(commentId);
+        var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
         await _commentRepository.DeleteByIdAsync(commentId);
         await _unitOfWork.SaveChangesAsync();
@@ -245,7 +240,7 @@ public class CommentService : ICommentService
     public async Task LikeComment(
         int commentId)
     {
-        var comment = await _commentRepository.GetByIDAsync(commentId);
+        var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
         var userId = _currentUserService.UserId;
         var commentLike = await _commentLikeRepository.GetCommentLikeByUserAndCommentId(commentId, userId);
@@ -253,7 +248,7 @@ public class CommentService : ICommentService
         var like = new CommentLike
         {
             UserId = userId,
-            CommentId = comment.CommentId
+            CommentId = comment.Id
         };
         await _commentLikeRepository.AddAsync(like);
         comment.LikeCount++;
@@ -263,14 +258,14 @@ public class CommentService : ICommentService
     public async Task UnlikeComment(
         int commentId)
     {
-        var comment = await _commentRepository.GetByIDAsync(commentId);
+        var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
         var userId = _currentUserService.UserId;
         var commentLike = await _commentLikeRepository.GetCommentLikeByUserAndCommentId(commentId, userId);
         if (commentLike == null) throw new BadRequestException("Bạn chưa thích comment này.");
         
         if(comment.LikeCount > 0) comment.LikeCount--;
-        await _commentLikeRepository.DeleteByIdAsync(commentLike.CommentLikeId);
+        await _commentLikeRepository.DeleteByIdAsync(commentLike.Id);
        
         await _unitOfWork.SaveChangesAsync();
     }

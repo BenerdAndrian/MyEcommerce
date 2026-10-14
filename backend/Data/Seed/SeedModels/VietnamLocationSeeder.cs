@@ -20,7 +20,7 @@ public static class VietnamLocationSeeder
         AppContext.BaseDirectory,
         "Data",
         "Seed",
-        "Vietnam",
+        "SeedDatas",
         "vietnam_locations.json"
     );
 
@@ -36,7 +36,7 @@ public static class VietnamLocationSeeder
     {
         var province = new Province
         {
-            CountryId = vietnam.CountryId,
+            CountryId = vietnam.Id,
             FullName = provinceDto.FullName
         };
 

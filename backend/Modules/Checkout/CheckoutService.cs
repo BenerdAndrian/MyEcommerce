@@ -1,10 +1,12 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using AutoMapper;
 using es;
 using InteractHub.Api.Infrastructure.Redis;
 using StackExchange.Redis;
 namespace Checkout
 {
-    public class CheckoutService
+    public class CheckoutService : ICheckoutService
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IRedisService _redisService;
@@ -20,8 +22,14 @@ namespace Checkout
         private readonly IPaymentMethodRepository _paymentMethodRepository;
         private readonly IShipmentMethodRepository _shipmentMethodRepository;
         private readonly IPromotionEngine _promotionEngine;
+        private readonly IShippingOptionService _shippingOptionService;
+        private readonly ICheckoutCalculationService _checkoutCalculationService;
+        private readonly IShippingSystemConfigRepository _shippingSystemConfigRepository;
+        private readonly IParcelSystemConfigRepository _parcelSystemConfigRepository;
         private readonly ICurrentUserService _userCurrentService;
         private readonly IMapper _mapper;
+        private readonly string _orderCurrency;
+        private readonly ICodAvailabilityPolicy _codAvailabilityPolicy;
 
         public CheckoutService(
             IUnitOfWork unitOfWork,
@@ -34,9 +42,18 @@ namespace Checkout
             IPromotionRepository promotionRepository,
             IPaymentMethodRepository paymentMethodRepository,
             IShipmentMethodRepository shipmentMethodRepository,
+            IPromotionEngine promotionEngine,
+            IShippingOptionService shippingOptionService,
+            ICheckoutCalculationService checkoutCalculationService,
+            IShippingSystemConfigRepository shippingSystemConfigRepository,
+            IParcelSystemConfigRepository parcelSystemConfigRepository,
             ICurrentUserService userCurrentService,
-            IMapper mapper)
+            IMapper mapper,
+            IOptions<StoreCurrencyOptions> storeCurrencyOptions,
+            ICodAvailabilityPolicy codAvailabilityPolicy)
         {
+            _codAvailabilityPolicy = codAvailabilityPolicy;
+            _orderCurrency = CurrencyPrecision.Normalize(storeCurrencyOptions.Value.BaseCurrency);
             _unitOfWork = unitOfWork;
             _redisService = redisService;
 
@@ -50,6 +67,11 @@ namespace Checkout
 
             _paymentMethodRepository = paymentMethodRepository;
             _shipmentMethodRepository = shipmentMethodRepository;
+            _promotionEngine = promotionEngine;
+            _shippingOptionService = shippingOptionService;
+            _checkoutCalculationService = checkoutCalculationService;
+            _shippingSystemConfigRepository = shippingSystemConfigRepository;
+            _parcelSystemConfigRepository = parcelSystemConfigRepository;
 
             _userCurrentService = userCurrentService;
             _mapper = mapper;
@@ -68,7 +90,7 @@ namespace Checkout
     var userId = _userCurrentService.UserId;
 
     var cartCacheKey =
-        GetCartCalculationCacheKey(userId);
+        RedisKeys.CartCalculation(userId);
 
     var cartCache =
         await _redisService.GetAsync<CartCalculationCache>(
@@ -149,11 +171,13 @@ private async Task<CheckoutResultDto> BuildCheckoutFromCartAsync(
     return await BuildCheckoutAsync(
         orderItems,
         promotionResult,
+        implementations,
         userId);
 }
 private async Task<CheckoutResultDto> BuildCheckoutAsync(
     List<OrderItemDto> orderItems,
     UserAppliedPromotionEvaluationResult promotionResult,
+    List<PromotionImplementation> implementations,
     int userId)
 {
     // ============================================================
@@ -190,46 +214,11 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
             x => x.Id);
 
     // ============================================================
-    // 3. Shipping config
+    // 3. Shipping/parcel config snapshot
     // ============================================================
 
-    var shippingSystemConfig =
-        await _shippingSystemConfigRepository
-            .GetAsync();
-
-    if (shippingSystemConfig == null)
-    {
-        throw new NotFoundException(
-            "Không tìm thấy cấu hình shipping system.");
-    }
-
-    var parcelSystemConfig =
-        await _parcelSystemConfigRepository
-            .GetAsync();
-
-    if (parcelSystemConfig == null)
-    {
-        throw new NotFoundException(
-            "Không tìm thấy cấu hình parcel system.");
-    }
-
-    // ============================================================
-    // 4. Config snapshot
-    // ============================================================
-
-    var shippingSystemConfigSnapshot =
-        new ShippingSystemConfigSnapshot
-        {
-            Version =
-                shippingSystemConfig.Version
-        };
-
-    var parcelSystemConfigSnapshot =
-        new ParcelSystemConfigSnapshot
-        {
-            Version =
-                parcelSystemConfig.Version
-        };
+    var (shippingSystemConfigSnapshot, parcelSystemConfigSnapshot) =
+        await GetConfigSnapshotsAsync();
 
     // ============================================================
     // 5. Address
@@ -305,6 +294,18 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
                     ProductVariantId =
                         productVariant.Id,
 
+                    ProductId =
+                        productVariant.ProductID,
+
+                    CategoryId =
+                        productVariant.Product.CategoryID,
+
+                    SKU =
+                        productVariant.SKU,
+
+                    IsRequiredSeparateParcel =
+                        productVariant.IsRequiredSeparateParcel,
+
                     ProductName =
                         productVariant.Product.ProductName,
 
@@ -331,7 +332,8 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
                         giftedItems,
 
                     PackagingSpec =
-                        productVariant.PackagingSpec,
+                        ToPackagingSnapshot(
+                            productVariant.PackagingSpec),
 
                     PromotionTotalUnitPrice =
                         productVariant.Price *
@@ -364,9 +366,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
     var core =
         await CheckoutCoreAsync(
             orderItemCommands,
-            userAddress,
-            shippingSystemConfig,
-            parcelSystemConfig);
+            userAddress);
 
     // ============================================================
     // 9. Apply promotion lên shipping
@@ -413,6 +413,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
 
     var session =
         BuildCheckoutSession(
+            userId,
             userAddress,
             checkoutItems,
             core,
@@ -420,22 +421,22 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
             shippingSystemConfigSnapshot,
             parcelSystemConfigSnapshot);
 
-    // QUAN TRỌNG:
-    // BuildCheckoutSession phải lưu AutoPromotions
-    // để sau này Apply/Remove voucher không evaluate lại.
+    // Lưu AutoPromotions (đã evaluate ở cart) để Apply/Remove voucher
+    // không evaluate lại; voucher/coupon user đã áp dụng để đặt hàng evaluate lại
     session.AutoPromotions =
-        promotionResult.ActiveUserPromotions
-            // đoạn này KHÔNG đúng nếu ActiveUserPromotions
-            // chỉ chứa user promotion.
-            // Xem lưu ý bên dưới.
-            ;
+        promotionResult.AutoPromotions;
+
+    session.UserAppliedImplementations =
+        implementations;
+
+    session.IsFromCart = true;
 
     // ============================================================
     // 14. Redis
     // ============================================================
 
     var checkoutKey =
-        GetCheckoutSessionCacheKey(
+        RedisKeys.CheckoutSession(
             userId,
             session.CheckoutSessionId);
 
@@ -483,14 +484,16 @@ private PromotionEvaluationResultDto
         {
             var userAddress =
                 await _userAddressRepository
-                    .GetCurrentDefaultAddressAsync();
+                    .GetCurrentDefaultAddressAsync(
+                        _userCurrentService.UserId);
 
             if (userAddress != null)
                 return userAddress;
 
             var addresses =
                 await _userAddressRepository
-                    .GetAllAsync();
+                    .GetUserAddressesByUserIdAsync(
+                        _userCurrentService.UserId);
 
             if (addresses == null || !addresses.Any())
             {
@@ -511,8 +514,11 @@ public async Task<CheckoutResultDto> CheckoutItemAsync(
             "Số lượng sản phẩm không hợp lệ.");
     }
 
+    // Cần Product, ảnh, option value, packaging spec để dựng checkout item
     var productVariant =
-        await _productVariantRepository.GetByIdAsync(id);
+        (await _productVariantRepository
+            .GetAllProductVariantByIdsAsync([id]))
+        .FirstOrDefault();
 
     if (productVariant == null)
     {
@@ -537,9 +543,12 @@ public async Task<CheckoutResultDto> CheckoutItemAsync(
             }
         };
 
+    // RecalculatePromotionsAsync (không có voucher) trả cả AutoPromotions
+    // đã align, để sau này apply voucher ở checkout không evaluate lại
     var promotionResult =
-        await _promotionEngine.EvaluateAsync(
+        await _promotionEngine.RecalculatePromotionsAsync(
             orderItems,
+            [],
             userId);
 
     // ============================================================
@@ -550,8 +559,8 @@ public async Task<CheckoutResultDto> CheckoutItemAsync(
         userId,
         productVariant,
         dto.Quantity,
-        promotionResult,
-        []);
+        promotionResult.Evaluation,
+        promotionResult.AutoPromotions);
 }
 
 private async Task<CheckoutResultDto>
@@ -563,46 +572,11 @@ private async Task<CheckoutResultDto>
         List<AlignedPromotion> autoPromotions)
 {
     // ============================================================
-    // 1. Shipping config
+    // 1. Shipping/parcel config snapshot
     // ============================================================
 
-    var shippingSystemConfig =
-        await _shippingSystemConfigRepository
-            .GetAsync();
-
-    if (shippingSystemConfig == null)
-    {
-        throw new NotFoundException(
-            "Không tìm thấy cấu hình shipping system.");
-    }
-
-    var parcelSystemConfig =
-        await _parcelSystemConfigRepository
-            .GetAsync();
-
-    if (parcelSystemConfig == null)
-    {
-        throw new NotFoundException(
-            "Không tìm thấy cấu hình parcel system.");
-    }
-
-    // ============================================================
-    // 2. Config snapshot
-    // ============================================================
-
-    var shippingSystemConfigSnapshot =
-        new ShippingSystemConfigSnapshot
-        {
-            Version =
-                shippingSystemConfig.Version
-        };
-
-    var parcelSystemConfigSnapshot =
-        new ParcelSystemConfigSnapshot
-        {
-            Version =
-                parcelSystemConfig.Version
-        };
+    var (shippingSystemConfigSnapshot, parcelSystemConfigSnapshot) =
+        await GetConfigSnapshotsAsync();
 
     // ============================================================
     // 3. Address
@@ -631,9 +605,7 @@ private async Task<CheckoutResultDto>
     var core =
         await CheckoutCoreAsync(
             orderItems,
-            userAddress,
-            shippingSystemConfig,
-            parcelSystemConfig);
+            userAddress);
 
     // ============================================================
     // 5. Shipping promotion
@@ -696,25 +668,6 @@ private async Task<CheckoutResultDto>
             })
             .ToList();
 
-    var packagingSnapshot =
-        new PackagingSnapshot
-        {
-            ProductVariantId =
-                productVariant.Id,
-
-            Weight =
-                productVariant.PackagingSpec.Weight,
-
-            Length =
-                productVariant.PackagingSpec.Length,
-
-            Width =
-                productVariant.PackagingSpec.Width,
-
-            Height =
-                productVariant.PackagingSpec.Height
-        };
-
     var itemPromotion =
         promotion.Items.FirstOrDefault(
             x =>
@@ -729,6 +682,18 @@ private async Task<CheckoutResultDto>
         {
             ProductVariantId =
                 productVariant.Id,
+
+            ProductId =
+                productVariant.ProductID,
+
+            CategoryId =
+                productVariant.Product.CategoryID,
+
+            SKU =
+                productVariant.SKU,
+
+            IsRequiredSeparateParcel =
+                productVariant.IsRequiredSeparateParcel,
 
             ProductName =
                 productVariant.Product.ProductName,
@@ -767,7 +732,8 @@ private async Task<CheckoutResultDto>
                 ?? [],
 
             PackagingSpec =
-                packagingSnapshot,
+                ToPackagingSnapshot(
+                    productVariant.PackagingSpec),
 
             PromotionTotalUnitPrice =
                 productVariant.Price * quantity
@@ -780,6 +746,7 @@ private async Task<CheckoutResultDto>
 
     var session =
         BuildCheckoutSession(
+            userId,
             userAddress,
             [checkoutItem],
             core,
@@ -790,9 +757,6 @@ private async Task<CheckoutResultDto>
     // ============================================================
     // 10. Snapshot Auto Promotion
     // ============================================================
-
-    session.UserId =
-        userId;
 
     session.AutoPromotions =
         autoPromotions;
@@ -805,7 +769,7 @@ private async Task<CheckoutResultDto>
     // ============================================================
 
     var checkoutKey =
-        GetCheckoutSessionCacheKey(
+        RedisKeys.CheckoutSession(
             userId,
             session.CheckoutSessionId);
 
@@ -820,17 +784,19 @@ private async Task<CheckoutResultDto>
 
     return BuildCheckoutResult(
         session,
-        core);
+        userAddress,
+        core,
+        promotion);
 }
 
     private CheckoutSession BuildCheckoutSession(
+    int userId,
     UserAddress userAddress,
     List<CheckoutItem> checkoutItems,
     CheckoutCoreResult core,
     PromotionEvaluationResultDto promotion,
-    ShippingSystemConfig shippingSystemConfig,
-    ParcelSystemConfig parcelSystemConfig,
-    List<PackagingSnapshot> packagingSnapshots)
+    ShippingSystemConfigSnapshot shippingSystemConfig,
+    ParcelSystemConfigSnapshot parcelSystemConfig)
 {
     var defaultPaymentMethod =
         core.PaymentMethods.FirstOrDefault(x => x.IsDefault)
@@ -840,19 +806,48 @@ private async Task<CheckoutResultDto>
         checkoutItems.Sum(x =>
             x.UnitPrice * x.Quantity);
 
+    var (shippingFee, shippingDiscount) =
+        CheckoutPricing.CalculateSelectedShippingFee(
+            core.ItemShippingOptions
+                .Select(x => (x.ProductVariantId, x.ShippingMethods)));
+
+    var discountOnTotal =
+        CheckoutPricing.RoundDiscount(promotion.TotalDiscountAmount, _orderCurrency);
+
     var totalPromotionAppliedOrderPrice =
-        totalOrderSubtotal
-        - promotion.TotalDiscountAmount
-        - promotion.DiscountOnShipping
-        + core.TotalShippingFee;
+        CheckoutPricing.CalculateOrderTotal(
+            totalOrderSubtotal,
+            discountOnTotal,
+            shippingFee,
+            shippingDiscount,
+            _orderCurrency);
 
     return new CheckoutSession
     {
         CheckoutSessionId =
             Guid.NewGuid(),
 
+        UserId =
+            userId,
+
+        Currency =
+            _orderCurrency,
+
+        CreatedAt =
+            DateTime.UtcNow,
+
         UserAddress =
             userAddress,
+
+        UserLocationSnapshot =
+            new UserLocationSnapshot
+            {
+                CountryId = userAddress.CountryId,
+                StateProvince = userAddress.StateProvince,
+                City = userAddress.City,
+                PostalCode = userAddress.PostalCode,
+                AddressDetail = userAddress.AddressDetail
+            },
 
         CheckoutItems =
             checkoutItems,
@@ -890,29 +885,27 @@ private async Task<CheckoutResultDto>
         PaymentMethodName =
             defaultPaymentMethod.Name,
 
+        PaymentMethodCode =
+            defaultPaymentMethod.Code,
+
+        IsOnlinePayment =
+            defaultPaymentMethod.IsOnline,
+
         TotalShippingFee =
-            core.TotalShippingFee,
+            shippingFee,
 
         DiscountShippingFee =
-            promotion.DiscountOnShipping,
+            shippingDiscount,
 
         DiscountOnTotal =
-            promotion.TotalDiscountAmount,
+            discountOnTotal,
+
+        LastPromotionEvaluation =
+            promotion,
 
         OrderGifted =
-            promotion.OrderRewards
-                .Select(x => new GiftedItem
-                {
-                    ProductId =
-                        x.Gift.ProductId,
-
-                    PrimaryImageUrl =
-                        x.Gift.PrimaryImageUrl,
-
-                    Quantity =
-                        x.Gift.Quantity
-                })
-                .ToList(),
+            CheckoutPricing.BuildGiftedItems(
+                promotion.OrderRewards),
 
         TotalOrderSubtotal =
             totalOrderSubtotal,
@@ -989,10 +982,31 @@ private async Task<CheckoutResultDto>
     // ==========================================
 
     var itemShippingOptions =
-        await _shippingAllocationService
+        await _shippingOptionService
             .GetItemShippingOptionsAsync(
-                items,
+                items
+                    .Select(x => new OrderItemDto
+                    {
+                        ProductVariantId = x.ProductVariantId,
+                        Quantity = x.Quantity
+                    })
+                    .ToList(),
                 userAddress);
+
+    // Fail closed: item không có phương thức vận chuyển dùng được (rate bị loại vì thiếu tỷ giá
+    // hợp lệ, provider không có dịch vụ, kho không hỗ trợ method...) thì không cho checkout,
+    // tránh hiển thị phí ship 0 (trước đây: checkout trả phí 0, tới lúc đặt hàng mới bị từ chối)
+    var coveredVariantIds =
+        itemShippingOptions
+            .Where(x => x.ShippingMethods.Count > 0)
+            .Select(x => x.ProductVariantId)
+            .ToHashSet();
+
+    if (items.Any(x => !coveredVariantIds.Contains(x.ProductVariantId)))
+    {
+        throw new BadRequestException(
+            "Hiện không có phương thức vận chuyển khả dụng cho đơn hàng này, vui lòng thử lại sau.");
+    }
 
     // ==========================================
     // 2. PAYMENT METHODS
@@ -1023,8 +1037,17 @@ private async Task<CheckoutResultDto>
                 Name =
                     x.PaymentName,
 
+                Code =
+                    x.PaymentCode,
+
+                IsOnline =
+                    x.PaymentMethodType ==
+                    PaymentMethodType.Online,
+
                 IsAvailable =
-                    x.isActive,
+                    x.isActive &&
+                    (x.PaymentMethodType != PaymentMethodType.Cod ||
+                     _codAvailabilityPolicy.IsAvailable(userAddress.Country?.CountryCode)),
 
                 IsDefault =
                     x.Id ==
@@ -1051,150 +1074,83 @@ private async Task<CheckoutResultDto>
 
  
 
+    // Snapshot cấu hình shipping/parcel hiện hành vào checkout session
+    private async Task<(ShippingSystemConfigSnapshot, ParcelSystemConfigSnapshot)>
+        GetConfigSnapshotsAsync()
+    {
+        var shippingSystemConfig =
+            await _shippingSystemConfigRepository
+                .GetSystemConfigAsync()
+            ?? throw new NotFoundException(
+                "Không tìm thấy cấu hình shipping system.");
+
+        var parcelSystemConfig =
+            await _parcelSystemConfigRepository
+                .GetCurrentAsync()
+            ?? throw new NotFoundException(
+                "Không tìm thấy cấu hình parcel system.");
+
+        return (
+            new ShippingSystemConfigSnapshot
+            {
+                OversizedMaxWeight = shippingSystemConfig.OversizedMaxWeight,
+                OversizedMaxLength = shippingSystemConfig.OversizedMaxLength,
+                OversizedMaxWidth = shippingSystemConfig.OversizedMaxWidth,
+                OversizedMaxHeight = shippingSystemConfig.OversizedMaxHeight,
+                OversizedMaxDimensionSum = shippingSystemConfig.OversizedMaxDimensionSum
+            },
+            new ParcelSystemConfigSnapshot
+            {
+                MaxParcelWeight = parcelSystemConfig.MaxParcelWeight,
+                MaxParcelLength = parcelSystemConfig.MaxParcelLength,
+                MaxParcelWidth = parcelSystemConfig.MaxParcelWidth,
+                MaxParcelHeight = parcelSystemConfig.MaxParcelHeight,
+                MaxParcelDimensionSum = parcelSystemConfig.MaxParcelDimensionSum
+            });
+    }
+
+    private static PackagingSnapshot? ToPackagingSnapshot(
+        PackagingSpec? packagingSpec)
+    {
+        if (packagingSpec == null)
+            return null;
+
+        return new PackagingSnapshot
+        {
+            PackagingSpecId = packagingSpec.Id,
+            Weight = packagingSpec.Weight,
+            Length = packagingSpec.Length,
+            Width = packagingSpec.Width,
+            Height = packagingSpec.Height
+        };
+    }
+
        private int GetDefaultPaymentMethod(
     string countryCode,
     List<PaymentMethods> paymentMethods)
 {
-    var activePaymentMethods =
-        paymentMethods
-            .Where(x => x.isActive)
-            .ToList();
-
-    var codPayment =
-        activePaymentMethods
-            .FirstOrDefault(x =>
-                x.PaymentMethodType ==
-                PaymentMethodType.Cod);
-
-    var onlinePayment =
-        activePaymentMethods
-            .FirstOrDefault(x =>
-                x.PaymentMethodType ==
-                PaymentMethodType.Online);
-
-    var normalizedCountryCode =
-        countryCode.Trim().ToUpperInvariant();
-
-    var defaultPayment =
-        normalizedCountryCode switch
-        {
-            "VN" or "ID" or "TH" or "PH"
-                => codPayment,
-
-            _ => onlinePayment
-        };
-
-    if (defaultPayment == null)
-    {
-        throw new NotFoundException(
-            "Không tìm thấy phương thức thanh toán mặc định khả dụng.");
-    }
-
-    return defaultPayment.Id;
+    return CheckoutPricing.GetDefaultPaymentMethodId(
+        _codAvailabilityPolicy.IsAvailable(countryCode),
+        paymentMethods);
 }
-    
 
     private void ApplyShippingPromotions(
     List<ItemShippingOptionDto> itemShippingOptions,
     PromotionEvaluationResultDto promotion)
 {
-    if (itemShippingOptions == null ||
-        itemShippingOptions.Count == 0 ||
-        promotion?.Items == null ||
-        promotion.Items.Count == 0)
-    {
-        return;
-    }
-
     foreach (var itemShipping in itemShippingOptions)
     {
-        var itemPromotion = promotion.Items
-            .FirstOrDefault(x =>
-                x.ProductVariantId ==
-                itemShipping.ProductVariantId);
-
-        if (itemPromotion == null)
-            continue;
-
-        var shippingRewards = itemPromotion.Promotions
-            .SelectMany(x => x.Rewards)
-            .Where(IsShippingReward)
-            .ToList();
-
-        if (shippingRewards.Count == 0)
-            continue;
-
-        foreach (var shippingMethod in itemShipping.ShippingMethods)
-        {
-            shippingMethod.TotalPromotionAppliedShippingFee =
-                ApplyShippingRewards(
-                    shippingMethod.TotalShippingFee,
-                    shippingRewards);
-        }
+        CheckoutPricing.ApplyShippingPromotions(
+            itemShipping.ProductVariantId,
+            itemShipping.ShippingMethods,
+            promotion);
     }
-}
-
-private bool IsShippingReward(
-    PromotionRewardResultDto reward)
-{
-    return reward.RewardType ==
-               PromotionRewardTypes.FreeShipping
-           || reward.RewardType ==
-               PromotionRewardTypes.DiscountPercentageOnShipping
-           || reward.RewardType ==
-               PromotionRewardTypes.DiscountFixedPriceOnShipping;
-}
-
-private decimal ApplyShippingRewards(
-    decimal shippingFee,
-    List<PromotionRewardResultDto> rewards)
-{
-    var fee = shippingFee;
-
-    foreach (var reward in rewards)
-    {
-        switch (reward.RewardType)
-        {
-            case PromotionRewardTypes.FreeShipping:
-
-                fee = 0m;
-                break;
-
-            case PromotionRewardTypes.DiscountPercentageOnShipping:
-
-                fee = fee - (fee *
-                       reward.DiscountAmount /
-                       100m);
-
-                break;
-
-            case PromotionRewardTypes.DiscountFixedPriceOnShipping:
-
-                fee -= reward.DiscountAmount;
-
-                break;
-        }
-
-        if (fee <= 0m)
-        {
-            fee = 0m;
-            break;
-        }
-    }
-
-    return Math.Max(0m, fee);
 }
 
 private void ApplyDefaultShippingMethods(
     List<ItemShippingOptionDto> itemShippingOptions,
     List<ShippingMethod> shipmentMethods)
 {
-    if (itemShippingOptions == null ||
-        itemShippingOptions.Count == 0)
-    {
-        return;
-    }
-
     var defaultShipmentMethod = shipmentMethods
         .Where(x => x.IsActive && x.IsDefault)
         .OrderBy(x => x.Id)
@@ -1202,35 +1158,11 @@ private void ApplyDefaultShippingMethods(
 
     foreach (var itemShipping in itemShippingOptions)
     {
-        foreach (var method in itemShipping.ShippingMethods)
-        {
-            method.IsSelected = false;
-        }
-
-        ItemShippingMethodDto? selectedMethod = null;
-
-        if (defaultShipmentMethod != null)
-        {
-            selectedMethod = itemShipping.ShippingMethods
-                .FirstOrDefault(x =>
-                    x.Method ==
-                    defaultShipmentMethod.ShipmentMethodType);
-        }
-
-        // Nếu default method không available cho item
-        // thì chọn method rẻ nhất available.
-        selectedMethod ??= itemShipping.ShippingMethods
-            .OrderBy(x => x.TotalPromotionAppliedShippingFee)
-            .FirstOrDefault();
-
-        if (selectedMethod == null)
-        {
-            throw new BadRequestException(
-                $"Sản phẩm {itemShipping.ProductVariantId} " +
-                "không có phương thức vận chuyển phù hợp.");
-        }
-
-        selectedMethod.IsSelected = true;
+        CheckoutPricing.SelectShippingMethod(
+            itemShipping.ProductVariantId,
+            itemShipping.ShippingMethods,
+            null,
+            defaultShipmentMethod?.ShipmentMethodType);
     }
 }
 
@@ -1248,29 +1180,292 @@ private bool HasProductNotInCart(
             x.ProductVariantId));
 }
 
+// Phí ship gốc của các method đang chọn (giảm phí ship tính riêng ở session)
 private decimal CalculateSelectedShippingFee(
     List<ItemShippingOptionDto> itemShippingOptions)
 {
-    decimal totalShippingFee = 0m;
+    return CheckoutPricing
+        .CalculateSelectedShippingFee(
+            itemShippingOptions
+                .Select(x => (x.ProductVariantId, x.ShippingMethods)))
+        .ShippingFee;
+}
 
-    foreach (var itemShipping in itemShippingOptions)
+
+    // =========================================================
+    // CHECKOUT SESSION OPERATIONS (sau khi đã tạo session)
+    // =========================================================
+    //
+    // Mọi thao tác đọc session theo RedisKeys.CheckoutSession(user hiện tại, id),
+    // tính lại qua CheckoutCalculationService (PromotionEngine + shipping option),
+    // lưu lại TTL 30 phút và trả CheckoutResultDto.
+
+    public async Task<CheckoutResultDto> GetCheckoutAsync(Guid checkoutSessionId)
     {
-        var selectedMethod = itemShipping.ShippingMethods
-            .SingleOrDefault(x => x.IsSelected);
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
 
-        if (selectedMethod == null)
-        {
-            throw new BadRequestException(
-                $"Sản phẩm {itemShipping.ProductVariantId} " +
-                "chưa có phương thức vận chuyển được chọn.");
-        }
-
-        totalShippingFee +=
-            selectedMethod.TotalPromotionAppliedShippingFee;
+        return await BuildSessionResultAsync(session);
     }
 
-    return totalShippingFee;
-}
+    // Đổi phương thức vận chuyển của 1 item (ProductVariantId) hoặc mọi item hỗ trợ method đó
+    public async Task<CheckoutResultDto> ChangeShippingMethodAsync(
+        Guid checkoutSessionId,
+        ChangeCheckoutShippingMethodRequest request)
+    {
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        var targets = session.Shipments
+            .Where(x =>
+                request.ProductVariantId == null ||
+                x.ProductVariantId == request.ProductVariantId)
+            .ToList();
+
+        if (targets.Count == 0)
+        {
+            throw new BadRequestException(
+                "Sản phẩm không có trong phiên checkout.");
+        }
+
+        var changed = 0;
+
+        foreach (var shipment in targets)
+        {
+            var method = shipment.ShippingMethods
+                .FirstOrDefault(x => x.Method == request.Method);
+
+            if (method == null)
+            {
+                // Chỉ đổi 1 item: method phải khả dụng cho item đó
+                if (request.ProductVariantId != null)
+                {
+                    throw new BadRequestException(
+                        $"Phương thức vận chuyển {request.Method} không khả dụng cho sản phẩm này.");
+                }
+
+                continue;
+            }
+
+            foreach (var other in shipment.ShippingMethods)
+            {
+                other.IsSelected = other == method;
+            }
+
+            changed++;
+        }
+
+        if (changed == 0)
+        {
+            throw new BadRequestException(
+                $"Phương thức vận chuyển {request.Method} không khả dụng cho sản phẩm nào.");
+        }
+
+        var updated =
+            await _checkoutCalculationService
+                .ChangingShipmentMethodCalculationAsync(session);
+
+        return await SaveAndBuildResultAsync(updated);
+    }
+
+    public async Task<CheckoutResultDto> ChangePaymentMethodAsync(
+        Guid checkoutSessionId,
+        int paymentMethodId)
+    {
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        var paymentMethod =
+            await _paymentMethodRepository.GetByIdAsync(paymentMethodId)
+            ?? throw new NotFoundException("Phương thức thanh toán không tồn tại.");
+
+        if (!paymentMethod.isActive)
+        {
+            throw new BadRequestException(
+                "Phương thức thanh toán hiện không khả dụng.");
+        }
+
+        _codAvailabilityPolicy.EnsureAllowed(
+            paymentMethod,
+            session.UserAddress?.Country?.CountryCode);
+
+        session.PaymentMethodId = paymentMethod.Id;
+        session.PaymentMethodName = paymentMethod.PaymentName;
+        session.PaymentMethodCode = paymentMethod.PaymentCode;
+        session.IsOnlinePayment =
+            paymentMethod.PaymentMethodType == PaymentMethodType.Online;
+
+        return await SaveAndBuildResultAsync(session);
+    }
+
+    // Đổi địa chỉ giao: kho, parcel, rate tính lại; giữ method user đã chọn nếu còn
+    public async Task<CheckoutResultDto> ChangeAddressAsync(
+        Guid checkoutSessionId,
+        int userAddressId)
+    {
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        var userAddress =
+            await _userAddressRepository.GetByIdAsync(
+                userAddressId,
+                query => query.Include(x => x.Country))
+            ?? throw new NotFoundException("Không tìm thấy địa chỉ.");
+
+        if (userAddress.UserId != _userCurrentService.UserId)
+        {
+            throw new ForbiddenException("Địa chỉ không thuộc về bạn.");
+        }
+
+        session.UserAddress = userAddress;
+        session.UserLocationSnapshot = new UserLocationSnapshot
+        {
+            CountryId = userAddress.CountryId,
+            StateProvince = userAddress.StateProvince,
+            City = userAddress.City,
+            PostalCode = userAddress.PostalCode,
+            AddressDetail = userAddress.AddressDetail
+        };
+
+        var updated =
+            await _checkoutCalculationService
+                .ChangingUserAddressCalculationAsync(session);
+
+        return await SaveAndBuildResultAsync(updated);
+    }
+
+    // Áp voucher/coupon: PromotionEngine kiểm tra voucher/coupon mới với user,
+    // sau đó tính lại promotion + phí ship + tổng của session
+    public async Task<CheckoutResultDto> ApplyPromotionAsync(
+        Guid checkoutSessionId,
+        PromotionImplementation implementation)
+    {
+        ValidateImplementation(implementation);
+
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        if (session.UserAppliedImplementations.Any(x =>
+                (implementation.VoucherId.HasValue && x.VoucherId == implementation.VoucherId) ||
+                (implementation.CouponId.HasValue && x.CouponId == implementation.CouponId)))
+        {
+            throw new BadRequestException("Voucher/coupon này đã được áp dụng.");
+        }
+
+        await _promotionEngine.ApplyUserPromotionAsync(
+            session.CheckoutItems
+                .Select(x => new OrderItemDto
+                {
+                    ProductVariantId = x.ProductVariantId,
+                    Quantity = x.Quantity
+                })
+                .ToList(),
+            session.AutoPromotions,
+            session.UserAppliedImplementations,
+            implementation,
+            session.UserId);
+
+        session.UserAppliedImplementations.Add(implementation);
+
+        var updated =
+            implementation.VoucherId.HasValue
+                ? await _checkoutCalculationService.ApplyVoucherCalculationAsync(session)
+                : await _checkoutCalculationService.ApplyCouponCalculationAsync(session);
+
+        return await SaveAndBuildResultAsync(updated);
+    }
+
+    public async Task<CheckoutResultDto> RemovePromotionAsync(
+        Guid checkoutSessionId,
+        PromotionImplementation implementation)
+    {
+        ValidateImplementation(implementation);
+
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        var updated =
+            implementation.VoucherId.HasValue
+                ? await _checkoutCalculationService.RemoveVoucherCalculationAsync(
+                    implementation.VoucherId.Value,
+                    session)
+                : await _checkoutCalculationService.RemoveCouponCalculationAsync(
+                    implementation.CouponId!.Value,
+                    session);
+
+        return await SaveAndBuildResultAsync(updated);
+    }
+
+    private static void ValidateImplementation(PromotionImplementation? implementation)
+    {
+        if (implementation == null ||
+            implementation.VoucherId.HasValue == implementation.CouponId.HasValue)
+        {
+            throw new BadRequestException(
+                "Phải chọn đúng một voucher hoặc một coupon.");
+        }
+    }
+
+    private async Task<CheckoutSession> GetSessionOrThrowAsync(Guid checkoutSessionId)
+    {
+        var userId = _userCurrentService.UserId;
+
+        var session =
+            await _redisService.GetAsync<CheckoutSession>(
+                RedisKeys.CheckoutSession(userId, checkoutSessionId))
+            ?? throw new NotFoundException(
+                "Phiên checkout không tồn tại hoặc đã hết hạn.");
+
+        if (session.UserId != userId)
+        {
+            throw new ForbiddenException("Phiên checkout không thuộc về bạn.");
+        }
+
+        return session;
+    }
+
+    private async Task<CheckoutResultDto> SaveAndBuildResultAsync(CheckoutSession session)
+    {
+        await _redisService.SetAsync(
+            RedisKeys.CheckoutSession(session.UserId, session.CheckoutSessionId),
+            session,
+            TimeSpan.FromMinutes(30));
+
+        return await BuildSessionResultAsync(session);
+    }
+
+    // Kết quả cho session đã có: danh sách phương thức thanh toán đánh dấu cái đang chọn
+    private async Task<CheckoutResultDto> BuildSessionResultAsync(CheckoutSession session)
+    {
+        var paymentMethods = await _paymentMethodRepository.GetAllAsync();
+
+        return new CheckoutResultDto
+        {
+            CheckoutSessionId = session.CheckoutSessionId,
+            UserAddress = _mapper.Map<UserAddressResponseDto>(session.UserAddress),
+            CheckoutItems = session.CheckoutItems,
+            Shipments = session.Shipments,
+            PaymentMethodId = session.PaymentMethodId,
+            PaymentMethodName = session.PaymentMethodName,
+            TotalShippingFee = session.TotalShippingFee,
+            DiscountShippingFee = session.DiscountShippingFee,
+            DiscountOnTotal = session.DiscountOnTotal,
+            Promotions = session.Promotions ?? [],
+            IsFreeShipping =
+                session.TotalShippingFee > 0 &&
+                session.DiscountShippingFee >= session.TotalShippingFee,
+            OrderGifted = session.OrderGifted ?? [],
+            PaymentMethods = paymentMethods
+                .Select(x => new CheckoutPaymentMethodDto
+                {
+                    PaymentMethodId = x.Id,
+                    Name = x.PaymentName,
+                    Code = x.PaymentCode,
+                    IsOnline = x.PaymentMethodType == PaymentMethodType.Online,
+                    IsAvailable = x.isActive &&
+                        (x.PaymentMethodType != PaymentMethodType.Cod ||
+                         _codAvailabilityPolicy.IsAvailable(session.UserAddress?.Country?.CountryCode)),
+                    IsDefault = x.Id == session.PaymentMethodId
+                })
+                .ToList(),
+            TotalOrderSubtotal = session.TotalOrderSubtotal,
+            TotalPromotionAppliedOrderPrice = session.TotalPromotionAppliedOrderPrice
+        };
+    }
 
     }
 }

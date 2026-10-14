@@ -36,5 +36,6 @@ public class CreateUserAddressDto
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
 
-    public Guid? GeocodingPreviewToken { get; set; }
+    // Token từ POST api/UserAddress/preview (bắt buộc khi tạo / đổi địa chỉ)
+    public Guid? PreviewToken { get; set; }
 }

@@ -6,6 +6,7 @@ public class ProductImageProfile : Profile
 {
     public ProductImageProfile()
     {
-        CreateMap<ProductImage, SuccessUploadProductImageResDto>();
+        CreateMap<ProductImage, SuccessUploadProductImageResDto>()
+            .ForMember(x => x.ProductImageID, opt => opt.MapFrom(x => x.Id));
     }
 }

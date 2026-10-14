@@ -17,10 +17,10 @@ public static class GeocodingPreviewConfirmation
                 latitude,
                 longitude))
         {
-            return GeocodingSource.Provider;
+            return GeocodingSource.Mapbox;
         }
 
-        return GeocodingSource.UserSelected;
+        return GeocodingSource.Manual;
     }
 
     private static bool AreSamePoint(

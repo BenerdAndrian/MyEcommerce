@@ -47,7 +47,7 @@ namespace ef
         public DbSet<OrderAllocation> OrderAllocations { set; get; }
 
         public DbSet<PaymentTransaction> PaymentTransaction { set; get; }
-        public DbSet<Shipment> Shipment { set; get; }
+        public DbSet<PaymentRefund> PaymentRefunds { set; get; }
         public DbSet<ShipmentProvider> ShipmentProvider { set; get; }
         public DbSet<ShipmentTrackingEvent> ShipmentTrackingEvent { set; get; }
         public DbSet<ShippingMethod> ShippingMethod { set; get; }
@@ -72,27 +72,62 @@ namespace ef
         public DbSet<Rank> Rank { set; get; }
         public DbSet<UserRank> UserRank { set; get; }
 
+        // Phase B (2026-10-13): entity đã có repository nhưng trước đây không nằm trong model EF
+        // (không DbSet, không navigation tới) -> Set<T>() ném lỗi lúc chạy. Cần migration (chờ duyệt).
+        public DbSet<AfterSaleImages> AfterSaleImages { set; get; }
+        public DbSet<ImageDeletionJob> ImageDeletionJobs { set; get; }
+        public DbSet<Notification> Notifications { set; get; }
+        public DbSet<UserNotification> UserNotifications { set; get; }
+        public DbSet<ParcelSystemConfig> ParcelSystemConfigs { set; get; }
+        public DbSet<ShippingSystemConfig> ShippingSystemConfigs { set; get; }
+        public DbSet<ProductVariantSpecification> ProductVariantSpecifications { set; get; }
+        public DbSet<Report> Reports { set; get; }
+        public DbSet<ReportReasonTemplate> ReportReasonTemplates { set; get; }
+        public DbSet<ReportTarget> ReportTargets { set; get; }
+        public DbSet<UserReport> UserReports { set; get; }
+        public DbSet<WarehouseShippingMethod> WarehouseShippingMethods { set; get; }
+        public DbSet<ExchangeRate> ExchangeRates { set; get; }
+        public DbSet<PromotionUsageReservation> PromotionUsageReservations { set; get; }
+        public DbSet<PromotionUsageReservationItem> PromotionUsageReservationItems { set; get; }
+        public DbSet<PromotionUsageEvent> PromotionUsageEvents { set; get; }
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             base.OnConfiguring(optionsBuilder);
+        }
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            base.ConfigureConventions(configurationBuilder);
+
+            // SQL Server: tránh multiple cascade paths (xem NoConventionalCascadeConvention)
+            configurationBuilder.Conventions.Add(_ => new NoConventionalCascadeConvention());
         }
 
         //FluentAPI
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            // Các IEntityTypeConfiguration (Brand, Attribute, ProductAttribute,
+            // ProductVariantSpecification, PackagingSpec, Parcel) trước đây không được áp dụng
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(StoreDbContext).Assembly);
+
+            // Countries trước: seed Warehouse/UserAddress/Order tham chiếu CountryId (Vietnam = 243)
+            CountrySeedData.Seed(modelBuilder);
             SeedData.Seed(modelBuilder);
+
+            modelBuilder.Entity<Countries>(country =>
+            {
+                country.Property(x => x.CountryName).HasMaxLength(100);
+                country.Property(x => x.CountryCode).HasMaxLength(2);
+                country.HasIndex(x => x.CountryCode).IsUnique();
+            });
             // tạo chỉ mục để select query nhanh hơn và set unique để tránh race condition
             modelBuilder.Entity<User>().HasIndex(u => u.Email)
                                        .IsUnique();
             modelBuilder.Entity<User>().HasIndex(u => u.UserName)
                                        .IsUnique();
-
-            modelBuilder.Entity<Province>()
-             .HasKey(x => x.ProvinceId);
-
-            modelBuilder.Entity<Ward>()
-                .HasKey(x => x.WardId);
 
             modelBuilder.Entity<Province>()
                 .HasMany(x => x.Wards)

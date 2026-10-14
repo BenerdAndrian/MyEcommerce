@@ -1,5 +1,5 @@
 public interface IShippingMethodAvailabilityService
 {
-    List<ItemShippingOptionDto> GetItemShippingOptions(
+    Task<List<ItemShippingOptionDto>> GetItemShippingOptionsAsync(
         List<BestWarehouseAllocation> locations);
 }

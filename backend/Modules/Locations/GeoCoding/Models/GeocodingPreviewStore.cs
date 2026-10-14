@@ -13,6 +13,8 @@ public sealed class GeocodingPreviewData
     public GeoCodingProvider? Provider { get; set; }
     public GeocodingConfidence? Confidence { get; set; }
     public GeocodingAccuracy? Accuracy { get; set; }
+    // Tọa độ provider trả về đủ tin cậy (không cần user chọn lại trên map)
+    public bool IsReliable { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 }
 
@@ -45,6 +47,7 @@ public sealed class RedisGeocodingPreviewStore : IGeocodingPreviewStore
         Provider = location?.Provider,
         Confidence = location?.Confidence,
         Accuracy = location?.Accuracy,
+        IsReliable = location?.IsReliable ?? false,
         CreatedAtUtc = DateTime.UtcNow
     };
 

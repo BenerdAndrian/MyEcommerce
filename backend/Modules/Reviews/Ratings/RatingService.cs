@@ -34,7 +34,7 @@ public class RatingService : IRatingService
         var ratings = await _ratingRepository.GetAllRatingsAsync();
         return ratings.Select(x=>new RatingResponseDto
         {
-            RatingID = x.RatingID,
+            RatingID = x.Id,
             ProductID = x.ProductID,
             Score = x.Score,
             Username = x.user.UserName,
@@ -50,7 +50,7 @@ public class RatingService : IRatingService
         if(rating == null) throw new NotFoundException("không tìm thấy rating hiện tại.");
         return new RatingResponseDto
         {
-             RatingID = rating.RatingID,
+             RatingID = rating.Id,
             ProductID = rating.ProductID,
             Score = rating.Score,
             Username = rating.user.UserName,
@@ -63,12 +63,12 @@ public class RatingService : IRatingService
     public async Task<IEnumerable<RatingResponseDto>> GetRatingsByProductId(
         int productId)
     {
-        var product = await _productRepository.GetByIDAsync(productId);
+        var product = await _productRepository.GetByIdAsync(productId);
         if(product == null) throw new NotFoundException("không tìm thấy sản phẩm.");
         var ratings = await _ratingRepository.GetByProductIdAsync(productId);
         return ratings.Select(x=> new RatingResponseDto
         {
-            RatingID = x.RatingID,
+            RatingID = x.Id,
             ProductID = x.ProductID,
             Score = x.Score,
             Username = x.user.UserName,
@@ -81,12 +81,12 @@ public class RatingService : IRatingService
     public async Task<IEnumerable<RatingResponseDto>> GetRatingsByUserId(
         int userId)
     {
-        var user = await _userRepository.GetByIDAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId);
         if(user == null) throw new NotFoundException("Không tìm thấy thông tin user.");
         var ratings = await _ratingRepository.getByUserIdAsync(userId);
           return ratings.Select(x=> new RatingResponseDto
         {
-            RatingID = x.RatingID,
+            RatingID = x.Id,
             ProductID = x.ProductID,
             Score = x.Score,
             Username = x.user.UserName,
@@ -101,13 +101,13 @@ public class RatingService : IRatingService
         CreateRatingDto dto)
     {
         var userId = _currentUserService.UserId;
-        var user = await _userRepository.GetByIDAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId);
         if(user == null) throw new NotFoundException("Không tìm thấy thông tin người dùng.");
         var rating = await _ratingRepository.getByUserIdAsync(userId);
         if(rating != null) throw new BadRequestException("Bạn đã đánh giá cho sản phẩm này, hãy cập nhật lại chứ ko thể thêm đánh giá.");
-        var product = await _productRepository.GetByIDAsync(productId);
+        var product = await _productRepository.GetByIdAsync(productId);
         if(product == null) throw new NotFoundException("không tìm thấy sản phẩm.");
-        var HasPurchased = await _orderRepository.HasUserHasPurchasedProduct(userId, product.ProductID);
+        var HasPurchased = await _orderRepository.HasUserHasPurchasedProduct(userId, product.Id);
         if(!HasPurchased) throw new BadRequestException("Bạn chưa mua sản phẩm này nên không được đánh giá.");
         if(dto.Score<1 || dto.Score>5) throw new BadRequestException("Số điểm rating không đúng.(1-5)");
 
@@ -130,8 +130,8 @@ public class RatingService : IRatingService
         UpdateRatingDto dto)
     {
         var userId = _currentUserService.UserId;
-        var user = await _userRepository.GetByIDAsync(userId);
-       var rating = await _ratingRepository.GetByIDAsync(id);
+        var user = await _userRepository.GetByIdAsync(userId);
+       var rating = await _ratingRepository.GetByIdAsync(id);
        if(rating == null) throw new NotFoundException("Không tìm thấy rating.");
        if(rating.UserID != rating.UserID) throw new ForbiddenException("Bạn ko có quyền xóa rating này.");
        var HasPurchased = await _orderRepository.HasUserHasPurchasedProduct(userId, rating.ProductID);
@@ -141,7 +141,7 @@ public class RatingService : IRatingService
        rating.UpdatedAt = DateTime.UtcNow;
        return new RatingResponseDto
        {
-            RatingID = rating.RatingID,
+            RatingID = rating.Id,
             ProductID = rating.ProductID,
             Score = dto.Score,
             Username = user.UserName,
@@ -154,7 +154,7 @@ public class RatingService : IRatingService
     public async Task DeleteRating(int id)
     {
         var userId = _currentUserService.UserId;
-       var rating =await _ratingRepository.GetByIDAsync(id);
+       var rating =await _ratingRepository.GetByIdAsync(id);
        if(rating == null) throw new NotFoundException("Không tìm thấy rating.");
        if(rating.UserID != userId) throw new ForbiddenException("Bạn ko có quyền xóa rating của người khác.");
        await _ratingRepository.DeleteByIdAsync(id);

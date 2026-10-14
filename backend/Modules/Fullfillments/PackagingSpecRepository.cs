@@ -48,4 +48,19 @@ public class PackagingSpecRepository
     {
         return await _dbSet.FirstOrDefaultAsync(x => x.ProductVariantId == productVariantId && x.Quantity == quantity);
     }
+
+    public async Task<PackagingSpec?> GetByProductVariantOrProductId(
+        int productVariantId,
+        int productId)
+    {
+        return await _dbSet
+            .AsNoTracking()
+            .Where(x =>
+                x.IsActive &&
+                (x.ProductVariantId == productVariantId ||
+                 (x.ProductVariantId == null && x.ProductId == productId)))
+            .OrderBy(x => x.ProductVariantId == productVariantId ? 0 : 1)
+            .ThenBy(x => x.Quantity)
+            .FirstOrDefaultAsync();
+    }
 }

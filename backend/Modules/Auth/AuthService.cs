@@ -34,13 +34,21 @@ public class AuthService : IAuthService
         if (existedUsername != null)
             throw new ConflictException("Tên đăng nhập đã tồn tại.");
             
-        var HashedPassword = BCrypt.Net.BCrypt.HashPassword(registerRequestDto.Password);
+        var HashedPassword = PasswordHashing.Hash(registerRequestDto.Password);
+
+        // Đăng ký công khai luôn là Customer. Trước đây gán RoleID = 1 = Admin
+        // (theo seed Role), tức ai đăng ký cũng thành admin.
+        var customerRole =
+            (await _roleRepository.GetAllAsync(q => q.Where(x => x.RoleName == "Customer")))
+            .FirstOrDefault()
+            ?? throw new InvalidOperationException("Chưa cấu hình role Customer.");
+
         var user = new User
         {
             UserName = registerRequestDto.Username,
             Email = registerRequestDto.Email,
             HashedPassword = HashedPassword,
-            RoleID = 1,
+            RoleID = customerRole.Id,
         };
 
         await _userRepository.AddAsync(user);
@@ -56,17 +64,13 @@ public class AuthService : IAuthService
     public async Task<LoginResponseDto> LoginAsync(LoginRequestDto loginRequestDto)
     {
         var user = await _authRepository.GetUserByUsernameAsync(loginRequestDto.Username);
-        if(user == null) throw new NotFoundException("Invalid Username.");
-        var role = await _roleRepository.GetByIdAsync(user.RoleID);
-        if (role == null) throw new NotFoundException("không tìm thấy role của user");
-        if (user == null) throw new NotFoundException("Khong tim thay user");
-        bool ok = BCrypt.Net.BCrypt.Verify(
-            loginRequestDto.Password,
-            user.HashedPassword);
-        if (!ok)
+        // Sai username và sai mật khẩu trả cùng 1 lỗi 401 (không lộ username nào tồn tại)
+        if (user == null || !PasswordHashing.Verify(loginRequestDto.Password, user.HashedPassword))
         {
             throw new UnauthorizedException("Invalid username or password.");
         }
+        var role = await _roleRepository.GetByIdAsync(user.RoleID);
+        if (role == null) throw new NotFoundException("không tìm thấy role của user");
         var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),

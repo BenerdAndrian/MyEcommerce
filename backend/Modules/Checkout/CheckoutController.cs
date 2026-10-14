@@ -4,7 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace es.Controllers
 {
     [ApiController]
-    [Route("api/{controller}")]
+    [Route("api/[controller]")]
+    [Authorize(Roles = "Customer")]
     public class CheckoutController : ControllerBase
     {
         private readonly ICheckoutService _CheckoutService;
@@ -16,21 +17,76 @@ namespace es.Controllers
 
 
         // =========================================================
-        // GET /api/coupons
-        // Lấy tất cả coupons
+        // POST /api/checkout/{productVariantId}
+        // Mua ngay 1 sản phẩm
         // =========================================================
-        [HttpPost("{productVariantId}")]
-        public async Task<IActionResult> CheckoutItemAsync(CheckoutItemDto dto)
+        [HttpPost("{productVariantId:int}")]
+        public async Task<IActionResult> CheckoutItemAsync(int productVariantId, CheckoutItemDto dto)
         {
-            var Checkouts = await _CheckoutService.CheckoutItemAsync(dto);
+            var Checkouts = await _CheckoutService.CheckoutItemAsync(productVariantId, dto);
             return Ok(Checkouts);
         }
 
+        // =========================================================
+        // POST /api/checkout/myCart
+        // Checkout các CartItem đã chọn
+        // =========================================================
         [HttpPost("myCart")]
-        public async Task<IActionResult> CheckoutMyCartAsync(CheckoutCartDto dto)
+        public async Task<IActionResult> CheckoutMyCartAsync()
         {
-            var Checkouts = await _CheckoutService.CheckoutMyCartAsync(dto);
+            var Checkouts = await _CheckoutService.CheckoutMyCartAsync();
             return Ok(Checkouts);
+        }
+
+        // =========================================================
+        // Thao tác trên checkout session đã tạo
+        // =========================================================
+
+        [HttpGet("{checkoutSessionId:guid}")]
+        public async Task<IActionResult> GetCheckoutAsync(Guid checkoutSessionId)
+        {
+            return Ok(await _CheckoutService.GetCheckoutAsync(checkoutSessionId));
+        }
+
+        [HttpPut("{checkoutSessionId:guid}/shipping-method")]
+        public async Task<IActionResult> ChangeShippingMethodAsync(
+            Guid checkoutSessionId,
+            ChangeCheckoutShippingMethodRequest request)
+        {
+            return Ok(await _CheckoutService.ChangeShippingMethodAsync(checkoutSessionId, request));
+        }
+
+        [HttpPut("{checkoutSessionId:guid}/payment-method/{paymentMethodId:int}")]
+        public async Task<IActionResult> ChangePaymentMethodAsync(
+            Guid checkoutSessionId,
+            int paymentMethodId)
+        {
+            return Ok(await _CheckoutService.ChangePaymentMethodAsync(checkoutSessionId, paymentMethodId));
+        }
+
+        [HttpPut("{checkoutSessionId:guid}/address/{userAddressId:int}")]
+        public async Task<IActionResult> ChangeAddressAsync(
+            Guid checkoutSessionId,
+            int userAddressId)
+        {
+            return Ok(await _CheckoutService.ChangeAddressAsync(checkoutSessionId, userAddressId));
+        }
+
+        // Body: { voucherId } hoặc { couponId }
+        [HttpPost("{checkoutSessionId:guid}/promotions")]
+        public async Task<IActionResult> ApplyPromotionAsync(
+            Guid checkoutSessionId,
+            PromotionImplementation implementation)
+        {
+            return Ok(await _CheckoutService.ApplyPromotionAsync(checkoutSessionId, implementation));
+        }
+
+        [HttpDelete("{checkoutSessionId:guid}/promotions")]
+        public async Task<IActionResult> RemovePromotionAsync(
+            Guid checkoutSessionId,
+            [FromBody] PromotionImplementation implementation)
+        {
+            return Ok(await _CheckoutService.RemovePromotionAsync(checkoutSessionId, implementation));
         }
 
     }

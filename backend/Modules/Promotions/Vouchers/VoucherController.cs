@@ -20,7 +20,7 @@ namespace es.Controllers
         // Lấy tất cả vouchers co filter
         // =========================================================
         [HttpGet]
-        public async Task<IActionResult> GetAllVouchers(QueryVoucherDto dto)
+        public async Task<IActionResult> GetAllVouchers([FromQuery] QueryVoucherDto dto)
         {
             var vouchers = await _voucherService.GetAllVouchers(dto);
 

@@ -8,15 +8,15 @@ public class InventoryProfile : Profile
         CreateMap<ReceiveInventoryDto, Stock>().ForMember(
             des => des.OnHand,
             opt => opt.MapFrom(src => src.ReceivedProductQuantity)
-        );
-        CreateMap<Stock,StockResponseDto>();
-
-        CreateMap<ReceiveInventoryDto, StockResponseDto>();
-
-        CreateMap<AdjustInventoryDto, StockResponseDto>();
-
-        CreateMap<ReleaseInventoryDto, StockResponseDto>();
-
-        CreateMap<ReserveInventoryDto, StockResponseDto>();
+        )
+            .ForMember(x => x.Id, opt => opt.Ignore())
+            .ForMember(x => x.ReservedQuantity, opt => opt.Ignore())
+            .ForMember(x => x.ProductVariants, opt => opt.Ignore())
+            .ForMember(x => x.Warehouse, opt => opt.Ignore())
+            .ForMember(x => x.CreatedAt, opt => opt.Ignore())
+            .ForMember(x => x.UpdatedAt, opt => opt.Ignore());
+        // Stock -> StockResponseDto nằm ở StockProfile (khai báo 2 lần làm AutoMapper lỗi cấu hình).
+        // Các map Receive/Adjust/Release/ReserveInventoryDto -> StockResponseDto đã bỏ:
+        // không ai dùng và chỉ cho ra response rỗng.
     }
 }

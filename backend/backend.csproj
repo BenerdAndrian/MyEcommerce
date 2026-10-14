@@ -1,13 +1,18 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>b7415983-3d09-46fa-8b84-d39ac58c3a34</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
-  <None Update="Data\Seed\Vietnam\vietnam_locations.json">
+    <InternalsVisibleTo Include="backend.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+  <None Update="Data\Seed\SeedDatas\vietnam_locations.json">
     <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
   </None>
 </ItemGroup>

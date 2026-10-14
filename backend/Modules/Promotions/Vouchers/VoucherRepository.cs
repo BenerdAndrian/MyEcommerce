@@ -19,7 +19,7 @@ public class VoucherRepository
             .Include(x => x.UserVouchers)
                 .ThenInclude(x => x.User)
             .FirstOrDefaultAsync(
-                x => x.PromotionVoucherId == id);
+                x => x.Id == id);
     }
 
     public async Task<bool> VoucherNameExistsAsync(
@@ -31,7 +31,7 @@ public class VoucherRepository
         if (excludeId.HasValue)
         {
             query = query.Where(
-                x => x.PromotionVoucherId != excludeId.Value);
+                x => x.Id != excludeId.Value);
         }
 
         return await query.AnyAsync(
@@ -47,7 +47,7 @@ public class VoucherRepository
         if (excludeId.HasValue)
         {
             query = query.Where(
-                x => x.PromotionVoucherId != excludeId.Value);
+                x => x.Id != excludeId.Value);
         }
 
         return await query.AnyAsync(
@@ -67,14 +67,14 @@ public class VoucherRepository
     public async Task<int> GetAssignedCountAsync(int voucherId)
     {
         return await _dbSet
-       .Where(x => x.PromotionVoucherId == voucherId)
+       .Where(x => x.Id == voucherId)
        .SelectMany(x => x.UserVouchers)
        .CountAsync();
     }
 
     public async Task<int> GetUsedCountAsync(int voucherId)
     {
-        return await _dbSet.Where(x => x.PromotionVoucherId == voucherId)
+        return await _dbSet.Where(x => x.Id == voucherId)
                            .SelectMany(x => x.UserVouchers)
                            .Where(x => x.IsUsed)
                            .CountAsync();
@@ -88,11 +88,11 @@ public class VoucherRepository
 
         // FILTER
         query = query.ApplyFilter(dto.IsActive.HasValue, x => x.IsActive == dto.IsActive);
-        query = query.ApplyFilter(dto.FromDate.HasValue, x => x.StartedAt == dto.FromDate);
-        query = query.ApplyFilter(dto.ToDate.HasValue, x => x.EndedAt == dto.ToDate);
+        query = query.ApplyFilter(dto.FromDate.HasValue, x => x.StartedAt >= dto.FromDate);
+        query = query.ApplyFilter(dto.ToDate.HasValue, x => x.EndedAt <= dto.ToDate);
 
         // SEARCH
-        var search = dto.Search.Trim();
+        var search = dto.Search?.Trim() ?? string.Empty;
         query = query.ApplyFilter(!string.IsNullOrWhiteSpace(dto.Search), (x =>
                 x.VoucherCode.Contains(search) ||
                 x.VoucherName.Contains(search) ||
@@ -114,8 +114,8 @@ public class VoucherRepository
        ["ENDEDAT"] = x => x.EndedAt,
        ["CREATEDAT"] = x => x.CreatedAt,
        ["USEDCOUNT"] = x => x.UsedCount,
-       ["PROMOTIONVOUCHERID"] = x => x.PromotionVoucherId
-   },x=>x.PromotionVoucherId);
+       ["PROMOTIONVOUCHERID"] = x => x.Id
+   },x=>x.Id);
         }
 
 
@@ -123,7 +123,7 @@ public class VoucherRepository
         return await query
             .Select(x => new VoucherResponseDto
             {
-                PromotionVoucherId = x.PromotionVoucherId,
+                PromotionVoucherId = x.Id,
                 PromotionId = x.PromotionId,
                 VoucherName = x.VoucherName,
                 VoucherCode = x.VoucherCode,
@@ -139,5 +139,16 @@ public class VoucherRepository
             .ToPagedResultAsync(
                 dto.CurrentPage,
                 dto.PageSize);
+    }
+
+    public async Task<List<PromotionVoucher>> GetVoucherByIdsAsync(List<int> voucherIds)
+    {
+        if (voucherIds.Count == 0)
+            return [];
+
+        return await _dbSet
+            .Include(x => x.Promotion)
+            .Where(x => voucherIds.Contains(x.Id))
+            .ToListAsync();
     }
 }

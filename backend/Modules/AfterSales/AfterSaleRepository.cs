@@ -241,6 +241,22 @@ public class AfterSalesRepository
                 cancellationToken) ?? 0;
     }
 
+    public async Task<HashSet<int>> GetOpenAfterSaleOrderItemIdsAsync(int orderId)
+    {
+        var ids = await _dbSet
+            .AsNoTracking()
+            .Where(x =>
+                x.OrderId == orderId &&
+                (x.AfterSaleRequestStatus == AfterSaleRequestStatus.Pending ||
+                 (x.AfterSaleRequestStatus == AfterSaleRequestStatus.Approved &&
+                  x.InspectionStatus == InspectionStatus.Pending)))
+            .Select(x => x.Item.OrderItemId)
+            .Distinct()
+            .ToListAsync();
+
+        return ids.ToHashSet();
+    }
+
     // =========================================================
     // QUANTITY REQUESTED FOR AN ORDER ITEM IN A SPECIFIC ORDER
     // =========================================================

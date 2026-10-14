@@ -3,13 +3,13 @@ using AutoMapper;
 public class ParcelService : IParcelService
 {
     private readonly IParcelRepository _parcelRepository;
-    private readonly IShipmentRepository _shipmentRepository;
+    private readonly IOrderWarehouseShipmentRepository _shipmentRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
     public ParcelService(
         IParcelRepository parcelRepository,
-        IShipmentRepository shipmentRepository,
+        IOrderWarehouseShipmentRepository shipmentRepository,
         IUnitOfWork unitOfWork,
         IMapper mapper)
     {
@@ -34,7 +34,7 @@ public class ParcelService : IParcelService
         var parcel =
             _mapper.Map<Parcel>(dto);
 
-        parcel.ShipmentId = shipmentId;
+        parcel.OrderWarehouseShipmentId = shipmentId;
 
         await _parcelRepository.AddAsync(parcel);
 

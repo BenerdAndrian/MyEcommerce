@@ -16,7 +16,7 @@ public class PaymentRepository
 
     public async Task UpdateOrderPaymentMethod(int paymentId, int paymentMethodId)
     {
-        var payment = await _dbSet.FirstOrDefaultAsync(x=>x.PaymentId == paymentId);
+        var payment = await _dbSet.FirstOrDefaultAsync(x=>x.Id == paymentId);
         payment?.PaymentMethodId = paymentMethodId;
     }
 

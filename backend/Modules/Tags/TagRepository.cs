@@ -12,11 +12,11 @@ public class TagRepository : BaseRepository<Tag>, ITagRepository
     {
         return await _dbSet.Include(x=>x.ProductTags)
         .ThenInclude(x=>x.Product)
-        .FirstOrDefaultAsync(x=>x.TagId == tagId);
+        .FirstOrDefaultAsync(x=>x.Id == tagId);
     }
     public async Task<List<Tag>> GetByIDsAsync(List<int> tagIds)
     {
-        return await _dbSet.Where(x=>tagIds.Contains(x.TagId)).ToListAsync();
+        return await _dbSet.Where(x=>tagIds.Contains(x.Id)).ToListAsync();
     }
     public async Task<Tag?> GetSameTag(string slug, string Title,string TagCode)
     {

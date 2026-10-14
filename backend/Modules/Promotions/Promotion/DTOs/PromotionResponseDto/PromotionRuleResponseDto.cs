@@ -1,3 +1,5 @@
+// Rule chỉ còn điều kiện (Type/Operator/Value);
+// đối tượng áp dụng (product/category/tag) nằm ở PromotionTarget.
 public class PromotionRuleResponseDto
 {
     public int PromotionRuleId { get; set; }
@@ -6,15 +8,5 @@ public class PromotionRuleResponseDto
 
     public PromotionOperator PromotionOperator { get; set; }
 
-    public PromotionScopes PromotionScope { get; set; }
-
-    public decimal Value { get; set; }
-
-    public int? ProductId { get; set; }
-
-    public string? ProductName { get; set; }
-
-    public int? CategoryId { get; set; }
-
-    public string? CategoryName { get; set; }
+    public string Value { get; set; } = null!;
 }

@@ -20,6 +20,6 @@ namespace es
         public int UsedCount{set;get;}
         public int ReserveQuantity{set;get;}
         public int UsageLimit{set;get;}
-        public ICollection<UserVoucher> UserVouchers = new List<UserVoucher>();
+        public ICollection<UserVoucher> UserVouchers { get; set; } = new List<UserVoucher>();
     }
 }

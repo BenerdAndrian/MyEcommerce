@@ -36,7 +36,7 @@ public class ShippingProviderService
     {
         var shippingProvider =
             await _shippingProviderRepository
-                .GetByIDAsync(
+                .GetByIdAsync(
                     shippingProviderId);
 
         if (shippingProvider == null)
@@ -63,7 +63,7 @@ public class ShippingProviderService
     {
         var shippingProvider =
             await _shippingProviderRepository
-                .GetByIDAsync(
+                .GetByIdAsync(
                     shippingProviderId);
 
         if (shippingProvider == null)

@@ -16,6 +16,8 @@ namespace es
         public decimal? MaxDiscountAmount{set;get;}
         //id product tặng kèm
         public int? ProductId{set;get;}
+        // Variant quà tặng (hàng tồn kho thật được giữ/xuất kho như item thường)
+        public int? ProductVariantId{set;get;}
         public Product? Product{set;get;}
         public int? Quantity{set;get;}
 

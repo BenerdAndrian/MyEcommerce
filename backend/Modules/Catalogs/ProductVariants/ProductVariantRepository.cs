@@ -6,9 +6,12 @@ public class ProductVariantRepository
     : BaseRepository<ProductVariants>,
       IProductVariantRepository
 {
+    private readonly StoreDbContext _context;
+
     public ProductVariantRepository(StoreDbContext context)
        : base(context)
     {
+        _context = context;
     }
     public async Task<List<PromotionProductVariantData>> GetPromotionDataByVariantIds(
     List<int> variantIds)
@@ -31,7 +34,54 @@ public class ProductVariantRepository
 }
     public async Task<List<ProductVariants>> GetAllProductVariantByIdsAsync(List<int> ProductVariantIds)
     {
-        return await _dbSet.Where(x => ProductVariantIds.Contains(x.Id)).ToListAsync();
+        // Checkout/đặt hàng/ước tính parcel đọc Product, ảnh, option value và packaging spec
+        var variants = await _dbSet
+            .Include(x => x.Product)
+                .ThenInclude(x => x.ProductTags)
+            .Include(x => x.ProductImages)
+            .Include(x => x.ProductVariantValues)
+                .ThenInclude(x => x.OptionValue)
+                    .ThenInclude(x => x.ProductOptions)
+            .Where(x => ProductVariantIds.Contains(x.Id))
+            .AsSplitQuery()
+            .ToListAsync();
+
+        await FillUnitPackagingSpecsAsync(variants);
+
+        return variants;
+    }
+
+    // ProductVariants.PackagingSpec không map EF (1 variant có nhiều spec theo Quantity):
+    // gán spec đơn vị = spec riêng của variant, không có thì spec cấp product;
+    // ưu tiên Quantity nhỏ nhất (cùng quy tắc PackagingSpecRepository.GetByProductVariantOrProductId)
+    private async Task FillUnitPackagingSpecsAsync(List<ProductVariants> variants)
+    {
+        if (variants.Count == 0)
+            return;
+
+        var variantIds = variants.Select(x => x.Id).ToList();
+        var productIds = variants.Select(x => x.ProductID).Distinct().ToList();
+
+        var specs = await _context.Set<PackagingSpec>()
+            .AsNoTracking()
+            .Where(x =>
+                x.IsActive &&
+                ((x.ProductVariantId != null && variantIds.Contains(x.ProductVariantId.Value)) ||
+                 (x.ProductVariantId == null && x.ProductId != null && productIds.Contains(x.ProductId.Value))))
+            .ToListAsync();
+
+        foreach (var variant in variants)
+        {
+            variant.PackagingSpec =
+                specs
+                    .Where(x => x.ProductVariantId == variant.Id)
+                    .OrderBy(x => x.Quantity)
+                    .FirstOrDefault()
+                ?? specs
+                    .Where(x => x.ProductVariantId == null && x.ProductId == variant.ProductID)
+                    .OrderBy(x => x.Quantity)
+                    .FirstOrDefault()!;
+        }
     }
 
     public async Task<ProductVariants?> GetByIdWithValuesAsync(int id)

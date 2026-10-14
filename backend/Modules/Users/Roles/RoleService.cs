@@ -15,21 +15,21 @@ public class RoleService : IRoleService
 
         return roles.Select(r => new RoleResponseDto
         {
-            RoleID = r.RoleID,
+            RoleID = r.Id,
             RoleName = r.RoleName
         }).ToList();
     }
 
     public async Task<RoleResponseDto> GetRoleById(int id)
     {
-        var role = await _roleRepository.GetByIDAsync(id);
+        var role = await _roleRepository.GetByIdAsync(id);
 
         if (role == null)
             throw new NotFoundException("Không tìm thấy role.");
 
         return new RoleResponseDto
         {
-            RoleID = role.RoleID,
+            RoleID = role.Id,
             RoleName = role.RoleName
         };
     }

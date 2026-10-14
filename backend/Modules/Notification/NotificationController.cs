@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
-[Route("api/{controller}")]
+[Route("api/[controller]")]
 public class NotificationController : ControllerBase
 {
     private readonly INotificationService _notificationService;

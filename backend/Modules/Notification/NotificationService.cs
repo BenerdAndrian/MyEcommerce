@@ -19,7 +19,7 @@ public class NotificationService : INotificationService
         var myNotifications = await _userNotificationRepository.GetByUserId(userId);
         return myNotifications.Select(x => new NotificationResponseDto
         {
-            NotificationId = x.Notification.NotificationId,
+            NotificationId = x.Notification.Id,
             NotificationTitle = x.Notification.NotificationTitle,
             Notificationtype = x.Notification.NotificationType,
             Message = x.Notification.Message,
@@ -50,7 +50,7 @@ public class NotificationService : INotificationService
 
     public async Task DeleteMyNotificationByIdAsync(int userNotificationId)
     {
-        var userNotification = await _userNotificationRepository.GetByIDAsync(userNotificationId);
+        var userNotification = await _userNotificationRepository.GetByIdAsync(userNotificationId);
         if (userNotification == null) throw new NotFoundException("Không tìm thấy thông báo này.");
         var userId = _currentUserService.UserId;
         if (userNotification.UserId != userId) throw new NotFoundException("Thông báo này chưa từng được gửi cho bạn.");

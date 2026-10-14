@@ -3,6 +3,9 @@ using InteractHub.Api.Infrastructure.Redis;
 
 namespace Checkout
 {
+    // BẢN NHÁP KHÔNG DÙNG (session 4): không interface, không đăng ký DI, không controller,
+    // không nơi nào gọi. Các thao tác của nó đã có ở CheckoutService (session endpoints);
+    // dùng sai key Redis. Chờ quyết định xóa - xem docs/modules/checkout.md.
     public class CheckoutReconcileService
     {
         private readonly IRedisService _redisService;
@@ -92,11 +95,14 @@ namespace Checkout
                     session);
 
             if(!IsSucceed) throw new BadRequestException("Ko thỏa điều kiện để áp dụng voucher.");
-            var voucher = await _promotionVoucherRepository.GetByIdAsync(voucherId);
-            
+            var voucher =
+                (await _promotionVoucherRepository.GetByVoucherIdsAsync([voucherId]))
+                    .First();
+
             session.UserAppliedPromotions ??= [];
 
-            session.UserAppliedPromotions.Add(_mapper.Map<UserAppliedPromotionCache>(voucher));
+            session.UserAppliedPromotions.Add(
+                PromotionSnapshotMapper.ToUserAppliedCache(voucher));
 
             var updated =
                 await _checkoutCalculationService
@@ -195,7 +201,9 @@ namespace Checkout
 
             var updatedCheckoutSession =
                 await _checkoutCalculationService
-                    .RemoveCouponCalculationAsync(checkoutSession);
+                    .RemoveCouponCalculationAsync(
+                        couponId,
+                        checkoutSession);
 
             await _redisService.SetAsync(
                 checkoutSessionId,
@@ -532,7 +540,7 @@ namespace Checkout
                         x.ProductVariantId,
 
                     PackagingSpecId =
-                        x.PackagingSpec!.Id,
+                        x.PackagingSpec!.PackagingSpecId,
 
                     Length =
                         x.PackagingSpec.Length,

@@ -22,7 +22,7 @@ public class ProductAttributeService
                 dto.AttributeId);
 
         if (attribute == null)
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 "Attribute not found.");
 
         if (await _repository.ExistsAsync(
@@ -71,7 +71,7 @@ public class ProductAttributeService
                 id);
 
         if (entity == null)
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 "Product attribute not found.");
 
         return Map(entity, entity.Attribute);
@@ -87,7 +87,7 @@ public class ProductAttributeService
                 id);
 
         if (entity == null)
-            throw new KeyNotFoundException(
+            throw new NotFoundException(
                 "Product attribute not found.");
 
         await _repository.DeleteByIdAsync(entity.Id);

@@ -1,28 +1,45 @@
-using AutoMapper;
-
 public class ShipmentTrackingService
     : IShipmentTrackingService
 {
-    private readonly IShipmentRepository
+    private readonly IOrderWarehouseShipmentRepository
         _shipmentRepository;
 
     private readonly IShipmentTrackingEventsRepository
         _shippingTrackingEventsRepository;
 
-    private readonly IMapper _mapper;
+    private readonly IOrderRepository _orderRepository;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IOrderWarehouseShipmentParcelProviderRepository _parcelProviderRepository;
+    private readonly IInventoryService _inventoryService;
+    private readonly IFulfillmentService _fulfillmentService;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IOrderItemLifecycleService _orderItemLifecycleService;
 
     public ShipmentTrackingService(
-        IShipmentRepository shipmentRepository,
+        IOrderWarehouseShipmentRepository shipmentRepository,
         IShipmentTrackingEventsRepository shippingTrackingEventsRepository,
-        IMapper mapper)
+        IOrderRepository orderRepository,
+        ICurrentUserService currentUserService,
+        IOrderWarehouseShipmentParcelProviderRepository parcelProviderRepository,
+        IInventoryService inventoryService,
+        IFulfillmentService fulfillmentService,
+        IUnitOfWork unitOfWork,
+        IOrderItemLifecycleService orderItemLifecycleService)
     {
+        _orderItemLifecycleService = orderItemLifecycleService;
+        _parcelProviderRepository = parcelProviderRepository;
+        _inventoryService = inventoryService;
+        _fulfillmentService = fulfillmentService;
+        _unitOfWork = unitOfWork;
+
         _shipmentRepository =
             shipmentRepository;
 
         _shippingTrackingEventsRepository =
             shippingTrackingEventsRepository;
 
-        _mapper = mapper;
+        _orderRepository = orderRepository;
+        _currentUserService = currentUserService;
     }
 
     public async Task<List<ShipmentTrackingEvent>>
@@ -31,7 +48,7 @@ public class ShipmentTrackingService
     {
         var shipment =
             await _shipmentRepository
-                .GetByIDAsync(shipmentId);
+                .GetByIdAsync(shipmentId);
 
         if (shipment == null)
         {
@@ -39,12 +56,170 @@ public class ShipmentTrackingService
                 "Không tìm thấy shipment.");
         }
 
-        var trackingEvents =
-            await _shippingTrackingEventsRepository
-                .GetByShipmentIdAsync(shipmentId);
+        return await _shippingTrackingEventsRepository
+            .GetByOrderWarehouseShipmentIdAsync(shipmentId);
+    }
 
-        return _mapper.Map<
-            List<ShipmentTrackingEvent>>(
-                trackingEvents);
+    public async Task<List<ShipmentTrackingEvent>>
+        GetOrderTrackingEventsAsync(
+            int orderId)
+    {
+        var order =
+            await _orderRepository.GetByIdAsync(orderId);
+
+        if (order == null)
+        {
+            throw new NotFoundException(
+                "Không tìm thấy đơn hàng.");
+        }
+
+        if (_currentUserService.Role == "Customer" &&
+            order.UserID != _currentUserService.UserId)
+        {
+            throw new ForbiddenException(
+                "Bạn không có quyền xem đơn hàng này.");
+        }
+
+        return await _shippingTrackingEventsRepository
+            .GetByOrderIdAsync(orderId);
+    }
+
+    // =========================================================
+    // CARRIER TRACKING UPDATE
+    // =========================================================
+    //
+    // Parcel chỉ đi tới (event cũ/gửi lại bị bỏ qua). Lần đầu parcel rời kho
+    // (LabelPurchased -> đang giao/đã giao/...) thì chuyển tồn kho giữ chỗ
+    // thành đã bán cho các item trong parcel.
+
+    public async Task<bool> ApplyCarrierTrackingUpdateAsync(
+        CarrierTrackingUpdate update,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(update.TrackingCode))
+            return false;
+
+        var newStatus = MapToParcelStatus(update.Status);
+
+        if (newStatus == null)
+            return false;
+
+        var parcelProvider =
+            await _parcelProviderRepository.GetByTrackingNumberAsync(
+                update.TrackingCode);
+
+        if (parcelProvider?.Parcel == null)
+            return false;
+
+        var parcel = parcelProvider.Parcel;
+        var shipment = parcel.OrderWarehouseShipment;
+
+        if (!CanMoveTo(parcel.Status, newStatus.Value))
+            return false;
+
+        var leavesWarehouse =
+            parcel.Status == ParcelStatus.LabelPurchased;
+
+        await _unitOfWork.BeginTransactionAsync();
+
+        try
+        {
+            if (leavesWarehouse)
+            {
+                foreach (var item in parcel.ParcelItems)
+                {
+                    await _inventoryService.SaleStockAsync(new SaleInventoryDto
+                    {
+                        ProductVariantID = item.ProductVariantId,
+                        WarehouseID = shipment.OrderWarehouse.WarehouseId,
+                        SaleProductQuantity = item.Quantity
+                    });
+                }
+            }
+
+            parcel.Status = newStatus.Value;
+            shipment.UpdatedAt = DateTime.UtcNow;
+
+            await _shippingTrackingEventsRepository.AddAsync(new ShipmentTrackingEvent
+            {
+                OrderWarehouseShipmentId = shipment.Id,
+                status = update.Status,
+                Description = update.Description,
+                OccuredAt = update.OccurredAt
+            });
+
+            var order =
+                await _orderRepository.GetWithFulfillmentAsync(
+                    shipment.OrderWarehouse.OrderId)
+                ?? throw new NotFoundException("Không tìm thấy order của parcel.");
+
+            await _fulfillmentService.RecalculateStatuses(order);
+
+            // Item giao đủ -> bắt đầu hạn after-sale 5 ngày (decision 8)
+            _orderItemLifecycleService.MarkDeliveredItems(order);
+
+            order.UpdatedAt = DateTime.UtcNow;
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.CommitTransactionAsync();
+
+            return true;
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
+    }
+
+    private static ParcelStatus? MapToParcelStatus(ShipmentStatus status)
+    {
+        return status switch
+        {
+            ShipmentStatus.PickedUp or ShipmentStatus.InTransit => ParcelStatus.InTransit,
+            ShipmentStatus.OutForDelivery => ParcelStatus.OutForDelivery,
+            ShipmentStatus.Delivered => ParcelStatus.Delivered,
+            ShipmentStatus.DeliveryFailed => ParcelStatus.DeliveryFailed,
+            ShipmentStatus.Returned => ParcelStatus.Returned,
+            // Label bị hủy do hệ thống tự void; các trạng thái trước khi lấy hàng không đổi parcel
+            _ => null
+        };
+    }
+
+    // Chỉ parcel đã mua label mới nhận tracking; trạng thái chỉ đi tới,
+    // riêng DeliveryFailed được giao lại (InTransit/OutForDelivery/Delivered) hoặc hoàn
+    internal static bool CanMoveTo(ParcelStatus current, ParcelStatus next)
+    {
+        if (current is ParcelStatus.Packing
+            or ParcelStatus.PackingConfirmed
+            or ParcelStatus.Cancelled
+            or ParcelStatus.Returned)
+        {
+            return false;
+        }
+
+        if (current == ParcelStatus.DeliveryFailed)
+        {
+            return next is ParcelStatus.InTransit
+                or ParcelStatus.OutForDelivery
+                or ParcelStatus.Delivered
+                or ParcelStatus.Returned;
+        }
+
+        return Rank(next) > Rank(current);
+    }
+
+    private static int Rank(ParcelStatus status)
+    {
+        return status switch
+        {
+            ParcelStatus.LabelPurchased => 1,
+            ParcelStatus.InTransit => 2,
+            ParcelStatus.OutForDelivery => 3,
+            ParcelStatus.DeliveryFailed => 3,
+            ParcelStatus.Delivered => 4,
+            ParcelStatus.Returned => 5,
+            _ => 0
+        };
     }
 }

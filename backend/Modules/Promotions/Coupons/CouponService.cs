@@ -1,11 +1,29 @@
+using AutoMapper;
 using es;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Identity;
 
 public class CouponService : ICouponService
 {
-    public CouponService()
+    private readonly IPromotionCouponRepository _couponRepository;
+    private readonly IPromotionRepository _promotionRepository;
+    private readonly IOrderRepository _orderRepository;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMapper _mapper;
+
+    public CouponService(
+        IPromotionCouponRepository couponRepository,
+        IPromotionRepository promotionRepository,
+        IOrderRepository orderRepository,
+        ICurrentUserService currentUserService,
+        IUnitOfWork unitOfWork,
+        IMapper mapper)
     {
+        _couponRepository = couponRepository;
+        _promotionRepository = promotionRepository;
+        _orderRepository = orderRepository;
+        _currentUserService = currentUserService;
+        _unitOfWork = unitOfWork;
+        _mapper = mapper;
     }
 
 
@@ -69,6 +87,7 @@ public class CouponService : ICouponService
         coupon.StartedAt = dto.StartedAt;
         coupon.EndedAt = dto.EndedAt;
         coupon.IsActive = dto.IsActive;
+        await _couponRepository.UpdateAsync(coupon);
         await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<CouponResponseDto>(coupon);
     }
@@ -79,7 +98,7 @@ public class CouponService : ICouponService
         validateId(id);
         var coupon = await _couponRepository.GetByIdAsync(id);
         if (coupon == null) throw new NotFoundException("không tìm thấy coupon");
-        if (coupon.UsedCount >= 1) throw new BadRequestException("hiện coupon đã được người khác sử dụng, ko thể xóa coupon, chỉ có thể vô hiệu hóa coupon.");
+        if (coupon.UsedCount + coupon.ReservedCount >= 1) throw new BadRequestException("hiện coupon đã được người khác sử dụng, ko thể xóa coupon, chỉ có thể vô hiệu hóa coupon.");
         await _couponRepository.DeleteByIdAsync(id);
         await _unitOfWork.SaveChangesAsync();
     }
@@ -91,6 +110,8 @@ public class CouponService : ICouponService
         if (coupon == null) throw new NotFoundException("không tìm thấy coupon");
         if (coupon.IsActive) throw new BadRequestException("coupon đã đc kích hoạt rồi.");
         coupon.IsActive = true;
+        await _couponRepository.UpdateAsync(coupon);
+        await _unitOfWork.SaveChangesAsync();
     }
     public async Task DeActivateCoupon(int id)
     {
@@ -99,26 +120,94 @@ public class CouponService : ICouponService
         if (coupon == null) throw new NotFoundException("không tìm thấy coupon");
         if (!coupon.IsActive) throw new BadRequestException("coupon đã bị vô hiệu hóa trước đó r.");
         coupon.IsActive = false;
+        await _couponRepository.UpdateAsync(coupon);
+        await _unitOfWork.SaveChangesAsync();
     }
-    private async Task ValidateCoupon(int couponId,int userId)
+
+    public async Task ReleaseCouponsAsync(List<int> couponIds)
+    {
+        foreach (var couponId in couponIds.Distinct())
+        {
+            var coupon = await _couponRepository.GetByIdAsync(couponId);
+
+            if (coupon != null)
+                coupon.UsedCount = Math.Max(0, coupon.UsedCount - 1);
+        }
+    }
+
+    // Điều kiện để user được dùng coupon (cùng rule với CheckoutReconcile)
+    private async Task ValidateCoupon(PromotionCoupon coupon, int userId)
+    {
+        var now = DateTime.UtcNow;
+        if (!coupon.IsActive) throw new BadRequestException("coupon này đã bị admin vô hiệu hóa.Bạn ko thể sử dụng được.");
+        if (!coupon.Promotion.IsActive) throw new BadRequestException("Chương trình khuyến mãi của coupon đã bị vô hiệu hóa.");
+        if (coupon.StartedAt > now) throw new BadRequestException("Hiện đang là thời điểm coupon chưa có hiệu lực.");
+        if (coupon.EndedAt.HasValue && coupon.EndedAt.Value < now) throw new BadRequestException("Coupon đã hết hạn");
+        if (coupon.UsageLimit.HasValue && coupon.UsedCount + coupon.ReservedCount >= coupon.UsageLimit.Value) throw new BadRequestException("Coupon đã hết lượt sử dụng.");
+        if (await _couponRepository.HasUserUsedCouponAsync(coupon.Id, userId)) throw new BadRequestException("Bạn đã từng sử dụng coupon này 1 lần, không thể sử dụng lại.");
+    }
+
+    private async Task<PromotionCoupon> GetCouponForCheckoutAsync(int couponId)
     {
         validateId(couponId);
-        var coupon = await _couponRepository.GetByIdAsync(couponId);
+        var coupons = await _couponRepository.GetByCouponIdsAsync([couponId]);
+        var coupon = coupons.FirstOrDefault();
         if (coupon == null) throw new NotFoundException("không tìm thấy coupon");
-        if(!coupon.IsActive) throw new BadRequestException("coupon này đã bị admin vô hiệu hóa.Bạn ko thể sử dụng được.");
-        if(coupon.StartAt > DateTime.UtcNow) throw new BadRequestException("Hiện đang là thời điểm coupon chưa có hiệu lực.");
-        if(coupon.EndedAt < DateTime.UtcNow) throw new BadRequestException("Coupon đã hết hạn");
-        if(coupon.UsedCount == coupon.UsageLimit) throw new BadRequestException("Coupon đã hết lượt sử dụng.");
-        var userOrder = await _orderRepository.GetUserOrderUsedCoupon(couponId,userId);
-        if(userOrder!=null) throw new BadRequestException("Bạn đã từng sử dụng coupon này 1 lần, không thể sử dụng lại.");
-        
+        return coupon;
     }
 
-    //cập nhật coupon đã đc sử dụng usedCount++
-    public async Task RedeemCoupon()
+    public async Task<UserAppliedPromotionCache> ValidateCouponApplicationAsync(
+        int couponId,
+        CheckoutSession session)
     {
+        if (session.UserAppliedPromotions?.Any(x => x.CouponId == couponId) == true)
+            throw new BadRequestException("Coupon này đã được áp dụng cho đơn hàng.");
 
+        var coupon = await GetCouponForCheckoutAsync(couponId);
+        await ValidateCoupon(coupon, _currentUserService.UserId);
+
+        return PromotionSnapshotMapper.ToUserAppliedCache(coupon);
     }
+
+    public Task<UserAppliedPromotionCache> ValidateCouponRemoveAsync(
+        int couponId,
+        CheckoutSession session)
+    {
+        var applied = session.UserAppliedPromotions?
+            .FirstOrDefault(x => x.CouponId == couponId);
+
+        if (applied == null)
+            throw new BadRequestException("Coupon này chưa được áp dụng cho đơn hàng.");
+
+        return Task.FromResult(applied);
+    }
+
+    // Nạp lại các coupon đang áp dụng; coupon không còn hợp lệ sẽ bị loại khỏi checkout.
+    public async Task<List<UserAppliedPromotionCache>> RecalculateCheckoutCouponsAsync(
+        List<int> couponIds,
+        CheckoutSession session)
+    {
+        var coupons = await _couponRepository.GetByCouponIdsAsync(couponIds);
+        var userId = _currentUserService.UserId;
+        var result = new List<UserAppliedPromotionCache>();
+
+        foreach (var coupon in coupons)
+        {
+            try
+            {
+                await ValidateCoupon(coupon, userId);
+            }
+            catch (BadRequestException)
+            {
+                continue;
+            }
+
+            result.Add(PromotionSnapshotMapper.ToUserAppliedCache(coupon));
+        }
+
+        return result;
+    }
+
 
     private void Normalize(CreateCouponDto dto)
     {
@@ -161,11 +250,6 @@ public class CouponService : ICouponService
         if (id < 0) throw new BadRequestException("Id không được âm.");
     }
 
-    private void isPromotionExist(int PromotionId)
-    {
-        var promotion = await _promotionRepository.GetByIdAsync(PromotionId);
-        if (promotion == null) throw new NotFoundException("Promotion này không tồn tại.");
-    }
     private async Task EnsureCouponExist(int CouponId)
     {
         var coupon = await _couponRepository.GetByIdAsync(CouponId);
@@ -185,9 +269,10 @@ public class CouponService : ICouponService
         if (dto.StartedAt == default) throw new BadRequestException("Hãy xác định thời gian coupon bắt đầu có hiệu lực");
         if (dto.EndedAt.HasValue && dto.EndedAt == default) throw new BadRequestException("Hãy xác đinh thời gian kết thúc của coupon.");
     }
-    private void ValidateCouponAgainstPromotion(DateTime startedAt, DateTime endedAt, Promotion promotion)
+    private void ValidateCouponAgainstPromotion(DateTime startedAt, DateTime? endedAt, Promotion? promotion)
     {
-        if (startedAt >= promotion.StartedAt) throw new BadRequestException("thời gian bắt đầu có hiệu lực của coupon phải sau thời gian bắt đầu của promotion");
+        if (promotion == null) throw new NotFoundException("Promotion này không tồn tại.");
+        if (startedAt < promotion.StartedAt) throw new BadRequestException("thời gian bắt đầu có hiệu lực của coupon phải sau thời gian bắt đầu của promotion");
         if (promotion.EndedAt.HasValue)
         {
             if (endedAt == null) throw new BadRequestException("coupon phải có thời hạn kết thúc nếu promotion có thời hạn kết thúc.");
@@ -211,7 +296,7 @@ public class CouponService : ICouponService
             .ToList();
 
     var coupons =
-        await _promotionCouponRepository
+        await _couponRepository
             .GetForCheckoutReconcileAsync(
                 couponIds);
 

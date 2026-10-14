@@ -7,10 +7,18 @@ public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
-    public UserService(IUserRepository userRepository,IUnitOfWork unitOfWork)
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IAuthRepository _authRepository;
+    public UserService(
+        IUserRepository userRepository,
+        IUnitOfWork unitOfWork,
+        ICurrentUserService currentUserService,
+        IAuthRepository authRepository)
     {
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
+        _currentUserService = currentUserService;
+        _authRepository = authRepository;
     }
 
     public async Task<List<UserResponseDto>> GetUsers()
@@ -21,7 +29,7 @@ public class UserService : IUserService
         (
             u => new UserResponseDto
             {
-                UserID = u.UserID,
+                UserID = u.Id,
                 UserName = u.UserName,
                 Email = u.Email,
                 RoleID = u.RoleID
@@ -32,11 +40,11 @@ public class UserService : IUserService
 
     public async Task<UserResponseDto> GetUserById(int id)
     {
-        var user = await _userRepository.GetByIDAsync(id);
+        var user = await _userRepository.GetByIdAsync(id);
         if (user == null) throw new NotFoundException("Không tìm thấy thông tin user");
         return new UserResponseDto
         {
-            UserID = user.UserID,
+            UserID = user.Id,
             UserName = user.UserName,
             Email = user.Email,
             RoleID = user.RoleID
@@ -45,7 +53,7 @@ public class UserService : IUserService
 
     public async Task DeleteUserById(int id)
     {
-        var user = await _userRepository.GetByIDAsync(id);
+        var user = await _userRepository.GetByIdAsync(id);
         if(user == null) throw new NotFoundException("không tìm thấy người dùng này.");
         await _userRepository.DeleteByIdAsync(id);
         await _unitOfWork.SaveChangesAsync();
@@ -53,16 +61,37 @@ public class UserService : IUserService
 
      public async Task<UserResponseDto> UpdateUserById(int id, UpdateUserDto updateUserDto)
     {
-        var user = await _userRepository.GetByIDAsync(id);
+        var user = await _userRepository.GetByIdAsync(id);
         if(user == null) throw new NotFoundException("Không tìm thấy user.");
+
+        // Trước đây Customer sửa được user bất kỳ và tự đổi RoleID (lên Admin).
+        // Customer chỉ sửa chính mình và không đổi được role; chỉ Admin đổi role.
+        var isAdmin = _currentUserService.Role == "Admin";
+
+        if (!isAdmin && user.Id != _currentUserService.UserId)
+            throw new ForbiddenException("Bạn chỉ được sửa thông tin của chính mình.");
+
+        if (!isAdmin && updateUserDto.RoleID != user.RoleID)
+            throw new ForbiddenException("Bạn không có quyền đổi vai trò tài khoản.");
+
+        var sameEmail = await _authRepository.GetUserByEmailAsync(updateUserDto.Email);
+        if (sameEmail != null && sameEmail.Id != user.Id)
+            throw new ConflictException("Email đã được sử dụng.");
+
+        var sameUserName = await _authRepository.GetUserByUsernameAsync(updateUserDto.UserName);
+        if (sameUserName != null && sameUserName.Id != user.Id)
+            throw new ConflictException("Tên đăng nhập đã tồn tại.");
+
         user.Email = updateUserDto.Email;
         user.UserName = updateUserDto.UserName;
-        user.RoleID = updateUserDto.RoleID;
+
+        if (isAdmin)
+            user.RoleID = updateUserDto.RoleID;
        
         await _unitOfWork.SaveChangesAsync();
         return new UserResponseDto
         {
-            UserID = user.UserID,
+            UserID = user.Id,
             UserName = user.UserName,
             Email = user.Email,
             RoleID = user.RoleID

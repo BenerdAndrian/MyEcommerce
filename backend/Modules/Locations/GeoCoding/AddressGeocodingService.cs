@@ -1,5 +1,6 @@
 using Application.Common.Geocoding;
 using Infrastructure.Geocoding.Preview;
+using es;
 using Microsoft.Extensions.Options;
 
 public sealed class AddressGeocodingService : IAddressGeoCodingService
@@ -7,18 +8,27 @@ public sealed class AddressGeocodingService : IAddressGeoCodingService
     private readonly GeoCodingProviderFactory _providerFactory;
     private readonly IGeocodingPreviewStore _previewStore;
     private readonly GeocodingOptions _options;
+    private readonly IBaseRepository<Countries> _countryRepository;
+    private readonly IProvinceRepository _provinceRepository;
+    private readonly IWardRepository _wardRepository;
 
     public AddressGeocodingService(
         GeoCodingProviderFactory providerFactory,
         IGeocodingPreviewStore previewStore,
-        IOptions<GeocodingOptions> options)
+        IOptions<GeocodingOptions> options,
+        IBaseRepository<Countries> countryRepository,
+        IProvinceRepository provinceRepository,
+        IWardRepository wardRepository)
     {
         _providerFactory = providerFactory;
         _previewStore = previewStore;
         _options = options.Value;
+        _countryRepository = countryRepository;
+        _provinceRepository = provinceRepository;
+        _wardRepository = wardRepository;
     }
 
- public async Task<(GeoLocation? Location, Guid Token)> PreviewAsync(
+ public async Task<AddressGeocodingPreviewDto> PreviewAsync(
     PreviewAddressDto address,
     CancellationToken cancellationToken = default)
 {
@@ -39,7 +49,18 @@ public sealed class AddressGeocodingService : IAddressGeoCodingService
             Math.Max(1, _options.PreviewExpirationMinutes)),
         cancellationToken);
 
-    return (location, token);
+    return new AddressGeocodingPreviewDto
+    {
+        PreviewToken = token,
+        Latitude = location?.Latitude,
+        Longitude = location?.Longitude,
+        Provider = location?.Provider,
+        Confidence = location?.Confidence,
+        Accuracy = location?.Accuracy,
+        IsReliable = location?.IsReliable ?? false,
+        // Không geocode được hoặc kết quả không đáng tin → user cần xác nhận vị trí
+        NeedsConfirmation = location == null || !location.IsReliable
+    };
 }
     public Task<GeocodingPreviewData?> GetAsync(
         Guid token,
@@ -65,37 +86,34 @@ private async Task<GeoCodingAddress> MapToGeoCodingAddressAsync(
     CancellationToken cancellationToken)
 {
     var country = await _countryRepository.GetByIdAsync(
-        address.CountryId,
-        cancellationToken);
+        address.CountryId);
 
     if (country == null)
-        throw new KeyNotFoundException(
+        throw new NotFoundException(
             $"Country '{address.CountryId}' not found.");
 
     var province = address.ProvinceId.HasValue
         ? await _provinceRepository.GetByIdAsync(
-            address.ProvinceId.Value,
-            cancellationToken)
+            address.ProvinceId.Value)
         : null;
 
     var ward = address.WardId.HasValue
         ? await _wardRepository.GetByIdAsync(
-            address.WardId.Value,
-            cancellationToken)
+            address.WardId.Value)
         : null;
 
     return new GeoCodingAddress
     {
-        CountryCode = country.Code,
+        CountryCode = country.CountryCode,
 
         AddressNumber = address.AddressNumber,
         Street = address.Street,
 
-        Ward = ward?.Name,
+        Ward = ward?.FullName,
 
         City = address.City,
 
-        Province = province?.Name,
+        Province = province?.FullName,
 
         PostalCode = address.PostalCode
     };

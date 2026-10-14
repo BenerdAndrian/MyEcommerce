@@ -199,7 +199,7 @@ public class RankService : IRankService
         int userId)
     {
         var user =
-            await _userRepository.GetByIDAsync(userId);
+            await _userRepository.GetByIdAsync(userId);
 
         if (user == null)
             throw new NotFoundException(
@@ -221,7 +221,7 @@ public class RankService : IRankService
         GetUserRankHistory(int userId)
     {
         var user =
-            await _userRepository.GetByIDAsync(userId);
+            await _userRepository.GetByIdAsync(userId);
 
         if (user == null)
             throw new NotFoundException(

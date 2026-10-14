@@ -18,6 +18,9 @@ public interface ICouponService
 
     Task DeleteCoupon(int id);
 
+    // Order đặt trước khi có PromotionUsageReservation bị hủy: trả lượt dùng (UsedCount--),
+    // không SaveChanges. Order mới dùng IPromotionUsageService.
+    Task ReleaseCouponsAsync(List<int> couponIds);
     Task<List<CouponChange>> CheckoutReconcile(
         List<CouponReconcileInput> inputs);
 

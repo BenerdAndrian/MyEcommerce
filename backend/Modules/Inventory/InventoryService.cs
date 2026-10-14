@@ -33,7 +33,7 @@ public class InventoryService : IInventoryService
 
     public async Task<int> GetTotalAvailableQuantityFromAllWarehousesAsync(int productVariantId)
     {
-        var productVariant = await _productVariantRepository.GetByIDAsync(productVariantId);
+        var productVariant = await _productVariantRepository.GetByIdAsync(productVariantId);
         if (productVariant == null) throw new NotFoundException("Không tìm thấy sản phẩm này.");
         var stocks = await _StockRepository.GetStockByProductVariantIdAsync(productVariantId);
         if (!stocks.Any()) throw new NotFoundException("không tìm thấy dữ liệu hàng của sản phẩm này trong kho.");
@@ -48,7 +48,7 @@ public class InventoryService : IInventoryService
 
     public async Task<StockResponseDto> GetByIdAsync(int stockId)
     {
-        var stock = await _StockRepository.GetByIDAsync(stockId);
+        var stock = await _StockRepository.GetByIdAsync(stockId);
         if (stock == null) throw new NotFoundException("không tìm thấy stock.");
         return _mapper.Map<StockResponseDto>(stock);
     }
@@ -63,7 +63,7 @@ public class InventoryService : IInventoryService
 
     public async Task<List<StockResponseDto>> GetByWarehouseIdAsync(int warehouseId)
     {
-        var warehouse = await _warehouseRepository.GetByIDAsync(warehouseId);
+        var warehouse = await _warehouseRepository.GetByIdAsync(warehouseId);
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
         var productVariants = await _StockRepository.GetProductVariantsByWarehouseAsync(warehouseId);
         return _mapper.Map<List<StockResponseDto>>(productVariants);
@@ -74,7 +74,7 @@ public class InventoryService : IInventoryService
     {
         var productVariant =
             await _productVariantRepository
-                .GetByIDAsync(dto.ProductVariantID);
+                .GetByIdAsync(dto.ProductVariantID);
 
         if (productVariant == null)
             throw new NotFoundException(
@@ -125,9 +125,9 @@ public class InventoryService : IInventoryService
     public async Task<StockResponseDto> AdjustStockAsync(
         AdjustInventoryDto dto)
     {
-        var productVariant = await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
+        var productVariant = await _productVariantRepository.GetByIdAsync(dto.ProductVariantID);
         if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
-        var warehouse = await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
+        var warehouse = await _warehouseRepository.GetByIdAsync(dto.WarehouseID);
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
         var stock = await _StockRepository.GetStockAsync(dto.ProductVariantID, dto.WarehouseID);
         if (stock == null)
@@ -172,8 +172,8 @@ public class InventoryService : IInventoryService
         var unFullfilledItems = new List<OrderItemCommand>();
         foreach (var item in items)
         {
-            System.Console.WriteLine($"item: {item.productVariantId} - {item.Quantity}");
-            var isAvalable = await isAvailableQuantityFullfill(item.productVariantId, item.Quantity);
+            System.Console.WriteLine($"item: {item.ProductVariantId} - {item.Quantity}");
+            var isAvalable = await isAvailableQuantityFullfill(item.ProductVariantId, item.Quantity);
             if (!isAvalable) unFullfilledItems.Add(item);
         }
         ;
@@ -183,9 +183,9 @@ public class InventoryService : IInventoryService
 
     public async Task<StockResponseDto> ReserveStockAsync(ReserveInventoryDto dto)
     {
-        var productVariant = await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
+        var productVariant = await _productVariantRepository.GetByIdAsync(dto.ProductVariantID);
         if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
-        var warehouse = await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
+        var warehouse = await _warehouseRepository.GetByIdAsync(dto.WarehouseID);
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
         var stock = await _StockRepository.GetStockAsync(dto.ProductVariantID, dto.WarehouseID);
         if (stock == null) throw new NotFoundException("Không tìm thấy kho hàng của sản phẩm này.");
@@ -209,9 +209,9 @@ public class InventoryService : IInventoryService
 
     public async Task<StockResponseDto> ReleaseStockAsync(ReleaseInventoryDto dto)
     {
-        var productVariant = await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
+        var productVariant = await _productVariantRepository.GetByIdAsync(dto.ProductVariantID);
         if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
-        var warehouse = await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
+        var warehouse = await _warehouseRepository.GetByIdAsync(dto.WarehouseID);
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
         var stock = await _StockRepository.GetStockAsync(dto.ProductVariantID, dto.WarehouseID);
         if (stock == null) throw new NotFoundException("Không tìm thấy kho hàng của sản phẩm này.");
@@ -236,9 +236,9 @@ public class InventoryService : IInventoryService
 
     public async Task<StockResponseDto> SaleStockAsync(SaleInventoryDto dto)
     {
-        var productVariant = await _productVariantRepository.GetByIDAsync(dto.ProductVariantID);
+        var productVariant = await _productVariantRepository.GetByIdAsync(dto.ProductVariantID);
         if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
-        var warehouse = await _warehouseRepository.GetByIDAsync(dto.WarehouseID);
+        var warehouse = await _warehouseRepository.GetByIdAsync(dto.WarehouseID);
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
         var stock = await _StockRepository.GetStockAsync(dto.ProductVariantID, dto.WarehouseID);
         if (stock == null) throw new NotFoundException("Không tìm thấy kho hàng của sản phẩm này.");
@@ -259,6 +259,7 @@ public class InventoryService : IInventoryService
         return _mapper.Map<StockResponseDto>(stock);
     }
 
+    // Kiểm tra tồn kho tại từng warehouse vẫn đủ cho số lượng trong checkout.
     public async Task<List<InventoryChange>>
            CheckoutReconcile(
                List<InventoryReconcileInput> inputs)
@@ -268,40 +269,28 @@ public class InventoryService : IInventoryService
             return [];
         }
 
-        var keys = inputs
-            .Select(x => (
-                x.ProductVariantId,
-                x.WarehouseId))
+        var productVariantIds = inputs
+            .Select(x => x.ProductVariantId)
             .Distinct()
             .ToList();
 
-        var inventories =
-            await _inventoryRepository
-                .GetByProductVariantAndWarehouseAsync(
-                    keys);
+        var stocks =
+            await _StockRepository
+                .GetAllProductVariantStocks(productVariantIds);
 
-        var inventoryDictionary =
-            inventories.ToDictionary(
-                x => (
-                    x.ProductVariantId,
-                    x.WarehouseId));
+        var stockDictionary =
+            stocks
+                .GroupBy(x => (x.ProductVariantID, x.WarehouseID))
+                .ToDictionary(x => x.Key, x => x.First());
 
         var changes =
             new List<InventoryChange>();
 
         foreach (var input in inputs)
         {
-            var key = (
-                input.ProductVariantId,
-                input.WarehouseId);
-
-            // =====================================================
-            // NOT FOUND
-            // =====================================================
-
-            if (!inventoryDictionary.TryGetValue(
-                    key,
-                    out var inventory))
+            if (!stockDictionary.TryGetValue(
+                    (input.ProductVariantId, input.WarehouseId),
+                    out var stock))
             {
                 changes.Add(new InventoryChange
                 {
@@ -315,7 +304,7 @@ public class InventoryService : IInventoryService
                         input.WarehouseId,
 
                     OldValue =
-                        CreateSnapshot(input),
+                        input.Quantity,
 
                     NewValue = null,
 
@@ -330,53 +319,9 @@ public class InventoryService : IInventoryService
                 continue;
             }
 
-            // =====================================================
-            // UNAVAILABLE
-            // =====================================================
+            var current = CreateSnapshot(stock);
 
-            if (!inventory.IsActive)
-            {
-                changes.Add(new InventoryChange
-                {
-                    Type =
-                        InventoryChangeType.Unavailable,
-
-                    ProductVariantId =
-                        input.ProductVariantId,
-
-                    WarehouseId =
-                        input.WarehouseId,
-
-                    OldValue =
-                        CreateSnapshot(input),
-
-                    NewValue =
-                        CreateSnapshot(inventory),
-
-                    Message =
-                        $"Inventory for ProductVariant " +
-                        $"{input.ProductVariantId} " +
-                        $"at Warehouse " +
-                        $"{input.WarehouseId} " +
-                        $"is no longer available."
-                });
-
-                continue;
-            }
-
-            // =====================================================
-            // STOCK CHANGED
-            // =====================================================
-
-            var oldSnapshot =
-                CreateSnapshot(input);
-
-            var newSnapshot =
-                CreateSnapshot(inventory);
-
-            if (!IsSame(
-                    oldSnapshot,
-                    newSnapshot))
+            if (current.Available < input.Quantity)
             {
                 changes.Add(new InventoryChange
                 {
@@ -390,15 +335,15 @@ public class InventoryService : IInventoryService
                         input.WarehouseId,
 
                     OldValue =
-                        oldSnapshot,
+                        input.Quantity,
 
                     NewValue =
-                        newSnapshot,
+                        current,
 
                     Message =
                         BuildStockChangeMessage(
-        input,
-        newSnapshot)
+                            input,
+                            current)
                 });
             }
         }
@@ -407,81 +352,31 @@ public class InventoryService : IInventoryService
     }
 
     // =========================================================
-    // SNAPSHOT FROM CHECKOUT
-    // =========================================================
-
-    private static InventorySnapshot CreateSnapshot(
-        InventoryReconcileInput input)
-    {
-        return new InventorySnapshot
-        {
-            ProductVariantId =
-                input.ProductVariantId,
-
-            WarehouseId =
-                input.WarehouseId,
-
-            OnHand =
-                input.OnHand,
-
-            Reserved =
-                input.Reserved,
-
-            Available =
-                input.Available
-        };
-    }
-
-    // =========================================================
     // SNAPSHOT FROM DATABASE
     // =========================================================
 
     private static InventorySnapshot CreateSnapshot(
-        Inventory inventory)
+        Stock inventory)
     {
         return new InventorySnapshot
         {
             ProductVariantId =
-                inventory.ProductVariantId,
+                inventory.ProductVariantID,
 
             WarehouseId =
-                inventory.WarehouseId,
+                inventory.WarehouseID,
 
             OnHand =
                 inventory.OnHand,
 
             Reserved =
-                inventory.Reserved,
+                inventory.ReservedQuantity,
 
             Available =
                 inventory.Available
         };
     }
 
-    // =========================================================
-    // COMPARE
-    // =========================================================
-
-    private static bool IsSame(
-        InventorySnapshot oldValue,
-        InventorySnapshot newValue)
-    {
-        return
-            oldValue.ProductVariantId ==
-                newValue.ProductVariantId &&
-
-            oldValue.WarehouseId ==
-                newValue.WarehouseId &&
-
-            oldValue.OnHand ==
-                newValue.OnHand &&
-
-            oldValue.Reserved ==
-                newValue.Reserved &&
-
-            oldValue.Available ==
-                newValue.Available;
-    }
     private static string BuildStockChangeMessage(
     InventoryReconcileInput input,
     InventorySnapshot current)

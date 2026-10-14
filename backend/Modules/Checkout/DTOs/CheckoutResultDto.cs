@@ -51,7 +51,8 @@ public class CheckoutItem
     public bool IsRequiredSeparateParcel{set;get;}
     public List<PromotionResultDto>? Promotions{set;get;}
     public decimal? DiscountAmount  { set; get; }
-    public PackagingSpec PackagingSpec{set;get;} = null!;
+    // Snapshot thuần (không phải entity EF) để serialize Redis không bị vòng tham chiếu
+    public PackagingSnapshot? PackagingSpec{set;get;}
     public decimal? PromotionTotalUnitPrice { set; get; }
     public List<GiftedItem>? CheckoutItemGifted { set; get; }
 

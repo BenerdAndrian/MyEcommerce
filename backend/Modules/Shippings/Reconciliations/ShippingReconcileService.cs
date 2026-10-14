@@ -6,18 +6,11 @@ public class ShippingReconcileService
     private readonly IShipmentMethodRepository
         _shippingMethodRepository;
 
-    private readonly IShippingProviderFactory
-        _shippingProviderFactory;
-
     public ShippingReconcileService(
-        IShipmentMethodRepository shippingMethodRepository,
-        IShippingProviderFactory shippingProviderFactory)
+        IShipmentMethodRepository shippingMethodRepository)
     {
         _shippingMethodRepository =
             shippingMethodRepository;
-
-        _shippingProviderFactory =
-            shippingProviderFactory;
     }
 
     public async Task<List<ShippingChange>>
@@ -122,9 +115,21 @@ public class ShippingReconcileService
             return changes;
         }
 
+        // Rates đã cũ: không tự gọi provider ở đây (input không có địa chỉ/parcel);
+        // báo thay đổi để CheckoutCalculationService.RebuildAsync lấy lại rates.
         var rateChanges =
-            await ReconcileShippingRatesAsync(
-                input);
+            new List<ShippingChange>
+            {
+                new ShippingChange
+                {
+                    Type =
+                        ShippingChangeType
+                            .ShippingRateExpired,
+
+                    Message =
+                        "Shipping rates are outdated and need to be recalculated."
+                }
+            };
 
         changes.AddRange(rateChanges);
 
@@ -150,162 +155,5 @@ public class ShippingReconcileService
 
         return age >
                TimeSpan.FromMinutes(10);
-    }
-
-    private async Task<List<ShippingChange>>
-        ReconcileShippingRatesAsync(
-            ShippingReconcileInput input)
-    {
-        var changes =
-            new List<ShippingChange>();
-
-        foreach (var shipment in input.Shipments)
-        {
-            var currentRates =
-                await GetCurrentProviderRatesAsync(
-                    shipment);
-
-            foreach (var cachedRate
-                in shipment.ShippingRates)
-            {
-                var currentRate =
-                    currentRates.FirstOrDefault(
-                        x =>
-                            x.ShippingMethodId ==
-                            cachedRate.ShippingMethodId);
-
-                if (currentRate is null)
-                {
-                    changes.Add(
-                        new ShippingChange
-                        {
-                            Type =
-                                ShippingChangeType
-                                    .ShippingMethodUnavailable,
-
-                            WarehouseId =
-                                shipment.WarehouseId,
-
-                            ShipmentNumber =
-                                shipment.ShipmentNumber,
-
-                            ShippingMethodId =
-                                cachedRate.ShippingMethodId,
-
-                            ShippingCode =
-                                cachedRate.ShippingCode,
-
-                            OldRate =
-                                cachedRate.Rate,
-
-                            Message =
-                                "Shipping method is no longer available from provider."
-                        });
-
-                    continue;
-                }
-
-                if (currentRate.Rate !=
-                    cachedRate.Rate)
-                {
-                    changes.Add(
-                        new ShippingChange
-                        {
-                            Type =
-                                ShippingChangeType
-                                    .ShippingRateChanged,
-
-                            WarehouseId =
-                                shipment.WarehouseId,
-
-                            ShipmentNumber =
-                                shipment.ShipmentNumber,
-
-                            ShippingMethodId =
-                                cachedRate.ShippingMethodId,
-
-                            ShippingCode =
-                                cachedRate.ShippingCode,
-
-                            OldRate =
-                                cachedRate.Rate,
-
-                            NewRate =
-                                currentRate.Rate,
-
-                            OldValue =
-                                JsonSerializer.Serialize(
-                                    cachedRate),
-
-                            NewValue =
-                                JsonSerializer.Serialize(
-                                    currentRate),
-
-                            Message =
-                                "Shipping rate has changed."
-                        });
-                }
-            }
-        }
-
-        return changes;
-    }
-
-    private async Task<List<ShippingRateReconcileResult>>
-        GetCurrentProviderRatesAsync(
-            ShippingShipmentReconcileInput shipment)
-    {
-        var provider =
-            _shippingProviderFactory
-                .GetProvider(
-                    shipment.ShippingMethods);
-
-        // =====================================================
-        // Build provider request từ:
-        // - warehouse address
-        // - destination address
-        // - parcel specs
-        // =====================================================
-
-        var request =
-            BuildProviderRequest(shipment);
-
-        var shippingCode =
-            shipment.ShippingMethods
-                .First()
-                .ShippingCode;
-
-        var rates =
-            await provider.GetShippingRatesAsync(
-                request,
-                shippingCode);
-
-        return rates
-            .Select(x =>
-                new ShippingRateReconcileResult
-                {
-                    ShippingMethodId =
-                        x.ShippingMethodId,
-
-                    ShippingCode =
-                        x.ShippingCode,
-
-                    Rate =
-                        x.Rate,
-
-                    EstimatedDeliveryDate =
-                        x.EstimatedDeliveryDate
-                })
-            .ToList();
-    }
-
-    private CreateShippingRateDto
-        BuildProviderRequest(
-            ShippingShipmentReconcileInput shipment)
-    {
-        // Map theo model ShippingShipmentReconcileInput
-        // thực tế của project bạn.
-
-        throw new NotImplementedException();
     }
 }

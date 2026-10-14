@@ -1,4 +1,3 @@
-using CloudinaryDotNet;
 using ef;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
@@ -11,6 +10,43 @@ public class ReportRepository
         : base(context)
     {
 
+    }
+
+    private static readonly Expression<Func<Report, ReportResponseDto>> ToResponseDto =
+        x => new ReportResponseDto
+        {
+            ReportId = x.Id,
+            TargetId = x.TargetId,
+            TargetName = x.ReportReasonTemplate.ReportTarget.TargetName,
+            ReportTitle = x.ReportReasonTemplate.ReportTitle,
+            ReportMessage = x.ReportReasonTemplate.Message,
+
+            UserId = x.UserReports
+                .Select(u => u.UserId)
+                .FirstOrDefault(),
+
+            UserName = x.UserReports
+                .Select(u => u.User.UserName)
+                .FirstOrDefault()!,
+
+            Status = x.ReportStatus,
+
+            Data = x.UserReports
+                .Select(u => u.Data)
+                .FirstOrDefault()!,
+
+            AvatarUrl = x.UserReports
+                .Select(u => u.User.AvatarUrl)
+                .FirstOrDefault()
+        };
+
+    public async Task<ReportResponseDto?> GetReportDetailAsync(int reportId)
+    {
+        return await _dbSet
+            .AsNoTracking()
+            .Where(x => x.Id == reportId)
+            .Select(ToResponseDto)
+            .FirstOrDefaultAsync();
     }
     //quản lý các report của mình
    public async Task<PagedResult<ReportResponseDto>> QueryByUserIdAsync(
@@ -59,37 +95,12 @@ public class ReportRepository
         {
             ["CREATEDAT"] = x => x.CreatedAt,
             ["STATUS"] = x => x.ReportStatus,
-            ["REPORTID"] = x => x.ReportId
-        },x=>x.ReportId);
+            ["REPORTID"] = x => x.Id
+        },x=>x.Id);
 
     // PROJECTION + PAGINATION
     return await reports
-        .Select(x => new ReportResponseDto
-        {
-            ReportId = x.ReportId,
-            TargetId = x.TargetId,
-            TargetName = x.ReportReasonTemplate.ReportTarget.TargetName,
-            ReportTitle = x.ReportReasonTemplate.ReportTitle,
-            ReportMessage = x.ReportReasonTemplate.Message,
-
-            UserId = x.UserReports
-                .FirstOrDefault()
-                .UserId,
-
-            UserName = x.UserReports
-                .FirstOrDefault()
-                .User.UserName,
-
-            Status = x.ReportStatus,
-
-            Data = x.UserReports
-                .FirstOrDefault()
-                .Data,
-
-            AvatarUrl = x.UserReports
-                .FirstOrDefault()
-                .User.AvatarUrl
-        })
+        .Select(ToResponseDto)
         .ToPagedResultAsync(
             query.Page,
             query.PageSize);
@@ -156,38 +167,13 @@ public class ReportRepository
         {
             ["CREATEDAT"] = x => x.CreatedAt,
             ["STATUS"] = x => x.ReportStatus,
-            ["REPORTID"] = x => x.ReportId
+            ["REPORTID"] = x => x.Id
         },
-        x => x.ReportId);
+        x => x.Id);
 
     // PROJECTION + PAGINATION
     return await reports
-        .Select(x => new ReportResponseDto
-        {
-            ReportId = x.ReportId,
-            TargetId = x.TargetId,
-            TargetName = x.ReportReasonTemplate.ReportTarget.TargetName,
-            ReportTitle = x.ReportReasonTemplate.ReportTitle,
-            ReportMessage = x.ReportReasonTemplate.Message,
-
-            UserId = x.UserReports
-                .FirstOrDefault()
-                .UserId,
-
-            UserName = x.UserReports
-                .FirstOrDefault()
-                .User.UserName,
-
-            Status = x.ReportStatus,
-
-            Data = x.UserReports
-                .FirstOrDefault()
-                .Data,
-
-            AvatarUrl = x.UserReports
-                .FirstOrDefault()
-                .User.AvatarUrl
-        })
+        .Select(ToResponseDto)
         .ToPagedResultAsync(
             query.Page,
             query.PageSize);

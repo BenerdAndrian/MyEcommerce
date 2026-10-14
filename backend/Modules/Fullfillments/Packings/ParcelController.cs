@@ -1,12 +1,13 @@
+using Ecommerce.Application.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Ecommerce.API.Controllers;
 
+// Mọi endpoint theo shipment đều kiểm tra shipment thuộc order + warehouse trên route.
 [ApiController]
 [Route("api/warehouse/orders/{orderId:int}/warehouses/{warehouseId:int}/packing")]
 [Authorize(Roles = "Admin,Warehouse")]
-
 public class WarehousePackingController : ControllerBase
 {
     private readonly IPackingService _packingService;
@@ -56,6 +57,20 @@ public class WarehousePackingController : ControllerBase
         return Ok(result);
     }
 
+    // Shipment của warehouse cần mua lại label
+    [HttpGet("shipments/need-replacement")]
+    public async Task<IActionResult> GetShipmentsNeedReplacement(
+        int warehouseId,
+        CancellationToken cancellationToken)
+    {
+        var result = await _packingService
+            .GetShipmentsNeedReplacementAsync(
+                warehouseId,
+                cancellationToken);
+
+        return Ok(result);
+    }
+
     [HttpGet("shipments/{shipmentId:int}")]
     public async Task<IActionResult> GetShipment(
         int orderId,
@@ -63,10 +78,11 @@ public class WarehousePackingController : ControllerBase
         int shipmentId,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .GetShipmentAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 cancellationToken);
 
@@ -77,14 +93,12 @@ public class WarehousePackingController : ControllerBase
     public async Task<IActionResult> CreateShipment(
         int orderId,
         int warehouseId,
-        [FromBody] CreateShipmentRequest request,
         CancellationToken cancellationToken)
     {
         var result = await _packingService
             .CreateShipmentAsync(
                 orderId,
                 warehouseId,
-                request,
                 cancellationToken);
 
         return Ok(result);
@@ -98,10 +112,11 @@ public class WarehousePackingController : ControllerBase
         [FromBody] UpdateShipmentRequest request,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .UpdateShipmentAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 request,
                 cancellationToken);
@@ -116,10 +131,11 @@ public class WarehousePackingController : ControllerBase
         int shipmentId,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .DeleteShipmentAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 cancellationToken);
 
@@ -131,15 +147,35 @@ public class WarehousePackingController : ControllerBase
         int orderId,
         int warehouseId,
         int shipmentId,
-        [FromBody] SplitShipmentRequest request,
+        [FromBody] SplitShipmentDto request,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .SplitShipmentAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 request,
+                cancellationToken);
+
+        return Ok(result);
+    }
+
+    // Xác nhận đóng gói xong → shipment bị khóa, chuyển sang mua label
+    [HttpPost("shipments/{shipmentId:int}/confirm-packing")]
+    public async Task<IActionResult> ConfirmPacking(
+        int orderId,
+        int warehouseId,
+        int shipmentId,
+        CancellationToken cancellationToken)
+    {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
+        var result = await _packingService
+            .ConfirmPackingShipmentAsync(
+                shipmentId,
                 cancellationToken);
 
         return Ok(result);
@@ -157,10 +193,11 @@ public class WarehousePackingController : ControllerBase
         int shipmentId,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .GetParcelsAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 cancellationToken);
 
@@ -175,10 +212,11 @@ public class WarehousePackingController : ControllerBase
         int parcelId,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .GetParcelAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 parcelId,
                 cancellationToken);
@@ -194,10 +232,11 @@ public class WarehousePackingController : ControllerBase
         [FromBody] CreateParcelRequest request,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .CreateParcelAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 request,
                 cancellationToken);
@@ -214,10 +253,11 @@ public class WarehousePackingController : ControllerBase
         [FromBody] UpdateParcelRequest request,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .UpdateParcelAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 parcelId,
                 request,
@@ -234,10 +274,11 @@ public class WarehousePackingController : ControllerBase
         int parcelId,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .DeleteParcelAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 parcelId,
                 cancellationToken);
@@ -258,10 +299,11 @@ public class WarehousePackingController : ControllerBase
         int parcelId,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .GetParcelItemsAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 parcelId,
                 cancellationToken);
@@ -283,10 +325,11 @@ public class WarehousePackingController : ControllerBase
         [FromBody] SplitParcelRequest request,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .SplitParcelAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 parcelId,
                 request,
@@ -300,13 +343,14 @@ public class WarehousePackingController : ControllerBase
         int orderId,
         int warehouseId,
         int shipmentId,
-        [FromBody] MergeParcelsRequest request,
+        [FromBody] MergeParcelRequest request,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .MergeParcelsAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 request,
                 cancellationToken);
@@ -328,10 +372,11 @@ public class WarehousePackingController : ControllerBase
         [FromBody] UpdateParcelSpecRequest request,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .UpdateParcelSpecAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 parcelId,
                 request,
@@ -342,7 +387,7 @@ public class WarehousePackingController : ControllerBase
 
 
     // =========================================================
-    // SHIPPING RATE
+    // SHIPPING RATE + LABEL
     // =========================================================
 
     [HttpPost("shipments/{shipmentId:int}/rates")]
@@ -352,99 +397,75 @@ public class WarehousePackingController : ControllerBase
         int shipmentId,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
             .GetRatesAsync(
-                orderId,
-                warehouseId,
                 shipmentId,
                 cancellationToken);
 
         return Ok(result);
     }
 
-    [HttpPut("shipments/{shipmentId:int}/shipping-method")]
-    public async Task<IActionResult> SelectShippingMethod(
+    // admin kho chọn rate để mua label
+    [HttpPut("shipments/{shipmentId:int}/select-rate")]
+    public async Task<IActionResult> SelectShippingRate(
         int orderId,
         int warehouseId,
         int shipmentId,
-        [FromBody] SelectShippingMethodRequest request,
+        [FromBody] SelectShippingRateRequest request,
         CancellationToken cancellationToken)
     {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
         var result = await _packingService
-            .SelectShippingMethodAsync(
-                orderId,
-                warehouseId,
+            .SelectShippingRateAsync(
                 shipmentId,
-                request,
+                request.RateId,
                 cancellationToken);
 
         return Ok(result);
     }
 
-
-    // =========================================================
-    // LABEL
-    // =========================================================
-
-   [HttpPost("shipments/{shipmentId}/buy-label")]
-[Authorize(Roles = "Admin,Warehouse")]
-public async Task<IActionResult> BuyLabel(
-    int OrderWarehouseShipmentId,
-    string rateId,
-    CancellationToken cancellationToken)
-{
-    var result =
-        await _packingService.BuyLabelAsync(
-            OrderWarehouseShipmentId,
-            rateId,
-            cancellationToken);
-
-    return Ok(result);
-}
-    
-
- [HttpGet("shipments/{orderWarehouseShipmentId}")]
-[Authorize(Roles = "Admin,Warehouse")]
-public async Task<IActionResult>
-    GetShipmentManagement(
-        int orderWarehouseShipmentId,
+    [HttpPost("shipments/{shipmentId:int}/buy-label")]
+    public async Task<IActionResult> BuyLabel(
+        int orderId,
+        int warehouseId,
+        int shipmentId,
+        [FromBody] SelectShippingRateRequest request,
         CancellationToken cancellationToken)
-{
-    var result =
-        await _packingService
-            .GetShipmentManagementAsync(
-                orderWarehouseShipmentId,
+    {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
+        var result = await _packingService
+            .BuyLabelAsync(
+                shipmentId,
+                request.RateId,
                 cancellationToken);
 
-    return Ok(result);
-}
+        return Ok(result);
+    }
 
-[HttpGet("shipments/need-replacement")]
-[Authorize(Roles = "Admin,Warehouse")]
-public async Task<IActionResult>
-    GetShipmentsNeedReplacement()
-{
-    var result =
-        await _packingService
-            .GetShipmentsNeedReplacementAsync();
+    // Shipment PurchaseInProgress (mua label không rõ kết quả / lưu thất bại): hỏi provider (chỉ đọc)
+    // rồi ghi nhận label hoặc trả quyền mua. Không mua label.
+    [HttpPost("shipments/{shipmentId:int}/reconcile-label")]
+    public async Task<IActionResult> ReconcileLabel(
+        int orderId,
+        int warehouseId,
+        int shipmentId,
+        CancellationToken cancellationToken)
+    {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
 
-    return Ok(result);
-}
+        var result = await _packingService
+            .ReconcileLabelPurchaseAsync(
+                shipmentId,
+                cancellationToken);
 
-//admin kho chọn rate để buy
-[HttpPut("shipments/{shipmentId}/select-rate")]
-[Authorize(Roles = "Admin,Warehouse")]
-public async Task<IActionResult> SelectShippingRate(
-    int shipmentId,
-    [FromBody] string rateId ,
-    CancellationToken cancellationToken)
-{
-    var result =
-        await _packingService.SelectShippingRateAsync(
-            shipmentId,
-            rateId,
-            cancellationToken);
-
-    return Ok(result);
-}
+        return Ok(result);
+    }
 }

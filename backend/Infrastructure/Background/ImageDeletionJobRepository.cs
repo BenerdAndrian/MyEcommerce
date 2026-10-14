@@ -17,7 +17,7 @@ public class ImageDeletionJobRepository
         DateTime utcNow,
         int batchSize)
     {
-        return await _context.ImageDeletionJobs
+        return await _dbSet
             .Where(x =>
                 (
                     x.Status == ImageDeletionJobStatus.Pending &&
@@ -38,7 +38,7 @@ public class ImageDeletionJobRepository
     public async Task<ImageDeletionJob?> GetByPublicIdAsync(
         string publicId)
     {
-        return await _context.ImageDeletionJobs
+        return await _dbSet
             .FirstOrDefaultAsync(x => x.PublicId == publicId);
     }
 }

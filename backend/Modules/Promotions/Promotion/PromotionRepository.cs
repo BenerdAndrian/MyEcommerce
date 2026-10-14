@@ -35,12 +35,28 @@ public class PromotionRepository
         .Distinct()
         .ToList();
 
+    var now = DateTime.UtcNow;
+
+    // Chỉ promotion tự động đang chạy và còn lượt (tính cả lượt đang giữ chỗ).
+    // Trước đây không lọc IsActive/thời gian/lượt và không load Rewards (promotion
+    // không bao giờ có reward -> không giảm giá).
     return await _dbSet
         .AsNoTracking()
         .Include(x => x.PromotionRules)
         .Include(x => x.PromotionTargets)
+        .Include(x => x.PromotionRewards)
         .Where(promotion =>
             !promotion.IsUserAppliedPromotion
+            &&
+            promotion.IsActive
+            &&
+            promotion.StartedAt <= now
+            &&
+            (promotion.EndedAt == null || promotion.EndedAt >= now)
+            &&
+            (promotion.UsageLimit == null ||
+             promotion.UsageLimit <= 0 ||
+             promotion.UsedCount + promotion.Reserve < promotion.UsageLimit)
             &&
             (
                 // Item scope
@@ -159,7 +175,7 @@ public class PromotionRepository
 
     // FILTER
     query = query.ApplyFilter(
-        true,
+        dto.IsActive.HasValue,
         x => x.IsActive == dto.IsActive);
 
     query = query.ApplyFilter(
@@ -220,5 +236,20 @@ public class PromotionRepository
 public async Task<List<Promotion>> GetByIdsAsync(List<int> promotionIds)
     {
         return await _dbSet.Where(x=>promotionIds.Contains(x.Id)).ToListAsync();
+    }
+
+    public async Task<List<Promotion>> GetForCheckoutReconcileAsync(List<int> promotionIds)
+    {
+        if (promotionIds.Count == 0)
+            return [];
+
+        return await _dbSet
+            .AsNoTracking()
+            .Where(x => promotionIds.Contains(x.Id))
+            .Include(x => x.PromotionRules)
+            .Include(x => x.PromotionRewards)
+            .Include(x => x.PromotionTargets)
+            .AsSplitQuery()
+            .ToListAsync();
     }
 }

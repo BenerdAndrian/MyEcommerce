@@ -14,5 +14,6 @@ public class PromotionRewardData
 public class Reward
 {
     public int ProductId{set;get;}
+    public int ProductVariantId{set;get;}
     public int Quantity{set;get;}
 }

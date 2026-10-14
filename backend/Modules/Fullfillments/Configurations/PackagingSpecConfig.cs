@@ -29,10 +29,12 @@ public class PackagingSpecConfiguration
             .HasForeignKey(x => x.ProductId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // Product -> ProductVariant -> PackagingSpec đã là 1 đường cascade; thêm cascade trực tiếp
+        // từ variant làm SQL Server báo multiple cascade paths (lỗi 1785, DB nháp)
         builder.HasOne(x => x.ProductVariant)
             .WithMany()
             .HasForeignKey(x => x.ProductVariantId)
-            .OnDelete(DeleteBehavior.Cascade);
+            .OnDelete(DeleteBehavior.ClientCascade);
 
         // ==========================================
         // PROPERTIES
@@ -67,11 +69,13 @@ public class PackagingSpecConfiguration
         // UNIQUE
         // ==========================================
 
-        builder.HasIndex(x => x.ProductId)
+        // Mỗi product/variant có nhiều spec theo số lượng đóng gói (spec đơn vị = Quantity nhỏ nhất):
+        // duy nhất theo (chủ, Quantity), không phải theo chủ
+        builder.HasIndex(x => new { x.ProductId, x.Quantity })
             .IsUnique()
             .HasFilter("[ProductId] IS NOT NULL");
 
-        builder.HasIndex(x => x.ProductVariantId)
+        builder.HasIndex(x => new { x.ProductVariantId, x.Quantity })
             .IsUnique()
             .HasFilter("[ProductVariantId] IS NOT NULL");
     }

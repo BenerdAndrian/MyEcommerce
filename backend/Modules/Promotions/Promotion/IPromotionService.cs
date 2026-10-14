@@ -45,12 +45,5 @@ public interface IPromotionService
     Task<List<PromotionChange>> CheckoutReconcile(
     List<PromotionReconcileInput> inputs);
 
-    Task<List<CheckoutPromotionCache>> CalculatePromotionsAsync(
-    PromotionCalculationInput input);
-
-    Task RecalculatePricingAsync(
-        List<CheckoutItem> items,
-        List<CheckoutPromotionCache> promotions,
-        List<UserAppliedPromotionCache> userAppliedPromotions);
 
 }

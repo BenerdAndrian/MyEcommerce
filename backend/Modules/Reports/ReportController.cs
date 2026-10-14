@@ -18,7 +18,7 @@ public class ReportController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetReports([FromQuery] QueryReportDto dto)
     {
-        var reports = await _reportService.GetReportsAsync(dto);
+        var reports = await _reportService.QueryReportAsync(dto);
 
         return Ok(reports);
     }
@@ -38,9 +38,9 @@ public class ReportController : ControllerBase
     // User: Xem các report mình đã gửi
     [Authorize]
     [HttpGet("me")]
-    public async Task<IActionResult> GetMyReports()
+    public async Task<IActionResult> GetMyReports([FromQuery] QueryReportDto dto)
     {
-        var reports = await _reportService.GetMyReportsAsync();
+        var reports = await _reportService.GetMyReportsAsync(dto);
 
         return Ok(reports);
     }

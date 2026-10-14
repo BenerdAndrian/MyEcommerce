@@ -52,7 +52,7 @@ public class TagService : ITagService
 
     public async Task<IEnumerable<TagResponseDto>> GetTagsByProductId(int productId)
     {
-        var product = await _productRepository.GetByIDAsync(productId);
+        var product = await _productRepository.GetByIdAsync(productId);
         if (product == null) throw new NotFoundException("không tìm thấy sản phẩm.");
         var productTags = await _productTagRepository.GetByProductId(productId);
 
