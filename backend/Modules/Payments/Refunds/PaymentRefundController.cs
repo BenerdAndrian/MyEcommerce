@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-// Refund ledger (chưa tự gọi API hoàn tiền của provider). Luồng thủ công:
-// Pending → approve → (admin hoàn ở cổng merchant) → complete kèm mã tham chiếu → Completed.
+// Refund ledger. Luồng qua API cổng: Pending → approve → submit → (Completed | ProviderAccepted → reconcile |
+// Failed). Luồng thủ công vẫn còn: approve → (admin hoàn ở cổng merchant) → complete kèm mã tham chiếu.
 // Approve KHÔNG phải hoàn thành công; chỉ complete (có mã tham chiếu) mới đổi trạng thái payment.
 [ApiController]
 [Route("api/admin/payment-refunds")]
@@ -57,6 +57,21 @@ public class PaymentRefundController : ControllerBase
         CancellationToken cancellationToken)
     {
         return Ok(await _paymentRefundService.FailAsync(refundId, dto, cancellationToken));
+    }
+
+    // Gửi đúng 1 lệnh hoàn qua API cổng (VNPay) cho nghĩa vụ đã duyệt. Kết quả chưa rõ → giữ
+    // SubmittedToProvider và đối soát (worker / reconcile), không bao giờ tự gửi lại.
+    [HttpPost("{refundId:int}/submit")]
+    public async Task<IActionResult> Submit(int refundId, CancellationToken cancellationToken)
+    {
+        return Ok(await _paymentRefundService.SubmitToProviderAsync(refundId, cancellationToken));
+    }
+
+    // Hỏi cổng kết quả lệnh hoàn đã gửi (chỉ đọc)
+    [HttpPost("{refundId:int}/reconcile")]
+    public async Task<IActionResult> Reconcile(int refundId, CancellationToken cancellationToken)
+    {
+        return Ok(await _paymentRefundService.ReconcileWithProviderAsync(refundId, cancellationToken));
     }
 
     // Hủy nghĩa vụ ghi nhầm (chỉ trước khi gửi provider)

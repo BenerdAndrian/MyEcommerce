@@ -100,7 +100,11 @@ public class VnPayIpnTests : IDisposable
                 new OrderRepository(context),
                 new FakeCurrentUser(),
                 new UnitOfWork(context),
-                TimeProvider.System),
+                TimeProvider.System,
+                new PaymentProviderRegistry([provider]),
+                new PaymentMethodRepository(context),
+                Options.Create(new UnpaidOrderOptions()),
+                NullLogger<PaymentRefundService>.Instance),
             Options.Create(new UnpaidOrderOptions()));
 
         return new VnPayService(online);
@@ -111,6 +115,9 @@ public class VnPayIpnTests : IDisposable
     {
         public Task<VnPayQueryDrResponse> QueryAsync(PaymentTransaction transaction, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("QueryDR không được gọi trong test IPN.");
+
+        public Task<VnPayRefundResponse> RefundAsync(VnPayRefundCommand command, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("Refund không được gọi trong test IPN.");
     }
 
     private async Task<(int OrderId, int PaymentId, int TxnRef)> SeedAsync(decimal amount, decimal? transactionAmount = null)

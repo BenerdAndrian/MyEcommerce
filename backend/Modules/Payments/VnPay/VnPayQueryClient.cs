@@ -29,11 +29,46 @@ public sealed class VnPayQueryDrResponse
         new() { IsTrusted = false, FailureReason = reason };
 }
 
+// Lệnh hoàn tiền (vnp_Command = refund) cho giao dịch thanh toán gốc
+public sealed class VnPayRefundCommand
+{
+    // vnp_RequestId: do caller sinh và đã lưu DB trước khi gọi (≤ 32 ký tự, duy nhất trong ngày)
+    public required string RequestId { get; init; }
+    public required PaymentTransaction Transaction { get; init; }
+    // VND (đơn vị chính); client nhân 100
+    public required decimal Amount { get; init; }
+    // true → vnp_TransactionType 02 (toàn phần), false → 03 (một phần)
+    public required bool IsFullRefund { get; init; }
+    public required string CreatedBy { get; init; }
+    public required string OrderInfo { get; init; }
+}
+
+// Kết quả refund đã kiểm chữ ký. IsTrusted = false: lỗi mạng/timeout/HTTP, JSON hỏng, sai chữ ký, không khớp
+// giao dịch → KHÔNG kết luận được (cổng có thể đã nhận lệnh): caller chỉ được đối soát, không gửi lại.
+public sealed class VnPayRefundResponse
+{
+    public bool IsTrusted { get; init; }
+    public string? FailureReason { get; init; }
+    public string ResponseCode { get; init; } = string.Empty;
+    public string Amount { get; init; } = string.Empty;
+    public string TransactionNo { get; init; } = string.Empty;
+    public string TransactionType { get; init; } = string.Empty;
+    public string TransactionStatus { get; init; } = string.Empty;
+
+    public static VnPayRefundResponse Untrusted(string reason) =>
+        new() { IsTrusted = false, FailureReason = reason };
+}
+
 public interface IVnPayQueryClient
 {
     // Truy vấn trạng thái 1 giao dịch thanh toán (vnp_TxnRef = PaymentTransaction.Id) tại VNPay
     Task<VnPayQueryDrResponse> QueryAsync(
         PaymentTransaction transaction,
+        CancellationToken cancellationToken = default);
+
+    // Gửi ĐÚNG 1 lệnh hoàn tiền. Không retry (kể cả timeout): caller đối soát bằng QueryAsync.
+    Task<VnPayRefundResponse> RefundAsync(
+        VnPayRefundCommand command,
         CancellationToken cancellationToken = default);
 }
 
@@ -104,6 +139,48 @@ public class VnPayQueryClient : IVnPayQueryClient
             Get("vnp_PromotionAmount"));
     }
 
+    public const string RefundCommand = "refund";
+
+    // Thứ tự checksum request refund: RequestId|Version|Command|TmnCode|TransactionType|TxnRef|Amount|
+    // TransactionNo|TransactionDate|CreateBy|CreateDate|IpAddr|OrderInfo (đặc tả VNPay, đọc 2026-10-14)
+    public static string RefundRequestHashData(IReadOnlyDictionary<string, string> request) =>
+        string.Join("|",
+            request["vnp_RequestId"],
+            request["vnp_Version"],
+            request["vnp_Command"],
+            request["vnp_TmnCode"],
+            request["vnp_TransactionType"],
+            request["vnp_TxnRef"],
+            request["vnp_Amount"],
+            request["vnp_TransactionNo"],
+            request["vnp_TransactionDate"],
+            request["vnp_CreateBy"],
+            request["vnp_CreateDate"],
+            request["vnp_IpAddr"],
+            request["vnp_OrderInfo"]);
+
+    // Thứ tự checksum response refund: ResponseId|Command|ResponseCode|Message|TmnCode|TxnRef|Amount|BankCode|
+    // PayDate|TransactionNo|TransactionType|TransactionStatus|OrderInfo (không có PromotionCode/Amount như QueryDR)
+    public static string RefundResponseHashData(IReadOnlyDictionary<string, string> response)
+    {
+        string Get(string key) => response.GetValueOrDefault(key) ?? string.Empty;
+
+        return string.Join("|",
+            Get("vnp_ResponseId"),
+            Get("vnp_Command"),
+            Get("vnp_ResponseCode"),
+            Get("vnp_Message"),
+            Get("vnp_TmnCode"),
+            Get("vnp_TxnRef"),
+            Get("vnp_Amount"),
+            Get("vnp_BankCode"),
+            Get("vnp_PayDate"),
+            Get("vnp_TransactionNo"),
+            Get("vnp_TransactionType"),
+            Get("vnp_TransactionStatus"),
+            Get("vnp_OrderInfo"));
+    }
+
     // vnp_TransactionDate phải trùng vnp_CreateDate của URL thanh toán (GMT+7)
     public static string FormatVnTime(DateTime utc) =>
         utc.AddHours(7).ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
@@ -132,49 +209,12 @@ public class VnPayQueryClient : IVnPayQueryClient
 
         request["vnp_SecureHash"] = VnPaySignature.Sign(RequestHashData(request), _options.HashSecret);
 
-        Dictionary<string, string> response;
+        var (response, failure) = await PostAsync(request, cancellationToken);
 
-        try
-        {
-            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, _options.ApiUrl)
-            {
-                Content = JsonContent.Create(request)
-            };
-            httpRequest.Headers.UserAgent.ParseAdd(UserAgent);
+        if (response == null)
+            return Untrusted(txnRef, failure!);
 
-            using var httpResponse = await _httpClient.SendAsync(httpRequest, cancellationToken);
-
-            if (!httpResponse.IsSuccessStatusCode)
-                return Untrusted(txnRef, $"HTTP {(int)httpResponse.StatusCode}");
-
-            await using var stream = await httpResponse.Content.ReadAsStreamAsync(cancellationToken);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-                return Untrusted(txnRef, "response is not a JSON object");
-
-            response = document.RootElement.EnumerateObject()
-                .ToDictionary(x => x.Name, x => ValueOf(x.Value), StringComparer.Ordinal);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (TaskCanceledException)
-        {
-            // HttpClient.Timeout
-            return Untrusted(txnRef, "timeout");
-        }
-        catch (HttpRequestException ex)
-        {
-            return Untrusted(txnRef, $"network error ({ex.HttpRequestError})");
-        }
-        catch (JsonException)
-        {
-            return Untrusted(txnRef, "invalid JSON");
-        }
-
-        if (!IsSignatureValid(response))
+        if (!IsSignatureValid(response, ResponseHashData(response)))
             return Untrusted(txnRef, $"invalid signature (vnp_ResponseCode {response.GetValueOrDefault("vnp_ResponseCode")})");
 
         var responseTxnRef = response.GetValueOrDefault("vnp_TxnRef") ?? string.Empty;
@@ -199,14 +239,124 @@ public class VnPayQueryClient : IVnPayQueryClient
         };
     }
 
-    private bool IsSignatureValid(IReadOnlyDictionary<string, string> response)
+    public async Task<VnPayRefundResponse> RefundAsync(
+        VnPayRefundCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_options.IsConfigured)
+            return VnPayRefundResponse.Untrusted("not configured");
+
+        var txnRef = command.Transaction.Id.ToString(CultureInfo.InvariantCulture);
+        var amount = (long)(command.Amount * 100);
+
+        var request = new Dictionary<string, string>
+        {
+            ["vnp_RequestId"] = command.RequestId,
+            ["vnp_Version"] = _options.Version,
+            ["vnp_Command"] = RefundCommand,
+            ["vnp_TmnCode"] = _options.TmnCode,
+            ["vnp_TransactionType"] = command.IsFullRefund ? "02" : "03",
+            ["vnp_TxnRef"] = txnRef,
+            ["vnp_Amount"] = amount.ToString(CultureInfo.InvariantCulture),
+            ["vnp_OrderInfo"] = command.OrderInfo,
+            // Tùy chọn theo đặc tả; có thì gửi (mã VNPay của giao dịch thanh toán gốc)
+            ["vnp_TransactionNo"] = command.Transaction.ProviderTransactionId ?? string.Empty,
+            ["vnp_TransactionDate"] = FormatVnTime(command.Transaction.CreatedAt),
+            ["vnp_CreateBy"] = command.CreatedBy,
+            ["vnp_CreateDate"] = FormatVnTime(_timeProvider.GetUtcNow().UtcDateTime),
+            ["vnp_IpAddr"] = string.IsNullOrWhiteSpace(_options.ServerIpAddress) ? "127.0.0.1" : _options.ServerIpAddress
+        };
+
+        request["vnp_SecureHash"] = VnPaySignature.Sign(RefundRequestHashData(request), _options.HashSecret);
+
+        var (response, failure) = await PostAsync(request, cancellationToken);
+
+        VnPayRefundResponse Fail(string reason)
+        {
+            _logger.LogWarning("VNPay refund giao dịch {TxnRef}: kết quả không dùng được ({Reason}).", txnRef, reason);
+            return VnPayRefundResponse.Untrusted(reason);
+        }
+
+        if (response == null)
+            return Fail(failure!);
+
+        if (!IsSignatureValid(response, RefundResponseHashData(response)))
+            return Fail($"invalid signature (vnp_ResponseCode {response.GetValueOrDefault("vnp_ResponseCode")})");
+
+        var responseTxnRef = response.GetValueOrDefault("vnp_TxnRef") ?? string.Empty;
+        var responseCode = response.GetValueOrDefault("vnp_ResponseCode") ?? string.Empty;
+
+        if ((responseCode == "00" || responseTxnRef.Length > 0) && responseTxnRef != txnRef)
+            return Fail("vnp_TxnRef mismatch");
+
+        if (response.GetValueOrDefault("vnp_TmnCode") is { Length: > 0 } tmnCode && tmnCode != _options.TmnCode)
+            return Fail("vnp_TmnCode mismatch");
+
+        return new VnPayRefundResponse
+        {
+            IsTrusted = true,
+            ResponseCode = responseCode,
+            Amount = response.GetValueOrDefault("vnp_Amount") ?? string.Empty,
+            TransactionNo = response.GetValueOrDefault("vnp_TransactionNo") ?? string.Empty,
+            TransactionType = response.GetValueOrDefault("vnp_TransactionType") ?? string.Empty,
+            TransactionStatus = response.GetValueOrDefault("vnp_TransactionStatus") ?? string.Empty
+        };
+    }
+
+    // POST JSON tới merchant API. (null, lý do) khi không đọc được response; không retry.
+    private async Task<(Dictionary<string, string>? Response, string? Failure)> PostAsync(
+        Dictionary<string, string> request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, _options.ApiUrl)
+            {
+                Content = JsonContent.Create(request)
+            };
+            httpRequest.Headers.UserAgent.ParseAdd(UserAgent);
+
+            using var httpResponse = await _httpClient.SendAsync(httpRequest, cancellationToken);
+
+            if (!httpResponse.IsSuccessStatusCode)
+                return (null, $"HTTP {(int)httpResponse.StatusCode}");
+
+            await using var stream = await httpResponse.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return (null, "response is not a JSON object");
+
+            return (document.RootElement.EnumerateObject()
+                .ToDictionary(x => x.Name, x => ValueOf(x.Value), StringComparer.Ordinal), null);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (TaskCanceledException)
+        {
+            // HttpClient.Timeout
+            return (null, "timeout");
+        }
+        catch (HttpRequestException ex)
+        {
+            return (null, $"network error ({ex.HttpRequestError})");
+        }
+        catch (JsonException)
+        {
+            return (null, "invalid JSON");
+        }
+    }
+
+    private bool IsSignatureValid(IReadOnlyDictionary<string, string> response, string hashData)
     {
         var received = response.GetValueOrDefault(VnPaySignature.SecureHashKey);
 
         if (string.IsNullOrWhiteSpace(received))
             return false;
 
-        var expected = VnPaySignature.Sign(ResponseHashData(response), _options.HashSecret);
+        var expected = VnPaySignature.Sign(hashData, _options.HashSecret);
 
         return CryptographicOperations.FixedTimeEquals(
             Encoding.ASCII.GetBytes(expected),

@@ -66,6 +66,40 @@ public sealed class FakeVnPayApiHandler : HttpMessageHandler
         return Sign(fields, secret);
     }
 
+    // Response refund đã ký như VNPay (checksum refund: không có PromotionCode/PromotionAmount)
+    public static Dictionary<string, string> RefundResult(
+        Dictionary<string, string> request,
+        string secret,
+        string responseCode,
+        string transactionStatus = "",
+        string? amount = null,
+        string transactionNo = "77001",
+        bool sign = true)
+    {
+        var fields = new Dictionary<string, string>
+        {
+            ["vnp_ResponseId"] = "rf" + request["vnp_RequestId"][..8],
+            ["vnp_Command"] = "refund",
+            ["vnp_ResponseCode"] = responseCode,
+            ["vnp_Message"] = "Refund test",
+            ["vnp_TmnCode"] = request["vnp_TmnCode"],
+            ["vnp_TxnRef"] = request["vnp_TxnRef"],
+            ["vnp_Amount"] = amount ?? request["vnp_Amount"],
+            ["vnp_BankCode"] = "NCB",
+            ["vnp_PayDate"] = responseCode == "00" ? "20261014153000" : "",
+            ["vnp_TransactionNo"] = responseCode == "00" ? transactionNo : "",
+            ["vnp_TransactionType"] = request["vnp_TransactionType"],
+            ["vnp_TransactionStatus"] = transactionStatus,
+            ["vnp_OrderInfo"] = request["vnp_OrderInfo"]
+        };
+
+        if (!sign)
+            return fields;
+
+        fields[VnPaySignature.SecureHashKey] = VnPaySignature.Sign(VnPayQueryClient.RefundResponseHashData(fields), secret);
+        return fields;
+    }
+
     public static Dictionary<string, string> Sign(Dictionary<string, string> fields, string secret)
     {
         var signed = new Dictionary<string, string>(fields);

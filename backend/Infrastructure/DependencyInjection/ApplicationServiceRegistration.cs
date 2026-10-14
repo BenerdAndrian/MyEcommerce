@@ -229,6 +229,8 @@ public static class ApplicationServiceRegistration
         services.AddHostedService<ExchangeRateRefreshWorker>();
         services.AddScoped<IShippingConfigService, ShippingConfigService>();
         services.AddScoped<IPaymentRefundService, PaymentRefundService>();
+        // Đối soát lệnh hoàn đã gửi cổng (chỉ QueryDR, không gửi lại)
+        services.AddHostedService<PaymentRefundReconcileWorker>();
 
         // Checkout
         services.AddScoped<ICheckoutService, CheckoutService>();

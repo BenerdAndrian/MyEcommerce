@@ -1,5 +1,7 @@
+using System.Globalization;
 using es;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 public class PaymentRefundDto
 {
@@ -27,6 +29,13 @@ public class PaymentRefundDto
     public DateTime? FailedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
     public int? CompletedByUserId { get; set; }
+    public string? ProviderCode { get; set; }
+    public string? ProviderRequestId { get; set; }
+    public int? SourceTransactionId { get; set; }
+    public int ProviderCheckAttempts { get; set; }
+    public DateTime? NextProviderCheckAt { get; set; }
+    public string? LastProviderResult { get; set; }
+    public DateTime? ReviewRequiredAt { get; set; }
 }
 
 public class PaymentRefundEventDto
@@ -93,6 +102,16 @@ public interface IPaymentRefundService
     Task<PaymentRefundDto> CompleteAsync(int refundId, CompletePaymentRefundDto dto, CancellationToken cancellationToken = default);
     Task<PaymentRefundDto> FailAsync(int refundId, FailPaymentRefundDto dto, CancellationToken cancellationToken = default);
     Task<PaymentRefundDto> CancelAsync(int refundId, string? note, CancellationToken cancellationToken = default);
+
+    // Gửi ĐÚNG 1 lệnh hoàn qua API provider cho nghĩa vụ đã duyệt: giành quyền gửi (Approved →
+    // SubmittedToProvider + mã yêu cầu, lưu DB) rồi mới gọi cổng. Kết quả chưa rõ → giữ Submitted, đối soát sau.
+    Task<PaymentRefundDto> SubmitToProviderAsync(int refundId, CancellationToken cancellationToken = default);
+
+    // Hỏi cổng kết quả lệnh hoàn đã gửi (chỉ đọc, không gửi lại). Chưa rõ → backoff, đủ ngưỡng → cần admin xem.
+    Task<PaymentRefundDto> ReconcileWithProviderAsync(int refundId, CancellationToken cancellationToken = default);
+
+    // Lệnh hoàn đã gửi chưa có kết quả cuối, đến hạn đối soát
+    Task<List<int>> GetDueForProviderCheckAsync(DateTime now, int take = 50);
 }
 
 public class PaymentRefundService : IPaymentRefundService
@@ -107,6 +126,10 @@ public class PaymentRefundService : IPaymentRefundService
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
+    private readonly IPaymentProviderRegistry _providers;
+    private readonly IPaymentMethodRepository _paymentMethodRepository;
+    private readonly UnpaidOrderOptions _reconcileOptions;
+    private readonly ILogger<PaymentRefundService> _logger;
 
     public PaymentRefundService(
         IBaseRepository<PaymentRefund> refundRepository,
@@ -116,7 +139,11 @@ public class PaymentRefundService : IPaymentRefundService
         IOrderRepository orderRepository,
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IPaymentProviderRegistry providers,
+        IPaymentMethodRepository paymentMethodRepository,
+        IOptions<UnpaidOrderOptions> reconcileOptions,
+        ILogger<PaymentRefundService> logger)
     {
         _refundRepository = refundRepository;
         _eventRepository = eventRepository;
@@ -126,6 +153,10 @@ public class PaymentRefundService : IPaymentRefundService
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
+        _providers = providers;
+        _paymentMethodRepository = paymentMethodRepository;
+        _reconcileOptions = reconcileOptions.Value;
+        _logger = logger;
     }
 
     public async Task<bool> AddObligationAsync(
@@ -345,7 +376,7 @@ public class PaymentRefundService : IPaymentRefundService
         await TransitionAsync(refund, PaymentRefundStatus.Approved, $"refund:{refund.Id}:approved:{refund.FailedAt?.Ticks ?? 0}", now, note, null);
 
         refund.ApprovedAt = now;
-        refund.ApprovedByUserId = _currentUserService.UserId;
+        refund.ApprovedByUserId = ActorUserId();
         refund.FailureReason = null;
 
         await SaveAsync(cancellationToken);
@@ -374,7 +405,7 @@ public class PaymentRefundService : IPaymentRefundService
         refund.ProviderReference = reference;
         refund.Note = dto.Note ?? refund.Note;
         refund.CompletedAt = now;
-        refund.CompletedByUserId = _currentUserService.UserId;
+        refund.CompletedByUserId = ActorUserId();
 
         await ApplyPaymentRefundStatusAsync(refund);
 
@@ -389,6 +420,15 @@ public class PaymentRefundService : IPaymentRefundService
 
         var refund = await GetForUpdateAsync(refundId);
         var now = Now();
+
+        // Lệnh đã gửi cổng mà chưa có kết quả: đánh Failed tay rồi duyệt lại sẽ gửi lệnh thứ 2 trong khi
+        // lệnh đầu có thể đã hoàn tiền → chỉ kết quả của cổng (gửi/đối soát) mới được kết luận thất bại
+        if (refund.ProviderRequestId != null &&
+            refund.Status is PaymentRefundStatus.SubmittedToProvider or PaymentRefundStatus.ProviderAccepted)
+        {
+            throw new ConflictException(
+                "Lệnh hoàn đã gửi cổng thanh toán chưa có kết quả: chỉ đối soát với cổng, không đánh thất bại thủ công.");
+        }
 
         await TransitionAsync(refund, PaymentRefundStatus.Failed, $"refund:{refund.Id}:failed:{now.Ticks}", now, dto.Reason, dto.ProviderReference);
 
@@ -414,6 +454,306 @@ public class PaymentRefundService : IPaymentRefundService
         return ToDto(refund);
     }
 
+    // =========================================================
+    // PROVIDER REFUND API (B2)
+    // =========================================================
+
+    public async Task<PaymentRefundDto> SubmitToProviderAsync(int refundId, CancellationToken cancellationToken = default)
+    {
+        var refund = await GetForUpdateAsync(refundId);
+
+        if (refund.Status == PaymentRefundStatus.Pending)
+            throw new BadRequestException("Yêu cầu hoàn tiền phải được duyệt trước khi gửi cổng thanh toán.");
+
+        if (refund.Status != PaymentRefundStatus.Approved)
+        {
+            throw new ConflictException(
+                $"Chỉ gửi cổng thanh toán khi yêu cầu hoàn tiền ở trạng thái Approved (hiện tại {refund.Status}).");
+        }
+
+        var payment = await _paymentRepository.GetByIdAsync(refund.PaymentId)
+            ?? throw new NotFoundException("Không tìm thấy payment của yêu cầu hoàn tiền.");
+
+        var method = await _paymentMethodRepository.GetByIdAsync(payment.PaymentMethodId);
+        var provider = _providers.Find(method?.PaymentCode)
+            ?? throw new BadRequestException("Phương thức thanh toán này không có API hoàn tiền: hoàn thủ công rồi xác nhận kèm mã tham chiếu.");
+
+        if (!provider.IsConfigured)
+            throw new BadRequestException("Cổng thanh toán chưa được cấu hình.");
+
+        var source = await ResolveSourceTransactionAsync(refund, payment)
+            ?? throw new BadRequestException("Không xác định được giao dịch thanh toán gốc (đã thu tiền) để hoàn.");
+
+        // Số tiền còn hoàn được của giao dịch gốc: trừ các lệnh đã gửi/đã hoàn khác (không hoàn vượt số đã thu)
+        var committed = await CommittedAgainstSourceAsync(refund, source);
+        var remaining = source.Amount - committed;
+
+        if (refund.Amount <= 0m || refund.Amount > remaining)
+        {
+            throw new BadRequestException(
+                $"Số tiền hoàn {refund.Amount} vượt số tiền còn hoàn được của giao dịch gốc ({Math.Max(0m, remaining)}).");
+        }
+
+        var now = Now();
+        var requestId = Guid.NewGuid().ToString("N");
+
+        // Giành quyền gửi: lưu Submitted + mã yêu cầu TRƯỚC khi gọi cổng. Status là concurrency token:
+        // 2 admin/2 tab bấm cùng lúc thì chỉ 1 bên lưu được, bên kia 409 và không gọi cổng.
+        await TransitionAsync(
+            refund,
+            PaymentRefundStatus.SubmittedToProvider,
+            $"refund:{refund.Id}:submitted:{requestId}",
+            now,
+            $"Gửi lệnh hoàn {provider.Code}, request {requestId}, giao dịch gốc {source.Id}",
+            null);
+
+        refund.ProviderCode = provider.Code;
+        refund.ProviderRequestId = requestId;
+        refund.SourceTransactionId = source.Id;
+        refund.SubmittedAt = now;
+        refund.ProviderAcceptedAt = null;
+        refund.ProviderCheckAttempts = 0;
+        refund.NextProviderCheckAt = now + UnpaidOrderExpiryRules.ReconcileBackoff(1, _reconcileOptions);
+        refund.LastProviderResult = "submitting";
+        refund.ReviewRequiredAt = null;
+
+        await SaveAsync(cancellationToken);
+
+        ProviderRefundResult result;
+
+        try
+        {
+            // Không truyền token của request HTTP: client ngắt giữa chừng không được làm mất kết quả
+            result = await provider.RefundAsync(BuildProviderRequest(refund, source, committed), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Gửi lệnh hoàn {RefundId} sang {Provider}: lỗi, kết quả chưa rõ (sẽ đối soát).", refund.Id, provider.Code);
+            result = new ProviderRefundResult(ProviderRefundState.Unknown, $"exception {ex.GetType().Name}");
+        }
+
+        _logger.LogInformation(
+            "Lệnh hoàn {RefundId} ({Provider}, request {RequestId}): {State} ({Reason}).",
+            refund.Id,
+            provider.Code,
+            requestId,
+            result.State,
+            result.Reason);
+
+        await ApplyProviderResultAsync(refund, result, countsAsCheck: false, CancellationToken.None);
+        return ToDto(refund);
+    }
+
+    public async Task<PaymentRefundDto> ReconcileWithProviderAsync(int refundId, CancellationToken cancellationToken = default)
+    {
+        var refund = await GetForUpdateAsync(refundId);
+
+        // Đã có kết quả cuối (hoặc chưa từng gửi cổng): không có gì để đối soát
+        if (refund.ProviderRequestId == null ||
+            refund.Status is not (PaymentRefundStatus.SubmittedToProvider or PaymentRefundStatus.ProviderAccepted))
+        {
+            return ToDto(refund);
+        }
+
+        var provider = _providers.Find(refund.ProviderCode)
+            ?? throw new BadRequestException($"Không có adapter cho cổng {refund.ProviderCode}.");
+
+        var source = refund.SourceTransactionId == null
+            ? null
+            : await _paymentTransactionRepository.GetByIdAsync(refund.SourceTransactionId.Value);
+
+        if (source == null)
+            throw new BadRequestException("Không tìm thấy giao dịch gốc của lệnh hoàn.");
+
+        ProviderRefundResult result;
+
+        try
+        {
+            result = await provider.QueryRefundAsync(
+                BuildProviderRequest(refund, source, await CommittedAgainstSourceAsync(refund, source)),
+                cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Đối soát lệnh hoàn {RefundId} với {Provider}: lỗi.", refund.Id, provider.Code);
+            result = new ProviderRefundResult(ProviderRefundState.Unknown, $"exception {ex.GetType().Name}");
+        }
+
+        await ApplyProviderResultAsync(refund, result, countsAsCheck: true, cancellationToken);
+        return ToDto(refund);
+    }
+
+    public async Task<List<int>> GetDueForProviderCheckAsync(DateTime now, int take = 50)
+    {
+        var due = await _refundRepository.GetAllAsync(q => q
+            .Where(x =>
+                x.ProviderRequestId != null &&
+                (x.Status == PaymentRefundStatus.SubmittedToProvider || x.Status == PaymentRefundStatus.ProviderAccepted) &&
+                (x.NextProviderCheckAt == null || x.NextProviderCheckAt <= now))
+            .OrderBy(x => x.NextProviderCheckAt)
+            .ThenBy(x => x.Id)
+            .Take(Math.Clamp(take, 1, MaxTake)));
+
+        return due.Select(x => x.Id).ToList();
+    }
+
+    private ProviderRefundRequest BuildProviderRequest(PaymentRefund refund, PaymentTransaction source, decimal committedBefore) => new()
+    {
+        RequestId = refund.ProviderRequestId!,
+        Transaction = source,
+        Amount = refund.Amount,
+        Currency = refund.Currency,
+        IsFullRefund = committedBefore == 0m && refund.Amount == source.Amount,
+        // Nội dung gửi cổng: ASCII, không dữ liệu cá nhân
+        Reason = $"Hoan tien yeu cau {refund.Id.ToString(CultureInfo.InvariantCulture)} don {refund.OrderId.ToString(CultureInfo.InvariantCulture)}",
+        CreatedBy = ActorUserId() is { } userId ? $"admin-{userId.ToString(CultureInfo.InvariantCulture)}" : "system"
+    };
+
+    private async Task ApplyProviderResultAsync(
+        PaymentRefund refund,
+        ProviderRefundResult result,
+        bool countsAsCheck,
+        CancellationToken cancellationToken)
+    {
+        var now = Now();
+        var reason = Truncate($"{result.State}: {result.Reason}", 200);
+        refund.LastProviderResult = reason;
+
+        switch (result.State)
+        {
+            case ProviderRefundState.Completed:
+            {
+                var reference = string.IsNullOrWhiteSpace(result.ProviderReference)
+                    ? $"{refund.ProviderCode}:{refund.ProviderRequestId}"
+                    : result.ProviderReference.Trim();
+
+                await TransitionAsync(refund, PaymentRefundStatus.Completed, $"refund:{refund.Id}:completed", now, reason, reference);
+
+                refund.ProviderReference = reference;
+                refund.CompletedAt = now;
+                refund.CompletedByUserId = ActorUserId();
+                refund.NextProviderCheckAt = null;
+
+                await ApplyPaymentRefundStatusAsync(refund);
+                break;
+            }
+
+            case ProviderRefundState.Rejected:
+                await TransitionAsync(refund, PaymentRefundStatus.Failed, $"refund:{refund.Id}:failed:{refund.ProviderRequestId}", now, reason, null);
+
+                refund.FailedAt = now;
+                refund.FailureReason = Truncate($"{refund.ProviderCode} từ chối: {result.Reason}", 500);
+                refund.NextProviderCheckAt = null;
+                break;
+
+            case ProviderRefundState.Accepted:
+                if (refund.Status == PaymentRefundStatus.SubmittedToProvider)
+                {
+                    await TransitionAsync(refund, PaymentRefundStatus.ProviderAccepted, $"refund:{refund.Id}:accepted:{refund.ProviderRequestId}", now, reason, null);
+                    refund.ProviderAcceptedAt = now;
+                }
+
+                ScheduleNextCheck(refund, now, countsAsCheck);
+                break;
+
+            default:
+                ScheduleNextCheck(refund, now, countsAsCheck);
+                break;
+        }
+
+        try
+        {
+            await SaveAsync(cancellationToken);
+        }
+        catch (ConflictException)
+        {
+            // Nơi khác (worker/admin) vừa ghi kết quả: lệnh vẫn ở trạng thái đã lưu, đối soát lần sau đọc lại
+            _logger.LogWarning(
+                "Lệnh hoàn {RefundId}: không lưu được kết quả {Reason} do cập nhật đồng thời.",
+                refund.Id,
+                reason);
+            throw;
+        }
+    }
+
+    private void ScheduleNextCheck(PaymentRefund refund, DateTime now, bool countsAsCheck)
+    {
+        if (!countsAsCheck)
+        {
+            refund.NextProviderCheckAt = now + UnpaidOrderExpiryRules.ReconcileBackoff(1, _reconcileOptions);
+            return;
+        }
+
+        refund.ProviderCheckAttempts++;
+        refund.NextProviderCheckAt = now + UnpaidOrderExpiryRules.ReconcileBackoff(refund.ProviderCheckAttempts, _reconcileOptions);
+
+        if (refund.ReviewRequiredAt == null &&
+            refund.ProviderCheckAttempts >= Math.Max(1, _reconcileOptions.ReconcileReviewAfterAttempts))
+        {
+            refund.ReviewRequiredAt = now;
+            _logger.LogError(
+                "Lệnh hoàn {RefundId} ({Provider}) chưa có kết quả sau {Attempts} lần đối soát: cần admin kiểm tra ở cổng merchant ({Last}).",
+                refund.Id,
+                refund.ProviderCode,
+                refund.ProviderCheckAttempts,
+                refund.LastProviderResult);
+        }
+    }
+
+    // Giao dịch thanh toán gốc của nghĩa vụ: giao dịch thừa/trùng ghi sẵn trên nghĩa vụ, còn lại là giao dịch
+    // đã thu tiền của payment (mang mã giao dịch cổng ghi trên payment)
+    private async Task<PaymentTransaction?> ResolveSourceTransactionAsync(PaymentRefund refund, Payment payment)
+    {
+        var id = refund.SourceTransactionId ?? refund.PaymentTransactionId;
+
+        if (id != null)
+        {
+            var transaction = await _paymentTransactionRepository.GetByIdAsync(id.Value);
+            return transaction != null && transaction.PaymentId == payment.Id && transaction.PaymentStatus == PaymentStatus.Paid
+                ? transaction
+                : null;
+        }
+
+        var paid = await _paymentTransactionRepository.GetAllAsync(q => q.Where(x =>
+            x.PaymentId == payment.Id &&
+            x.PaymentStatus == PaymentStatus.Paid));
+
+        var main = paid
+            .Where(x => !string.IsNullOrEmpty(payment.ProviderTransactionId) && x.ProviderTransactionId == payment.ProviderTransactionId)
+            .ToList();
+
+        if (main.Count == 1)
+            return main[0];
+
+        return paid.Count == 1 ? paid[0] : null;
+    }
+
+    // Tổng các nghĩa vụ KHÁC đã gửi cổng / đã hoàn trên cùng giao dịch gốc (gồm hoàn thủ công đã Completed)
+    private async Task<decimal> CommittedAgainstSourceAsync(PaymentRefund refund, PaymentTransaction source)
+    {
+        var sourceIsPaymentLevel = refund.PaymentTransactionId == null;
+
+        var others = await _refundRepository.GetAllAsync(q => q.Where(x =>
+            x.Id != refund.Id &&
+            x.PaymentId == refund.PaymentId &&
+            (x.Status == PaymentRefundStatus.SubmittedToProvider ||
+             x.Status == PaymentRefundStatus.ProviderAccepted ||
+             x.Status == PaymentRefundStatus.Completed)));
+
+        return others
+            .Where(x => x.SourceTransactionId != null
+                ? x.SourceTransactionId == source.Id
+                : x.Status == PaymentRefundStatus.Completed &&
+                  (x.PaymentTransactionId == source.Id || (sourceIsPaymentLevel && x.PaymentTransactionId == null)))
+            .Sum(x => x.Amount);
+    }
+
+    private static string Truncate(string value, int max) => value.Length > max ? value[..max] : value;
+
     private async Task AddRefundAsync(PaymentRefund refund)
     {
         var now = Now();
@@ -434,8 +774,22 @@ public class PaymentRefundService : IPaymentRefundService
             Note = refund.Note,
             OccurredAt = now,
             RecordedAt = now,
-            ActorUserId = _currentUserService.UserId == 0 ? null : _currentUserService.UserId
+            ActorUserId = ActorUserId()
         });
+    }
+
+    // IPN (ẩn danh) và worker không có người dùng: CurrentUserService ném lỗi khi đọc → null
+    private int? ActorUserId()
+    {
+        try
+        {
+            var userId = _currentUserService.UserId;
+            return userId == 0 ? null : userId;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     // Chuyển trạng thái theo state machine + ghi event. Event trùng key: request lặp → 409.
@@ -469,7 +823,7 @@ public class PaymentRefundService : IPaymentRefundService
             Note = note,
             OccurredAt = occurredAt,
             RecordedAt = Now(),
-            ActorUserId = _currentUserService.UserId
+            ActorUserId = ActorUserId()
         });
 
         refund.Status = to;
@@ -557,6 +911,13 @@ public class PaymentRefundService : IPaymentRefundService
         ProviderAcceptedAt = x.ProviderAcceptedAt,
         FailedAt = x.FailedAt,
         CompletedAt = x.CompletedAt,
-        CompletedByUserId = x.CompletedByUserId
+        CompletedByUserId = x.CompletedByUserId,
+        ProviderCode = x.ProviderCode,
+        ProviderRequestId = x.ProviderRequestId,
+        SourceTransactionId = x.SourceTransactionId,
+        ProviderCheckAttempts = x.ProviderCheckAttempts,
+        NextProviderCheckAt = x.NextProviderCheckAt,
+        LastProviderResult = x.LastProviderResult,
+        ReviewRequiredAt = x.ReviewRequiredAt
     };
 }

@@ -152,11 +152,126 @@ public class VnPayPaymentProvider : IPaymentProvider
             response.TransactionNo.Length > 0 ? response.TransactionNo : null);
     }
 
-    public Task<ProviderRefundResult> RefundAsync(ProviderRefundRequest request, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("VNPay refund API chưa tích hợp.");
+    // Refund (đặc tả "API truy vấn và hoàn tiền", đọc 2026-10-14). Diễn giải:
+    // - không tin được (timeout, HTTP, sai chữ ký...) → Unknown: lệnh có thể đã tới cổng, chỉ đối soát.
+    // - 00: status 00 + đúng số tiền → Completed (tham chiếu = vnp_TransactionNo của giao dịch hoàn);
+    //   05/06 → Accepted (VNPay/ngân hàng đang xử lý); 09 → Rejected; còn lại → Unknown.
+    // - 02/03/91/95/97 (đã ký) → Rejected: cổng từ chối, chắc chắn không có tiền đi.
+    // - 94 (đã có yêu cầu hoàn trước đó, đang xử lý), 99, mã lạ → Unknown.
+    public async Task<ProviderRefundResult> RefundAsync(ProviderRefundRequest request, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(request.Currency, "VND", StringComparison.OrdinalIgnoreCase) ||
+            request.Amount <= 0 ||
+            request.Amount != decimal.Truncate(request.Amount))
+        {
+            // Chưa gọi cổng: chắc chắn không có tiền đi
+            return new(ProviderRefundState.Rejected, "VNPay chỉ hoàn VND nguyên dương");
+        }
 
-    public Task<ProviderRefundResult> QueryRefundAsync(ProviderRefundRequest request, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("VNPay refund API chưa tích hợp.");
+        var response = await _queryClient.RefundAsync(new VnPayRefundCommand
+        {
+            RequestId = request.RequestId,
+            Transaction = request.Transaction,
+            Amount = request.Amount,
+            IsFullRefund = request.IsFullRefund,
+            CreatedBy = request.CreatedBy,
+            OrderInfo = request.Reason
+        }, cancellationToken);
+
+        if (!response.IsTrusted)
+            return new(ProviderRefundState.Unknown, response.FailureReason ?? "untrusted response");
+
+        switch (response.ResponseCode)
+        {
+            case "00":
+                return InterpretRefundStatus(
+                    response.TransactionStatus,
+                    response.Amount,
+                    request.Amount,
+                    response.TransactionNo,
+                    "refund");
+
+            case "02":
+            case "03":
+            case "91":
+            case "95":
+            case "97":
+                return new(ProviderRefundState.Rejected, $"vnp_ResponseCode {response.ResponseCode}");
+
+            default:
+                _logger.LogWarning(
+                    "VNPay refund giao dịch {TxnRef}: vnp_ResponseCode {ResponseCode}.",
+                    request.Transaction.Id,
+                    response.ResponseCode);
+                return new(ProviderRefundState.Unknown, $"vnp_ResponseCode {response.ResponseCode}");
+        }
+    }
+
+    // Đối soát lệnh hoàn bằng QueryDR trên giao dịch gốc (chỉ đọc): kết luận chỉ khi VNPay báo giao dịch
+    // hoàn (type 02/03) đúng số tiền. Type 01 (chưa thấy giao dịch hoàn) hay bất kỳ gì khác → Unknown:
+    // không tự kết luận "không có hoàn" (lệnh có thể chưa được ghi), admin xem sau ngưỡng.
+    public async Task<ProviderRefundResult> QueryRefundAsync(ProviderRefundRequest request, CancellationToken cancellationToken)
+    {
+        var response = await _queryClient.QueryAsync(request.Transaction, cancellationToken);
+
+        if (!response.IsTrusted)
+            return new(ProviderRefundState.Unknown, response.FailureReason ?? "untrusted response");
+
+        if (response.ResponseCode != "00")
+            return new(ProviderRefundState.Unknown, $"querydr vnp_ResponseCode {response.ResponseCode}");
+
+        if (response.TransactionType is not ("02" or "03"))
+        {
+            return new(
+                ProviderRefundState.Unknown,
+                $"querydr vnp_TransactionType {response.TransactionType} status {response.TransactionStatus}: chưa thấy giao dịch hoàn");
+        }
+
+        return InterpretRefundStatus(
+            response.TransactionStatus,
+            response.Amount,
+            request.Amount,
+            response.TransactionNo,
+            "querydr");
+    }
+
+    private ProviderRefundResult InterpretRefundStatus(
+        string transactionStatus,
+        string providerAmount,
+        decimal expectedAmount,
+        string transactionNo,
+        string source)
+    {
+        var amountMatches =
+            long.TryParse(providerAmount, NumberStyles.None, CultureInfo.InvariantCulture, out var minor) &&
+            minor == (long)(expectedAmount * 100);
+
+        switch (transactionStatus)
+        {
+            case "00" when amountMatches:
+                return new(
+                    ProviderRefundState.Completed,
+                    $"{source} status 00",
+                    transactionNo.Length > 0 ? transactionNo : null);
+
+            case "05":
+            case "06":
+                return new(ProviderRefundState.Accepted, $"{source} status {transactionStatus}");
+
+            case "09":
+                return new(ProviderRefundState.Rejected, $"{source} status 09 (refund rejected)");
+
+            default:
+                _logger.LogWarning(
+                    "VNPay {Source}: status {Status}, amount matches {AmountMatches} → chưa kết luận hoàn tiền.",
+                    source,
+                    transactionStatus,
+                    amountMatches);
+                return new(
+                    ProviderRefundState.Unknown,
+                    $"{source} status {transactionStatus}{(amountMatches ? string.Empty : ", amount mismatch")}");
+        }
+    }
 
     private static ProviderPaymentStatus Unknown(string reason) => new(ProviderPaymentState.Unknown, reason);
 }

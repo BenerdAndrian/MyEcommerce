@@ -57,6 +57,20 @@ public class PaymentRefund : Entity
     // Thời điểm xác nhận tiền đã hoàn thành công (provider/cổng merchant)
     public DateTime? CompletedAt { get; set; }
     public int? CompletedByUserId { get; set; }
+
+    // Gửi hoàn tiền qua API provider (B2). ProviderRequestId sinh và LƯU trước khi gọi cổng: duy nhất,
+    // là bằng chứng đã có 1 yêu cầu (có thể) đã tới cổng → không bao giờ tự gửi lại; kết quả chưa rõ
+    // chỉ được đối soát bằng truy vấn (QueryDR), không gửi lệnh hoàn thứ 2.
+    public string? ProviderCode { get; set; }
+    public string? ProviderRequestId { get; set; }
+    // Giao dịch thanh toán gốc được hoàn ở cổng (khác PaymentTransactionId: cột đó chỉ dành cho giao dịch
+    // thừa/trùng và quyết định payment hay transaction đổi trạng thái khi Completed)
+    public int? SourceTransactionId { get; set; }
+    public int ProviderCheckAttempts { get; set; }
+    public DateTime? NextProviderCheckAt { get; set; }
+    public string? LastProviderResult { get; set; }
+    // Đối soát mãi không ra kết quả: cần admin xem (không tự gửi lại, không tự Failed)
+    public DateTime? ReviewRequiredAt { get; set; }
 }
 
 public enum PaymentRefundReason
@@ -155,8 +169,18 @@ public class PaymentRefundConfiguration :
         builder.Property(x => x.ProviderReference).HasMaxLength(100);
         builder.Property(x => x.Note).HasMaxLength(500);
         builder.Property(x => x.FailureReason).HasMaxLength(500);
+        builder.Property(x => x.ProviderCode).HasMaxLength(20);
+        builder.Property(x => x.ProviderRequestId).HasMaxLength(32);
+        builder.Property(x => x.LastProviderResult).HasMaxLength(200);
 
         builder.HasIndex(x => x.IdempotencyKey).IsUnique();
+        builder.HasIndex(x => x.ProviderRequestId).IsUnique().HasFilter("[ProviderRequestId] IS NOT NULL");
+        builder.HasIndex(x => new { x.Status, x.NextProviderCheckAt });
+
+        builder.HasOne<PaymentTransaction>()
+            .WithMany()
+            .HasForeignKey(x => x.SourceTransactionId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.Status, x.CreatedAt });
         builder.HasIndex(x => x.OrderItemId);
 
