@@ -73,7 +73,8 @@ public class OrderItemLifecycleService : IOrderItemLifecycleService
 
         var parcelItems = order.OrderWarehouses
             .SelectMany(x => x.Shipments)
-            .Where(x => x.ShippingType == ShippingType.DeliveryShipment)
+            // Hàng đổi/gửi trả lại (after-sale) giao tới không làm item gốc thành "đã giao"
+            .Where(x => x.ShippingType == ShippingType.DeliveryShipment && x.AftersaleId == null)
             .SelectMany(x => x.Parcels)
             .SelectMany(parcel => parcel.ParcelItems.Select(item => (
                 item.OrderItemId,

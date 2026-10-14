@@ -41,4 +41,7 @@ public interface IAfterSalesRepository : IBaseRepository<AfterSales>
         int orderId,
         int orderItemId,
         CancellationToken cancellationToken);
+
+    Task<string?> GetOrderCurrencyAsync(int orderId);
+    Task<int> GetInspectedUnitsBeforeAsync(int orderItemId, int afterSaleId);
 }

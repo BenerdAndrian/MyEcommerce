@@ -60,6 +60,7 @@ public class OrderRepository
         var orderIds = await _storeDbContext.Set<Payment>()
             .AsNoTracking()
             .Where(x =>
+                x.AfterSaleId == null &&
                 x.PaymentStatus == PaymentStatus.Pending &&
                 x.PaymentMethods.PaymentMethodType == PaymentMethodType.Online &&
                 x.Orders.OrderFulfillmentStatus == OrderFulfillmentStatus.PendingConfirmation &&

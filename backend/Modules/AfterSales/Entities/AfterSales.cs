@@ -36,6 +36,7 @@ public class AfterSales : Entity
     public int? OptedWarehouseId{set;get;}
     public virtual Warehouse? Warehouse{set;get;}
     public bool IsPriceGapProcessed{set;get;} = false;
+    [Microsoft.EntityFrameworkCore.Precision(18, 2)]
     public decimal ReturnShipmentRate{set;get;}
     public DateTime RequestedAt{set;get;}
 
@@ -55,5 +56,17 @@ public class AfterSales : Entity
     public DateTime? HandoverOverdueAt { get; set; }
     public string? ResolutionNote { get; set; }
 
-    public ICollection<AfterSaleShipment> AfterSaleShipments = new List<AfterSaleShipment>();
+    // Kho nhận hàng trả xác nhận đã nhận (điều kiện để kiểm định)
+    public DateTime? ReturnReceivedAt { get; set; }
+    public int? ReturnReceivedByUserId { get; set; }
+    // Hàng trả đạt kiểm định đã nhập lại tồn bán được (policy 21), chống nhập 2 lần
+    public DateTime? RestockedAt { get; set; }
+    // Chênh lệch đổi hàng chốt lúc xử lý (policy 22): > 0 khách trả thêm, < 0 hoàn khách
+    [Microsoft.EntityFrameworkCore.Precision(18, 2)]
+    public decimal? PriceGapAmount { get; set; }
+    public DateTime? PriceGapProcessedAt { get; set; }
+    // Kiểm định không đạt: phí ship khách phải trả để nhận lại hàng (policy 23), chốt lúc báo giá
+    [Microsoft.EntityFrameworkCore.Precision(18, 2)]
+    public decimal? SendBackShippingAmount { get; set; }
+    public DateTime? CompletedAt { get; set; }
 }

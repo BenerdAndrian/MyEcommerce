@@ -13,6 +13,10 @@ public class Warehouse : Entity
     [StringLength(255)]
     public string AddressDetail { get; set; } = null!;
 
+    // SĐT liên hệ của kho: người nhận hàng trả (carrier như GHN bắt buộc SĐT người nhận)
+    [System.ComponentModel.DataAnnotations.MaxLength(20)]
+    public string? ContactPhone { get; set; }
+
     [StringLength(100)]
     public string? StateProvince { get; set; }
 

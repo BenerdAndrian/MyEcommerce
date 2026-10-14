@@ -80,6 +80,10 @@ public interface IPaymentRefundService
     // (chưa thanh toán, quà tặng, giá 0) hoặc đã ghi trước đó.
     Task<PaymentRefund?> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity);
 
+    // Đổi hàng rẻ hơn giá đã trả (policy 22): hoàn phần chênh lệch (tiền hàng). Idempotent theo after-sale.
+    // Chạy trong transaction của caller. null = đã ghi trước đó hoặc đơn chưa thu tiền.
+    Task<PaymentRefund?> AddAfterSaleExchangeGapAsync(int afterSaleId, int orderId, decimal amount);
+
     Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take);
     Task<List<PaymentRefundEventDto>> GetEventsAsync(int refundId);
 
@@ -166,6 +170,57 @@ public class PaymentRefundService : IPaymentRefundService
         });
 
         return true;
+    }
+
+    public async Task<PaymentRefund?> AddAfterSaleExchangeGapAsync(int afterSaleId, int orderId, decimal amount)
+    {
+        var idempotencyKey = $"aftersale:{afterSaleId}:exchange-gap";
+
+        if ((await _refundRepository.GetAllAsync(q => q.Where(x => x.IdempotencyKey == idempotencyKey))).Count > 0)
+            return null;
+
+        if (amount <= 0m)
+            return null;
+
+        var payment = await _paymentRepository.GetPaymentByOrderId(orderId);
+
+        if (payment == null ||
+            payment.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.PartiallyRefunded))
+        {
+            return null;
+        }
+
+        var order = await _orderRepository.GetByIdAsync(orderId)
+            ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
+
+        var alreadyCommitted = (await _refundRepository.GetAllAsync(q => q.Where(x =>
+                x.PaymentId == payment.Id &&
+                x.PaymentTransactionId == null &&
+                x.Status != PaymentRefundStatus.Cancelled)))
+            .Sum(x => x.Amount);
+
+        var refundable = Math.Min(amount, Math.Max(0m, payment.Amount - alreadyCommitted));
+
+        if (refundable <= 0m)
+            return null;
+
+        var refund = new PaymentRefund
+        {
+            Payment = payment,
+            OrderId = order.Id,
+            AfterSaleId = afterSaleId,
+            Amount = refundable,
+            ProductAmount = refundable,
+            ShippingAmount = 0m,
+            OtherAmount = 0m,
+            Currency = order.Currency,
+            Reason = PaymentRefundReason.AfterSaleExchangeGap,
+            IdempotencyKey = idempotencyKey,
+            Note = refundable < amount ? $"Giới hạn theo số tiền còn có thể hoàn của payment ({refundable})." : null
+        };
+
+        await AddRefundAsync(refund);
+        return refund;
     }
 
     public async Task<PaymentRefund?> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity)

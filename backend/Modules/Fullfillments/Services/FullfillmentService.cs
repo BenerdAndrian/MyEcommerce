@@ -145,14 +145,29 @@ public Task RecalculateStatuses(Order order)
                     shipment.Parcels.ToList());
         }
 
-        warehouse.Status =
-            _warehouseStatusCalculator.Calculate(
-                warehouse.Shipments.ToList());
+        // Shipment after-sale (trả/đổi/gửi lại) có vòng đời riêng: không tính vào trạng thái giao của đơn
+        var outbound = warehouse.Shipments
+            .Where(x => x.AftersaleId == null)
+            .ToList();
+
+        if (outbound.Count > 0)
+        {
+            warehouse.Status =
+                _warehouseStatusCalculator.Calculate(outbound);
+        }
     }
+
+    // Kho chỉ có shipment after-sale (kho nhận hàng trả/gửi hàng đổi) không thuộc phần giao của đơn
+    var fulfillmentWarehouses = order.OrderWarehouses
+        .Where(x => x.Shipments.Any(s => s.AftersaleId == null))
+        .ToList();
+
+    if (fulfillmentWarehouses.Count == 0)
+        return Task.CompletedTask;
 
     var computed =
         _orderFulfillmentStatusCalculator.Calculate(
-            order.OrderWarehouses.ToList());
+            fulfillmentWarehouses);
 
     order.OrderFulfillmentStatus =
         OrderCompletionRules.ResolveRecalculated(

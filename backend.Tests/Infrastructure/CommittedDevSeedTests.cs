@@ -48,7 +48,9 @@ public class CommittedDevSeedTests
         var second = await app.RunAsync(sp => DevelopmentShippingConfigSeeder.SeedAsync(sp, options, isDevelopment: true));
 
         Assert.Equal(options.CatalogItems.Count, first.CatalogItems);
-        Assert.Equal(4, first.Locations);
+        Assert.Equal(6, first.Locations);   // 2 kho (tỉnh/phường + SĐT) + 2 địa chỉ demo
+        await using (var db = app.CreateDbContext())
+            Assert.All(await db.Set<Warehouse>().AsNoTracking().ToListAsync(), w => Assert.False(string.IsNullOrWhiteSpace(w.ContactPhone)));
         Assert.Equal(3, first.WarehouseProviders);
         Assert.Equal(
             "parcel limits +0, oversized limits +0, warehouse methods +0, warehouse providers +0, packaging specs +0, exchange rates +0, catalog items +0, locations +0",

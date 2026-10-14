@@ -62,6 +62,8 @@ public class OrderWarehouseShipment : Entity
 
     public int? AftersaleId{set;get;}
     public virtual AfterSales? Aftersale{set;get;}
+    // Vai trò trong after-sale (null = shipment giao hàng của đơn gốc)
+    public AfterSaleShipmentPurpose? AfterSalePurpose { get; set; }
     public ShipmentPackingStatus ShipmentPackingStatus { get; set; }
 
     public string? Carrier { get; set; }

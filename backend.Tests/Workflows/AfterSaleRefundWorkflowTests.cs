@@ -102,6 +102,10 @@ public class AfterSaleRefundWorkflowTests
                 Assert.Equal(entity.ApprovedAt!.Value.AddDays(6), entity.ReturnHandoverDeadline);
             }
 
+            // Kiểm định chỉ sau khi kho nhận hàng trả (vận đơn trả hàng → nhận hàng)
+            await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => afterSales(sp).ApproveInspection(request.AfterSaleId, "chưa nhận")));
+            await app.RunAsync(sp => sp.GetRequiredService<IAfterSaleLogisticsService>().PrepareReturnShipmentAsync(request.AfterSaleId, default));
+            await app.RunAsync(sp => sp.GetRequiredService<IAfterSaleLogisticsService>().ReceiveReturnAsync(request.AfterSaleId, "đã nhận", default));
             await app.RunAsync(sp => afterSales(sp).ApproveInspection(request.AfterSaleId, "đạt"));
             // Kiểm định lặp lại không tạo nghĩa vụ thứ 2
             await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => afterSales(sp).ApproveInspection(request.AfterSaleId, "lặp")));

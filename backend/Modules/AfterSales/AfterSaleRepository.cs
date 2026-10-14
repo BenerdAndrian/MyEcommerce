@@ -23,6 +23,7 @@ public class AfterSalesRepository
             .Include(x => x.Order)
             .Include(x => x.Item)
             .Include(x => x.ExchangeItem)
+                .ThenInclude(x => x!.ProductVariant)
             .Include(x => x.AfterSalePickUpAddressSnapshot)
             .Include(x => x.AfterSaleDeliveryAddressSnapshot)
             .Include(x => x.Warehouse);
@@ -300,5 +301,26 @@ public class AfterSalesRepository
             .SumAsync(
                 x => (int?)x.Item.ReturnQuantity,
                 cancellationToken) ?? 0;
+    }
+
+    public async Task<string?> GetOrderCurrencyAsync(int orderId)
+    {
+        return await _storeDbContext.Set<es.Order>()
+            .AsNoTracking()
+            .Where(x => x.Id == orderId)
+            .Select(x => x.Currency)
+            .FirstOrDefaultAsync();
+    }
+
+    // Số lượng của 1 dòng hàng đã qua kiểm định đạt ở các after-sale tạo trước (chia giá trị theo đơn vị)
+    public async Task<int> GetInspectedUnitsBeforeAsync(int orderItemId, int afterSaleId)
+    {
+        return await _dbSet
+            .AsNoTracking()
+            .Where(x =>
+                x.Id < afterSaleId &&
+                x.Item.OrderItemId == orderItemId &&
+                x.InspectionStatus == InspectionStatus.Approved)
+            .SumAsync(x => x.Item.ReturnQuantity);
     }
 }

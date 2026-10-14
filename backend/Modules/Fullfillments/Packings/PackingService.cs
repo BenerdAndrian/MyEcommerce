@@ -31,6 +31,8 @@ public partial class PackingService : IPackingService
     private readonly IShippingAllocationService _shippingAllocationService;
     private readonly IShippingCalculationService _shippingCalculationService;
     private readonly IShippingProviderAvailability _providerAvailability;
+    private readonly IAfterSaleShipmentRouteResolver _afterSaleRoutes;
+    private readonly IShippingRateService _shippingRateService;
     private readonly IBaseRepository<Countries> _countryRepository;
     private readonly IRedisService _redisService;
     private readonly IUnitOfWork _unitOfWork;
@@ -48,6 +50,8 @@ public partial class PackingService : IPackingService
         IShippingAllocationService shippingAllocationService,
         IShippingCalculationService shippingCalculationService,
         IShippingProviderAvailability providerAvailability,
+        IAfterSaleShipmentRouteResolver afterSaleRoutes,
+        IShippingRateService shippingRateService,
         IBaseRepository<Countries> countryRepository,
         IRedisService redisService,
         IUnitOfWork unitOfWork,
@@ -65,6 +69,8 @@ public partial class PackingService : IPackingService
         _shippingAllocationService = shippingAllocationService;
         _shippingCalculationService = shippingCalculationService;
         _providerAvailability = providerAvailability;
+        _afterSaleRoutes = afterSaleRoutes;
+        _shippingRateService = shippingRateService;
         _countryRepository = countryRepository;
         _redisService = redisService;
         _unitOfWork = unitOfWork;
@@ -251,16 +257,20 @@ public partial class PackingService : IPackingService
     private static void RecalculateOrderWarehouseSummary(
         OrderWarehouse orderWarehouse)
     {
-        orderWarehouse.ShipmentCount =
-            orderWarehouse.Shipments.Count;
+        // Chỉ phần giao của đơn; shipment after-sale có chi phí/parcel riêng
+        var outbound = orderWarehouse.Shipments
+            .Where(x => x.AftersaleId == null)
+            .ToList();
+
+        orderWarehouse.ShipmentCount = outbound.Count;
 
         orderWarehouse.ParcelCount =
-            orderWarehouse.Shipments
+            outbound
                 .SelectMany(x => x.Parcels)
                 .Count();
 
         orderWarehouse.ActualShippingCost =
-            orderWarehouse.Shipments
+            outbound
                 .Where(x => x.ActualShippingRate.HasValue)
                 .Sum(x => x.ActualShippingRate!.Value);
     }

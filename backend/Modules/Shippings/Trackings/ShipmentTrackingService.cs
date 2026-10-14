@@ -139,8 +139,10 @@ public class ShipmentTrackingService
                         AfterSaleDeadlineRules.MarkHandedOver(afterSale, update.OccurredAt);
                 }
             }
-            else if (leavesWarehouse)
+            else if (leavesWarehouse && shipment.AfterSalePurpose != AfterSaleShipmentPurpose.SendBack)
             {
+                // Hàng giao của đơn và hàng đổi (đã giữ tồn lúc phân bổ) thành đã bán. Hàng gửi trả lại
+                // (không đạt kiểm định) không nằm trong tồn bán được nên không đụng tồn kho.
                 foreach (var item in parcel.ParcelItems)
                 {
                     await _inventoryService.SaleStockAsync(new SaleInventoryDto
@@ -169,6 +171,25 @@ public class ShipmentTrackingService
                 ?? throw new NotFoundException("Không tìm thấy order của parcel.");
 
             await _fulfillmentService.RecalculateStatuses(order);
+
+            // Hàng đổi / hàng gửi trả lại đã giao hết tới khách → after-sale hoàn tất
+            if (shipment.AftersaleId is { } afterSaleId &&
+                shipment.AfterSalePurpose is AfterSaleShipmentPurpose.Replacement or AfterSaleShipmentPurpose.SendBack)
+            {
+                var deliveries = order.OrderWarehouses
+                    .SelectMany(x => x.Shipments)
+                    .Where(x => x.AftersaleId == afterSaleId &&
+                                x.AfterSalePurpose == shipment.AfterSalePurpose)
+                    .ToList();
+
+                if (deliveries.Count > 0 && deliveries.All(x => x.Status == OrderWarehouseShipmentStatus.Delivered))
+                {
+                    var afterSale = await _afterSalesRepository.GetByIdAsync(afterSaleId);
+
+                    if (afterSale != null && afterSale.AfterSaleRequestStatus != AfterSaleRequestStatus.Completed)
+                        AfterSaleLogisticsService.Complete(afterSale, update.OccurredAt);
+                }
+            }
 
             // Item giao đủ -> bắt đầu hạn after-sale 5 ngày (decision 8)
             await _orderItemLifecycleService.MarkDeliveredItemsAsync(order);

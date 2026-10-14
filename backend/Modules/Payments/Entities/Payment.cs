@@ -19,6 +19,9 @@ namespace es
         [ConcurrencyCheck]
         public PaymentStatus PaymentStatus{set;get;}
         public int OrderId{set;get;}
+        // null = payment của đơn hàng; có giá trị = khoản thu thêm của after-sale (không đổi trạng thái đơn)
+        public int? AfterSaleId{set;get;}
+        public PaymentPurpose Purpose{set;get;} = PaymentPurpose.Order;
         public virtual Order Orders{set;get;}=null!;
         public decimal Amount{set;get;}
         public DateTime? PaidAt{set;get;}

@@ -23,7 +23,18 @@ public static class DevelopmentCatalogSeeder
         foreach (var location in options.WarehouseLocations)
         {
             var warehouse = await db.Set<Warehouse>().FirstOrDefaultAsync(x => x.Id == location.WarehouseId, cancellationToken);
-            if (warehouse == null || (warehouse.ProvinceId != null && warehouse.WardId != null))
+            if (warehouse == null)
+                continue;
+
+            // SĐT liên hệ kho (người nhận hàng trả): chỉ điền khi trống, không đè dữ liệu admin
+            if (string.IsNullOrWhiteSpace(warehouse.ContactPhone) && !string.IsNullOrWhiteSpace(location.ContactPhone))
+            {
+                warehouse.ContactPhone = location.ContactPhone;
+                await db.SaveChangesAsync(cancellationToken);
+                report.Locations++;
+            }
+
+            if (warehouse.ProvinceId != null && warehouse.WardId != null)
                 continue;
 
             var (province, ward) = await FindLocationAsync(db, location.ProvinceName, location.WardName, cancellationToken);
@@ -151,4 +162,6 @@ public class DevSeedLocation
     public int UserAddressId { get; set; }
     public string ProvinceName { get; set; } = string.Empty;
     public string WardName { get; set; } = string.Empty;
+    // Chỉ cho kho: SĐT liên hệ (ví dụ Development)
+    public string? ContactPhone { get; set; }
 }

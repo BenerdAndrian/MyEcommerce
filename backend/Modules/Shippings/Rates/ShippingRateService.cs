@@ -68,6 +68,18 @@ public class ShippingRateService : IShippingRateService
         return await GetRoutedRatesAsync(warehouse.Id, createShippingRateDto);
     }
 
+    public Task<ShippingRateResponse> GetRatesForRouteAsync(
+        int warehouseId,
+        Address from,
+        Address to,
+        List<ParcelSpecDto> parcelSpecs) =>
+        GetRoutedRatesAsync(warehouseId, new CreateShippingRateDto
+        {
+            FromAddress = from,
+            ToAddress = to,
+            ParcelSpec = parcelSpecs
+        });
+
     public async Task<List<List<FulfillmentShipments>>>
         GetShippingRatesAsync(
             List<List<FulfillmentShipments>> fulfillmentShipments,

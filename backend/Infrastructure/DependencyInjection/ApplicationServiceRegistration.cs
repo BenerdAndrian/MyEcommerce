@@ -261,13 +261,15 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IOrderWarehouseShipmentParcelProviderRepository, OrderWarehouseShipmentParcelProviderRepository>();
         services.AddScoped<IPackingRepository, PackingRepository>();
         services.AddScoped<IPackingService, PackingService>();
+        services.AddScoped<IShipmentLabelVoidService, ShipmentLabelVoidService>();
+        services.AddScoped<IAfterSaleShipmentRouteResolver, AfterSaleShipmentRouteResolver>();
 
         // After-sales
         services.AddScoped<IAfterSalesRepository, AfterSalesRepository>();
-        services.AddScoped<IAfterSaleShipmentRepository, AfterSaleShipmentRepository>();
         services.AddScoped<IAfterSaleImageRepository, AfterSaleImageRepository>();
         services.AddScoped<IAftersaleImageService, AfterSaleImageService>();
         services.AddScoped<IAfterSalesService, AfterSalesService>();
+        services.AddScoped<IAfterSaleLogisticsService, AfterSaleLogisticsService>();
 
         // Reviews / social
         services.AddScoped<ICommentRepository, CommentRepository>();

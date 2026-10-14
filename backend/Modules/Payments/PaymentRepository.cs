@@ -11,7 +11,8 @@ public class PaymentRepository
         
     public async Task<Payment?> GetPaymentByOrderId(int orderId)
     {
-        return await _dbSet.FirstOrDefaultAsync(x=>x.OrderId == orderId);
+        // Payment của đơn (khoản thu after-sale có AfterSaleId, không phải payment của đơn)
+        return await _dbSet.FirstOrDefaultAsync(x=>x.OrderId == orderId && x.AfterSaleId == null);
     }
 
     public async Task<List<Payment>> GetUnresolvedOnlinePaymentsAsync(
@@ -23,6 +24,7 @@ public class PaymentRepository
             .AsNoTracking()
             .Include(x => x.Orders)
             .Where(x =>
+                x.AfterSaleId == null &&
                 x.PaymentStatus == PaymentStatus.Pending &&
                 x.PaymentMethods.PaymentMethodType == PaymentMethodType.Online &&
                 x.Orders.OrderFulfillmentStatus == OrderFulfillmentStatus.PendingConfirmation &&
@@ -32,6 +34,16 @@ public class PaymentRepository
             .ThenBy(x => x.OrderId)
             .Take(500)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Payment?> GetAfterSalePaymentAsync(int afterSaleId, PaymentPurpose purpose)
+    {
+        return await _dbSet.FirstOrDefaultAsync(x => x.AfterSaleId == afterSaleId && x.Purpose == purpose);
+    }
+
+    public async Task<List<Payment>> GetAfterSalePaymentsAsync(int afterSaleId)
+    {
+        return await _dbSet.AsNoTracking().Where(x => x.AfterSaleId == afterSaleId).OrderBy(x => x.Id).ToListAsync();
     }
 
     public async Task UpdateOrderPaymentMethod(int paymentId, int paymentMethodId)

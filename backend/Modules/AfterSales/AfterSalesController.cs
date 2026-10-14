@@ -9,11 +9,17 @@ namespace InteractHub.Api.Controllers;
 public class AfterSalesController : ControllerBase
 {
     private readonly IAfterSalesService _afterSalesService;
+    private readonly IAfterSaleLogisticsService _logistics;
+    private readonly IVnPayService _vnPayService;
 
     public AfterSalesController(
-        IAfterSalesService afterSalesService)
+        IAfterSalesService afterSalesService,
+        IAfterSaleLogisticsService logistics,
+        IVnPayService vnPayService)
     {
         _afterSalesService = afterSalesService;
+        _logistics = logistics;
+        _vnPayService = vnPayService;
     }
 
     // ============================================================
@@ -229,6 +235,81 @@ public class AfterSalesController : ControllerBase
         CancellationToken cancellationToken)
     {
         return Ok(await _afterSalesService.CloseNotReturnedAsync(afterSalesId, dto.Note, cancellationToken));
+    }
+
+    // ============================================================
+    // LOGISTICS (return / exchange / send back)
+    // Rate, chọn rate, mua label, đối soát: endpoint packing của shipment
+    // (api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments/{shipmentId}/...)
+    // ============================================================
+
+    // Khách xem yêu cầu của mình; admin/kho xem tất cả
+    [HttpGet("{afterSalesId:int}/logistics")]
+    public async Task<IActionResult> GetLogistics(int afterSalesId, CancellationToken cancellationToken)
+    {
+        return Ok(await _logistics.GetAsync(afterSalesId, cancellationToken));
+    }
+
+    // Tạo vận đơn trả hàng (chọn kho nhận, ước tính kiện); idempotent
+    [HttpPost("{afterSalesId:int}/return-shipment")]
+    [Authorize(Roles = "Admin,Warehouse")]
+    public async Task<IActionResult> PrepareReturnShipment(int afterSalesId, CancellationToken cancellationToken)
+    {
+        return Ok(await _logistics.PrepareReturnShipmentAsync(afterSalesId, cancellationToken));
+    }
+
+    // Kho xác nhận đã nhận hàng trả (điều kiện kiểm định); idempotent
+    [HttpPost("{afterSalesId:int}/return/receive")]
+    [Authorize(Roles = "Admin,Warehouse")]
+    public async Task<IActionResult> ReceiveReturn(
+        int afterSalesId,
+        [FromBody] InspectionNoteDto? dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _logistics.ReceiveReturnAsync(afterSalesId, dto?.Note, cancellationToken));
+    }
+
+    // Hàng đổi: giữ tồn + tạo vận đơn (sau khi chênh lệch giá đã xử lý); idempotent
+    [HttpPost("{afterSalesId:int}/replacement-shipments")]
+    [Authorize(Roles = "Admin,Warehouse")]
+    public async Task<IActionResult> CreateReplacementShipments(int afterSalesId, CancellationToken cancellationToken)
+    {
+        return Ok(await _logistics.CreateReplacementShipmentsAsync(afterSalesId, cancellationToken));
+    }
+
+    // Kiểm định không đạt: báo lại phí ship nhận lại hàng (khi lần báo tự động thất bại)
+    [HttpPost("{afterSalesId:int}/send-back/quote")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> QuoteSendBack(int afterSalesId, CancellationToken cancellationToken)
+    {
+        return Ok(await _logistics.QuoteSendBackAsync(afterSalesId, cancellationToken));
+    }
+
+    // Khách đã trả phí ship: tạo vận đơn gửi trả hàng; idempotent
+    [HttpPost("{afterSalesId:int}/send-back-shipment")]
+    [Authorize(Roles = "Admin,Warehouse")]
+    public async Task<IActionResult> CreateSendBackShipment(int afterSalesId, CancellationToken cancellationToken)
+    {
+        return Ok(await _logistics.CreateSendBackShipmentAsync(afterSalesId, cancellationToken));
+    }
+
+    [HttpPost("{afterSalesId:int}/shipments/{shipmentId:int}/void-label")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> VoidShipmentLabel(int afterSalesId, int shipmentId, CancellationToken cancellationToken)
+    {
+        return Ok(await _logistics.VoidShipmentLabelAsync(afterSalesId, shipmentId, cancellationToken));
+    }
+
+    // Khách thanh toán khoản thu after-sale (chênh lệch đổi hàng / phí ship nhận lại hàng) qua VNPay
+    [HttpPost("{afterSalesId:int}/payment-url")]
+    [Authorize(Roles = "Customer")]
+    public async Task<IActionResult> CreatePaymentUrl(int afterSalesId)
+    {
+        var url = await _vnPayService.CreateAfterSalePaymentUrlAsync(
+            afterSalesId,
+            HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty);
+
+        return Ok(new { PaymentUrl = url });
     }
 }
 

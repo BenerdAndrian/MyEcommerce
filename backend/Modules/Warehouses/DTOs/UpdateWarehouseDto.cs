@@ -10,6 +10,11 @@ public class UpdateWarehouseDto
     [StringLength(255, MinimumLength = 5)]
     public string AddressDetail { get; set; } = null!;
 
+    // SĐT liên hệ của kho (người nhận hàng trả; GHN bắt buộc)
+    [System.ComponentModel.DataAnnotations.StringLength(20)]
+    [System.ComponentModel.DataAnnotations.RegularExpression(@"^\+?[0-9]{8,15}$", ErrorMessage = "Số điện thoại không hợp lệ.")]
+    public string? ContactPhone { get; set; }
+
     // International
     [StringLength(100)]
     public string? StateProvince { get; set; }

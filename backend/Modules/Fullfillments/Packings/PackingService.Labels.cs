@@ -97,15 +97,32 @@ public partial class PackingService
             })
             .ToList();
 
-        var deliveryAddress =
-            await BuildDeliveryAddressAsync(shipment.OrderWarehouse.Order);
+        // Shipment after-sale: tuyến riêng (khách → kho hoặc kho → địa chỉ after-sale), cùng định tuyến provider
+        var afterSaleRoute =
+            await _afterSaleRoutes.ResolveAsync(shipment, cancellationToken);
 
-        var rates =
-            await _shippingAllocationService
-                .GetAndRecalculateLatestShippingRates(
-                    deliveryAddress,
-                    shipment.OrderWarehouse.Warehouse,
-                    parcelSpecs);
+        ShippingRateResponse rates;
+
+        if (afterSaleRoute != null)
+        {
+            rates = await _shippingRateService.GetRatesForRouteAsync(
+                shipment.OrderWarehouse.WarehouseId,
+                afterSaleRoute.From,
+                afterSaleRoute.To,
+                parcelSpecs);
+        }
+        else
+        {
+            var deliveryAddress =
+                await BuildDeliveryAddressAsync(shipment.OrderWarehouse.Order);
+
+            rates =
+                await _shippingAllocationService
+                    .GetAndRecalculateLatestShippingRates(
+                        deliveryAddress,
+                        shipment.OrderWarehouse.Warehouse,
+                        parcelSpecs);
+        }
 
         // Provider tạo shipment lúc báo giá (EasyPost) trả external shipment theo đúng thứ tự parcel.
         // Provider tạo đơn lúc mua label (GHN) không có Shipments.
@@ -611,6 +628,44 @@ public partial class PackingService
             orderItems.TryGetValue(orderItemId, out var item) && item.Quantity > 0
                 ? OrderItemPricing.PaidProductAmount(item) / item.Quantity
                 : 0m;
+
+        var afterSaleRoute = await _afterSaleRoutes.ResolveAsync(shipment);
+
+        if (afterSaleRoute != null)
+        {
+            decimal UnitValue(int productVariantId) =>
+                afterSaleRoute.UnitValues.GetValueOrDefault(productVariantId);
+
+            return new LabelShipmentDetails
+            {
+                FromAddress = afterSaleRoute.From,
+                ToAddress = afterSaleRoute.To,
+                CodAmount = 0m,
+                Parcels = parcels
+                    .Select(parcel => new LabelParcelDetails
+                    {
+                        ParcelId = parcel.Id,
+                        Weight = parcel.ParcelWeight,
+                        Length = parcel.ParcelLength,
+                        Width = parcel.ParcelWidth,
+                        Height = parcel.ParcelHeight,
+                        DeclaredValue = parcel.ParcelItems.Sum(x => UnitValue(x.ProductVariantId) * x.Quantity),
+                        Items = parcel.ParcelItems
+                            .Where(x => x.Quantity > 0)
+                            .Select(x => new LabelItemDetails
+                            {
+                                Name = x.ProductVariant?.Product?.ProductName is { Length: > 0 } name
+                                    ? name
+                                    : $"SKU {x.ProductVariant?.SKU ?? x.ProductVariantId.ToString()}",
+                                Code = x.ProductVariant?.SKU,
+                                Quantity = x.Quantity,
+                                UnitPrice = UnitValue(x.ProductVariantId)
+                            })
+                            .ToList()
+                    })
+                    .ToList()
+            };
+        }
 
         return new LabelShipmentDetails
         {

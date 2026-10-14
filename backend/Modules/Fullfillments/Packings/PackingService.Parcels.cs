@@ -467,7 +467,9 @@ public partial class PackingService
         OrderWarehouse orderWarehouse,
         int? excludeParcelId)
     {
+        // Parcel after-sale trỏ về dòng hàng gốc để truy vết, không phải số lượng đóng gói của đơn
         return orderWarehouse.Shipments
+            .Where(x => x.AftersaleId == null)
             .SelectMany(x => x.Parcels)
             .Where(x => excludeParcelId == null || x.Id != excludeParcelId)
             .SelectMany(x => x.ParcelItems)

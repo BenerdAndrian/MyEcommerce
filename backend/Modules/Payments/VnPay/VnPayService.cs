@@ -57,6 +57,9 @@ public interface IVnPayService
     // Tạo URL thanh toán cho payment Pending của order (mỗi lần tạo = 1 PaymentTransaction)
     Task<string> CreatePaymentUrlAsync(int orderId, string clientIp);
 
+    // URL thanh toán khoản thu thêm của after-sale (chênh lệch đổi hàng / phí ship nhận lại hàng)
+    Task<string> CreateAfterSalePaymentUrlAsync(int afterSaleId, string clientIp);
+
     // IPN server-to-server của VNPay: nguồn duy nhất xác nhận thanh toán
     Task<VnPayIpnResult> HandleIpnAsync(IEnumerable<KeyValuePair<string, string>> query);
 
@@ -189,6 +192,61 @@ public class VnPayService : IVnPayService
         if (order.PaymentExpiresAt.HasValue && order.PaymentExpiresAt.Value < expireUtc)
             expireUtc = order.PaymentExpiresAt.Value;
 
+        return BuildPaymentUrl(payment, transaction, $"Thanh toan don hang {orderId}", clientIp, utcNow, expireUtc);
+    }
+
+    public async Task<string> CreateAfterSalePaymentUrlAsync(int afterSaleId, string clientIp)
+    {
+        if (!_options.IsConfigured)
+            throw new BadRequestException("Cổng thanh toán VNPay chưa được cấu hình.");
+
+        var payments = await _paymentRepository.GetAfterSalePaymentsAsync(afterSaleId);
+        var due = payments.FirstOrDefault(x => x.PaymentStatus == PaymentStatus.Pending)
+            ?? throw new BadRequestException("Yêu cầu after-sale không có khoản cần thanh toán.");
+
+        var order = await _orderRepository.GetByIdAsync(due.OrderId)
+            ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
+
+        if (order.UserID != _currentUserService.UserId)
+            throw new ForbiddenException("Yêu cầu after-sale không thuộc về bạn.");
+
+        if (due.Amount <= 0 || due.Amount != decimal.Truncate(due.Amount))
+            throw new BadRequestException("Số tiền thanh toán không hợp lệ cho VNPay (phải là VND nguyên).");
+
+        var payment = await _paymentRepository.GetByIdAsync(due.Id)
+            ?? throw new NotFoundException("Không tìm thấy khoản thanh toán.");
+
+        var utcNow = DateTime.UtcNow;
+        utcNow = utcNow.AddTicks(-(utcNow.Ticks % TimeSpan.TicksPerSecond));
+
+        var transaction = new PaymentTransaction
+        {
+            PaymentId = payment.Id,
+            PaymentStatus = PaymentStatus.Pending,
+            Amount = payment.Amount,
+            CreatedAt = utcNow
+        };
+
+        await _paymentTransactionRepository.AddAsync(transaction);
+        await _unitOfWork.SaveChangesAsync();
+
+        return BuildPaymentUrl(
+            payment,
+            transaction,
+            $"Thanh toan after-sale {afterSaleId}",
+            clientIp,
+            utcNow,
+            utcNow.AddMinutes(_options.ExpireMinutes));
+    }
+
+    private string BuildPaymentUrl(
+        Payment payment,
+        PaymentTransaction transaction,
+        string orderInfo,
+        string clientIp,
+        DateTime utcNow,
+        DateTime expireUtc)
+    {
         // VNPay dùng giờ Việt Nam (GMT+7)
         var parameters = new Dictionary<string, string>
         {
@@ -198,7 +256,7 @@ public class VnPayService : IVnPayService
             ["vnp_Amount"] = ((long)(payment.Amount * 100)).ToString(CultureInfo.InvariantCulture),
             ["vnp_CurrCode"] = "VND",
             ["vnp_TxnRef"] = transaction.Id.ToString(CultureInfo.InvariantCulture),
-            ["vnp_OrderInfo"] = $"Thanh toan don hang {orderId}",
+            ["vnp_OrderInfo"] = orderInfo,
             ["vnp_OrderType"] = "other",
             ["vnp_Locale"] = "vn",
             ["vnp_ReturnUrl"] = _options.ReturnUrl,
@@ -369,7 +427,10 @@ public class VnPayService : IVnPayService
         payment.PaidAt = DateTime.UtcNow;
         payment.ProviderTransactionId = providerTransactionNo;
 
-        var order = await _orderRepository.GetByIdAsync(payment.OrderId);
+        // Khoản thu after-sale: không đổi trạng thái thanh toán của đơn gốc (after-sale đọc payment này)
+        var order = payment.AfterSaleId == null
+            ? await _orderRepository.GetByIdAsync(payment.OrderId)
+            : null;
 
         if (order != null)
         {

@@ -71,6 +71,8 @@ public enum PaymentRefundReason
     SupersededAmount,
     // Trả hàng đạt kiểm định: tiền hàng thực trả + phí ship thực trả đã phân bổ của số lượng trả
     AfterSaleReturn,
+    // Hàng đổi rẻ hơn giá đã trả của hàng trả: hoàn chênh lệch (policy 22)
+    AfterSaleExchangeGap,
 }
 
 // Giá trị int giữ nguyên với dữ liệu cũ: 0 = Pending (yêu cầu đã tạo), 1 = Completed (đã hoàn thành công)

@@ -6,6 +6,9 @@ public class WarehouseResponseDto
 
     public string AddressDetail { get; set; } = null!;
 
+    // SĐT liên hệ của kho (người nhận hàng trả; GHN bắt buộc)
+    public string? ContactPhone { get; set; }
+
     public string? StateProvince { get; set; }
 
     public string? City { get; set; }

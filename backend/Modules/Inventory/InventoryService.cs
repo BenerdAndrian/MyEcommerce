@@ -181,6 +181,38 @@ public class InventoryService : IInventoryService
 
     }
 
+    public async Task RestockReturnedAsync(int productVariantId, int warehouseId, int quantity, string reason)
+    {
+        if (quantity <= 0)
+            throw new BadRequestException("Số lượng nhập lại không hợp lệ.");
+
+        var stock = await _StockRepository.GetStockAsync(productVariantId, warehouseId);
+
+        if (stock == null)
+        {
+            stock = new Stock
+            {
+                ProductVariantID = productVariantId,
+                WarehouseID = warehouseId,
+                OnHand = 0,
+                ReservedQuantity = 0
+            };
+            await _StockRepository.AddAsync(stock);
+        }
+
+        stock.OnHand += quantity;
+
+        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        {
+            Stock = stock,
+            Type = InventoryTransactionType.Return,
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
+            Quantity = quantity,
+            Reason = reason,
+            CreatedAt = DateTime.UtcNow
+        });
+    }
+
     public async Task<StockResponseDto> ReserveStockAsync(ReserveInventoryDto dto)
     {
         var productVariant = await _productVariantRepository.GetByIdAsync(dto.ProductVariantID);
