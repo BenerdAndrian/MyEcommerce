@@ -449,7 +449,7 @@ public class UnpaidOrderQueryDrWorkflowTests
         Assert.False(await ExpireAsync(placed.App, placed.OrderId));
         await AssertUntouchedAsync(placed);
 
-        var queue = await placed.App.RunAsync(sp => sp.GetRequiredService<IVnPayService>().GetReconciliationQueueAsync(reviewOnly: true));
+        var queue = await placed.App.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().GetReconciliationQueueAsync(reviewOnly: true));
         var item = Assert.Single(queue);
         Assert.Equal(placed.OrderId, item.OrderId);
         Assert.Equal(3, item.ReconcileAttempts);
@@ -460,7 +460,7 @@ public class UnpaidOrderQueryDrWorkflowTests
         ReplyQueryDr(placed, "91");
         Assert.True(await ExpireAsync(placed.App, placed.OrderId));
         await AssertExpiredAsync(placed);
-        Assert.Empty(await placed.App.RunAsync(sp => sp.GetRequiredService<IVnPayService>().GetReconciliationQueueAsync(reviewOnly: false)));
+        Assert.Empty(await placed.App.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().GetReconciliationQueueAsync(reviewOnly: false)));
     }
 
     [Fact]
@@ -484,7 +484,7 @@ public class UnpaidOrderQueryDrWorkflowTests
     public void Reconciliation_admin_endpoints_require_the_admin_role()
     {
         var attribute = (Microsoft.AspNetCore.Authorization.AuthorizeAttribute)System.Attribute.GetCustomAttribute(
-            typeof(VnPayReconciliationController), typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute))!;
+            typeof(PaymentReconciliationController), typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute))!;
         Assert.Equal("Admin", attribute.Roles);
     }
 }

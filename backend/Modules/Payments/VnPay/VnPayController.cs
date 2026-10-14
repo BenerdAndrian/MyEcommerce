@@ -13,10 +13,12 @@ public class VnPayController : ControllerBase
     };
 
     private readonly IVnPayService _vnPayService;
+    private readonly IOnlinePaymentService _onlinePayments;
 
-    public VnPayController(IVnPayService vnPayService)
+    public VnPayController(IVnPayService vnPayService, IOnlinePaymentService onlinePayments)
     {
         _vnPayService = vnPayService;
+        _onlinePayments = onlinePayments;
     }
 
     // Tạo lại URL thanh toán cho đơn VNPay chưa thanh toán
@@ -24,7 +26,7 @@ public class VnPayController : ControllerBase
     [HttpPost("{orderId:int}/payment-url")]
     public async Task<IActionResult> CreatePaymentUrlAsync(int orderId)
     {
-        var url = await _vnPayService.CreatePaymentUrlAsync(
+        var url = await _onlinePayments.CreatePaymentUrlAsync(
             orderId,
             HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty);
 

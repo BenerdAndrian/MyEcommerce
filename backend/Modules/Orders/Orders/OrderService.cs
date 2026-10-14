@@ -38,7 +38,7 @@ public partial class OrderService : IOrderService
     private readonly TimeProvider _timeProvider;
     private readonly ICurrentUserService _currentUserService;
     private readonly IRedisService _redisService;
-    private readonly IVnPayService _vnPayService;
+    private readonly IOnlinePaymentService _vnPayService;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ILogger<OrderService> _logger;
     private readonly IUnitOfWork _unitOfWork;
@@ -71,7 +71,7 @@ public partial class OrderService : IOrderService
         TimeProvider timeProvider,
         ICurrentUserService currentUserService,
         IRedisService redisService,
-        IVnPayService vnPayService,
+        IOnlinePaymentService vnPayService,
         IHttpContextAccessor httpContextAccessor,
         ILogger<OrderService> logger,
         IUnitOfWork unitOfWork,
@@ -350,12 +350,13 @@ public partial class OrderService : IOrderService
     }
 
     // Order đã commit: lỗi tạo URL (vd. VNPay chưa cấu hình) không hủy order,
-    // khách tạo lại URL qua POST api/payments/vnpay/{orderId}/payment-url
+    // khách tạo lại link qua POST api/payments/{orderId}/payment-url
     private async Task<string?> TryCreatePaymentUrlAsync(
         int orderId,
         PaymentMethods paymentMethod)
     {
-        if (paymentMethod.PaymentCode != "VNPAY")
+        // Chỉ phương thức online có cổng (IPaymentProvider) mới có link thanh toán
+        if (paymentMethod.PaymentMethodType != PaymentMethodType.Online)
             return null;
 
         try
@@ -367,7 +368,7 @@ public partial class OrderService : IOrderService
         }
         catch (BadRequestException ex)
         {
-            _logger.LogWarning(ex, "Không tạo được URL VNPay cho order {OrderId}.", orderId);
+            _logger.LogWarning(ex, "Không tạo được link thanh toán online cho order {OrderId}.", orderId);
             return null;
         }
     }
@@ -1295,12 +1296,12 @@ public partial class OrderService : IOrderService
 
         var result = await _vnPayService.ReconcileBeforeExpiryAsync(orderId, now, cancellationToken);
 
-        if (result.Outcome == VnPayReconcileOutcome.Paid)
+        if (result.Outcome == PaymentReconcileOutcome.Paid)
             _logger.LogInformation("Đơn {OrderId} đã thanh toán tại VNPay (QueryDR), không hủy.", orderId);
-        else if (result.Outcome == VnPayReconcileOutcome.Unknown)
+        else if (result.Outcome == PaymentReconcileOutcome.Unknown)
             await RecordUnresolvedReconcileAsync(orderId, result.Reason, now);
 
-        return result.Outcome == VnPayReconcileOutcome.NotPaid;
+        return result.Outcome == PaymentReconcileOutcome.NotPaid;
     }
 
     // QueryDR chưa chắc chắn: không hủy; ghi lần thử + lý do, hẹn lần sau (backoff có trần),

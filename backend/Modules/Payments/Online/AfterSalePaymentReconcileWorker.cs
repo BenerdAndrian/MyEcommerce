@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-// Khoản thu after-sale (chênh lệch đổi hàng / phí ship nhận lại hàng) mất IPN: QueryDR các giao dịch có link
+// Khoản thu after-sale (chênh lệch đổi hàng / phí ship nhận lại hàng) mất callback: truy vấn cổng các giao dịch có link
 // đã hết hạn. Cùng chu kỳ/backoff/ngưỡng review với đối soát đơn chưa thanh toán (Orders:UnpaidOnline).
 // Không hủy gì: chưa thanh toán thì khách mở link mới; chưa rõ thì thử lại theo backoff rồi chuyển admin.
 public class AfterSalePaymentReconcileWorker : BackgroundService
@@ -35,7 +35,7 @@ public class AfterSalePaymentReconcileWorker : BackgroundService
                 using (var scope = _scopeFactory.CreateScope())
                 {
                     paymentIds = await scope.ServiceProvider
-                        .GetRequiredService<IVnPayService>()
+                        .GetRequiredService<IOnlinePaymentService>()
                         .GetAfterSalePaymentIdsDueForReconcileAsync(_timeProvider.GetUtcNow().UtcDateTime);
                 }
 
@@ -48,7 +48,7 @@ public class AfterSalePaymentReconcileWorker : BackgroundService
                         // Mỗi khoản 1 scope: lỗi khoản này không ảnh hưởng khoản khác
                         using var scope = _scopeFactory.CreateScope();
                         await scope.ServiceProvider
-                            .GetRequiredService<IVnPayService>()
+                            .GetRequiredService<IOnlinePaymentService>()
                             .ReconcileAfterSalePaymentAsync(paymentId, _timeProvider.GetUtcNow().UtcDateTime, stoppingToken);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)

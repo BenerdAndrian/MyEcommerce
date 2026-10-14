@@ -194,6 +194,10 @@ public static class ApplicationServiceRegistration
 
         // Payment (VNPay sandbox; TmnCode/HashSecret/ReturnUrl lấy từ section "VnPay" trong user-secrets)
         services.Configure<VnPayOptions>(configuration.GetSection(VnPayOptions.SectionName));
+        // Thanh toán online qua IPaymentProvider (khóa = PaymentMethods.PaymentCode); thêm cổng = thêm adapter ở đây
+        services.AddScoped<IPaymentProvider, VnPayPaymentProvider>();
+        services.AddScoped<IPaymentProviderRegistry, PaymentProviderRegistry>();
+        services.AddScoped<IOnlinePaymentService, OnlinePaymentService>();
         services.AddScoped<IVnPayService, VnPayService>();
         // QueryDR (merchant_webapi) đối soát trước khi hủy đơn quá hạn; không retry tự động
         services.AddHttpClient<IVnPayQueryClient, VnPayQueryClient>((sp, client) =>

@@ -10,16 +10,16 @@ public class AfterSalesController : ControllerBase
 {
     private readonly IAfterSalesService _afterSalesService;
     private readonly IAfterSaleLogisticsService _logistics;
-    private readonly IVnPayService _vnPayService;
+    private readonly IOnlinePaymentService _onlinePayments;
 
     public AfterSalesController(
         IAfterSalesService afterSalesService,
         IAfterSaleLogisticsService logistics,
-        IVnPayService vnPayService)
+        IOnlinePaymentService onlinePayments)
     {
         _afterSalesService = afterSalesService;
         _logistics = logistics;
-        _vnPayService = vnPayService;
+        _onlinePayments = onlinePayments;
     }
 
     // ============================================================
@@ -300,12 +300,12 @@ public class AfterSalesController : ControllerBase
         return Ok(await _logistics.VoidShipmentLabelAsync(afterSalesId, shipmentId, cancellationToken));
     }
 
-    // Khách thanh toán khoản thu after-sale (chênh lệch đổi hàng / phí ship nhận lại hàng) qua VNPay
+    // Khách thanh toán khoản thu after-sale (chênh lệch đổi hàng / phí ship nhận lại hàng) qua cổng thanh toán online
     [HttpPost("{afterSalesId:int}/payment-url")]
     [Authorize(Roles = "Customer")]
     public async Task<IActionResult> CreatePaymentUrl(int afterSalesId)
     {
-        var url = await _vnPayService.CreateAfterSalePaymentUrlAsync(
+        var url = await _onlinePayments.CreateAfterSalePaymentUrlAsync(
             afterSalesId,
             HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty);
 

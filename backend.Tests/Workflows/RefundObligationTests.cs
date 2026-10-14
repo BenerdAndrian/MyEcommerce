@@ -110,7 +110,7 @@ public class RefundObligationTests
         await using var _ = app;
 
         // Khách mở link thanh toán lần 2 (vd. tab khác) trước khi trả, rồi trả thành công cả hai
-        var url2 = await app.RunAsync(sp => sp.GetRequiredService<IVnPayService>().CreatePaymentUrlAsync(placed.OrderId, "127.0.0.1"));
+        var url2 = await app.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().CreatePaymentUrlAsync(placed.OrderId, "127.0.0.1"));
         var txn2 = new Uri(url2).Query.TrimStart('?').Split('&').Select(p => p.Split('=', 2))
             .Single(p => p[0] == "vnp_TxnRef")[1];
         Assert.Equal("00", await IpnAsync(app, query));

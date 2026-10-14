@@ -80,15 +80,18 @@ public class VnPayIpnTests : IDisposable
 
     private VnPayService CreateService(ef.StoreDbContext context)
     {
-        return new VnPayService(
-            Options.Create(new VnPayOptions { TmnCode = "TMN", HashSecret = Secret, ReturnUrl = "https://shop/return" }),
+        var options = Options.Create(new VnPayOptions { TmnCode = "TMN", HashSecret = Secret, ReturnUrl = "https://shop/return" });
+        var provider = new VnPayPaymentProvider(options, new UnusedQueryClient(), NullLogger<VnPayPaymentProvider>.Instance);
+
+        var online = new OnlinePaymentService(
+            new PaymentProviderRegistry([provider]),
             new PaymentRepository(context),
             new PaymentMethodRepository(context),
             new PaymentTransactionRepository(context),
             new OrderRepository(context),
             new UnitOfWork(context),
             new FakeCurrentUser(),
-            NullLogger<VnPayService>.Instance,
+            NullLogger<OnlinePaymentService>.Instance,
             new PaymentRefundService(
                 new BaseRepository<PaymentRefund>(context),
                 new BaseRepository<PaymentRefundEvent>(context),
@@ -98,8 +101,9 @@ public class VnPayIpnTests : IDisposable
                 new FakeCurrentUser(),
                 new UnitOfWork(context),
                 TimeProvider.System),
-            new UnusedQueryClient(),
             Options.Create(new UnpaidOrderOptions()));
+
+        return new VnPayService(online);
     }
 
     // IPN không gọi QueryDR

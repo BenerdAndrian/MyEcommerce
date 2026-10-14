@@ -108,7 +108,7 @@ public class AfterSaleLogisticsWorkflowTests
     private static async Task PayAfterSaleAsync(AppHarness app, int afterSaleId)
     {
         app.ActAs(CustomerId, "Customer");
-        var url = await app.RunAsync(sp => sp.GetRequiredService<IVnPayService>().CreateAfterSalePaymentUrlAsync(afterSaleId, "127.0.0.1"));
+        var url = await app.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().CreateAfterSalePaymentUrlAsync(afterSaleId, "127.0.0.1"));
         var query = new Uri(url).Query.TrimStart('?').Split('&')
             .Select(p => p.Split('=', 2))
             .ToDictionary(p => Uri.UnescapeDataString(p[0]), p => Uri.UnescapeDataString(p[1].Replace('+', ' ')));
@@ -306,7 +306,7 @@ public class AfterSaleLogisticsWorkflowTests
 
         // Khách khác không lấy được link thanh toán; chủ yêu cầu trả qua VNPay → payment Paid, đơn gốc không đổi
         app.ActAs(OtherCustomerId, "Customer");
-        await Assert.ThrowsAsync<ForbiddenException>(() => app.RunAsync(sp => sp.GetRequiredService<IVnPayService>().CreateAfterSalePaymentUrlAsync(afterSaleId, "127.0.0.1")));
+        await Assert.ThrowsAsync<ForbiddenException>(() => app.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().CreateAfterSalePaymentUrlAsync(afterSaleId, "127.0.0.1")));
         await Assert.ThrowsAsync<ForbiddenException>(() => app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default)));
         await PayAfterSaleAsync(app, afterSaleId);
         Assert.Equal(orderBefore, await OrderStateAsync(app, orderId));

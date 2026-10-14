@@ -1,20 +1,22 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-// Đơn VNPay quá hạn thanh toán mà QueryDR chưa xác định được (policy 19): admin xem lý do, số lần thử,
+// Payment online quá hạn / khoản thu after-sale mà truy vấn cổng chưa xác định được (policy 19): admin xem lý do, số lần thử,
 // và chạy lại đối soát ngay. Không có thao tác "hủy bất chấp": đơn chỉ bị hủy khi VNPay xác nhận chưa
 // thanh toán (cùng luật với worker). Kiểm tra thêm trên cổng merchant VNPay nếu cần.
 [ApiController]
 [Authorize(Roles = "Admin")]
+[Route("api/admin/payments/reconciliation")]
+// Route cũ (trước khi tách provider) giữ để tương thích
 [Route("api/admin/payments/vnpay/reconciliation")]
-public class VnPayReconciliationController : ControllerBase
+public class PaymentReconciliationController : ControllerBase
 {
-    private readonly IVnPayService _vnPayService;
+    private readonly IOnlinePaymentService _payments;
     private readonly IOrderService _orderService;
 
-    public VnPayReconciliationController(IVnPayService vnPayService, IOrderService orderService)
+    public PaymentReconciliationController(IOnlinePaymentService payments, IOrderService orderService)
     {
-        _vnPayService = vnPayService;
+        _payments = payments;
         _orderService = orderService;
     }
 
@@ -22,14 +24,14 @@ public class VnPayReconciliationController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetQueueAsync([FromQuery] bool reviewOnly, CancellationToken cancellationToken)
     {
-        return Ok(await _vnPayService.GetReconciliationQueueAsync(reviewOnly, cancellationToken));
+        return Ok(await _payments.GetReconciliationQueueAsync(reviewOnly, cancellationToken));
     }
 
     // Khoản thu after-sale: chạy QueryDR ngay (đã trả → ghi nhận; chưa trả → đóng giao dịch; chưa rõ → giữ)
     [HttpPost("after-sale-payments/{paymentId:int}")]
     public async Task<IActionResult> ReconcileAfterSalePaymentAsync(int paymentId, CancellationToken cancellationToken)
     {
-        var result = await _vnPayService.ReconcileAfterSalePaymentAsync(paymentId, DateTime.UtcNow, cancellationToken);
+        var result = await _payments.ReconcileAfterSalePaymentAsync(paymentId, DateTime.UtcNow, cancellationToken);
         return Ok(new { PaymentId = paymentId, Outcome = result.Outcome.ToString(), result.Reason });
     }
 
@@ -38,7 +40,7 @@ public class VnPayReconciliationController : ControllerBase
     public async Task<IActionResult> ReconcileNowAsync(int orderId, CancellationToken cancellationToken)
     {
         var cancelled = await _orderService.ExpireUnpaidOrderAsync(orderId, cancellationToken);
-        var queue = await _vnPayService.GetReconciliationQueueAsync(false, cancellationToken);
+        var queue = await _payments.GetReconciliationQueueAsync(false, cancellationToken);
 
         return Ok(new
         {
