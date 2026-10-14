@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 // Refund ledger. Luồng qua API cổng: Pending → approve → submit → (Completed | ProviderAccepted → reconcile |
 // Failed). Luồng thủ công vẫn còn: approve → (admin hoàn ở cổng merchant) → complete kèm mã tham chiếu.
@@ -62,6 +63,7 @@ public class PaymentRefundController : ControllerBase
     // Gửi đúng 1 lệnh hoàn qua API cổng (VNPay) cho nghĩa vụ đã duyệt. Kết quả chưa rõ → giữ
     // SubmittedToProvider và đối soát (worker / reconcile), không bao giờ tự gửi lại.
     [HttpPost("{refundId:int}/submit")]
+    [EnableRateLimiting(RateLimitPolicies.ProviderAction)]
     public async Task<IActionResult> Submit(int refundId, CancellationToken cancellationToken)
     {
         return Ok(await _paymentRefundService.SubmitToProviderAsync(refundId, cancellationToken));
@@ -69,6 +71,7 @@ public class PaymentRefundController : ControllerBase
 
     // Hỏi cổng kết quả lệnh hoàn đã gửi (chỉ đọc)
     [HttpPost("{refundId:int}/reconcile")]
+    [EnableRateLimiting(RateLimitPolicies.ProviderAction)]
     public async Task<IActionResult> Reconcile(int refundId, CancellationToken cancellationToken)
     {
         return Ok(await _paymentRefundService.ReconcileWithProviderAsync(refundId, cancellationToken));

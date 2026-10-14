@@ -33,6 +33,7 @@ public class AuthController : ControllerBase
     // }
 
     [HttpPost("login")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
 
     public async Task<IActionResult> Login(LoginRequestDto loginRequestDto)
     {
@@ -41,6 +42,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Register(RegisterRequestDto registerRequestDto)
     {
         var user = await _authService.RegisterAsync(registerRequestDto);

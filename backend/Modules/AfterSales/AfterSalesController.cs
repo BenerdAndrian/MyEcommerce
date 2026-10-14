@@ -302,6 +302,7 @@ public class AfterSalesController : ControllerBase
 
     // Khách thanh toán khoản thu after-sale (chênh lệch đổi hàng / phí ship nhận lại hàng) qua cổng thanh toán online
     [HttpPost("{afterSalesId:int}/payment-url")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.PaymentLink)]
     [Authorize(Roles = "Customer")]
     public async Task<IActionResult> CreatePaymentUrl(int afterSalesId)
     {

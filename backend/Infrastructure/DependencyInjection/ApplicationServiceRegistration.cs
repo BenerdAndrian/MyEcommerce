@@ -23,6 +23,11 @@ public static class ApplicationServiceRegistration
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // Worker nền (hết hạn đơn, đối soát VNPay/hoàn tiền, outbox xóa ảnh, tỷ giá...). Nhiều instance: chỉ bật
+        // trên 1 instance (BackgroundWorkers:Enabled=false ở các instance còn lại) — các worker an toàn khi chạy
+        // trùng nhờ token/khóa nhưng sẽ gọi cổng/provider trùng lặp.
+        var workersEnabled = configuration.GetValue("BackgroundWorkers:Enabled", true);
+
         //config easyPost api call
         services.AddHttpClient<EasyPostProvider>(client =>
         {
@@ -80,7 +85,7 @@ public static class ApplicationServiceRegistration
         services.AddSingleton<IImageDeletionQueue, ImageDeletionQueue>();
         // Xóa ảnh trên cloud: dùng DB outbox (ImageDeletionJob). Hàng đợi in-memory cũ
         // (IImageDeletionQueue + ImageDeletionWorker) không còn ai dùng nên không chạy worker đó nữa.
-        services.AddHostedService<ImageDeletionOutboxWorker>();
+        if (workersEnabled) services.AddHostedService<ImageDeletionOutboxWorker>();
         // Repositories
         services.AddScoped<IWarehouseRepository,
             WarehouseRepository>();
@@ -182,15 +187,15 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IPromotionUsageRepository, PromotionUsageRepository>();
         services.AddScoped<IPromotionUsageService, PromotionUsageService>();
         services.AddScoped<IOrderItemLifecycleService, OrderItemLifecycleService>();
-        services.AddHostedService<OrderItemFinalizationWorker>();
+        if (workersEnabled) services.AddHostedService<OrderItemFinalizationWorker>();
 
         // Cấu hình nghiệp vụ admin đổi được (timeout thanh toán, hạn after-sale): api/admin/business-settings
         services.AddScoped<IBusinessSettingsService, BusinessSettingsService>();
 
         // Hủy đơn online quá hạn chưa thanh toán (section "Orders:UnpaidOnline")
         services.Configure<UnpaidOrderOptions>(configuration.GetSection(UnpaidOrderOptions.SectionName));
-        services.AddHostedService<UnpaidOrderExpiryWorker>();
-        services.AddHostedService<AfterSalePaymentReconcileWorker>();
+        if (workersEnabled) services.AddHostedService<UnpaidOrderExpiryWorker>();
+        if (workersEnabled) services.AddHostedService<AfterSalePaymentReconcileWorker>();
 
         // Payment (VNPay sandbox; TmnCode/HashSecret/ReturnUrl lấy từ section "VnPay" trong user-secrets)
         services.Configure<VnPayOptions>(configuration.GetSection(VnPayOptions.SectionName));
@@ -226,11 +231,11 @@ public static class ApplicationServiceRegistration
             client.Timeout = TimeSpan.FromSeconds(Math.Clamp(refresh.TimeoutSeconds, 1, 120) + 5);
         });
         services.AddScoped<IExchangeRateRefreshService, ExchangeRateRefreshService>();
-        services.AddHostedService<ExchangeRateRefreshWorker>();
+        if (workersEnabled) services.AddHostedService<ExchangeRateRefreshWorker>();
         services.AddScoped<IShippingConfigService, ShippingConfigService>();
         services.AddScoped<IPaymentRefundService, PaymentRefundService>();
         // Đối soát lệnh hoàn đã gửi cổng (chỉ QueryDR, không gửi lại)
-        services.AddHostedService<PaymentRefundReconcileWorker>();
+        if (workersEnabled) services.AddHostedService<PaymentRefundReconcileWorker>();
 
         // Checkout
         services.AddScoped<ICheckoutService, CheckoutService>();

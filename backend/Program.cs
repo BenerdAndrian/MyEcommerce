@@ -75,6 +75,9 @@ builder.Services.AddControllers();
 // Service/repository/worker của ứng dụng (Infrastructure/DependencyInjection)
 builder.Services.AddApplicationServices(builder.Configuration);
 
+// CORS theo cấu hình, health check, rate limit, header proxy (Infrastructure/Web/WebHardening.cs)
+builder.Services.AddWebHardening(builder.Configuration);
+
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -84,6 +87,12 @@ builder.Services.AddOpenApi();
 var jwtSettings = builder.Configuration
     .GetSection("Jwt")
     .Get<JwtSettings>();
+
+// Thiếu cấu hình bắt buộc: dừng ngay với thông báo rõ (trước đây NullReference khó hiểu lúc khởi động)
+if (string.IsNullOrWhiteSpace(jwtSettings?.Key) || Encoding.UTF8.GetByteCount(jwtSettings.Key) < 32)
+    throw new InvalidOperationException("Thiếu Jwt:Key (tối thiểu 32 byte) trong user-secrets / biến môi trường.");
+if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("DefaultConnection")))
+    throw new InvalidOperationException("Thiếu ConnectionStrings:DefaultConnection trong user-secrets / biến môi trường.");
 //nơi verify token (so sánh client token với key của server)
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .AddJwtBearer(options =>
@@ -141,12 +150,20 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+// Sau reverse proxy: IP/scheme thật của client (chỉ khi khai báo ReverseProxy:KnownProxies)
+app.UseForwardedHeadersIfConfigured();
 app.UseMiddleware<ExceptionMiddleware>();
+app.UseHstsOutsideDevelopment();
 app.UseHttpsRedirection();
+// Origin được phép lấy từ Cors:AllowedOrigins (rỗng = chỉ same-origin)
+app.UseCors(CorsSettings.PolicyName);
 //kiểm tra user có hợp lệ ko qua mỗi request(jwt check)
 app.UseAuthentication();
 //kiểm tra có được phép vào trang trong mỗi lần request ko
 app.UseAuthorization();
+// Sau authentication để giới hạn theo user (payment link, lệnh provider)
+app.UseRateLimiter();
+app.MapHealthEndpoints();
 app.MapControllers();
 
 

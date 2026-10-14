@@ -24,6 +24,7 @@ public class VnPayController : ControllerBase
     // Tạo lại URL thanh toán cho đơn VNPay chưa thanh toán
     [Authorize(Roles = "Customer")]
     [HttpPost("{orderId:int}/payment-url")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.PaymentLink)]
     public async Task<IActionResult> CreatePaymentUrlAsync(int orderId)
     {
         var url = await _onlinePayments.CreatePaymentUrlAsync(

@@ -24,7 +24,7 @@ public class ExceptionMiddleware
             // Không log query string (IPN/redirect có tham số thanh toán).
             if (GetStatusCode(ex) >= StatusCodes.Status500InternalServerError)
             {
-                _logger.LogError(ex, "Unhandled exception for {Method} {Path}", context.Request.Method, context.Request.Path);
+                _logger.LogError(ex, "Unhandled exception for {Method} {Path} (trace {TraceId})", context.Request.Method, context.Request.Path, context.TraceIdentifier);
             }
             else
             {
@@ -35,6 +35,10 @@ public class ExceptionMiddleware
                     context.Request.Path,
                     ex.Message);
             }
+
+            // Response đã gửi một phần: không ghi đè được nữa, để server cắt kết nối
+            if (context.Response.HasStarted)
+                throw;
 
             await HandleException(context, ex);
         }
@@ -75,10 +79,12 @@ public class ExceptionMiddleware
             _ => ex.Message
         };
 
+        // traceId để đối chiếu log khi khách báo lỗi (không chứa chi tiết nội bộ)
         var response = new
         {
             statusCode,
-           message
+            message,
+            traceId = context.TraceIdentifier
         };
          await context.Response.WriteAsync(
         JsonSerializer.Serialize(response));
