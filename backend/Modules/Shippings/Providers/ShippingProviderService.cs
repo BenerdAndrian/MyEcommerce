@@ -7,11 +7,15 @@ public class ShippingProviderService
         _shippingProviderRepository;
 
     private readonly IMapper _mapper;
+    private readonly IUnitOfWork _unitOfWork;
 
     public ShippingProviderService(
         IShipmentProviderRepository shippingProviderRepository,
-        IMapper mapper)
+        IMapper mapper,
+        IUnitOfWork unitOfWork)
     {
+        // Trước s12: bật/tắt chỉ gọi UpdateAsync (không lưu) → không có tác dụng
+        _unitOfWork = unitOfWork;
         _shippingProviderRepository =
             shippingProviderRepository;
 
@@ -55,6 +59,8 @@ public class ShippingProviderService
 
         await _shippingProviderRepository
             .UpdateAsync(shippingProvider);
+
+        await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task
@@ -82,5 +88,7 @@ public class ShippingProviderService
 
         await _shippingProviderRepository
             .UpdateAsync(shippingProvider);
+
+        await _unitOfWork.SaveChangesAsync();
     }
 }

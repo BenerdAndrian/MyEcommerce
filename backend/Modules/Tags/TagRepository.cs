@@ -10,8 +10,11 @@ public class TagRepository : BaseRepository<Tag>, ITagRepository
 
     public async Task<Tag?> GetTagByIdAsync(int tagId)
     {
+        // Chi tiết tag cần giá/ảnh sản phẩm: trước s12 thiếu Include → Min trên tập rỗng → 500
         return await _dbSet.Include(x=>x.ProductTags)
-        .ThenInclude(x=>x.Product)
+        .ThenInclude(x=>x.Product).ThenInclude(x => x.ProductVariants)
+        .Include(x=>x.ProductTags)
+        .ThenInclude(x=>x.Product).ThenInclude(x => x.ProductImages)
         .FirstOrDefaultAsync(x=>x.Id == tagId);
     }
     public async Task<List<Tag>> GetByIDsAsync(List<int> tagIds)

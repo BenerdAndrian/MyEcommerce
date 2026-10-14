@@ -16,12 +16,9 @@ public class ProductOptionService : IProductOptionService
     public async Task<List<ProductOptionResponseDto>> GetProductOptions(int productID)
     {
         // check if productID is real
-        System.Console.WriteLine("take");
         var product = await _productRepository.GetByIdAsync(productID);
-        System.Console.WriteLine("hand");
         if (product == null) throw new NotFoundException("Không tìm thấy product.");
         //take product options
-        System.Console.WriteLine($"hào: " + product.ProductName);
         var productOptions = await _productOptionRepository.GetByProductIdAsync(productID);
         //trả kq
         return productOptions.Select(opt => new ProductOptionResponseDto
@@ -73,8 +70,6 @@ public class ProductOptionService : IProductOptionService
         var isOptionExisted = await _productOptionRepository.ExistsAsync(productOpt.ProductID,dto.Name);
         if(isOptionExisted) throw new BadRequestException($"sản phẩm đã có option với tên {dto.Name} rồi.");
         productOpt.OptionName = dto.Name;
-        System.Console.WriteLine("trước update");
-        System.Console.WriteLine("Sau update");
         await _unitOfWork.SaveChangesAsync();
         return new ProductOptionResponseDto
         {

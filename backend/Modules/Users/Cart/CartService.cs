@@ -565,7 +565,8 @@ private async Task<CartCalculationResponseDto>
     {
         var userId = _currentUserService.UserId;
         var cart = await _cartRepository.GetByUserIdAsync(userId);
-        if (cart == null) throw new NotFoundException("Không tìm thấy giỏ hàng của người dùng hiện tại.");
+        // Chưa có giỏ = giỏ rỗng: xóa hết là no-op (idempotent)
+        if (cart == null) return;
         var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.Id);
         if (cartItems == null) return;
         await _cartItemRepository.DeleteByCartIdAsync(cart.Id);

@@ -1,11 +1,15 @@
 public class AttributeService : IAttributeService
 {
     private readonly IAttributeRepository _attributeRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
+    // Trước s12: không SaveChanges ở đâu cả → tạo/sửa/xóa thuộc tính trả 200 nhưng không lưu gì
     public AttributeService(
-        IAttributeRepository attributeRepository)
+        IAttributeRepository attributeRepository,
+        IUnitOfWork unitOfWork)
     {
         _attributeRepository = attributeRepository;
+        _unitOfWork = unitOfWork;
     }
 
     // =========================================================
@@ -17,7 +21,7 @@ public class AttributeService : IAttributeService
     var name = dto.Name.Trim();
 
     if (await _attributeRepository.ExistsByNameAsync(name))
-        throw new Exception("Attribute already exists.");
+        throw new ConflictException("Attribute already exists.");
 
     var attribute = new Attribute
     {
@@ -29,6 +33,7 @@ public class AttributeService : IAttributeService
     };
 
     await _attributeRepository.AddAsync(attribute);
+    await _unitOfWork.SaveChangesAsync();
 
     return new AttributeResponseDto
     {
@@ -105,13 +110,14 @@ public class AttributeService : IAttributeService
 
         if (exists)
         {
-            throw new Exception(
+            throw new ConflictException(
                 $"Attribute '{name}' already exists.");
         }
 
         attribute.Name = name;
 
         await _attributeRepository.UpdateAsync(attribute);
+        await _unitOfWork.SaveChangesAsync();
 
         return new AttributeResponseDto
         {
@@ -135,5 +141,15 @@ public class AttributeService : IAttributeService
         }
 
         await _attributeRepository.DeleteByIdAsync(attribute.Id);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            // Đang được sản phẩm/variant dùng (FK Restrict)
+            throw new ConflictException("Thuộc tính đang được sản phẩm sử dụng, không xóa được.");
+        }
     }
 }

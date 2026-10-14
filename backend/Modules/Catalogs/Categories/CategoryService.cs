@@ -22,9 +22,7 @@ public class CategoryService : ICategoryService
 
     public async Task<CategoryResponseDto> CreateCategory(CreateCategoryDto createCategoryDto)
     {
-        System.Console.WriteLine("category ls");
         var category = _mapper.Map<Category>(createCategoryDto);
-        System.Console.WriteLine($"categroy:{category.Id} - {category.CategoryName} - {category.CategoryDescription}");
         var isCategoryExist = await _CategoryRepository.GetByNameAsync(category.CategoryName);
         if (isCategoryExist != null) throw new ConflictException("Category đã tồn tại.");
         await _CategoryRepository.AddAsync(category);

@@ -3,13 +3,20 @@ public class ProductAttributeService
 {
     private readonly IProductAttributeRepository _repository;
     private readonly IAttributeRepository _attributeRepository;
+    private readonly IBaseRepository<ef.Product> _productRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
+    // Trước s12: không SaveChanges → thuộc tính sản phẩm không bao giờ được lưu
     public ProductAttributeService(
         IProductAttributeRepository repository,
-        IAttributeRepository attributeRepository)
+        IAttributeRepository attributeRepository,
+        IBaseRepository<ef.Product> productRepository,
+        IUnitOfWork unitOfWork)
     {
         _repository = repository;
         _attributeRepository = attributeRepository;
+        _productRepository = productRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<ProductAttributeResponseDto>
@@ -25,11 +32,14 @@ public class ProductAttributeService
             throw new NotFoundException(
                 "Attribute not found.");
 
+        if (await _productRepository.GetByIdAsync(productId) == null)
+            throw new NotFoundException("Không tìm thấy sản phẩm.");
+
         if (await _repository.ExistsAsync(
                 productId,
                 dto.AttributeId))
         {
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "This attribute already exists for this product.");
         }
 
@@ -47,6 +57,7 @@ public class ProductAttributeService
         };
 
         await _repository.AddAsync(entity);
+        await _unitOfWork.SaveChangesAsync();
 
         return Map(entity, attribute);
     }
@@ -91,6 +102,7 @@ public class ProductAttributeService
                 "Product attribute not found.");
 
         await _repository.DeleteByIdAsync(entity.Id);
+        await _unitOfWork.SaveChangesAsync();
     }
 
     private static void ValidateValue(
@@ -102,7 +114,7 @@ public class ProductAttributeService
             case AttributeDataType.String:
 
                 if (dto.ValueString == null)
-                    throw new ArgumentException(
+                    throw new BadRequestException(
                         "ValueString is required.");
 
                 break;
@@ -110,7 +122,7 @@ public class ProductAttributeService
             case AttributeDataType.Decimal:
 
                 if (dto.ValueDecimal == null)
-                    throw new ArgumentException(
+                    throw new BadRequestException(
                         "ValueDecimal is required.");
 
                 break;
@@ -118,7 +130,7 @@ public class ProductAttributeService
             case AttributeDataType.Integer:
 
                 if (dto.ValueInt == null)
-                    throw new ArgumentException(
+                    throw new BadRequestException(
                         "ValueInt is required.");
 
                 break;
@@ -126,13 +138,13 @@ public class ProductAttributeService
             case AttributeDataType.Boolean:
 
                 if (dto.ValueBool == null)
-                    throw new ArgumentException(
+                    throw new BadRequestException(
                         "ValueBool is required.");
 
                 break;
 
             default:
-                throw new ArgumentException(
+                throw new BadRequestException(
                     "Unsupported attribute data type.");
         }
     }

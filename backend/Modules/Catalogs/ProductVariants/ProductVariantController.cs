@@ -19,11 +19,9 @@ public class ProductVariantController : ControllerBase
         int productId,
         CreateProductVariantDto dto)
     {
-        System.Console.WriteLine($"xoc ls: {productId} - {dto.SKU} - {dto.OptionValueIDs[1]}");
         var result = await _productVariantService.CreateAsync(
             productId,
             dto);
-        System.Console.WriteLine("endf");
         return CreatedAtAction(
             nameof(GetByProductId),
             new { productId = result.ProductID },

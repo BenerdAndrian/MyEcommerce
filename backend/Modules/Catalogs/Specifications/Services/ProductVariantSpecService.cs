@@ -3,11 +3,18 @@ public class ProductVariantSpecificationService
 {
     private readonly IProductVariantSpecificationRepository _repository;
     private readonly IAttributeRepository _attributeRepository;
+    private readonly IProductVariantRepository _productVariantRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
+    // Trước s12: không SaveChanges → thông số variant không bao giờ được lưu
     public ProductVariantSpecificationService(
         IProductVariantSpecificationRepository repository,
-        IAttributeRepository attributeRepository)
+        IAttributeRepository attributeRepository,
+        IProductVariantRepository productVariantRepository,
+        IUnitOfWork unitOfWork)
     {
+        _productVariantRepository = productVariantRepository;
+        _unitOfWork = unitOfWork;
         _repository = repository;
         _attributeRepository = attributeRepository;
     }
@@ -25,12 +32,15 @@ public class ProductVariantSpecificationService
             throw new NotFoundException(
                 "Specification not found.");
 
+        if (await _productVariantRepository.GetByIdAsync(productVariantId) == null)
+            throw new NotFoundException("Không tìm thấy variant.");
+
         var exists = await _repository.ExistsAsync(
             productVariantId,
             dto.SpecificationId);
 
         if (exists)
-            throw new InvalidOperationException(
+            throw new ConflictException(
                 "This specification already exists for this product variant.");
 
         ValidateValue(
@@ -50,6 +60,7 @@ public class ProductVariantSpecificationService
         };
 
         await _repository.AddAsync(entity);
+        await _unitOfWork.SaveChangesAsync();
 
         return Map(entity, specification);
     }
@@ -89,6 +100,7 @@ public class ProductVariantSpecificationService
                 "Product variant specification not found.");
 
         await _repository.DeleteByIdAsync(entity.Id);
+        await _unitOfWork.SaveChangesAsync();
     }
 
     private static void ValidateValue(
@@ -100,7 +112,7 @@ public class ProductVariantSpecificationService
             case AttributeDataType.String:
 
                 if (dto.ValueString == null)
-                    throw new ArgumentException(
+                    throw new BadRequestException(
                         "ValueString is required.");
 
                 break;
@@ -108,7 +120,7 @@ public class ProductVariantSpecificationService
             case AttributeDataType.Decimal:
 
                 if (dto.ValueDecimal == null)
-                    throw new ArgumentException(
+                    throw new BadRequestException(
                         "ValueDecimal is required.");
 
                 break;
@@ -116,7 +128,7 @@ public class ProductVariantSpecificationService
             case AttributeDataType.Integer:
 
                 if (dto.ValueInt == null)
-                    throw new ArgumentException(
+                    throw new BadRequestException(
                         "ValueInt is required.");
 
                 break;
@@ -124,14 +136,14 @@ public class ProductVariantSpecificationService
             case AttributeDataType.Boolean:
 
                 if (dto.ValueBool == null)
-                    throw new ArgumentException(
+                    throw new BadRequestException(
                         "ValueBool is required.");
 
                 break;
 
             default:
 
-                throw new ArgumentException(
+                throw new BadRequestException(
                     "Unsupported specification data type.");
         }
     }

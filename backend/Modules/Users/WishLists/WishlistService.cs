@@ -34,9 +34,9 @@ public class WishlistService : IWishlistService
         {
             ProductId = x.ProductId,
             ProductName = x.Product.ProductName,
-            PrimaryImage = x.Product.ProductImages.FirstOrDefault(x => x.IsPrimary).ImageUrl,
-            MinPrice = x.Product.ProductVariants.Select(x => x.Price).Min(),
-            MaxPrice = x.Product.ProductVariants.Select(x => x.Price).Max(),
+            PrimaryImage = x.Product.ProductImages.FirstOrDefault(x => x.IsPrimary)?.ImageUrl,
+            MinPrice = x.Product.ProductVariants.Select(x => x.Price).DefaultIfEmpty(0m).Min(),
+            MaxPrice = x.Product.ProductVariants.Select(x => x.Price).DefaultIfEmpty(0m).Max(),
             Description = x.Product.Description
         }).ToList();
 
@@ -81,7 +81,7 @@ public class WishlistService : IWishlistService
                 ? product.ProductVariants.Max(x => x.Price)
                 : 0,
             PrimaryImage = product.ProductImages
-                .FirstOrDefault(x => x.IsPrimary).ImageUrl
+                .FirstOrDefault(x => x.IsPrimary)?.ImageUrl
         };
     }
 

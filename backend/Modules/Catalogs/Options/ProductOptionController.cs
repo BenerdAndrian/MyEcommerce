@@ -15,7 +15,6 @@ public class ProductOptionController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetProductOptions(int productID)
     {
-        System.Console.WriteLine("foe "+productID);
         
         var productOpts = await _productOptionService.GetProductOptions(productID);
         return Ok(productOpts);

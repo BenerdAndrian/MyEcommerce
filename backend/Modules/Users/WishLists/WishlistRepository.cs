@@ -11,7 +11,12 @@ public class WishlistRepository : BaseRepository<WishList>, IWishlistRepository
 
     public async Task<List<WishList>> GetByUserIdAsync(int userId)
     {
-        return await _dbSet.Where(x=>x.UserId == userId).ToListAsync();
+        // Kèm sản phẩm (tên, ảnh, giá) cho danh sách; trước s12 không Include → NRE
+        return await _dbSet
+            .Where(x=>x.UserId == userId)
+            .Include(x => x.Product).ThenInclude(x => x.ProductImages)
+            .Include(x => x.Product).ThenInclude(x => x.ProductVariants)
+            .ToListAsync();
     }
 
     public async Task<List<WishList>> GetByProductIdAsync(int userId)

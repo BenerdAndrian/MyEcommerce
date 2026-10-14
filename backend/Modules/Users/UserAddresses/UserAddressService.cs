@@ -50,7 +50,7 @@ IBaseRepository<Countries> countryRepository, IUserAddressRepository userAddress
         var user = await _userRepository.GetByIdAsync(userId);
         if (user == null) throw new NotFoundException("Không tìm thấy thông tin người dùng này.");
         var addresses = await _userAddressRepository.GetUserAddressesByUserIdAsync(userId);
-        if (!addresses.Any()) throw new NotFoundException("Không tìm thấy bất kỳ thông tin địa chỉ nào của user.");
+        // User chưa có địa chỉ: danh sách rỗng (không phải lỗi)
         return _mapper.Map<List<UserAddressResponseDto>>(addresses);
     }
 

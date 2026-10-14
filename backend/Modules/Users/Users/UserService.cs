@@ -90,9 +90,10 @@ public class UserService : IUserService
 
         if (isAdmin && user.RoleID != updateUserDto.RoleID)
         {
-            // Đổi vai trò chính; vai trò bổ sung (UserRoles) giữ nguyên, vai trò chính mới có dòng UserRoles
+            // Đổi vai trò chính = thay role cũ bằng role mới (không giữ quyền cũ); vai trò bổ sung khác giữ nguyên
+            var previousRoleId = user.RoleID;
             user.RoleID = updateUserDto.RoleID;
-            await _userRoleService.EnsurePrimaryRoleRowAsync(user);
+            await _userRoleService.ReplacePrimaryRoleAsync(user, previousRoleId);
         }
        
         await _unitOfWork.SaveChangesAsync();

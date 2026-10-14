@@ -8,6 +8,8 @@ using Microsoft.EntityFrameworkCore;
 //Jeans1 - size - M
 //Jeans1 - color - white
 
+// SKU duy nhất toàn hệ thống (trước s12 chỉ kiểm ở service, sai tham số → trùng SKU lọt qua)
+[Microsoft.EntityFrameworkCore.Index(nameof(SKU), IsUnique = true)]
 [Table("ProductVariants")]
 public class ProductVariants : Entity
 {

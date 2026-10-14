@@ -8,11 +8,15 @@ public class ShippingMethodService
         _shipmentMethodRepository;
 
     private readonly IMapper _mapper;
+    private readonly IUnitOfWork _unitOfWork;
 
     public ShippingMethodService(
         IShipmentMethodRepository shipmentMethodRepository,
-        IMapper mapper)
+        IMapper mapper,
+        IUnitOfWork unitOfWork)
     {
+        // Trước s12: bật/tắt chỉ gọi UpdateAsync (không lưu) → không có tác dụng
+        _unitOfWork = unitOfWork;
         _shipmentMethodRepository =
             shipmentMethodRepository;
 
@@ -56,6 +60,8 @@ public class ShippingMethodService
 
         await _shipmentMethodRepository
             .UpdateAsync(shippingMethod);
+
+        await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task
@@ -83,6 +89,8 @@ public class ShippingMethodService
 
         await _shipmentMethodRepository
             .UpdateAsync(shippingMethod);
+
+        await _unitOfWork.SaveChangesAsync();
     }
 
     // Phương thức vận chuyển phải tồn tại, đang active

@@ -20,22 +20,22 @@ public class ProductService : IProductService
         var products = await _ProductRepository.GetAllAsync(x=>x.Include(p=>p.ProductImages).Include(x=>x.ProductVariants).ThenInclude(x=>x.Stock));
        
 
-        Console.WriteLine($"PRODUCT COUNT: {products.Count}");
 
         var result = products.Select(product => new ProductResponseDto
         {
             ProductID = product.Id,
             PrimaryImageUrl = product.ProductImages.FirstOrDefault(x=>x.IsPrimary)?.ImageUrl,
-            MaxPrice = product.ProductVariants.Max(x=>x.Price),
-            MinPrice = product.ProductVariants.Min(x=>x.Price),
+            // Sản phẩm chưa có variant: giá 0, hết hàng (trước đây Max/Min trên tập rỗng → cả danh sách 500)
+            MaxPrice = product.ProductVariants.Select(x=>x.Price).DefaultIfEmpty(0m).Max(),
+            MinPrice = product.ProductVariants.Select(x=>x.Price).DefaultIfEmpty(0m).Min(),
             ProductName = product.ProductName,
             CategoryID = product.CategoryID,
             Description = product.Description,
             SoldQuantity = product.ProductVariants.Sum(x=>x.SoldQuantity),
-            onStock = product.ProductVariants.Any(x=>x.Stock.Any(s=>s.Available > 1))
+            // Còn hàng = có ít nhất 1 đơn vị bán được (trước đây > 1: còn đúng 1 cái bị báo hết hàng)
+            onStock = product.ProductVariants.Any(x=>x.Stock.Any(s=>s.Available > 0))
         }).ToList();
 
-        Console.WriteLine($"DTO COUNT: {result.Count}");
 
         return result;
     }

@@ -43,44 +43,34 @@ public class ProductVariantService : IProductVariantService
         int id,
         CreateProductVariantDto dto)
     {
-        System.Console.WriteLine("tạo variant");
         // 1. Check Product
         var product = await _productRepository
             .GetByIdAsync(id);
-        System.Console.WriteLine($"product: {product.ProductName}");
         if (product == null)
             throw new NotFoundException(
                 "Không tìm thấy Product.");
 
-        // 2. Check SKU
+        // 2. Check SKU (duy nhất toàn hệ thống; tham số đầu là variant được loại trừ — tạo mới thì không có.
+        //    Trước đây truyền productId: variant có Id trùng productId bị bỏ qua → SKU trùng lọt qua)
         var skuExists = await _productVariantRepository
-            .ExistsSkuAsync(id, dto.SKU);
-        System.Console.WriteLine("sku check");
+            .ExistsSkuAsync(0, dto.SKU);
         if (skuExists)
             throw new BadRequestException(
                 "SKU đã tồn tại.");
-        System.Console.WriteLine("sku chưa tồn tại");
         // 3. Check OptionValue
         var optionValues = await _optionValueRepository.GetByIdsAsync(dto.OptionValueIDs);
-        System.Console.WriteLine($"check option value count {optionValues}");
         if (optionValues.Count != dto.OptionValueIDs.Count)
             throw new NotFoundException(
                 "Một hoặc nhiều OptionValue không tồn tại.");
-        System.Console.WriteLine("check xong gòi");
         // 4. Check OptionValue thuộc Product
         foreach (var optionValue in optionValues)
         {
-            System.Console.WriteLine("optionValue: " + optionValue.Id + optionValue.ProductOptionID);
-            System.Console.WriteLine($"thử: {optionValue.ProductOptions}");
             if (optionValue.ProductOptions.ProductID != id)
             {
-                System.Console.WriteLine("hả");
                 throw new BadRequestException(
                     "OptionValue không thuộc Product này.");
             }
-            System.Console.WriteLine("xong cffe");
         }
-        System.Console.WriteLine("kiểm tra duplicated");
 
         // 5. Một variant không được có
         //    nhiều value thuộc cùng một option
@@ -114,13 +104,10 @@ public class ProductVariantService : IProductVariantService
                 
                 });
         }
-         System.Console.WriteLine("góc tối");
         // 8. Add
         await _productVariantRepository.AddAsync(productVariants);
-         System.Console.WriteLine("góc tối1");
         // 9. Save
         await _unitOfWork.SaveChangesAsync();
-         System.Console.WriteLine("góc tối2");
         // 10. Response
         return _mapper.Map<GetProductVariantResponseDto>(productVariants);
         
@@ -206,7 +193,6 @@ public class ProductVariantService : IProductVariantService
         //ktra xem có sản phẩm nào khác đã dùng sku này ko
         var SkuExist = await _productVariantRepository.ExistsSkuAsync(id, dto.SKU);
         if (SkuExist) throw new BadRequestException("SKU đã được sản phẩm khác dùng.");
-        System.Console.WriteLine($"spotlineg {SkuExist}");
         // 3. Get OptionValue
         var optionValueIds = dto.OptionValueIDs.Distinct().ToList();
         var OptionValues = await _optionValueRepository.GetByIdWithProductOptionsAsync(optionValueIds);
@@ -223,7 +209,6 @@ public class ProductVariantService : IProductVariantService
             throw new BadRequestException(
                 "Một Variant không thể có nhiều Value của cùng một Option.");
         }
-        System.Console.WriteLine("hehe");
         // 6. Update thông tin
         variant.SKU = dto.SKU;
         variant.Price = dto.Price;

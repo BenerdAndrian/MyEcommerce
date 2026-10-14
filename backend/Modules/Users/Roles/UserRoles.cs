@@ -58,6 +58,11 @@ public interface IUserRoleService
 
     // Đảm bảo vai trò chính có dòng UserRoles (đăng ký, tạo user, đổi vai trò chính). Caller SaveChanges.
     Task EnsurePrimaryRoleRowAsync(User user);
+
+    // Đổi vai trò chính: role cũ bị THAY (gỡ dòng UserRoles của role cũ), không cộng dồn — nếu không, nhân viên
+    // được chuyển từ Customer sang Warehouse vẫn giữ quyền Customer. Muốn giữ cả hai: thêm lại role bổ sung.
+    // Caller đặt user.RoleID mới và SaveChanges.
+    Task ReplacePrimaryRoleAsync(User user, int previousRoleId);
 }
 
 public class UserRoleService : IUserRoleService
@@ -138,6 +143,18 @@ public class UserRoleService : IUserRoleService
 
         await _unitOfWork.SaveChangesAsync();
         return await ToDtoAsync(user);
+    }
+
+    public async Task ReplacePrimaryRoleAsync(User user, int previousRoleId)
+    {
+        if (previousRoleId != user.RoleID)
+        {
+            var old = await _userRoles.GetAllAsync(q => q.Where(x => x.UserId == user.Id && x.RoleId == previousRoleId));
+            foreach (var row in old)
+                await _userRoles.DeleteByIdAsync(row.Id);
+        }
+
+        await EnsurePrimaryRoleRowAsync(user);
     }
 
     // user phải đã được lưu (có Id). Thiếu dòng này cũng không mất quyền (role hiệu lực luôn gồm RoleID).

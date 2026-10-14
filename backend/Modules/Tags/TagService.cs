@@ -38,8 +38,8 @@ public class TagService : ITagService
         {
             ProductId = x.ProductId,
             ProductName = x.Product.ProductName,
-            ProductMinPrice = x.Product.ProductVariants.Min(x => x.Price),
-            ProductMaxPrice = x.Product.ProductVariants.Max(x => x.Price),
+            ProductMinPrice = x.Product.ProductVariants.Select(v => v.Price).DefaultIfEmpty(0m).Min(),
+            ProductMaxPrice = x.Product.ProductVariants.Select(v => v.Price).DefaultIfEmpty(0m).Max(),
             ProductDescription = x.Product.Description,
             PrimaryImage = x.Product.ProductImages.FirstOrDefault(x => x.IsPrimary)?.ImageUrl
         }).ToList();
@@ -69,16 +69,17 @@ public class TagService : ITagService
         var sameTag = await _tagRepository.GetSameTag(tag.Slug, tag.Title, tag.TagCode);
         var errors = new List<string>();
 
-        if (sameTag.Slug == dto.Slug)
+        // Chưa có tag trùng thì sameTag = null (trước đây NRE → tạo tag nào cũng 500)
+        if (sameTag?.Slug == dto.Slug)
             errors.Add("trùng Slug");
 
-        if (sameTag.TagCode == dto.TagCode)
+        if (sameTag?.TagCode == dto.TagCode)
             errors.Add("trùng mã code");
 
-        if (sameTag.Title == dto.Title)
+        if (sameTag != null && sameTag.Title == dto.Title)
             errors.Add("trùng tên");
         if (errors.Any())
-            throw new BadRequestException(
+            throw new ConflictException(
                 $"Tag thêm mới bị {string.Join(", ", errors)}."
             );
         tag.CreatedAt = DateTime.UtcNow;
