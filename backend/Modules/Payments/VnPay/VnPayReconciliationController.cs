@@ -25,6 +25,14 @@ public class VnPayReconciliationController : ControllerBase
         return Ok(await _vnPayService.GetReconciliationQueueAsync(reviewOnly, cancellationToken));
     }
 
+    // Khoản thu after-sale: chạy QueryDR ngay (đã trả → ghi nhận; chưa trả → đóng giao dịch; chưa rõ → giữ)
+    [HttpPost("after-sale-payments/{paymentId:int}")]
+    public async Task<IActionResult> ReconcileAfterSalePaymentAsync(int paymentId, CancellationToken cancellationToken)
+    {
+        var result = await _vnPayService.ReconcileAfterSalePaymentAsync(paymentId, DateTime.UtcNow, cancellationToken);
+        return Ok(new { PaymentId = paymentId, Outcome = result.Outcome.ToString(), result.Reason });
+    }
+
     // Chạy lại QueryDR + hủy theo luật quá hạn cho 1 đơn: đã trả → ghi nhận; chưa trả → hủy; chưa rõ → giữ nguyên
     [HttpPost("{orderId:int}")]
     public async Task<IActionResult> ReconcileNowAsync(int orderId, CancellationToken cancellationToken)

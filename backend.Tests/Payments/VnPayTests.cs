@@ -98,7 +98,8 @@ public class VnPayIpnTests : IDisposable
                 new FakeCurrentUser(),
                 new UnitOfWork(context),
                 TimeProvider.System),
-            new UnusedQueryClient());
+            new UnusedQueryClient(),
+            Options.Create(new UnpaidOrderOptions()));
     }
 
     // IPN không gọi QueryDR

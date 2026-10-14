@@ -1315,16 +1315,7 @@ public partial class OrderService : IOrderService
         if (payment == null || payment.PaymentStatus != PaymentStatus.Pending)
             return;
 
-        payment.ReconcileAttempts++;
-        payment.LastReconcileResult = reason.Length > 200 ? reason[..200] : reason;
-        payment.NextReconcileAt = now + UnpaidOrderExpiryRules.ReconcileBackoff(payment.ReconcileAttempts, _unpaidOrderOptions);
-
-        var needsReview =
-            payment.ReconcileReviewRequiredAt == null &&
-            payment.ReconcileAttempts >= Math.Max(1, _unpaidOrderOptions.ReconcileReviewAfterAttempts);
-
-        if (needsReview)
-            payment.ReconcileReviewRequiredAt = now;
+        var needsReview = UnpaidOrderExpiryRules.RecordUnresolved(payment, reason, now, _unpaidOrderOptions);
 
         try
         {

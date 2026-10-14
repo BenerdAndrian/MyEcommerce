@@ -13,9 +13,9 @@ public class AfterSaleRefundWorkflowTests
     private const int AdminId = 1;
     private const int WarehouseId = 1;
 
-    internal static async Task<(AppHarness App, int OrderId)> DeliveredVnPayOrderAsync()
+    internal static async Task<(AppHarness App, int OrderId)> DeliveredVnPayOrderAsync(IDictionary<string, string?>? configuration = null)
     {
-        var app = new AppHarness();
+        var app = new AppHarness(configuration);
         await using (var db = app.CreateDbContext())
             await TestFixtures.AddShippingConfigAsync(db);
 

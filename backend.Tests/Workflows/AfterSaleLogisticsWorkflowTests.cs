@@ -42,7 +42,7 @@ public class AfterSaleLogisticsWorkflowTests
         return request.AfterSaleId;
     }
 
-    private static async Task<int> CreateExchangeAsync(AppHarness app, int orderId, int toVariant, int quantity = 1, int toQuantity = 1, ExchangeReason reason = ExchangeReason.MindChange)
+    internal static async Task<int> CreateExchangeAsync(AppHarness app, int orderId, int toVariant, int quantity = 1, int toQuantity = 1, ExchangeReason reason = ExchangeReason.MindChange)
     {
         app.ActAs(CustomerId, "Customer");
         var request = await app.RunAsync(sp => AfterSales(sp).CreateExchangeRequestAsync(new ExchangeRequestModel
@@ -61,7 +61,7 @@ public class AfterSaleLogisticsWorkflowTests
     }
 
     // Lấy rate + mua label cho shipment after-sale qua đúng endpoint packing; trả mã tracking
-    private static async Task<string> BuyLabelAsync(AppHarness app, AfterSaleShipmentDto shipment)
+    internal static async Task<string> BuyLabelAsync(AppHarness app, AfterSaleShipmentDto shipment)
     {
         app.ActAs(AdminId, "Admin");
         await app.RunAsync(sp => Packing(sp).EnsureShipmentScopeAsync(shipment.OrderId, shipment.WarehouseId, shipment.ShipmentId, default));
@@ -72,11 +72,11 @@ public class AfterSaleLogisticsWorkflowTests
         return (await db.Set<OrderWarehouseShipment>().AsNoTracking().SingleAsync(x => x.Id == shipment.ShipmentId)).TrackingCode!;
     }
 
-    private static Task<bool> TrackAsync(AppHarness app, string trackingCode, ShipmentStatus status) =>
+    internal static Task<bool> TrackAsync(AppHarness app, string trackingCode, ShipmentStatus status) =>
         app.RunAsync(sp => sp.GetRequiredService<IShipmentTrackingService>().ApplyCarrierTrackingUpdateAsync(
             new CarrierTrackingUpdate { TrackingCode = trackingCode, Status = status, OccurredAt = DateTime.UtcNow }, default));
 
-    private static async Task<(int OnHand, int Reserved)> StockAsync(AppHarness app, int variantId, int warehouseId)
+    internal static async Task<(int OnHand, int Reserved)> StockAsync(AppHarness app, int variantId, int warehouseId)
     {
         await using var db = app.CreateDbContext();
         var stock = await db.Set<es.Stock>().AsNoTracking().SingleOrDefaultAsync(x => x.ProductVariantID == variantId && x.WarehouseID == warehouseId);
@@ -127,7 +127,7 @@ public class AfterSaleLogisticsWorkflowTests
         app.ActAs(AdminId, "Admin");
     }
 
-    private static async Task<AfterSaleShipmentDto> ShipReturnToWarehouseAsync(AppHarness app, int afterSaleId)
+    internal static async Task<AfterSaleShipmentDto> ShipReturnToWarehouseAsync(AppHarness app, int afterSaleId)
     {
         app.ActAs(AdminId, "Admin");
         var prepared = await app.RunAsync(sp => Logistics(sp).PrepareReturnShipmentAsync(afterSaleId, default));

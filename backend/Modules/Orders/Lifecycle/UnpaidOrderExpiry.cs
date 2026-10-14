@@ -27,6 +27,24 @@ public class UnpaidOrderOptions
 
 public static class UnpaidOrderExpiryRules
 {
+    // QueryDR chưa chắc chắn: tăng số lần thử, ghi lý do (không secret), hẹn lần sau; true = vừa đủ ngưỡng
+    // cần admin xem. Dùng chung cho payment của đơn và khoản thu after-sale. Caller SaveChanges.
+    public static bool RecordUnresolved(es.Payment payment, string reason, DateTime now, UnpaidOrderOptions options)
+    {
+        payment.ReconcileAttempts++;
+        payment.LastReconcileResult = reason.Length > 200 ? reason[..200] : reason;
+        payment.NextReconcileAt = now + ReconcileBackoff(payment.ReconcileAttempts, options);
+
+        if (payment.ReconcileReviewRequiredAt != null ||
+            payment.ReconcileAttempts < Math.Max(1, options.ReconcileReviewAfterAttempts))
+        {
+            return false;
+        }
+
+        payment.ReconcileReviewRequiredAt = now;
+        return true;
+    }
+
     // Khoảng chờ trước lần QueryDR thứ attempts + 1 (attempts >= 1)
     public static TimeSpan ReconcileBackoff(int attempts, UnpaidOrderOptions options)
     {

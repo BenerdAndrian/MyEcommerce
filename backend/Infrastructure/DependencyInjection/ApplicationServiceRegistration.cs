@@ -190,6 +190,7 @@ public static class ApplicationServiceRegistration
         // Hủy đơn online quá hạn chưa thanh toán (section "Orders:UnpaidOnline")
         services.Configure<UnpaidOrderOptions>(configuration.GetSection(UnpaidOrderOptions.SectionName));
         services.AddHostedService<UnpaidOrderExpiryWorker>();
+        services.AddHostedService<AfterSalePaymentReconcileWorker>();
 
         // Payment (VNPay sandbox; TmnCode/HashSecret/ReturnUrl lấy từ section "VnPay" trong user-secrets)
         services.Configure<VnPayOptions>(configuration.GetSection(VnPayOptions.SectionName));

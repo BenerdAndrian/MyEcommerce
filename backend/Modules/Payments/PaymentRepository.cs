@@ -41,6 +41,43 @@ public class PaymentRepository
         return await _dbSet.FirstOrDefaultAsync(x => x.AfterSaleId == afterSaleId && x.Purpose == purpose);
     }
 
+    public async Task<List<int>> GetAfterSalePaymentIdsDueForReconcileAsync(DateTime now, DateTime linkCreatedBefore, int take)
+    {
+        var transactions = _storeDbContext.Set<PaymentTransaction>();
+
+        return await _dbSet
+            .AsNoTracking()
+            .Where(x =>
+                x.AfterSaleId != null &&
+                x.PaymentStatus == PaymentStatus.Pending &&
+                (x.NextReconcileAt == null || x.NextReconcileAt <= now) &&
+                transactions.Any(t =>
+                    t.PaymentId == x.Id &&
+                    t.PaymentStatus == PaymentStatus.Pending &&
+                    t.CreatedAt <= linkCreatedBefore))
+            .OrderBy(x => x.NextReconcileAt != null)
+            .ThenBy(x => x.NextReconcileAt)
+            .ThenBy(x => x.Id)
+            .Select(x => x.Id)
+            .Take(take)
+            .ToListAsync();
+    }
+
+    public async Task<List<Payment>> GetUnresolvedAfterSalePaymentsAsync(bool reviewOnly, CancellationToken cancellationToken = default)
+    {
+        return await _dbSet
+            .AsNoTracking()
+            .Where(x =>
+                x.AfterSaleId != null &&
+                x.PaymentStatus == PaymentStatus.Pending &&
+                x.ReconcileAttempts > 0 &&
+                (!reviewOnly || x.ReconcileReviewRequiredAt != null))
+            .OrderByDescending(x => x.ReconcileReviewRequiredAt != null)
+            .ThenBy(x => x.Id)
+            .Take(500)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<Payment>> GetAfterSalePaymentsAsync(int afterSaleId)
     {
         return await _dbSet.AsNoTracking().Where(x => x.AfterSaleId == afterSaleId).OrderBy(x => x.Id).ToListAsync();

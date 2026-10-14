@@ -43,6 +43,9 @@ public class VnPayReconciliationItemDto
 {
     public int OrderId { get; set; }
     public int PaymentId { get; set; }
+    // Khoản thu after-sale (null = payment của đơn)
+    public int? AfterSaleId { get; set; }
+    public PaymentPurpose Purpose { get; set; }
     public decimal Amount { get; set; }
     public DateTime? PaymentExpiresAt { get; set; }
     public int ReconcileAttempts { get; set; }
@@ -76,6 +79,15 @@ public interface IVnPayService
     Task<List<VnPayReconciliationItemDto>> GetReconciliationQueueAsync(
         bool reviewOnly,
         CancellationToken cancellationToken = default);
+
+    // QueryDR các giao dịch Pending có link đã hết hạn của 1 khoản thu after-sale:
+    // Paid → ghi nhận như IPN; NotPaid → giao dịch Failed (khách trả lại được); Unknown → backoff + review.
+    Task<VnPayReconcileResult> ReconcileAfterSalePaymentAsync(
+        int paymentId,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default);
+
+    Task<List<int>> GetAfterSalePaymentIdsDueForReconcileAsync(DateTime utcNow);
 }
 
 public class VnPayService : IVnPayService
@@ -92,6 +104,7 @@ public class VnPayService : IVnPayService
     private readonly ILogger<VnPayService> _logger;
     private readonly IPaymentRefundService _paymentRefundService;
     private readonly IVnPayQueryClient _queryClient;
+    private readonly UnpaidOrderOptions _reconcileOptions;
 
     public VnPayService(
         IOptions<VnPayOptions> options,
@@ -103,8 +116,10 @@ public class VnPayService : IVnPayService
         ICurrentUserService currentUserService,
         ILogger<VnPayService> logger,
         IPaymentRefundService paymentRefundService,
-        IVnPayQueryClient queryClient)
+        IVnPayQueryClient queryClient,
+        IOptions<UnpaidOrderOptions> reconcileOptions)
     {
+        _reconcileOptions = reconcileOptions.Value;
         _paymentRefundService = paymentRefundService;
         _queryClient = queryClient;
         _options = options.Value;
@@ -213,11 +228,36 @@ public class VnPayService : IVnPayService
         if (due.Amount <= 0 || due.Amount != decimal.Truncate(due.Amount))
             throw new BadRequestException("Số tiền thanh toán không hợp lệ cho VNPay (phải là VND nguyên).");
 
+        var utcNow = DateTime.UtcNow;
+        utcNow = utcNow.AddTicks(-(utcNow.Ticks % TimeSpan.TicksPerSecond));
+
+        // Không mở giao dịch mới khi giao dịch trước chưa có kết quả: link còn hiệu lực → dùng link đó;
+        // link hết hạn → QueryDR trước (đã trả → không thu lại; chưa rõ → chờ đối soát)
+        var pending = (await _paymentTransactionRepository.GetAllPaymentTransactionByPaymentIdAsync(due.Id))
+            .Where(x => x.PaymentStatus == PaymentStatus.Pending)
+            .ToList();
+
+        if (pending.Any(x => x.CreatedAt.AddMinutes(_options.ExpireMinutes) > utcNow))
+            throw new BadRequestException("Đang có link thanh toán còn hiệu lực cho khoản này, vui lòng dùng link đó hoặc chờ hết hạn.");
+
+        if (pending.Count > 0)
+        {
+            var result = await ReconcileAfterSalePaymentAsync(due.Id, utcNow);
+
+            if (result.Outcome == VnPayReconcileOutcome.Paid)
+                throw new BadRequestException("Khoản này đã được thanh toán.");
+
+            if (result.Outcome == VnPayReconcileOutcome.Unknown)
+                throw new BadRequestException("Chưa xác minh được giao dịch trước với VNPay, vui lòng thử lại sau.");
+
+            _unitOfWork.ClearChangeTracker();
+        }
+
         var payment = await _paymentRepository.GetByIdAsync(due.Id)
             ?? throw new NotFoundException("Không tìm thấy khoản thanh toán.");
 
-        var utcNow = DateTime.UtcNow;
-        utcNow = utcNow.AddTicks(-(utcNow.Ticks % TimeSpan.TicksPerSecond));
+        if (payment.PaymentStatus != PaymentStatus.Pending)
+            throw new BadRequestException("Khoản này đã được thanh toán.");
 
         var transaction = new PaymentTransaction
         {
@@ -525,6 +565,139 @@ public class VnPayService : IVnPayService
 
     private static VnPayReconcileResult Unknown(string reason) => new(VnPayReconcileOutcome.Unknown, reason);
 
+    public async Task<List<int>> GetAfterSalePaymentIdsDueForReconcileAsync(DateTime utcNow) =>
+        await _paymentRepository.GetAfterSalePaymentIdsDueForReconcileAsync(
+            utcNow,
+            utcNow.AddMinutes(-Math.Max(1, _options.ExpireMinutes)),
+            200);
+
+    public async Task<VnPayReconcileResult> ReconcileAfterSalePaymentAsync(
+        int paymentId,
+        DateTime utcNow,
+        CancellationToken cancellationToken = default)
+    {
+        var payment = await _paymentRepository.GetByIdAsync(paymentId);
+
+        if (payment?.AfterSaleId == null)
+            throw new NotFoundException("Không tìm thấy khoản thu after-sale.");
+
+        if (payment.PaymentStatus == PaymentStatus.Paid)
+            return new VnPayReconcileResult(VnPayReconcileOutcome.Paid, "already paid");
+
+        if (!_options.IsConfigured)
+            return await RecordAfterSaleUnresolvedAsync(paymentId, "VNPay not configured", utcNow);
+
+        // Chỉ giao dịch có link đã hết hạn: link còn mở thì khách có thể đang thanh toán
+        var pending = (await _paymentTransactionRepository.GetAllPaymentTransactionByPaymentIdAsync(paymentId))
+            .Where(x => x.PaymentStatus == PaymentStatus.Pending &&
+                        x.CreatedAt.AddMinutes(_options.ExpireMinutes) <= utcNow)
+            .OrderBy(x => x.Id)
+            .ToList();
+
+        if (pending.Count == 0)
+            return NotPaid("no expired pending VNPay transaction");
+
+        VnPayReconcileResult? unknown = null;
+
+        foreach (var transaction in pending)
+        {
+            var result = await ReconcileTransactionAsync(transaction, null, utcNow, cancellationToken);
+
+            if (result.Outcome == VnPayReconcileOutcome.Paid)
+            {
+                _logger.LogInformation(
+                    "VNPay QueryDR: khoản thu after-sale {PaymentId} đã thanh toán (giao dịch {TxnRef}), ghi nhận thay IPN.",
+                    paymentId,
+                    transaction.Id);
+                return result with { Reason = $"txn {transaction.Id}: {result.Reason}" };
+            }
+
+            if (result.Outcome == VnPayReconcileOutcome.Unknown)
+            {
+                unknown ??= result with { Reason = $"txn {transaction.Id}: {result.Reason}" };
+                continue;
+            }
+
+            // VNPay xác nhận chưa thanh toán: đóng giao dịch (khách mở link mới được), khoản thu vẫn Pending
+            if (!await MarkTransactionFailedAsync(transaction.Id))
+                unknown ??= Unknown($"txn {transaction.Id}: concurrent update");
+        }
+
+        if (unknown != null)
+            return await RecordAfterSaleUnresolvedAsync(paymentId, unknown.Reason, utcNow);
+
+        return NotPaid("not paid at VNPay");
+    }
+
+    // Giao dịch Pending → Failed; false = vừa bị IPN/đối soát khác ghi (concurrency token)
+    private async Task<bool> MarkTransactionFailedAsync(int transactionId)
+    {
+        _unitOfWork.ClearChangeTracker();
+
+        var transaction = await _paymentTransactionRepository.GetByIdAsync(transactionId);
+
+        if (transaction == null || transaction.PaymentStatus != PaymentStatus.Pending)
+            return transaction?.PaymentStatus == PaymentStatus.Failed;
+
+        transaction.PaymentStatus = PaymentStatus.Failed;
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _unitOfWork.ClearChangeTracker();
+            return false;
+        }
+    }
+
+    private async Task<VnPayReconcileResult> RecordAfterSaleUnresolvedAsync(int paymentId, string reason, DateTime utcNow)
+    {
+        _unitOfWork.ClearChangeTracker();
+
+        var payment = await _paymentRepository.GetByIdAsync(paymentId);
+
+        // IPN/đối soát khác vừa ghi nhận thanh toán trong lúc hỏi VNPay
+        if (payment?.PaymentStatus == PaymentStatus.Paid)
+            return new VnPayReconcileResult(VnPayReconcileOutcome.Paid, "paid (recorded concurrently)");
+
+        if (payment == null || payment.PaymentStatus != PaymentStatus.Pending)
+            return Unknown(reason);
+
+        var needsReview = UnpaidOrderExpiryRules.RecordUnresolved(payment, reason, utcNow, _reconcileOptions);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _unitOfWork.ClearChangeTracker();
+            return Unknown(reason);
+        }
+
+        if (needsReview)
+        {
+            _logger.LogError(
+                "Khoản thu after-sale {PaymentId}: VNPay chưa xác định sau {Attempts} lần ({Reason}); cần admin kiểm tra.",
+                paymentId,
+                payment.ReconcileAttempts,
+                payment.LastReconcileResult);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Khoản thu after-sale {PaymentId}: chưa xác định được thanh toán VNPay ({Reason}), thử lại lúc {NextAt:o}.",
+                paymentId,
+                payment.LastReconcileResult,
+                payment.NextReconcileAt);
+        }
+
+        return Unknown(reason);
+    }
+
     private async Task<VnPayReconcileResult> ReconcileTransactionAsync(
         PaymentTransaction transaction,
         DateTime? paymentExpiresAt,
@@ -631,6 +804,8 @@ public class VnPayService : IVnPayService
         var payments = await _paymentRepository.GetUnresolvedOnlinePaymentsAsync(
             DateTime.UtcNow, reviewOnly, cancellationToken);
 
+        payments.AddRange(await _paymentRepository.GetUnresolvedAfterSalePaymentsAsync(reviewOnly, cancellationToken));
+
         var result = new List<VnPayReconciliationItemDto>();
 
         foreach (var payment in payments)
@@ -641,8 +816,10 @@ public class VnPayService : IVnPayService
             {
                 OrderId = payment.OrderId,
                 PaymentId = payment.Id,
+                AfterSaleId = payment.AfterSaleId,
+                Purpose = payment.Purpose,
                 Amount = payment.Amount,
-                PaymentExpiresAt = payment.Orders.PaymentExpiresAt,
+                PaymentExpiresAt = payment.AfterSaleId == null ? payment.Orders?.PaymentExpiresAt : null,
                 ReconcileAttempts = payment.ReconcileAttempts,
                 LastReconcileResult = payment.LastReconcileResult,
                 NextReconcileAt = payment.NextReconcileAt,
