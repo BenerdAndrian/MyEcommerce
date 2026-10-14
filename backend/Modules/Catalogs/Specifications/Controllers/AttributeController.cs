@@ -18,6 +18,7 @@ namespace es.Controllers
         // POST /api/attributes
         // Tạo attribute
         // =========================================================
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<IActionResult> CreateAttributeAsync(
             [FromBody] CreateAttributeDto dto)
@@ -58,6 +59,7 @@ namespace es.Controllers
         // PUT /api/attributes/{id}
         // Update attribute
         // =========================================================
+        [Authorize(Roles = "Admin")]
         [HttpPut("{id:int}")]
         public async Task<IActionResult> UpdateAttributeAsync(
             int id,
@@ -73,6 +75,7 @@ namespace es.Controllers
         // DELETE /api/attributes/{id}
         // Xóa attribute
         // =========================================================
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteAttributeAsync(int id)
         {

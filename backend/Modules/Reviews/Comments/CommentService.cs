@@ -164,6 +164,7 @@ public class CommentService : ICommentService
     {
         var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
+        EnsureOwner(comment);
         comment.Content = dto.Content;
         comment.UpdatedAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
@@ -175,6 +176,7 @@ public class CommentService : ICommentService
     {
         var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
+        EnsureOwner(comment);
         if(dto.Images != null && dto.Images.Any())
         {
             await _imageService.UploadCommentImagesAsync(commentId,dto.Images,"CommentImages");
@@ -190,6 +192,7 @@ public class CommentService : ICommentService
         if (commentImage == null) throw new NotFoundException("Không tìm thấy commentImage.");
         var comment = await _commentRepository.GetByIdAsync(commentImage.CommentId);
         if(comment == null) throw new NotFoundException("Không tìm thấy thông tin comment này.");
+        EnsureOwner(comment);
         var publicId = commentImage.PublicId;
         await _commentImageRepository.DeleteByIdAsync(commentImageId);
         comment.UpdatedAt = DateTime.UtcNow;
@@ -228,8 +231,20 @@ public class CommentService : ICommentService
     {
         var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
+        // Chủ comment hoặc admin (kiểm duyệt) mới được xóa
+        if (_currentUserService.Role != "Admin")
+            EnsureOwner(comment);
+
+        // Ảnh của comment xóa cùng (FK không cascade ở DB); file trên cloud xóa qua DB outbox sau khi lưu
+        var images = await _commentImageRepository.GetAllAsync(q => q.Where(x => x.CommentId == commentId));
+        foreach (var image in images)
+            await _commentImageRepository.DeleteByIdAsync(image.Id);
+
         await _commentRepository.DeleteByIdAsync(commentId);
         await _unitOfWork.SaveChangesAsync();
+
+        foreach (var image in images)
+            await _imageDeletionJobService.EnqueueDeletionAsync(image.PublicId);
     }
 
 
@@ -268,5 +283,12 @@ public class CommentService : ICommentService
         await _commentLikeRepository.DeleteByIdAsync(commentLike.Id);
        
         await _unitOfWork.SaveChangesAsync();
+    }
+
+    // Chỉ chủ comment được sửa nội dung / ảnh (id lấy từ URL, không tin client)
+    private void EnsureOwner(Comment comment)
+    {
+        if (comment.UserId != _currentUserService.UserId)
+            throw new ForbiddenException("Bạn không có quyền thao tác comment của người khác.");
     }
 }

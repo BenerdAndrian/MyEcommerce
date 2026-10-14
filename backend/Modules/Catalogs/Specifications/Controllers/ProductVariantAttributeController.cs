@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -13,6 +14,7 @@ public class ProductVariantSpecificationController
         _service = service;
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost(
         "product-variants/{productVariantId:int}/specifications")]
     public async Task<IActionResult> Create(
@@ -49,6 +51,7 @@ public class ProductVariantSpecificationController
         return Ok(result);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete(
         "product-variant-specifications/{id:int}")]
     public async Task<IActionResult> Delete(int id)

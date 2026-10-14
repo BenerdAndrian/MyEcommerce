@@ -133,12 +133,13 @@ public class RatingService : IRatingService
         var user = await _userRepository.GetByIdAsync(userId);
        var rating = await _ratingRepository.GetByIdAsync(id);
        if(rating == null) throw new NotFoundException("Không tìm thấy rating.");
-       if(rating.UserID != rating.UserID) throw new ForbiddenException("Bạn ko có quyền xóa rating này.");
+       if(rating.UserID != userId) throw new ForbiddenException("Bạn ko có quyền sửa rating của người khác.");
        var HasPurchased = await _orderRepository.HasUserHasPurchasedProduct(userId, rating.ProductID);
         if(!HasPurchased) throw new BadRequestException("Bạn chưa mua sản phẩm này nên không được đánh giá.");
        if(dto.Score<1 || dto.Score>5) throw new BadRequestException("Số điểm rating không đúng.(1-5)");
        rating.Score = dto.Score;
        rating.UpdatedAt = DateTime.UtcNow;
+       await _unitOfWork.SaveChangesAsync();
        return new RatingResponseDto
        {
             RatingID = rating.Id,
