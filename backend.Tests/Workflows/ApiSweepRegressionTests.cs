@@ -18,7 +18,7 @@ public class ApiSweepRegressionTests
 
         Assert.Equal(3, result.UserId);
         Assert.Equal("minh", result.UserName);
-        Assert.Empty(result.UserReports);
+        Assert.Empty(result.Reports);
     }
 
     [Fact]

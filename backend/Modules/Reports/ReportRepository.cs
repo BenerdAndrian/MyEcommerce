@@ -1,181 +1,84 @@
 using ef;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
+
 public class ReportRepository
     : BaseRepository<Report>,
       IReportRepository
 {
+    private static readonly Dictionary<string, Expression<Func<Report, object>>> SortFields =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["CreatedAt"] = x => x.CreatedAt,
+            ["Status"] = x => x.ReportStatus,
+            ["ReportId"] = x => x.Id,
+            ["ReporterCount"] = x => x.UserReports.Count
+        };
 
     public ReportRepository(StoreDbContext context)
         : base(context)
     {
-
     }
 
     private static readonly Expression<Func<Report, ReportResponseDto>> ToResponseDto =
         x => new ReportResponseDto
         {
             ReportId = x.Id,
+            TargetType = x.TargetType,
             TargetId = x.TargetId,
-            TargetName = x.ReportReasonTemplate.ReportTarget.TargetName,
-            ReportTitle = x.ReportReasonTemplate.ReportTitle,
-            ReportMessage = x.ReportReasonTemplate.Message,
-
-            UserId = x.UserReports
-                .Select(u => u.UserId)
-                .FirstOrDefault(),
-
-            UserName = x.UserReports
-                .Select(u => u.User.UserName)
-                .FirstOrDefault()!,
-
             Status = x.ReportStatus,
-
-            Data = x.UserReports
-                .Select(u => u.Data)
-                .FirstOrDefault()!,
-
-            AvatarUrl = x.UserReports
-                .Select(u => u.User.AvatarUrl)
-                .FirstOrDefault()
+            CreatedAt = x.CreatedAt,
+            ReporterCount = x.UserReports.Count,
+            Reporters = x.UserReports
+                .OrderBy(u => u.CreatedAt)
+                .Select(u => new ReporterDto
+                {
+                    UserId = u.UserId,
+                    UserName = u.User.UserName,
+                    AvatarUrl = u.User.AvatarUrl,
+                    ReportReasonTemplateId = u.ReportReasonTemplateId,
+                    ReasonTitle = u.ReportReasonTemplate != null ? u.ReportReasonTemplate.ReportTitle : null,
+                    Note = u.Data,
+                    CreatedAt = u.CreatedAt
+                })
+                .ToList(),
+            ResolvedAt = x.ResolvedAt,
+            ResolvedByUserId = x.ResolvedByUserId,
+            ResolutionNote = x.ResolutionNote
         };
 
-    public async Task<ReportResponseDto?> GetReportDetailAsync(int reportId)
+    // Admin: mọi report; reporterUserId: chỉ report người đó đã gửi (và chỉ phần của người đó)
+    public async Task<PagedResult<ReportResponseDto>> QueryAsync(QueryReportDto query, int? reporterUserId = null)
     {
-        return await _dbSet
-            .AsNoTracking()
-            .Where(x => x.Id == reportId)
+        IQueryable<Report> reports = _dbSet.AsNoTracking();
+
+        reports = reports
+            .ApplyFilter(reporterUserId.HasValue, x => x.UserReports.Any(u => u.UserId == reporterUserId))
+            .ApplyFilter(query.Status.HasValue, x => x.ReportStatus == query.Status!.Value)
+            .ApplyFilter(query.ReportTargetId.HasValue, x => (int)x.TargetType == query.ReportTargetId!.Value)
+            .ApplyFilter(query.ReportReasonTemplateId.HasValue,
+                x => x.UserReports.Any(u => u.ReportReasonTemplateId == query.ReportReasonTemplateId))
+            .ApplyFilter(!string.IsNullOrWhiteSpace(query.Search),
+                x => x.UserReports.Any(u => u.Data != null && u.Data.Contains(query.Search!)));
+
+        var page = await reports
+            .ApplySort(query.Descending, query.SortBy, SortFields, x => x.CreatedAt)
             .Select(ToResponseDto)
-            .FirstOrDefaultAsync();
-    }
-    //quản lý các report của mình
-   public async Task<PagedResult<ReportResponseDto>> QueryByUserIdAsync(
-    int userId,
-    QueryReportDto query)
-{
-    IQueryable<Report> reports = _dbSet
-        .AsNoTracking()
-        .Include(x => x.ReportReasonTemplate)
-            .ThenInclude(x => x.ReportTarget)
-        .Include(x => x.UserReports)
-            .ThenInclude(x => x.User)
-        .Where(x => x.UserReports.Any(x => x.UserId == userId));
+            .ToPagedResultAsync(query.Page, query.PageSize);
 
-    // FILTER
-    reports = reports.ApplyFilter(
-        query.Status.HasValue,
-        x => x.ReportStatus == query.Status!.Value);
-
-    reports = reports.ApplyFilter(
-        query.ReportTargetId.HasValue,
-        x => x.ReportReasonTemplate.ReportTargetId ==
-             query.ReportTargetId!.Value);
-
-    // SEARCH
-    if (!string.IsNullOrWhiteSpace(query.Search))
-    {
-        var search = query.Search.Trim();
-
-        reports = reports.ApplyFilter(
-            true,
-            x =>
-                x.ReportReasonTemplate.ReportTitle.Contains(search) ||
-                x.ReportReasonTemplate.Message.Contains(search));
-    }
-
-    // SORT
-    var sortBy = query.SortBy?
-        .Trim()
-        .ToUpperInvariant();
-
-    reports = reports.ApplySort(
-        query.Descending,
-        sortBy,
-        new Dictionary<string, Expression<Func<Report, object>>>
+        if (reporterUserId.HasValue)
         {
-            ["CREATEDAT"] = x => x.CreatedAt,
-            ["STATUS"] = x => x.ReportStatus,
-            ["REPORTID"] = x => x.Id
-        },x=>x.Id);
+            foreach (var item in page.Items)
+                item.Reporters = item.Reporters.Where(r => r.UserId == reporterUserId).ToList();
+        }
 
-    // PROJECTION + PAGINATION
-    return await reports
-        .Select(ToResponseDto)
-        .ToPagedResultAsync(
-            query.Page,
-            query.PageSize);
-}
-
-    //Quản lý các report của các user
-    // Quản lý các report của các user
-   public async Task<PagedResult<ReportResponseDto>> QueryAsync(
-    QueryReportDto query)
-{
-    IQueryable<Report> reports = _dbSet
-        .AsNoTracking()
-        .Include(x => x.ReportReasonTemplate)
-            .ThenInclude(x => x.ReportTarget)
-        .Include(x => x.UserReports)
-            .ThenInclude(x => x.User);
-
-    // FILTER
-    reports = reports.ApplyFilter(
-        query.Status.HasValue,
-        x => x.ReportStatus == query.Status!.Value);
-
-    reports = reports.ApplyFilter(
-        query.ReportTargetId.HasValue,
-        x =>
-            x.ReportReasonTemplate != null &&
-            x.ReportReasonTemplate.ReportTargetId ==
-            query.ReportTargetId!.Value);
-
-    reports = reports.ApplyFilter(
-        query.ReportReasonTemplateId.HasValue,
-        x => x.ReportReasonTemplateId ==
-             query.ReportReasonTemplateId!.Value);
-
-    // SEARCH
-    if (!string.IsNullOrWhiteSpace(query.Search))
-    {
-        var search = query.Search.Trim();
-
-        reports = reports.ApplyFilter(
-            true,
-            x =>
-                (x.ReportReasonTemplate != null &&
-                (
-                    x.ReportReasonTemplate.ReportTitle.Contains(search) ||
-                    x.ReportReasonTemplate.Message.Contains(search)
-                ))
-                ||
-                x.UserReports.Any(ur =>
-                    ur.User.UserName.Contains(search)));
+        return page;
     }
 
-    // SORT
-    var sortBy = query.SortBy?
-        .Trim()
-        .ToUpperInvariant();
+    public Task<ReportResponseDto?> GetReportDetailAsync(int reportId) =>
+        _dbSet.AsNoTracking().Where(x => x.Id == reportId).Select(ToResponseDto).FirstOrDefaultAsync();
 
-    reports = reports.ApplySort(
-        query.Descending,
-        sortBy,
-        new Dictionary<
-            string,
-            System.Linq.Expressions.Expression<Func<Report, object>>>
-        {
-            ["CREATEDAT"] = x => x.CreatedAt,
-            ["STATUS"] = x => x.ReportStatus,
-            ["REPORTID"] = x => x.Id
-        },
-        x => x.Id);
-
-    // PROJECTION + PAGINATION
-    return await reports
-        .Select(ToResponseDto)
-        .ToPagedResultAsync(
-            query.Page,
-            query.PageSize);
-}
+    public Task<Report?> GetOpenReportAsync(ReportTargetType targetType, int targetId) =>
+        _dbSet.FirstOrDefaultAsync(x =>
+            x.TargetType == targetType && x.TargetId == targetId && x.ReportStatus == ReportStatus.Pending);
 }

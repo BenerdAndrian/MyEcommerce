@@ -91,7 +91,7 @@ public class AuthLoginTests
         Assert.Equal(0, await DemoUserPasswordSeeder.SeedAsync(context, DevPassword));
 
         var result = await CreateService(context)
-            .LoginAsync(new LoginRequestDto { Username = "seller01", Password = DevPassword });
+            .LoginAsync(new LoginRequestDto { Username = "customer02", Password = DevPassword });
         Assert.False(string.IsNullOrEmpty(result.AccessToken));
     }
 

@@ -15,6 +15,7 @@ public class CommentService : ICommentService
     private readonly IMapper _mapper;
     private readonly ICommentRepository _commentRepository;
     private readonly IImageDeletionJobService _imageDeletionJobService;
+    private readonly IPurchaseVerifier _purchaseVerifier;
     public CommentService(
     IUnitOfWork unitOfWork,
     IUserRepository userRepository,
@@ -25,6 +26,7 @@ public class CommentService : ICommentService
     ICommentImageRepository commentImageRepository,
     IMapper mapper,
     ICommentRepository commentRepository,
+    IPurchaseVerifier purchaseVerifier,
     IImageDeletionJobService imageDeletionJobService)
     {
         _unitOfWork = unitOfWork;
@@ -34,6 +36,7 @@ public class CommentService : ICommentService
         _productRepository = productRepository;
         _currentUserService = currentUserService;
         _commentImageRepository = commentImageRepository;
+        _purchaseVerifier = purchaseVerifier;
         _mapper = mapper;
         _commentRepository = commentRepository;
         _imageDeletionJobService = imageDeletionJobService;
@@ -51,6 +54,7 @@ public class CommentService : ICommentService
                 ProductId = x.ProductId,
                 ProductName = x.Product.ProductName,
                 UserName = x.User.UserName,
+                IsShopComment = x.IsShopComment,
                 content = x.Content,
                 LikeCount = x.LikeCount,
                 ImageCount = x.CommentImages.Count,
@@ -74,6 +78,7 @@ public class CommentService : ICommentService
                 ProductId = x.ProductId,
                 ProductName = x.Product.ProductName,
                 UserName = x.User.UserName,
+                IsShopComment = x.IsShopComment,
                 content = x.Content,
                 LikeCount = x.LikeCount,
                 ImageCount = x.CommentImages.Count,
@@ -95,6 +100,7 @@ public class CommentService : ICommentService
             ProductId = x.ProductId,
             ProductName = x.Product.ProductName,
             UserName = x.User.UserName,
+                IsShopComment = x.IsShopComment,
             content = x.Content,
             LikeCount = x.LikeCount,
             ImageCount = x.CommentImages.Count,
@@ -108,15 +114,19 @@ public class CommentService : ICommentService
         int commentId)
     {
         var comment = await _commentRepository.GetCommentById(commentId);
-        if (comment == null) throw new NotFoundException("không tìm thấy comment.");
+        // Comment bị ẩn chỉ chủ comment và admin xem được
+        if (comment == null ||
+            (!comment.IsActive && comment.UserId != _currentUserService.UserId && !_currentUserService.IsInRole("Admin")))
+            throw new NotFoundException("không tìm thấy comment.");
         var commentImages = comment.CommentImages;
-        if (commentImages.Count != comment.CommentImages.Count) throw new BadRequestException("dữ liệu số lượng hình ảnh không khớp nhau.");
         var images = commentImages.Select(x => x.ImageUrl).ToList();
         return new CommentDetailsResponseDto
         {
+            CommentId = comment.Id,
             ProductId = comment.ProductId,
             ProductName = comment.Product.ProductName,
             UserName = comment.User.UserName,
+            IsShopComment = comment.IsShopComment,
             content = comment.Content,
             LikeCount = comment.LikeCount,
             ImageCount = comment.CommentImages.Count,
@@ -138,12 +148,18 @@ public class CommentService : ICommentService
         var product = await _productRepository.GetByIdAsync(productId);
         var userId = _currentUserService.UserId;
         if (product == null) throw new NotFoundException("Không tìm thấy sản phẩm này.");
+        if (string.IsNullOrWhiteSpace(dto.Content)) throw new BadRequestException("Nội dung bình luận không được để trống.");
+        // Admin = shop: bình luận với tư cách shop; khách: phải đã mua sản phẩm
+        var isShop = _currentUserService.IsInRole("Admin");
+        if (!isShop && !await _purchaseVerifier.HasPurchasedAsync(userId, productId))
+            throw new BadRequestException("Bạn cần mua và hoàn tất đơn hàng có sản phẩm này để bình luận.");
         var images = dto.Images;
         var comment = new Comment
         {
             Content = dto.Content,
             ProductId = productId,
             UserId = userId,
+            IsShopComment = isShop,
             CreatedAt = DateTime.UtcNow,
         };
 
@@ -197,12 +213,22 @@ public class CommentService : ICommentService
         var comment = await _commentRepository.GetByIdAsync(commentImage.CommentId);
         if(comment == null) throw new NotFoundException("Không tìm thấy thông tin comment này.");
         EnsureOwner(comment);
-        var publicId = commentImage.PublicId;
-        await _commentImageRepository.DeleteByIdAsync(commentImageId);
-        comment.UpdatedAt = DateTime.UtcNow;
-        await _unitOfWork.SaveChangesAsync();
-        // Xóa ảnh trên cloud qua DB outbox (ImageDeletionOutboxWorker xử lý, có retry)
-        await _imageDeletionJobService.EnqueueDeletionAsync(publicId);
+        // Record ảnh + job xóa file trên cloud (outbox) trong cùng transaction
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            await _commentImageRepository.DeleteByIdAsync(commentImageId);
+            comment.UpdatedAt = DateTime.UtcNow;
+            if (!string.IsNullOrWhiteSpace(commentImage.PublicId))
+                await _imageDeletionJobService.EnqueueDeletionAsync(commentImage.PublicId);
+            await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
     }
 
     public async Task ActivateComment(
@@ -239,16 +265,33 @@ public class CommentService : ICommentService
         if (!_currentUserService.IsInRole("Admin"))
             EnsureOwner(comment);
 
-        // Ảnh của comment xóa cùng (FK không cascade ở DB); file trên cloud xóa qua DB outbox sau khi lưu
+        // Ảnh + lượt thích xóa cùng (FK không cascade ở DB; trước đây comment đã có like → 500).
+        // Một transaction: record ảnh và job xóa file trên cloud (outbox) cùng thành công hoặc cùng rollback.
         var images = await _commentImageRepository.GetAllAsync(q => q.Where(x => x.CommentId == commentId));
-        foreach (var image in images)
-            await _commentImageRepository.DeleteByIdAsync(image.Id);
+        var likes = await _commentLikeRepository.GetAllAsync(q => q.Where(x => x.CommentId == commentId));
 
-        await _commentRepository.DeleteByIdAsync(commentId);
-        await _unitOfWork.SaveChangesAsync();
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            foreach (var like in likes)
+                await _commentLikeRepository.DeleteByIdAsync(like.Id);
 
-        foreach (var image in images)
-            await _imageDeletionJobService.EnqueueDeletionAsync(image.PublicId);
+            foreach (var image in images)
+            {
+                await _commentImageRepository.DeleteByIdAsync(image.Id);
+                if (!string.IsNullOrWhiteSpace(image.PublicId))
+                    await _imageDeletionJobService.EnqueueDeletionAsync(image.PublicId);
+            }
+
+            await _commentRepository.DeleteByIdAsync(commentId);
+            await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
     }
 
 

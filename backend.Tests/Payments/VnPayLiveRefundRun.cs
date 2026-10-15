@@ -39,7 +39,7 @@ public class VnPayLiveRefundRun(ITestOutputHelper output)
         services.AddLogging(b => b.AddProvider(new OutputLoggerProvider(output)).SetMinimumLevel(LogLevel.Information));
         services.AddSingleton<IConfiguration>(configuration);
         services.AddHttpContextAccessor();
-        services.AddDbContext<StoreDbContext>(o => o.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
+        services.AddDbContext<StoreDbContext>((sp, o) => o.UseSqlServer(configuration.GetConnectionString("DefaultConnection")).AddInterceptors(sp.GetRequiredService<DomainEventOutboxInterceptor>()));
         services.AddApplicationServices(configuration);
         // Không chạy worker nào; người thao tác = admin demo (Id 1)
         services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();

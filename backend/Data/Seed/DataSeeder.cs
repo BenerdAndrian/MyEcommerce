@@ -16,11 +16,7 @@ public static class SeedData
                 Id = 1,
                 RoleName = "Admin"
             },
-            new Role
-            {
-                Id = 2,
-                RoleName = "Seller"
-            },
+            // Id 2 (Seller) đã gỡ (user s13: role = Admin / Customer / Warehouse; marketplace hoãn)
             new Role
             {
                 Id = 3,
@@ -53,10 +49,10 @@ public static class SeedData
             new User
             {
                 Id = 2,
-                UserName = "seller01",
-                Email = "seller@gmail.com",
+                UserName = "customer02",
+                Email = "customer02@gmail.com",
                 HashedPassword = PasswordHashing.DisabledPasswordMarker,
-                RoleID = 2,
+                RoleID = 3,
             },
             new User
             {

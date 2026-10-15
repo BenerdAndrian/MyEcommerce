@@ -53,8 +53,9 @@ namespace es.Controllers
             return Ok(comments);
         }
 
-        // POST /api/products/{productId}/comments
-        [Authorize(Roles = "Admin")]
+        // POST /api/products/{productId}/comments: khách đã mua (đơn Completed chứa sản phẩm) hoặc Admin (với tư cách shop),
+        // kèm ảnh tuỳ chọn
+        [Authorize(Roles = "Customer,Admin")]
         [HttpPost("/api/products/{productId}/comments")]
         public async Task<IActionResult> CreateComment(
             int productId,
@@ -65,7 +66,8 @@ namespace es.Controllers
         }
 
         // PATCH /api/comments/{id}: sửa nội dung comment
-        [Authorize(Roles = "Customer")]
+        // Tác giả (khách hoặc shop/Admin) — kiểm tra chủ sở hữu trong service
+        [Authorize(Roles = "Customer,Admin")]
         [HttpPatch("{id}")]
         public async Task<IActionResult> UpdateComment(
             int id,
@@ -77,7 +79,8 @@ namespace es.Controllers
         }
 
          // POST /api/comments/{id}: Thêm Ảnh vô comment có sẵn
-        [Authorize(Roles = "Customer")]
+        // Tác giả (khách hoặc shop/Admin) — kiểm tra chủ sở hữu trong service
+        [Authorize(Roles = "Customer,Admin")]
         [HttpPost("Images/{id}")]
         public async Task<IActionResult> addCommentImages(int id,
             AddCommentImagesDto dto)
@@ -86,7 +89,8 @@ namespace es.Controllers
         }
         
           // POST /api/comments/{id}: Thêm Ảnh vô comment có sẵn
-        [Authorize(Roles = "Customer")]
+        // Tác giả (khách hoặc shop/Admin) — kiểm tra chủ sở hữu trong service
+        [Authorize(Roles = "Customer,Admin")]
         [HttpDelete("Images/{CommentImageId}")]
         public async Task<IActionResult> DeleteCommentImages(
             int CommentImageId)

@@ -37,6 +37,7 @@ public partial class OrderService : IOrderService
     private readonly IBusinessSettingsService _businessSettings;
     private readonly TimeProvider _timeProvider;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IDomainEventOutbox _domainEvents;
     private readonly IRedisService _redisService;
     private readonly IOnlinePaymentService _vnPayService;
     private readonly IHttpContextAccessor _httpContextAccessor;
@@ -70,6 +71,7 @@ public partial class OrderService : IOrderService
         IBusinessSettingsService businessSettings,
         TimeProvider timeProvider,
         ICurrentUserService currentUserService,
+        IDomainEventOutbox domainEvents,
         IRedisService redisService,
         IOnlinePaymentService vnPayService,
         IHttpContextAccessor httpContextAccessor,
@@ -103,6 +105,7 @@ public partial class OrderService : IOrderService
         _businessSettings = businessSettings;
         _timeProvider = timeProvider;
         _currentUserService = currentUserService;
+        _domainEvents = domainEvents;
         _redisService = redisService;
         _vnPayService = vnPayService;
         _httpContextAccessor = httpContextAccessor;
@@ -283,6 +286,9 @@ public partial class OrderService : IOrderService
 
             await _orderRepository.AddAsync(order);
             await _unitOfWork.SaveChangesAsync();
+
+            // Lưu cùng transaction đặt hàng (commit bên dưới): đơn rollback thì không có thông báo
+            _domainEvents.Add(new OrderPlaced(order.Id, userId));
 
             AttachFulfillment(order, fulfillment);
             AttachGifts(order, giftAllocations);

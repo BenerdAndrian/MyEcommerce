@@ -6,8 +6,15 @@ public class UserNotificationRepository : BaseRepository<UserNotification>, IUse
     public UserNotificationRepository(StoreDbContext _context) : base(_context) { }
     public async Task<List<UserNotification>> GetByUserId(int userId)
     {
-      return await _dbSet.Where(x=>x.UserId == userId).ToListAsync();
+      // Kèm nội dung thông báo (thiếu Include → 500 khi user có thông báo); mới nhất trước
+      return await _dbSet.Include(x => x.Notification)
+          .Where(x=>x.UserId == userId)
+          .OrderByDescending(x => x.SentAt).ThenByDescending(x => x.Id)
+          .ToListAsync();
     }
+
+    public Task<int> CountUnreadAsync(int userId) =>
+        _dbSet.CountAsync(x => x.UserId == userId && !x.IsRead);
 
     public async Task MarkAllUserNotificationAsReadAsync(int userId)
     {

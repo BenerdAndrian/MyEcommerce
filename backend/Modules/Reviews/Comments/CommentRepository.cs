@@ -27,7 +27,8 @@ public class CommentRepository : BaseRepository<Comment>, ICommentRepository
         return await _dbSet.Include(x=>x.Product)
                         .Include(x=>x.User)
                         .Include(x=>x.CommentImages)
-                        .Where(x=>x.UserId == userId)
+                        // Công khai: comment bị ẩn (kiểm duyệt/report được chấp nhận) không hiện
+                        .Where(x=>x.UserId == userId && x.IsActive)
                         .ToListAsync();
     }
     public async Task<List<Comment>> GetCommentsByProductId(int productId)
@@ -35,7 +36,7 @@ public class CommentRepository : BaseRepository<Comment>, ICommentRepository
         return await _dbSet.Include(x=>x.Product)
                            .Include(x=>x.User)
                            .Include(x=>x.CommentImages)
-                           .Where(x=>x.ProductId == productId)
+                           .Where(x=>x.ProductId == productId && x.IsActive)
                            .ToListAsync();
                          
     }

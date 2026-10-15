@@ -1,4 +1,8 @@
-public class UpdateReportStatusDto
+using System.ComponentModel.DataAnnotations;
+
+// Admin chấp nhận / từ chối report
+public class ResolveReportDto
 {
-    public ReportStatus Status { get; set; }
+    [StringLength(1000)]
+    public string? Note { get; set; }
 }

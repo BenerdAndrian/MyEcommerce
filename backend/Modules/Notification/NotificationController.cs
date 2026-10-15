@@ -21,6 +21,14 @@ public class NotificationController : ControllerBase
         return Ok(myNotifications);
     }
 
+    // GET api/Notification/me/unread-count: số thông báo chưa đọc (badge); realtime qua /hubs/notifications
+    [Authorize]
+    [HttpGet("me/unread-count")]
+    public async Task<IActionResult> GetMyUnreadCount()
+    {
+        return Ok(new { unread = await _notificationService.CountMyUnreadAsync() });
+    }
+
     //Patch api/notification/{notificationId}/Read
     [Authorize]
     [HttpPatch("{notificationId}/Read")]

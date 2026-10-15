@@ -26,6 +26,7 @@ public sealed class AppHarness : IAsyncDisposable
     public TestCurrentUser CurrentUser { get; } = new();
     public FailingSaveInterceptor SaveFailure { get; } = new();
     public FakeCloudStorage Storage { get; } = new();
+    public RecordingPushChannel Pushes { get; } = new();
 
     // extraProviders: adapter giả thêm cho provider khác (vd. "GHN") bên cạnh FakeShippingProvider ("EasyPost")
     public AppHarness(IDictionary<string, string?>? configuration = null, params IShippingProvider[] extraProviders)
@@ -44,7 +45,7 @@ public sealed class AppHarness : IAsyncDisposable
         builder.Configuration.AddInMemoryCollection(settings);
 
         builder.Services.AddSingleton<IConnectionMultiplexer>(_ => throw new InvalidOperationException("no redis in tests"));
-        builder.Services.AddScoped(_ => _db.CreateContext(SaveFailure));
+        builder.Services.AddScoped(sp => _db.CreateContext(SaveFailure, sp.GetRequiredService<DomainEventOutboxInterceptor>()));
         builder.Services.AddApplicationServices(builder.Configuration);
 
         builder.Services.RemoveAll<IRedisService>();
@@ -61,6 +62,8 @@ public sealed class AppHarness : IAsyncDisposable
         // Cloudinary giả (không gọi mạng); hành vi upload/xóa thật kiểm bằng CloudStorageServiceTests + live run
         builder.Services.RemoveAll<ICloudStorageService>();
         builder.Services.AddSingleton<ICloudStorageService>(Storage);
+        // Ghi lại thông báo realtime đã đẩy (SignalR thật vẫn chạy, không có client)
+        builder.Services.AddSingleton<INotificationPushChannel>(Pushes);
 
         _app = builder.Build();
     }

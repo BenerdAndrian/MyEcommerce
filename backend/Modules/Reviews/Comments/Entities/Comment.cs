@@ -22,6 +22,8 @@ namespace es
         public int LikeCount{set;get;} = 0;
 
         public bool IsActive{set;get;} = true;
+        // Comment của shop (tạo bởi Admin): hiển thị với tư cách shop, không cần điều kiện đã mua (user s13)
+        public bool IsShopComment{set;get;}
 
       
 

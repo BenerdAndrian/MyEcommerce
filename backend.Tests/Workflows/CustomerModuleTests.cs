@@ -72,7 +72,7 @@ public class CustomerModuleTests
     {
         await using var app = new AppHarness();
 
-        // Admin xem địa chỉ của user chưa có địa chỉ: rỗng (seller01 không có địa chỉ trong seed)
+        // Admin xem địa chỉ của user chưa có địa chỉ: rỗng (customer02 không có địa chỉ trong seed)
         app.ActAs(1, "Admin");
         Assert.Empty(await app.RunAsync(sp => sp.GetRequiredService<IUserAddressService>().GetUserAddressesByUserIdAsync(2)));
 

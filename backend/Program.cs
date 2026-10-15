@@ -66,10 +66,12 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 //khai báo db connection, defaultConnection lấy trong appSetting
-builder.Services.AddDbContext<StoreDbContext>(options =>
+builder.Services.AddDbContext<StoreDbContext>((sp, options) =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection")
-    ));
+    )
+    // Thay đổi trạng thái entity → sự kiện trong outbox, cùng SaveChanges (Common/Events)
+    .AddInterceptors(sp.GetRequiredService<DomainEventOutboxInterceptor>()));
 builder.Services.AddControllers();
 
 // Service/repository/worker của ứng dụng (Infrastructure/DependencyInjection)
@@ -106,6 +108,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 ValidIssuer = jwtSettings?.Issuer,
                 ValidAudience = jwtSettings?.Audience,
                 IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Key))
+            };
+            // WebSocket/SSE không gửi được header Authorization: SignalR client gửi token qua ?access_token=
+            options.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = context =>
+                {
+                    var token = context.Request.Query["access_token"];
+                    if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments(NotificationHub.Path))
+                        context.Token = token;
+                    return Task.CompletedTask;
+                }
             };
         });
 
@@ -165,6 +178,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapHealthEndpoints();
 app.MapControllers();
+app.MapHub<NotificationHub>(NotificationHub.Path);
 
 
 

@@ -7,6 +7,7 @@ public class RatingService : IRatingService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IProductRepository _productRepository;
     private readonly IOrderRepository _orderRepository;
+    private readonly IPurchaseVerifier _purchaseVerifier;
     private readonly IUserRepository _userRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IMapper _mapper;
@@ -14,7 +15,7 @@ public class RatingService : IRatingService
     public RatingService(
         IRatingRepository ratingRepository,
         IUnitOfWork unitOfWork,
-        IOrderRepository orderRepository,
+        IOrderRepository orderRepository, IPurchaseVerifier purchaseVerifier,
         IProductRepository productRepository,
         IUserRepository userRepository,
         ICurrentUserService currentUserService,
@@ -22,6 +23,7 @@ public class RatingService : IRatingService
     {
         _ratingRepository = ratingRepository;
         _orderRepository = orderRepository;
+        _purchaseVerifier = purchaseVerifier;
         _unitOfWork = unitOfWork;
         _productRepository = productRepository;
         _userRepository = userRepository;
@@ -103,11 +105,12 @@ public class RatingService : IRatingService
         var userId = _currentUserService.UserId;
         var user = await _userRepository.GetByIdAsync(userId);
         if(user == null) throw new NotFoundException("Không tìm thấy thông tin người dùng.");
-        var rating = await _ratingRepository.getByUserIdAsync(userId);
-        if(rating != null) throw new BadRequestException("Bạn đã đánh giá cho sản phẩm này, hãy cập nhật lại chứ ko thể thêm đánh giá.");
+        // Mỗi user 1 đánh giá / sản phẩm. Trước đây kiểm tra list (luôn khác null) → không ai tạo được đánh giá (s13)
+        var userRatings = await _ratingRepository.getByUserIdAsync(userId);
+        if(userRatings?.Any(x => x.ProductID == productId) == true) throw new BadRequestException("Bạn đã đánh giá cho sản phẩm này, hãy cập nhật lại chứ ko thể thêm đánh giá.");
         var product = await _productRepository.GetByIdAsync(productId);
         if(product == null) throw new NotFoundException("không tìm thấy sản phẩm.");
-        var HasPurchased = await _orderRepository.HasUserHasPurchasedProduct(userId, product.Id);
+        var HasPurchased = await _purchaseVerifier.HasPurchasedAsync(userId, product.Id);
         if(!HasPurchased) throw new BadRequestException("Bạn chưa mua sản phẩm này nên không được đánh giá.");
         if(dto.Score<1 || dto.Score>5) throw new BadRequestException("Số điểm rating không đúng.(1-5)");
 
@@ -120,9 +123,16 @@ public class RatingService : IRatingService
         };
         await _ratingRepository.AddAsync(newRating);
         await _unitOfWork.SaveChangesAsync();
-        var ratingResponse = _mapper.Map<RatingResponseDto>(newRating);
-        ratingResponse.Username= user.UserName;
-        return ratingResponse;
+        // Không có map Rating → RatingResponseDto (profile chỉ map UserRating): dựng như UpdateRating (trước đây 500 sau khi đã lưu)
+        return new RatingResponseDto
+        {
+            RatingID = newRating.Id,
+            ProductID = newRating.ProductID,
+            Score = newRating.Score,
+            Username = user.UserName,
+            AvatarUrl = user.AvatarUrl,
+            CreatedAt = newRating.CreatedAt
+        };
     }
 
     public async Task<RatingResponseDto> UpdateRating(
@@ -134,7 +144,7 @@ public class RatingService : IRatingService
        var rating = await _ratingRepository.GetByIdAsync(id);
        if(rating == null) throw new NotFoundException("Không tìm thấy rating.");
        if(rating.UserID != userId) throw new ForbiddenException("Bạn ko có quyền sửa rating của người khác.");
-       var HasPurchased = await _orderRepository.HasUserHasPurchasedProduct(userId, rating.ProductID);
+       var HasPurchased = await _purchaseVerifier.HasPurchasedAsync(userId, rating.ProductID);
         if(!HasPurchased) throw new BadRequestException("Bạn chưa mua sản phẩm này nên không được đánh giá.");
        if(dto.Score<1 || dto.Score>5) throw new BadRequestException("Số điểm rating không đúng.(1-5)");
        rating.Score = dto.Score;

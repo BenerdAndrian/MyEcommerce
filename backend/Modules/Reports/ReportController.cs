@@ -84,18 +84,21 @@ public class ReportController : ControllerBase
             new { reportId });
     }
 
-    // PATCH api/reports/{reportId}/status
-    // Admin: Thay đổi trạng thái report
+    // POST api/reports/{reportId}/accept: Admin chấp nhận (bình luận bị báo cáo tự ẩn); body { "note": "..." }
     [Authorize(Roles = "Admin")]
-    [HttpPatch("{reportId:int}/status")]
-    public async Task<IActionResult> UpdateStatus(
-        int reportId,
-        [FromBody] UpdateReportStatusDto request)
+    [HttpPost("{reportId:int}/accept")]
+    public async Task<IActionResult> Accept(int reportId, [FromBody] ResolveReportDto? request)
     {
-        await _reportService.UpdateStatusAsync(
-            reportId,
-            request.Status);
+        await _reportService.AcceptAsync(reportId, request?.Note);
+        return NoContent();
+    }
 
+    // POST api/reports/{reportId}/reject: Admin từ chối; body { "note": "..." }
+    [Authorize(Roles = "Admin")]
+    [HttpPost("{reportId:int}/reject")]
+    public async Task<IActionResult> Reject(int reportId, [FromBody] ResolveReportDto? request)
+    {
+        await _reportService.RejectAsync(reportId, request?.Note);
         return NoContent();
     }
 

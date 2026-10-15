@@ -19,6 +19,8 @@ public class NotificationService : INotificationService
         var myNotifications = await _userNotificationRepository.GetByUserId(userId);
         return myNotifications.Select(x => new NotificationResponseDto
         {
+            UserNotificationId = x.Id,
+            IsRead = x.IsRead,
             NotificationId = x.Notification.Id,
             NotificationTitle = x.Notification.NotificationTitle,
             Notificationtype = x.Notification.NotificationType,
@@ -28,6 +30,9 @@ public class NotificationService : INotificationService
             data = x.Notification.Data ?? "",
         }).ToList();
     }
+
+    public Task<int> CountMyUnreadAsync() =>
+        _userNotificationRepository.CountUnreadAsync(_currentUserService.UserId);
 
     public async Task ReadAsync(int id)
     {

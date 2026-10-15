@@ -14,7 +14,7 @@ namespace backend.Tests.Security;
 public class WarehouseScopeTests
 {
     private const int CustomerId = 3;     // chủ đơn
-    private const int SellerId = 2;       // tài khoản cũ role Seller (không phụ trách kho)
+    private const int SellerId = 2;       // token mang role "Seller" đã gỡ (s13): role không được cấp quyền → bị từ chối
     private const int StaffA = 10;        // Warehouse, kho 1 (kho giao đơn trong fixture)
     private const int StaffB = 11;        // Warehouse, kho 2
     private const int StaffNone = 12;     // Warehouse, chưa được phân kho

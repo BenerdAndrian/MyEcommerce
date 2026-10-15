@@ -1,191 +1,190 @@
-
+// Report (user s13): khách báo cáo bình luận/sản phẩm, shop (Admin) báo cáo bình luận; Admin chấp nhận/từ chối.
+// Mỗi đối tượng có tối đa một report đang chờ, mỗi người báo cáo một lần; quy tắc theo loại đối tượng nằm ở
+// IReportTargetHandler; thông báo qua sự kiện ReportFiled / ReportResolved (Modules/Notification/Rules).
 public class ReportService : IReportService
 {
+    private static readonly HashSet<string> AllowedSortFields =
+        new(StringComparer.OrdinalIgnoreCase) { "CreatedAt", "Status", "ReportId", "ReporterCount" };
+
     private readonly IReportRepository _reportRepository;
     private readonly IUserRepository _userRepository;
     private readonly IUserReportRepository _userReportRepository;
-    private readonly IReportReasonTemplateRepository
-        _reportReasonTemplateRepository;
-
+    private readonly IReportReasonTemplateRepository _reportReasonTemplateRepository;
+    private readonly IEnumerable<IReportTargetHandler> _targetHandlers;
+    private readonly IDomainEventOutbox _domainEvents;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly TimeProvider _timeProvider;
 
     public ReportService(
         IReportRepository reportRepository,
         IUserRepository userRepository,
         IUserReportRepository userReportRepository,
         IReportReasonTemplateRepository reportReasonTemplateRepository,
+        IEnumerable<IReportTargetHandler> targetHandlers,
+        IDomainEventOutbox domainEvents,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        TimeProvider timeProvider)
     {
         _reportRepository = reportRepository;
         _userRepository = userRepository;
         _userReportRepository = userReportRepository;
-        _reportReasonTemplateRepository =
-            reportReasonTemplateRepository;
+        _reportReasonTemplateRepository = reportReasonTemplateRepository;
+        _targetHandlers = targetHandlers;
+        _domainEvents = domainEvents;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _timeProvider = timeProvider;
     }
 
-    //hàm chuẩn hóa dữ liệu sau khi đã validate ở tầng DTO
-    private QueryReportDto NormalizeQuery(QueryReportDto query)
+    private DateTime Now => _timeProvider.GetUtcNow().UtcDateTime;
+
+    private static QueryReportDto Normalize(QueryReportDto query)
     {
         query.Page = Math.Max(query.Page, 1);
-        //clamp laf hafm giu pageSize luon nam tronng khoan 1-100
-        query.PageSize =
-            Math.Clamp(query.PageSize, 1, 100);
+        query.PageSize = Math.Clamp(query.PageSize, 1, 100);
+        query.Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim();
 
-        query.Search = string.IsNullOrWhiteSpace(query.Search)
-            ? null
-            : query.Search.Trim();
+        if (!string.IsNullOrWhiteSpace(query.SortBy) && !AllowedSortFields.Contains(query.SortBy))
+            throw new BadRequestException("SortBy không hợp lệ");
 
         return query;
     }
-    //hàm validate tầng service(attr ko thể validate này.)
-    private static readonly HashSet<string> AllowedSortFields =
-       new(StringComparer.OrdinalIgnoreCase)
-       {
-           "CreatedAt",
-           "Status",
-           "ReportId"
-       };
 
-    public async Task<PagedResult<ReportResponseDto>>
-        QueryReportAsync(QueryReportDto query)
+    private IReportTargetHandler HandlerFor(ReportTargetType type) =>
+        _targetHandlers.FirstOrDefault(x => x.Type == type)
+        ?? throw new BadRequestException("Loại đối tượng báo cáo không được hỗ trợ.");
+
+    public Task<PagedResult<ReportResponseDto>> QueryReportAsync(QueryReportDto query) =>
+        _reportRepository.QueryAsync(Normalize(query));
+
+    public async Task<ReportResponseDto> GetByIdAsync(int reportId) =>
+        await _reportRepository.GetReportDetailAsync(reportId)
+        ?? throw new NotFoundException("Không tìm thấy report.");
+
+    public Task<PagedResult<ReportResponseDto>> GetMyReportsAsync(QueryReportDto query) =>
+        _reportRepository.QueryAsync(Normalize(query), _currentUserService.UserId);
+
+    public async Task<UserReportResponseDto> GetReportsByUserIdAsync(int userId)
     {
-        NormalizeQuery(query);
-        if (!string.IsNullOrWhiteSpace(query.SortBy) &&
-            !AllowedSortFields.Contains(query.SortBy))
+        var user = await _userRepository.GetByIdAsync(userId)
+            ?? throw new NotFoundException("khong tim thay user");
+
+        var reports = await _reportRepository.QueryAsync(new QueryReportDto { PageSize = 100 }, userId);
+
+        return new UserReportResponseDto
         {
-            throw new BadRequestException("SortBy không hợp lệ");
-        }
-
-        return await _reportRepository.QueryAsync(query);
-
+            UserId = userId,
+            UserName = user.UserName,
+            AvatarUrl = user.AvatarUrl,
+            Reports = reports.Items
+        };
     }
 
-    public async Task<ReportResponseDto> GetByIdAsync(int reportId)
-    {
-        var report = await _reportRepository.GetReportDetailAsync(reportId);
-        if (report == null) throw new NotFoundException("Không tìm thấy report.");
-        return report;
-    }
-
-    public async Task<PagedResult<ReportResponseDto>>
-        GetMyReportsAsync(QueryReportDto query)
-    {
-        var userId = _currentUserService.UserId;
-
-        query = NormalizeQuery(query);
-
-        return await _reportRepository
-            .QueryByUserIdAsync(userId, query);
-    }
-
-    public async Task<UserReportResponseDto>
-        GetReportsByUserIdAsync(int userId)
-    {
-        var user = await _userRepository.GetByIdAsync(userId);
-        if(user == null) throw new NotFoundException("khong tim thay user");
-        var result = await _userReportRepository
-            .GetReportsByUserIdAsync(userId);
-        result.UserName = user.UserName;
-        result.AvatarUrl = user.AvatarUrl;
-        return result;
-    }
-
-    public async Task<List<ReportReasonTemplateResponseDto>>
-        GetReasonTemplatesAsync(int targetId)
-    {
-        return await _reportReasonTemplateRepository
-            .GetByTargetIdAsync(targetId);
-    }
+    public Task<List<ReportReasonTemplateResponseDto>> GetReasonTemplatesAsync(int targetId) =>
+        _reportReasonTemplateRepository.GetByTargetIdAsync(targetId);
 
     public async Task<int> CreateAsync(CreateReportDto request)
     {
         var userId = _currentUserService.UserId;
+        var handler = HandlerFor(request.TargetType);
 
-        // Validate reason template nếu user chọn
+        await handler.EnsureReportableAsync(request.TargetId, _currentUserService, default);
+
         if (request.ReportReasonTemplateId.HasValue)
         {
-            var template =
-                await _reportReasonTemplateRepository
-                    .GetByIdAsync(
-                        request.ReportReasonTemplateId.Value);
+            var template = await _reportReasonTemplateRepository.GetByIdAsync(request.ReportReasonTemplateId.Value)
+                ?? throw new NotFoundException("Không tìm thấy lý do report.");
 
-            if (template == null)
-                throw new NotFoundException(
-                    "Không tìm thấy lý do report.");
-
-           
+            if (template.ReportTargetId != (int)request.TargetType)
+                throw new BadRequestException("Lý do không áp dụng cho loại đối tượng này.");
+        }
+        else if (string.IsNullOrWhiteSpace(request.Data))
+        {
+            throw new BadRequestException("Hãy chọn lý do hoặc mô tả lý do báo cáo.");
         }
 
-        // Business validation...
-        // Ví dụ: user đã report target này chưa?
+        var report = await _reportRepository.GetOpenReportAsync(request.TargetType, request.TargetId);
+        var isNew = report == null;
 
-        var report = new Report
+        if (report == null)
         {
-            ReportReasonTemplateId =
-                request.ReportReasonTemplateId,
+            report = new Report
+            {
+                TargetType = request.TargetType,
+                TargetId = request.TargetId,
+                ReportStatus = ReportStatus.Pending,
+                CreatedAt = Now
+            };
+            await _reportRepository.AddAsync(report);
+            await _unitOfWork.SaveChangesAsync();
+        }
+        else if (await _userReportRepository.GetByReportIdAndUserIdAsync(report.Id, userId) != null)
+        {
+            throw new ConflictException("Bạn đã báo cáo đối tượng này và đang chờ xử lý.");
+        }
 
-            TargetId = request.TargetId,
-
-            ReportStatus = ReportStatus.Pending
-        };
-
-        await _reportRepository.AddAsync(report);
-
-        var userReport = new UserReport
+        await _userReportRepository.AddAsync(new UserReport
         {
             UserId = userId,
-            Report = report,
-            Data = request.Data,
-        };
+            ReportId = report.Id,
+            ReportReasonTemplateId = request.ReportReasonTemplateId,
+            Data = string.IsNullOrWhiteSpace(request.Data) ? null : request.Data.Trim(),
+            CreatedAt = Now
+        });
 
-        await _userReportRepository.AddAsync(userReport);
-
+        _domainEvents.Add(new ReportFiled(report.Id, report.TargetType, report.TargetId, userId, isNew));
         await _unitOfWork.SaveChangesAsync();
 
         return report.Id;
     }
 
-    public async Task UpdateStatusAsync(
-        int reportId,
-        ReportStatus status)
+    public Task AcceptAsync(int reportId, string? note) => ResolveAsync(reportId, accepted: true, note);
+
+    public Task RejectAsync(int reportId, string? note) => ResolveAsync(reportId, accepted: false, note);
+
+    private async Task ResolveAsync(int reportId, bool accepted, string? note)
     {
-        var report =
-            await _reportRepository.GetByIdAsync(reportId);
+        var report = await _reportRepository.GetByIdAsync(reportId)
+            ?? throw new NotFoundException("Không tìm thấy report.");
 
-        if (report == null)
-            throw new NotFoundException(
-                "Không tìm thấy report.");
+        if (report.ReportStatus is not (ReportStatus.Pending or ReportStatus.Processing or ReportStatus.Confirmed))
+            throw new BadRequestException("Report đã được xử lý.");
 
-        // Business rule chuyển trạng thái đặt ở đây.
+        var handler = HandlerFor(report.TargetType);
 
-        report.ReportStatus = status;
+        report.ReportStatus = accepted ? ReportStatus.Accepted : ReportStatus.Rejected;
+        report.ResolvedAt = Now;
+        report.ResolvedByUserId = _currentUserService.UserId;
+        report.ResolutionNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
 
+        int? affectedUserId = null;
+        if (accepted)
+        {
+            await handler.OnAcceptedAsync(report.TargetId, default);
+            affectedUserId = await handler.AffectedUserIdAsync(report.TargetId, default);
+        }
+
+        _domainEvents.Add(new ReportResolved(report.Id, report.TargetType, report.TargetId, accepted, affectedUserId));
         await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task DeleteMyReportAsync(int reportId)
     {
-        var userId = _currentUserService.UserId;
+        var userReport = await _userReportRepository.GetByReportIdAndUserIdAsync(reportId, _currentUserService.UserId)
+            ?? throw new NotFoundException("Không tìm thấy report của bạn.");
 
-        var userReport =
-            await _userReportRepository
-                .GetByReportIdAndUserIdAsync(
-                    reportId,
-                    userId);
+        var report = await _reportRepository.GetByIdAsync(reportId);
+        if (report != null && report.ReportStatus != ReportStatus.Pending)
+            throw new BadRequestException("Report đã được xử lý, không thể rút.");
 
-        if (userReport == null)
-            throw new NotFoundException(
-                "Không tìm thấy report của bạn.");
+        await _userReportRepository.DeleteByIdAsync(userReport.Id);
 
-        await _userReportRepository
-            .DeleteByIdAsync(userReport.Id);
+        // Không còn ai khác báo cáo → bỏ report đang chờ
+        if (report != null && (await _userReportRepository.GetReporterIdsAsync(reportId)).All(x => x == userReport.UserId))
+            await _reportRepository.DeleteByIdAsync(reportId);
 
         await _unitOfWork.SaveChangesAsync();
     }
-
-
 }

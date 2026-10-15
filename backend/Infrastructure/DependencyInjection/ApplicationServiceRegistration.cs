@@ -302,9 +302,18 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IReportReasonTemplateRepository, ReportReasonTemplateRepository>();
         services.AddScoped<IUserReportRepository, UserReportRepository>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddReportTargetHandlers();
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IPurchaseVerifier, PurchaseVerifier>();
+        // Sự kiện nghiệp vụ (outbox + dispatcher, handler tự đăng ký) và thông báo in-app + realtime
+        // Dispatcher bật/tắt riêng được (vd. chạy kiểm thử song song app khác mà không nhân đôi worker gọi provider)
+        services.AddDomainEvents(configuration.GetValue("DomainEvents:WorkerEnabled", workersEnabled));
+        services.AddSignalR();
+        services.AddScoped<INotificationPublisher, NotificationPublisher>();
+        services.AddScoped<INotificationRecipients, NotificationRecipients>();
+        services.AddScoped<INotificationPushChannel, SignalRNotificationChannel>();
 
         // User rank
         services.AddScoped<IRankRepository, RankRepository>();
