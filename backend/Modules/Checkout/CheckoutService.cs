@@ -1270,6 +1270,25 @@ private decimal CalculateSelectedShippingFee(
         return await SaveAndBuildResultAsync(updated);
     }
 
+    // Khách bật/tắt bảo hiểm vận chuyển: báo giá lại toàn bộ (giá trị khai báo đổi phí carrier), giữ method đã chọn
+    public async Task<CheckoutResultDto> ChangeShippingInsuranceAsync(
+        Guid checkoutSessionId,
+        bool enabled)
+    {
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        if (session.ShippingInsuranceSelected == enabled)
+            return await BuildSessionResultAsync(session);
+
+        session.ShippingInsuranceSelected = enabled;
+
+        var updated =
+            await _checkoutCalculationService
+                .ChangingShippingInsuranceCalculationAsync(session);
+
+        return await SaveAndBuildResultAsync(updated);
+    }
+
     public async Task<CheckoutResultDto> ChangePaymentMethodAsync(
         Guid checkoutSessionId,
         int paymentMethodId)
@@ -1446,6 +1465,8 @@ private decimal CalculateSelectedShippingFee(
             PaymentMethodId = session.PaymentMethodId,
             PaymentMethodName = session.PaymentMethodName,
             TotalShippingFee = session.TotalShippingFee,
+            ShippingInsuranceSelected = session.ShippingInsuranceSelected,
+            InsuredValue = ShippingInsurance.InsuredValue(session),
             DiscountShippingFee = session.DiscountShippingFee,
             DiscountOnTotal = session.DiscountOnTotal,
             Promotions = session.Promotions ?? [],

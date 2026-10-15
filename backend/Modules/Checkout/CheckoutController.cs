@@ -56,6 +56,15 @@ namespace es.Controllers
             return Ok(await _CheckoutService.ChangeShippingMethodAsync(checkoutSessionId, request));
         }
 
+        // Checkbox "mua bảo hiểm vận chuyển": { "enabled": true|false }; phí ship được báo giá lại
+        [HttpPut("{checkoutSessionId:guid}/shipping-insurance")]
+        public async Task<IActionResult> ChangeShippingInsuranceAsync(
+            Guid checkoutSessionId,
+            ChangeShippingInsuranceRequest request)
+        {
+            return Ok(await _CheckoutService.ChangeShippingInsuranceAsync(checkoutSessionId, request.Enabled));
+        }
+
         [HttpPut("{checkoutSessionId:guid}/payment-method/{paymentMethodId:int}")]
         public async Task<IActionResult> ChangePaymentMethodAsync(
             Guid checkoutSessionId,

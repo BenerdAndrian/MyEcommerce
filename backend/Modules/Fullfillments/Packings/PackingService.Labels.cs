@@ -87,13 +87,16 @@ public partial class PackingService
             .OrderBy(x => x.Id)
             .ToList();
 
+        var insured = shipment.OrderWarehouse.Order.ShippingInsuranceSelected;
+
         var parcelSpecs = parcels
             .Select(x => new ParcelSpecDto
             {
                 TotalWeight = x.ParcelWeight,
                 Height = x.ParcelHeight,
                 Width = x.ParcelWidth,
-                Length = x.ParcelLength
+                Length = x.ParcelLength,
+                DeclaredValue = insured ? InsuredParcelValue(shipment, x) : null
             })
             .ToList();
 
@@ -105,6 +108,13 @@ public partial class PackingService
 
         if (afterSaleRoute != null)
         {
+            // Label after-sale khai báo giá trị theo UnitValues của tuyến → báo giá cùng giá trị
+            for (var i = 0; i < parcels.Count; i++)
+            {
+                parcelSpecs[i].DeclaredValue = parcels[i].ParcelItems.Sum(x =>
+                    afterSaleRoute.UnitValues.GetValueOrDefault(x.ProductVariantId) * x.Quantity);
+            }
+
             rates = await _shippingRateService.GetRatesForRouteAsync(
                 shipment.OrderWarehouse.WarehouseId,
                 afterSaleRoute.From,
@@ -607,6 +617,21 @@ public partial class PackingService
         return shipmentProvider;
     }
 
+    // Giá trị khai báo bảo hiểm của kiện (ShippingInsurance): UnitPrice × số lượng, quà tặng = 0
+    private static decimal InsuredParcelValue(OrderWarehouseShipment shipment, Parcel parcel)
+    {
+        var orderItems = shipment.OrderWarehouse.Items
+            .Where(x => x.OrderItem != null)
+            .Select(x => x.OrderItem)
+            .DistinctBy(x => x.Id)
+            .ToDictionary(x => x.Id);
+
+        return parcel.ParcelItems.Sum(x =>
+            orderItems.TryGetValue(x.OrderItemId, out var item) && !item.IsGift
+                ? item.UnitPrice * x.Quantity
+                : 0m);
+    }
+
     // Dữ liệu tạo đơn cho provider không tạo shipment lúc báo giá (GHN): người nhận từ snapshot
     // địa chỉ của order, người gửi = kho, kiện + hàng (tên, số lượng, giá thực trả/đơn vị).
     // COD = 0: thu hộ chưa được bật (Payments:Cod) và chưa có đối soát tiền COD.
@@ -697,7 +722,8 @@ public partial class PackingService
                     Length = parcel.ParcelLength,
                     Width = parcel.ParcelWidth,
                     Height = parcel.ParcelHeight,
-                    DeclaredValue = parcel.ParcelItems.Sum(x => UnitPaid(x.OrderItemId) * x.Quantity),
+                    // Bảo hiểm theo lựa chọn của khách, cùng giá trị đã dùng để báo giá (0 = không bảo hiểm)
+                    DeclaredValue = order.ShippingInsuranceSelected ? InsuredParcelValue(shipment, parcel) : 0m,
                     Items = parcel.ParcelItems
                         .Where(x => x.Quantity > 0)
                         .Select(x => new LabelItemDetails

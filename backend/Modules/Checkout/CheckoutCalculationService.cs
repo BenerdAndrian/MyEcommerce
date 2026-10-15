@@ -137,6 +137,11 @@ public class CheckoutCalculationService : ICheckoutCalculationService
         return session;
     }
 
+    // Bật/tắt bảo hiểm -> giá trị khai báo của kiện đổi -> báo giá lại như đổi địa chỉ (giữ method đã chọn)
+    public Task<CheckoutSession> ChangingShippingInsuranceCalculationAsync(
+        CheckoutSession session) =>
+        ChangingUserAddressCalculationAsync(session);
+
     // User đổi method (IsSelected trong session.Shipments) -> chỉ tính lại phí + tổng
     public async Task<CheckoutSession> ChangingShipmentMethodCalculationAsync(
         CheckoutSession session)
@@ -378,7 +383,8 @@ public class CheckoutCalculationService : ICheckoutCalculationService
         var options =
             await _shippingOptionService.GetItemShippingOptionsAsync(
                 ToOrderItems(session),
-                session.UserAddress);
+                session.UserAddress,
+                ShippingInsurance.UnitValues(session));
 
         session.Shipments = options
             .Select(x => new CheckoutShipmentCache

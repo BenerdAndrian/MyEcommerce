@@ -33,4 +33,8 @@ public class ParcelSpecDto
     public decimal Height { get; set; }
     public decimal Width { get; set; }
     public decimal Length { get; set; }
+
+    // Giá trị khai báo bảo hiểm của kiện (tiền tệ đơn hàng); null = không mua bảo hiểm.
+    // Báo giá và label dùng cùng giá trị để phí khách trả = phí carrier thu.
+    public decimal? DeclaredValue { get; set; }
 }

@@ -361,7 +361,11 @@ public class AfterSaleLogisticsWorkflowTests
         await ShipReturnToWarehouseAsync(app, afterSaleId);
         var stockBefore = await StockAsync(app, 1, 1);
 
+        app.Carrier.RateRequests.Clear();
         await app.RunAsync(sp => AfterSales(sp).RejectInspection(afterSaleId, "trầy xước", InspectionReason.CustomerDamage));
+        // s13: báo giá gửi trả khai báo giá trị thực trả như label gửi trả (phí khách trả = phí carrier thu)
+        var quotedValue = app.Carrier.RateRequests.Last().ParcelSpec.Sum(p => p.DeclaredValue ?? 0m);
+        Assert.True(quotedValue > 0);
 
         // Phí = label chiều về đã mua (5 USD) + rate gửi trả rẻ nhất (5 USD), quy đổi VND, làm tròn
         var view = await app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default));
@@ -376,7 +380,9 @@ public class AfterSaleLogisticsWorkflowTests
 
         var created = await app.RunAsync(sp => Logistics(sp).CreateSendBackShipmentAsync(afterSaleId, default));
         var sendBack = Assert.Single(created.Shipments, x => x.Purpose == AfterSaleShipmentPurpose.SendBack);
+        app.Carrier.RateRequests.Clear();
         var tracking = await BuyLabelAsync(app, sendBack);
+        Assert.Equal(quotedValue, app.Carrier.RateRequests.Last().ParcelSpec.Sum(p => p.DeclaredValue ?? 0m));
         Assert.True(await TrackAsync(app, tracking, ShipmentStatus.InTransit));
         Assert.Equal(stockBefore, await StockAsync(app, 1, 1));   // hàng không đạt không phải tồn bán được
         Assert.True(await TrackAsync(app, tracking, ShipmentStatus.Delivered));

@@ -18,6 +18,9 @@ public interface ICheckoutCalculationService
     Task<CheckoutSession> ChangingShipmentMethodCalculationAsync(
         CheckoutSession session);
 
+    Task<CheckoutSession> ChangingShippingInsuranceCalculationAsync(
+        CheckoutSession session);
+
     Task<CheckoutSession> RebuildAsync(
         CheckoutSession session,
         CheckoutReconcileResultDto reconcileResult);

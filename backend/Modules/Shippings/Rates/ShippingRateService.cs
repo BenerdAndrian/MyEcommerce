@@ -83,7 +83,8 @@ public class ShippingRateService : IShippingRateService
     public async Task<List<List<FulfillmentShipments>>>
         GetShippingRatesAsync(
             List<List<FulfillmentShipments>> fulfillmentShipments,
-            UserAddress toAddress)
+            UserAddress toAddress,
+            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null)
     {
         foreach (var shipmentGroup in fulfillmentShipments)
         {
@@ -95,7 +96,8 @@ public class ShippingRateService : IShippingRateService
                     var request =
                         BuildShippingRateRequest(
                             fulfillmentParcel,
-                            toAddress);
+                            toAddress,
+                            insuredUnitValues);
 
                     request.FromAddress.Country =
                         fulfillmentParcel.Warehouse.CountryCode
@@ -248,7 +250,8 @@ public class ShippingRateService : IShippingRateService
     private static CreateShippingRateDto
         BuildShippingRateRequest(
             FulfillmentParcel fulfillmentParcel,
-            UserAddress toAddress)
+            UserAddress toAddress,
+            IReadOnlyDictionary<int, decimal>? insuredUnitValues)
     {
         return new CreateShippingRateDto
         {
@@ -289,9 +292,21 @@ public class ShippingRateService : IShippingRateService
                             x.ParcelSpecDto.Width,
 
                         Length =
-                            x.ParcelSpecDto.Length
+                            x.ParcelSpecDto.Length,
+
+                        DeclaredValue = InsuredParcelValue(x.Items, insuredUnitValues)
                     })
                     .ToList()
         };
+    }
+
+    public static decimal? InsuredParcelValue(
+        IEnumerable<FulfillmentItem> items,
+        IReadOnlyDictionary<int, decimal>? insuredUnitValues)
+    {
+        if (insuredUnitValues == null)
+            return null;
+
+        return items.Sum(x => insuredUnitValues.GetValueOrDefault(x.ProductVariantId) * x.Quantity);
     }
 }

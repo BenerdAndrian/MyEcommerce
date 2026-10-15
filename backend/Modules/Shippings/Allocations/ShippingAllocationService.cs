@@ -45,7 +45,8 @@ public class ShippingAllocationService : IShippingAllocationService
     public async Task<List<List<FulfillmentShipments>>>
         CalculateShippingAllocationsAsync(
             List<OrderItemDto> items,
-            UserAddress userAddress)
+            UserAddress userAddress,
+            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null)
     {
         // ------------------------------------------
         // Warehouse allocation
@@ -91,7 +92,8 @@ public class ShippingAllocationService : IShippingAllocationService
             await _shippingRateService
                 .GetShippingRatesAsync(
                     shipmentFulfillment,
-                    userAddress);
+                    userAddress,
+                    insuredUnitValues);
 
         // ------------------------------------------
         // Optimize shipping rates

@@ -9,6 +9,8 @@ public interface ICheckoutService
     // Thao tác trên checkout session đã tạo (của user hiện tại)
     Task<CheckoutResultDto> GetCheckoutAsync(Guid checkoutSessionId);
 
+    Task<CheckoutResultDto> ChangeShippingInsuranceAsync(Guid checkoutSessionId, bool enabled);
+
     Task<CheckoutResultDto> ChangeShippingMethodAsync(
         Guid checkoutSessionId,
         ChangeCheckoutShippingMethodRequest request);

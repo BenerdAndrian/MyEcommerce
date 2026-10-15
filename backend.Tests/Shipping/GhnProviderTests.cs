@@ -130,6 +130,31 @@ public class GhnProviderTests
         Assert.Empty(response.Shipments);    // GHN không tạo shipment lúc báo giá
     }
 
+    // s13: báo giá phải khai báo cùng giá trị bảo hiểm với label (khách chọn bảo hiểm), từng kiện riêng
+    [Fact]
+    public async Task Preview_sends_each_parcels_own_declared_value_and_none_when_uninsured()
+    {
+        var (ghn, handler) = Create((_, _) => Json(PreviewOk));
+
+        await ghn.GetMultiParcelShippingRatesAsync(new CreateShippingRateDto
+        {
+            FromAddress = From(),
+            ToAddress = To(),
+            ParcelSpec =
+            [
+                new ParcelSpecDto { TotalWeight = 500m, Length = 20m, Width = 15m, Height = 10m, DeclaredValue = 1_200_000m },
+                new ParcelSpecDto { TotalWeight = 500m, Length = 20m, Width = 15m, Height = 10m, DeclaredValue = 300_000m },
+                new ParcelSpecDto { TotalWeight = 500m, Length = 20m, Width = 15m, Height = 10m }
+            ]
+        });
+
+        var insurance = handler.Calls
+            .Where(x => x.Path.EndsWith("/shipping-order/preview"))
+            .Select(x => JsonDocument.Parse(x.Body!).RootElement.GetProperty("insurance_value").GetInt64())
+            .ToList();
+        Assert.Equal([1_200_000L, 300_000L, 0L], insurance);
+    }
+
     [Theory]
     [InlineData(50_001, 10, 10, 10)]
     [InlineData(1_000, 201, 10, 10)]

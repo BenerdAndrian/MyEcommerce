@@ -12,6 +12,7 @@ public class OrderResponseDto
     // Giá
     public decimal SubTotal { get; set; } //giá chưa có giá ship và áp khuyến mãi
     public decimal ShippingFee { get; set; }
+    public bool ShippingInsuranceSelected { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal TotalAmount { get; set; } //tổng giá sau khi áp khuyến mãi và giá ship
 

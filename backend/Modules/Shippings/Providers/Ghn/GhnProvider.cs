@@ -103,7 +103,8 @@ public class GhnProvider : IShippingProvider
                 parcel.Width,
                 parcel.Height,
                 serviceTypeId,
-                declaredPerParcel,
+                // Giá trị bảo hiểm của chính kiện (khách chọn mua) để báo giá = phí GHN thu lúc tạo đơn
+                parcel.DeclaredValue ?? declaredPerParcel,
                 clientOrderCode: null,
                 items: null);
 

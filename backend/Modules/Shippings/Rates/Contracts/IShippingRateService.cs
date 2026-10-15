@@ -12,7 +12,9 @@ public interface IShippingRateService
         Address to,
         List<ParcelSpecDto> parcelSpecs);
 
+    // insuredUnitValues: giá trị bảo hiểm 1 đơn vị theo ProductVariantId (khách chọn mua bảo hiểm); null = không bảo hiểm
     Task<List<List<FulfillmentShipments>>> GetShippingRatesAsync(
         List<List<FulfillmentShipments>> fulfillmentShipments,
-        UserAddress toAddress);
+        UserAddress toAddress,
+        IReadOnlyDictionary<int, decimal>? insuredUnitValues = null);
 }

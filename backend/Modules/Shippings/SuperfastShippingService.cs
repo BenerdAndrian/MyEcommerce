@@ -50,7 +50,8 @@ public class SuperFastShippingService
     public async Task<List<SuperFastItemShippingOptionDto>>
         GetSuperFastOptionsAsync(
             List<OrderItemDto> items,
-            UserAddress userAddress)
+            UserAddress userAddress,
+            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null)
     {
         var result =
             new List<SuperFastItemShippingOptionDto>();
@@ -68,7 +69,8 @@ public class SuperFastShippingService
                 await GetSuperFastOptionForItemAsync(
                     item,
                     userAddress,
-                    superFastMethod);
+                    superFastMethod,
+                    insuredUnitValues);
 
             if (option != null)
             {
@@ -83,7 +85,8 @@ public class SuperFastShippingService
     GetSuperFastOptionForItemAsync(
         OrderItemDto item,
         UserAddress userAddress,
-        es.ShippingMethod superFastMethod)
+        es.ShippingMethod superFastMethod,
+        IReadOnlyDictionary<int, decimal>? insuredUnitValues)
 {
     // Chỉ allocation cho item này
     var itemList = new List<OrderItemDto>
@@ -119,7 +122,8 @@ public class SuperFastShippingService
         await _shippingRateService
             .GetShippingRatesAsync(
                 shipmentFulfillment,
-                userAddress);
+                userAddress,
+                insuredUnitValues);
 
 
     // Tìm candidate SuperFast

@@ -17,6 +17,12 @@ public class CheckoutResultDto
 
     public decimal TotalShippingFee { get; set; }
 
+    // Bảo hiểm vận chuyển: khách chọn (checkbox); phí bảo hiểm đã nằm trong TotalShippingFee
+    public bool ShippingInsuranceSelected { get; set; }
+
+    // Tổng giá trị khai báo bảo hiểm (0 khi không chọn)
+    public decimal InsuredValue { get; set; }
+
     public decimal DiscountShippingFee { get; set; }
 
     public decimal DiscountOnTotal { get; set; }

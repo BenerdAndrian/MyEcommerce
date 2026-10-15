@@ -33,6 +33,9 @@ public class CheckoutSession
 
   public decimal TotalShippingFee { get; set; }
 
+  // Khách chọn mua bảo hiểm vận chuyển (ShippingInsurance); mặc định không
+  public bool ShippingInsuranceSelected { get; set; }
+
   public decimal DiscountShippingFee { get; set; }
 
   public decimal DiscountOnTotal { get; set; }

@@ -192,7 +192,8 @@ public partial class OrderService : IOrderService
         var plan =
             await _shippingOptionService.BuildShippingPlanAsync(
                 items,
-                session.UserAddress);
+                session.UserAddress,
+                ShippingInsurance.UnitValues(session));
 
         var selectedMethods = SelectCheckoutMethods(session, plan, evaluation);
 
@@ -905,6 +906,7 @@ public partial class OrderService : IOrderService
 
             SubTotal = subtotal,
             ShippingFee = shippingFee,
+            ShippingInsuranceSelected = session.ShippingInsuranceSelected,
             DiscountAmount = discountAmount,
             TotalAmount = total,
             Currency = _orderCurrency,
@@ -1627,7 +1629,8 @@ public partial class OrderService : IOrderService
                             Quantity = x.Quantity
                         })
                         .ToList(),
-                    address);
+                    address,
+                    ShippingInsurance.UnitValues(order.ShippingInsuranceSelected, order.OrderItems));
 
             var selectedMethods = new Dictionary<int, ShippingMethodType>();
 

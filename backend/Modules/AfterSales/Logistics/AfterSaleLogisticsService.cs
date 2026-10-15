@@ -324,6 +324,14 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             afterSale.Item.ReturnQuantity,
             afterSale.Item.OrderItemId);
 
+        // Label gửi trả khai báo giá trị thực trả/đơn vị (AfterSaleShipmentRouteResolver) → báo giá cùng giá trị,
+        // để phí khách trả = phí carrier thu
+        var orderItem = (await _orderItemRepository.GetAllAsync(q => q.Where(x => x.Id == afterSale.Item.OrderItemId)))
+            .FirstOrDefault();
+        var paidUnit = orderItem is { Quantity: > 0 }
+            ? OrderItemPricing.PaidProductAmount(orderItem) / orderItem.Quantity
+            : 0m;
+
         var rates = await _shippingRateService.GetRatesForRouteAsync(
             warehouse.Id,
             AfterSaleShipmentRouteResolver.WarehouseAddress(warehouse),
@@ -333,7 +341,8 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
                 TotalWeight = x.ParcelWeight,
                 Length = x.ParcelLength,
                 Width = x.ParcelWidth,
-                Height = x.ParcelHeight
+                Height = x.ParcelHeight,
+                DeclaredValue = paidUnit * x.ParcelItems.Sum(i => i.Quantity)
             }).ToList());
 
         decimal? cheapest = null;

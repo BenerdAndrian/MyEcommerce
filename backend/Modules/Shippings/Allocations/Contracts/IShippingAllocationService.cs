@@ -17,7 +17,8 @@ public interface IShippingAllocationService
     Task<List<List<FulfillmentShipments>>>
         CalculateShippingAllocationsAsync(
             List<OrderItemDto> items,
-            UserAddress userAddress);
+            UserAddress userAddress,
+            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null);
     
     /// <summary>
     /// Recalculates the latest shipping rates for

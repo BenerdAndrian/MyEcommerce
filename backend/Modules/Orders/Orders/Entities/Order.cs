@@ -18,6 +18,10 @@ namespace es
         // Giá
         public decimal SubTotal { get; set; } //giá chưa có giá ship và áp khuyến mãi
         public decimal ShippingFee { get; set; }
+
+        // Snapshot lựa chọn bảo hiểm vận chuyển của khách ở checkout (ShippingInsurance): báo giá lại khi
+        // đổi địa chỉ, báo giá/mua label ở kho đều khai báo cùng giá trị. Mặc định false (đơn cũ: không bảo hiểm).
+        public bool ShippingInsuranceSelected { get; set; }
         public decimal DiscountAmount { get; set; }
         public decimal TotalAmount { get; set; } //tổng giá sau khi áp khuyến mãi và giá ship
         // ISO 4217 của mọi số tiền trong order (StoreCurrencyOptions.BaseCurrency lúc đặt)
