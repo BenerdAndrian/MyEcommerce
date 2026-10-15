@@ -84,7 +84,8 @@ public class AfterSalesController : ControllerBase
 
     [HttpPost("returns")]
     public async Task<IActionResult> CreateReturnRequest(
-        [FromBody] ReturnRequestModel request,
+        // multipart/form-data: trường của request + ImageFiles (ảnh minh chứng); JSON không mang được file (user, s13)
+        [FromForm] ReturnRequestModel request,
         CancellationToken cancellationToken)
     {
         var result =
@@ -102,7 +103,7 @@ public class AfterSalesController : ControllerBase
 
     [HttpPost("exchanges")]
     public async Task<IActionResult> CreateExchangeRequest(
-        [FromBody] ExchangeRequestModel request,
+        [FromForm] ExchangeRequestModel request,
         CancellationToken cancellationToken)
     {
         var result =

@@ -12,6 +12,7 @@ public class ProductImageService : IProductImageService
 {
     private readonly IProductImageRepository _productImageRepository;
     private readonly IProductRepository _productRepository;
+    private readonly IProductVariantRepository _productVariantRepository;
     private readonly ICloudStorageService _cloudStorageService;
     private readonly IImageDeletionJobService _imageDeletionJobService;
     private readonly IUnitOfWork _unitOfWork;
@@ -20,6 +21,7 @@ public class ProductImageService : IProductImageService
     public ProductImageService(
         IProductImageRepository productImageRepository,
         IProductRepository productRepository,
+        IProductVariantRepository productVariantRepository,
         ICloudStorageService cloudStorageService,
         IImageDeletionJobService imageDeletionJobService,
         IUnitOfWork unitOfWork,
@@ -27,6 +29,7 @@ public class ProductImageService : IProductImageService
     {
         _productImageRepository = productImageRepository;
         _productRepository = productRepository;
+        _productVariantRepository = productVariantRepository;
         _cloudStorageService = cloudStorageService;
         _imageDeletionJobService = imageDeletionJobService;
         _unitOfWork = unitOfWork;
@@ -56,6 +59,24 @@ public class ProductImageService : IProductImageService
             };
         }
 
+        // Ảnh riêng của variant: variant phải thuộc sản phẩm (kiểm tra trước khi upload lên cloud)
+        var variantIds = images
+            .Where(x => x.ProductVariantId.HasValue)
+            .Select(x => x.ProductVariantId!.Value)
+            .Distinct()
+            .ToList();
+
+        if (variantIds.Count > 0)
+        {
+            var variants = await _productVariantRepository.GetAllProductVariantByIdsAsync(variantIds);
+
+            if (variants.Count != variantIds.Count || variants.Any(x => x.ProductID != productId))
+            {
+                throw new BadRequestException(
+                    "Variant của ảnh không tồn tại hoặc không thuộc sản phẩm này.");
+            }
+        }
+
         var files = images
             .Select(x => x.Image)
             .ToList();
@@ -72,18 +93,37 @@ public class ProductImageService : IProductImageService
             })
             .ToList();
 
-        // 3. Tạo các ProductImage từ ảnh upload thành công.
+        // 3. Tạo các ProductImage từ ảnh upload thành công: thứ tự nối tiếp ảnh đã có; đúng 1 ảnh chính
+        //    (ảnh được đánh IsPrimary, nếu không có thì ảnh đầu tiên khi sản phẩm chưa có ảnh chính).
+        var existing = await _productImageRepository.GetByProductIdAsync(productId);
+        var nextOrder = existing.Count == 0 ? 0 : existing.Max(x => x.DisplayOrder) + 1;
+
         var productImages = uploadResults.imageUploadDtos
             .OrderBy(x => x.Index)
             .Select((image, index) => new ProductImage
             {
                 ProductID = productId,
+                ProductVariantID = images[image.Index].ProductVariantId,
                 ImageUrl = image.ImageUrl,
                 PublicId = image.PublicId,
-                IsPrimary = index == 0,
-                DisplayOrder = index
+                IsPrimary = images[image.Index].IsPrimary,
+                DisplayOrder = nextOrder + index
             })
             .ToList();
+
+        var requestedPrimary = productImages.FirstOrDefault(x => x.IsPrimary);
+        foreach (var image in productImages)
+            image.IsPrimary = image == requestedPrimary;
+
+        if (requestedPrimary != null)
+        {
+            foreach (var old in existing.Where(x => x.IsPrimary))
+                old.IsPrimary = false;
+        }
+        else if (productImages.Count > 0 && !existing.Any(x => x.IsPrimary))
+        {
+            productImages[0].IsPrimary = true;
+        }
 
         if (productImages.Count == 0)
         {
@@ -135,18 +175,24 @@ public class ProductImageService : IProductImageService
         };
     }
 
-    public async Task<List<UploadImageToCloudDto>>
+    public async Task<List<ProductImageDto>>
         GetProductImagesAsync(int productId)
     {
         var images =
             await _productImageRepository.GetProductImgByIDAsync(productId);
 
-        return images.Select(image => new UploadImageToCloudDto
-        {
-            IsPrimary = image.IsPrimary,
-            Url = image.ImageUrl,
-            PublicId = image.PublicId
-        }).ToList();
+        return images
+            .OrderBy(image => image.DisplayOrder)
+            .Select(image => new ProductImageDto
+            {
+                ProductImageId = image.Id,
+                ProductVariantId = image.ProductVariantID,
+                IsPrimary = image.IsPrimary,
+                Url = image.ImageUrl,
+                PublicId = image.PublicId ?? string.Empty,
+                DisplayOrder = image.DisplayOrder
+            })
+            .ToList();
     }
 
     public async Task DeleteProductImageAsync(int productImageId)

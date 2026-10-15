@@ -25,6 +25,7 @@ public sealed class AppHarness : IAsyncDisposable
     public FakeVnPayApiHandler VnPayApi { get; } = new();
     public TestCurrentUser CurrentUser { get; } = new();
     public FailingSaveInterceptor SaveFailure { get; } = new();
+    public FakeCloudStorage Storage { get; } = new();
 
     // extraProviders: adapter giả thêm cho provider khác (vd. "GHN") bên cạnh FakeShippingProvider ("EasyPost")
     public AppHarness(IDictionary<string, string?>? configuration = null, params IShippingProvider[] extraProviders)
@@ -57,6 +58,9 @@ public sealed class AppHarness : IAsyncDisposable
             .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         builder.Services.RemoveAll<ICurrentUserService>();
         builder.Services.AddSingleton<ICurrentUserService>(CurrentUser);
+        // Cloudinary giả (không gọi mạng); hành vi upload/xóa thật kiểm bằng CloudStorageServiceTests + live run
+        builder.Services.RemoveAll<ICloudStorageService>();
+        builder.Services.AddSingleton<ICloudStorageService>(Storage);
 
         _app = builder.Build();
     }

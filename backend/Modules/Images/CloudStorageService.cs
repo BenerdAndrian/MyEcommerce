@@ -43,10 +43,46 @@ public class CloudStorageService : ICloudStorageService
      .Build();
     }
     
-    public async Task<UploadImageToCloudDto> UploadAsync(IFormFile file,string folder)
+    // Ảnh hiển thị trên web: chặn SVG (có thể chứa script), PDF, file khác trước khi gọi Cloudinary
+    private static readonly HashSet<string> AllowedContentTypes =
+        new(StringComparer.OrdinalIgnoreCase) { "image/jpeg", "image/png", "image/webp", "image/gif" };
+
+    internal static void EnsureSupportedImage(IFormFile file)
     {
         if (file.Length == 0)
             throw new BadRequestException("File rỗng.");
+
+        if (string.IsNullOrWhiteSpace(file.ContentType) || !AllowedContentTypes.Contains(file.ContentType))
+            throw new BadRequestException($"File '{file.FileName}' không phải ảnh JPEG, PNG, WebP hoặc GIF.");
+    }
+
+    // Cloudinary trả lỗi trong kết quả (không ném): 5xx/429 = tạm thời → HttpRequestException (Polly retry);
+    // còn lại (file hỏng, sai định dạng...) = lỗi của request → BadRequest, không retry
+    internal static void EnsureUploaded(ImageUploadResult result, string fileName)
+    {
+        if (result.Error == null)
+            return;
+
+        var status = (int)result.StatusCode;
+        if (status >= 500 || status == 429)
+            throw new HttpRequestException(result.Error.Message);
+
+        throw new BadRequestException($"Không tải được ảnh '{fileName}': {result.Error.Message}");
+    }
+
+    // "not found" = đã không còn trên cloud → coi như xóa xong (job outbox chạy lại được)
+    internal static void EnsureDeleted(DeletionResult result, string publicId)
+    {
+        if (result.Error == null && result.Result is "ok" or "not found")
+            return;
+
+        throw new HttpRequestException(
+            $"Cloudinary không xóa được {publicId}: {result.Error?.Message ?? result.Result ?? "không rõ kết quả"}");
+    }
+
+    public async Task<UploadImageToCloudDto> UploadAsync(IFormFile file,string folder)
+    {
+        EnsureSupportedImage(file);
 
         return await _retryPipeline.ExecuteAsync(async cancellationToken =>
         {
@@ -60,10 +96,7 @@ public class CloudStorageService : ICloudStorageService
 
             var result = await _cloudinary.UploadAsync(uploadParams);
 
-            if (result.Error != null)
-            {
-                throw new HttpRequestException(result.Error.Message);
-            }
+            EnsureUploaded(result, file.FileName);
 
             return new UploadImageToCloudDto
             {
@@ -78,7 +111,8 @@ public class CloudStorageService : ICloudStorageService
     {
         var deleteParams = new DeletionParams(publicId);
 
-        await _cloudinary.DestroyAsync(deleteParams);
+        // Trước đây bỏ qua kết quả: Cloudinary báo lỗi thì job outbox vẫn Completed, ảnh mồ côi trên cloud
+        EnsureDeleted(await _cloudinary.DestroyAsync(deleteParams), publicId);
     }
 
 }

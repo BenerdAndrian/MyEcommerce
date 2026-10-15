@@ -556,13 +556,37 @@ public class PromotionService : IPromotionService
 
     foreach (var rule in rules)
     {
-        ValidateRule(rule);
+        ValidateRule(rule, targets);
     }
 }
 
+// PromotionEngine so sánh giá trị số với 6 toán tử (Compare). Rule engine không đánh giá được thì
+// promotion âm thầm không bao giờ áp dụng → từ chối ngay khi tạo/sửa.
 private static void ValidateRule(
-    CreatePromotionRuleDto rule)
+    CreatePromotionRuleDto rule,
+    List<CreatePromotionTargetDto> targets)
 {
+    if (!Enum.IsDefined(rule.PromotionOperator) ||
+        rule.PromotionOperator == PromotionOperator.In)
+    {
+        throw new BadRequestException(
+            $"Toán tử '{rule.PromotionOperator}' không được hỗ trợ cho điều kiện khuyến mãi.");
+    }
+
+    if (rule.Value < 0)
+    {
+        throw new BadRequestException(
+            "Giá trị điều kiện khuyến mãi không được nhỏ hơn 0.");
+    }
+
+    // Quantity/Amount tính trên sản phẩm của target; không có target thì không bao giờ thỏa
+    if (rule.PromotionRuleType is PromotionRuleType.Quantity or PromotionRuleType.Amount &&
+        targets.Count == 0)
+    {
+        throw new BadRequestException(
+            "Điều kiện số lượng/giá trị sản phẩm cần ít nhất một đối tượng áp dụng (target).");
+    }
+
     switch (rule.PromotionRuleType)
     {
         case PromotionRuleType.Quantity:

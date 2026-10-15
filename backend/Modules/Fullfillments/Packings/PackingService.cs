@@ -369,8 +369,7 @@ public partial class PackingService : IPackingService
             parcel.ParcelEstimationStatus =
                 ParcelEstimateStatus.MissingPackagingSpec;
 
-            parcel.Message =
-                "Thiếu packaging spec, cần nhập spec thực tế cho parcel.";
+            parcel.Message = MissingSpecMessage;
 
             return;
         }
@@ -389,7 +388,7 @@ public partial class PackingService : IPackingService
 
         parcel.Message =
             parcel.IsOverSized
-                ? "Parcel vượt quá kích thước/khối lượng tối đa."
+                ? OversizedMessage
                 : null;
     }
 
@@ -472,7 +471,10 @@ public partial class PackingService : IPackingService
             warnings.Add(new ParcelWarningDto
             {
                 Code = parcel.ParcelEstimationStatus.ToString(),
-                Message = parcel.Message ?? string.Empty,
+                // Parcel ước tính lúc checkout không có message (ParcelSplitter) → câu mặc định theo trạng thái
+                Message = string.IsNullOrWhiteSpace(parcel.Message)
+                    ? DefaultWarningMessage(parcel.ParcelEstimationStatus)
+                    : parcel.Message,
                 Severity =
                     parcel.ParcelEstimationStatus ==
                     ParcelEstimateStatus.Oversized
@@ -513,5 +515,16 @@ public partial class PackingService : IPackingService
             ProductName = variant?.Product?.ProductName
         };
     }
+
+    private const string OversizedMessage = "Parcel vượt quá kích thước/khối lượng tối đa.";
+    private const string MissingSpecMessage = "Thiếu packaging spec, cần nhập spec thực tế cho parcel.";
+
+    private static string DefaultWarningMessage(ParcelEstimateStatus status) => status switch
+    {
+        ParcelEstimateStatus.Oversized => OversizedMessage,
+        ParcelEstimateStatus.MissingPackagingSpec => MissingSpecMessage,
+        ParcelEstimateStatus.NotCalculated => "Parcel chưa được tính lại kích thước/khối lượng.",
+        _ => string.Empty
+    };
 }
 

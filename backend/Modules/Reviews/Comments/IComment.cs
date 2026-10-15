@@ -16,12 +16,13 @@ public interface ICommentService
         int commentId);
     Task DeleteCommentImages(int CommentImageId);
 
-    Task AddCommentImages(int commentId,AddCommentImagesDto dto);
+    // Kết quả từng ảnh (Uploaded/Failed); ảnh lỗi không làm hỏng comment
+    Task<UploadImagesResponseDto> AddCommentImages(int commentId,AddCommentImagesDto dto);
     // =========================================================
     // POST
     // =========================================================
 
-    Task CreateComment(
+    Task<UploadImagesResponseDto> CreateComment(
         int productId,
         CreateCommentDto dto);
 

@@ -13,8 +13,9 @@ namespace ef
 
         [ForeignKey(nameof(ProductID))]
         public virtual Product Product { get; set; } = null!;
-        public int ProductVariantID{set;get;}
-        public virtual ProductVariants? ProductVariants{set;get;} = null!;
+        // null = ảnh chung của sản phẩm (dùng cho mọi variant); có giá trị = ảnh riêng của variant đó (user, s13)
+        public int? ProductVariantID{set;get;}
+        public virtual ProductVariants? ProductVariants{set;get;}
         
         [Required]
         [MaxLength(500)]

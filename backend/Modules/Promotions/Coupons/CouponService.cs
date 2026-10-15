@@ -83,7 +83,7 @@ public class CouponService : ICouponService
         ValidateCouponAgainstPromotion(dto.StartedAt, dto.EndedAt, promotion);
         coupon.Code = dto.Code;
         coupon.UsageLimit = dto.UsageLimit;
-        coupon.Description = dto.Description;
+        coupon.Description = dto.Description ?? string.Empty; // cột NOT NULL (trước đây null → 500)
         coupon.StartedAt = dto.StartedAt;
         coupon.EndedAt = dto.EndedAt;
         coupon.IsActive = dto.IsActive;

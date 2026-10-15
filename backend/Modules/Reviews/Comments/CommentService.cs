@@ -131,7 +131,7 @@ public class CommentService : ICommentService
     // POST
     // =========================================================
 
-    public async Task CreateComment(
+    public async Task<UploadImagesResponseDto> CreateComment(
         int productId,
         CreateCommentDto dto)
     {
@@ -150,7 +150,9 @@ public class CommentService : ICommentService
         await _commentRepository.AddAsync(comment);
         await _unitOfWork.SaveChangesAsync();
         if (dto.Images != null && dto.Images.Any())
-            await _imageService.UploadCommentImagesAsync(comment.Id, images,"CommentImages");
+            return await _imageService.UploadCommentImagesAsync(comment.Id, images,"CommentImages");
+
+        return new UploadImagesResponseDto();
     }
 
 
@@ -170,19 +172,21 @@ public class CommentService : ICommentService
         await _unitOfWork.SaveChangesAsync();
     }
     
-     public async Task AddCommentImages(
+     public async Task<UploadImagesResponseDto> AddCommentImages(
         int commentId,
         AddCommentImagesDto dto)
     {
         var comment = await _commentRepository.GetByIdAsync(commentId);
         if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
         EnsureOwner(comment);
+        var result = new UploadImagesResponseDto();
         if(dto.Images != null && dto.Images.Any())
         {
-            await _imageService.UploadCommentImagesAsync(commentId,dto.Images,"CommentImages");
+            result = await _imageService.UploadCommentImagesAsync(commentId,dto.Images,"CommentImages");
         }
         comment.UpdatedAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
+        return result;
     }
 
      public async Task DeleteCommentImages(

@@ -22,7 +22,7 @@ namespace es.Services
 
 
         // Campaign Image
-        Task AddCampaignImage(
+        Task<UploadImagesResponseDto> AddCampaignImage(
             int id,
             AddCampaignImageDto dto);
 

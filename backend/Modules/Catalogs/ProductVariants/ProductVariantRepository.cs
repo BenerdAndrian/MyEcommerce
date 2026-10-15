@@ -38,6 +38,8 @@ public class ProductVariantRepository
         var variants = await _dbSet
             .Include(x => x.Product)
                 .ThenInclude(x => x.ProductTags)
+            .Include(x => x.Product)
+                .ThenInclude(x => x.ProductImages)   // ảnh chung của sản phẩm (ProductImageRules)
             .Include(x => x.ProductImages)
             .Include(x => x.ProductVariantValues)
                 .ThenInclude(x => x.OptionValue)

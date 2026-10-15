@@ -17,7 +17,8 @@ public class ProductImageController : ControllerBase
     
     [Authorize(Roles = "Admin")]
     [HttpPost("{productID}")]
-    public async Task<IActionResult> UploadProductImages(int productID, List<UploadProductImageDto> productImageDto)
+    // multipart: productImageDto[0].Image, productImageDto[0].IsPrimary, ... (thiếu [FromForm] → [ApiController] bind JSON → 415)
+    public async Task<IActionResult> UploadProductImages(int productID, [FromForm] List<UploadProductImageDto> productImageDto)
     {
         var uploadImgDto = await _imageService.UploadProductImagesAsync(productID,productImageDto,"products");
         return Ok(uploadImgDto);

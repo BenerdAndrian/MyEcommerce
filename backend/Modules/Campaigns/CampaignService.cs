@@ -105,14 +105,23 @@ public class CampaignService : ICampaignService
 
 
     // Campaign Image
-    public async Task AddCampaignImage(
+    public async Task<UploadImagesResponseDto> AddCampaignImage(
         int id,
         AddCampaignImageDto dto)
     {
         var campaign = await _campaignRepository.GetByIdAsync(id);
         if (campaign == null) throw new NotFoundException("không tìm thấy campaign.");
 
-        await _imageService.UploadCampaignImageAsync(id, dto, "Campaign");
+        var result = await _imageService.UploadCampaignImageAsync(id, dto, "Campaign");
+
+        // 1 ảnh: upload thất bại thì báo lỗi (trước đây vẫn trả 200 dù không lưu gì)
+        if (result.Uploaded.Count == 0)
+        {
+            throw new BadRequestException(
+                "Không tải được ảnh lên: " + string.Join("; ", result.Failed.Select(x => x.Message)));
+        }
+
+        return result;
     }
 
     public async Task DeleteCampaignImage(

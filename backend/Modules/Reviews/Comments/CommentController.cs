@@ -61,9 +61,7 @@ namespace es.Controllers
             CreateCommentDto dto)
         {
             
-            await _commentService.CreateComment(productId, dto);
-
-            return Ok();
+            return Ok(await _commentService.CreateComment(productId, dto));
         }
 
         // PATCH /api/comments/{id}: sửa nội dung comment
@@ -84,9 +82,7 @@ namespace es.Controllers
         public async Task<IActionResult> addCommentImages(int id,
             AddCommentImagesDto dto)
         {
-                await _commentService.AddCommentImages(id,dto);
-
-            return Ok();
+            return Ok(await _commentService.AddCommentImages(id,dto));
         }
         
           // POST /api/comments/{id}: Thêm Ảnh vô comment có sẵn

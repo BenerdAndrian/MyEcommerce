@@ -12,11 +12,7 @@ public class CartProfile : Profile
             .ForMember(x => x.Description, opt => opt.MapFrom(x => x.ProductVariants.Product.Description))
             .ForMember(x => x.Price, opt => opt.MapFrom(x => x.ProductVariants.Price))
             .ForMember(x => x.ImageUrl, opt => opt.MapFrom(x =>
-                x.ProductVariants.ProductImages
-                    .OrderByDescending(i => i.IsPrimary)
-                    .ThenBy(i => i.DisplayOrder)
-                    .Select(i => i.ImageUrl)
-                    .FirstOrDefault()))
+                ProductImageRules.PrimaryUrlForVariant(x.ProductVariants)))
             .ForMember(x => x.Options, opt => opt.MapFrom(x =>
                 x.ProductVariants.ProductVariantValues
                     .Select(v => new CartItemOptionDto

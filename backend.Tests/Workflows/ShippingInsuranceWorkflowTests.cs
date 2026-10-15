@@ -135,6 +135,35 @@ public class ShippingInsuranceWorkflowTests
         Assert.All(app.Carrier.BuyRequests.Single().Details!.Parcels, p => Assert.Equal(0m, p.DeclaredValue));
     }
 
+    // s13 (live, order 7): kiện ước tính lúc checkout là Oversized nhưng cảnh báo cho kho có message rỗng
+    [Fact]
+    public async Task Packing_warnings_always_explain_the_parcel_status()
+    {
+        var (app, checkout) = await CheckoutAsync();
+        await using var _ = app;
+        var (_, shipmentId) = await PlacePayAndPackAsync(app, checkout.CheckoutSessionId);
+
+        await using (var db = app.CreateDbContext())
+        {
+            var parcel = await db.Set<Parcel>().FirstAsync(x => x.OrderWarehouseShipmentId == shipmentId);
+            parcel.ParcelEstimationStatus = ParcelEstimateStatus.Oversized;
+            parcel.Message = null;
+            await db.SaveChangesAsync();
+        }
+
+        var orderId = await OrderIdOfShipmentAsync(app, shipmentId);
+        var shipments = await app.RunAsync(sp => Packing(sp).GetShipmentsAsync(orderId, WarehouseId, default));
+        var warning = Assert.Single(shipments.SelectMany(s => s.Parcels).SelectMany(p => p.Warnings));
+        Assert.Equal("Oversized", warning.Code);
+        Assert.False(string.IsNullOrWhiteSpace(warning.Message));
+    }
+
+    private static async Task<int> OrderIdOfShipmentAsync(AppHarness app, int shipmentId)
+    {
+        await using var db = app.CreateDbContext();
+        return await db.Set<OrderWarehouseShipment>().Where(x => x.Id == shipmentId).Select(x => x.OrderWarehouse.OrderId).SingleAsync();
+    }
+
     [Fact]
     public async Task Other_customers_cannot_toggle_insurance_on_my_checkout()
     {

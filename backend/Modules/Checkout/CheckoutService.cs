@@ -249,9 +249,8 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
                     itemPromotion?.DiscountAmount ?? 0m;
 
                 var primaryImage =
-                    productVariant.ProductImages
-                        .FirstOrDefault(
-                            x => x.IsPrimary);
+                    ProductImageRules.ForVariant(productVariant)
+                        .FirstOrDefault();
 
                 var optionValues =
                     productVariant.ProductVariantValues
@@ -647,9 +646,8 @@ private async Task<CheckoutResultDto>
     // ============================================================
 
     var primaryImage =
-        productVariant.ProductImages
-            .FirstOrDefault(
-                x => x.IsPrimary);
+        ProductImageRules.ForVariant(productVariant)
+            .FirstOrDefault();
 
     var optionValues =
         productVariant.ProductVariantValues

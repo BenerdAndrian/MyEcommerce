@@ -1,0 +1,197 @@
+using backend.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace backend.Tests.Promotions;
+
+// Voucher/coupon do khách tự áp (s13, coverage CouponService/VoucherService ~4 %): áp hợp lệ thì giảm theo
+// promotion; mỗi lý do không hợp lệ bị từ chối khi áp mới; mã đã áp mà nay hết hợp lệ thì bị bỏ khi tính lại
+// (không làm hỏng checkout). Trạng thái khó tạo qua API (hết hạn/hết lượt/đã dùng) được dựng trực tiếp trong DB test.
+public class VoucherCouponRulesTests
+{
+    private const int CustomerId = 3;
+    private const int OtherCustomerId = 2;
+    private const decimal Discount = 1000m;
+
+    private sealed record Setup(AppHarness App, int CouponId, int VoucherId);
+
+    private static async Task<Setup> SetupAsync()
+    {
+        var app = new AppHarness();
+        app.ActAs(1, "Admin");
+        var start = DateTime.UtcNow.AddDays(-1);
+        var end = DateTime.UtcNow.AddDays(5);   // mã không được kết thúc sau promotion
+
+        var promotion = await app.RunAsync(sp => sp.GetRequiredService<IPromotionService>().CreatePromotion(new CreatePromotionDto
+        {
+            PromotionCode = "USER1K",
+            PromotionName = "Giảm 1k bằng mã",
+            IsUserAppliedPromotion = true,
+            IsActive = true,
+            Priority = 1,
+            StartedAt = start,
+            EndedAt = end,
+            UsageLimit = 100,
+            PromotionRewards = [new() { PromotionRewardTypes = PromotionRewardTypes.DiscountFixedPrice, RewardApplicationScope = RewardApplicationScope.Total, Value = Discount }]
+        }));
+
+        var coupon = await app.RunAsync(sp => sp.GetRequiredService<ICouponService>().CreateCoupon(new CreateCouponDto
+        {
+            PromotionId = promotion.PromotionId,
+            Code = "CPN1K",
+            UsageLimit = 10,
+            StartedAt = start,
+            EndedAt = end
+        }));
+
+        var voucher = await app.RunAsync(sp => sp.GetRequiredService<IVoucherService>().CreateVoucher(new CreateVoucherDto
+        {
+            PromotionId = promotion.PromotionId,
+            VoucherName = "Voucher 1k",
+            VoucherCode = "VCH1K",
+            StartedAt = start,
+            EndedAt = end
+        }));
+        await app.RunAsync(sp => sp.GetRequiredService<IVoucherService>().AssignVoucherToUser(CustomerId, voucher.PromotionVoucherId));
+
+        return new Setup(app, coupon.PromotionCouponId, voucher.PromotionVoucherId);
+    }
+
+    private static readonly List<OrderItemDto> Items = [new() { ProductVariantId = 1, Quantity = 1 }];
+
+    private static Task<UserAppliedPromotionEvaluationResult> ApplyAsync(AppHarness app, PromotionImplementation implementation, int userId = CustomerId) =>
+        app.RunAsync(sp => sp.GetRequiredService<IPromotionEngine>().ApplyUserPromotionAsync(Items, [], [], implementation, userId));
+
+    private static async Task MutateAsync(AppHarness app, Func<es.PromotionCoupon, Task>? coupon = null, Func<es.PromotionVoucher, Task>? voucher = null, Func<es.UserVoucher, Task>? userVoucher = null)
+    {
+        await using var db = app.CreateDbContext();
+        if (coupon != null) await coupon(await db.Set<es.PromotionCoupon>().SingleAsync());
+        if (voucher != null) await voucher(await db.Set<es.PromotionVoucher>().SingleAsync());
+        if (userVoucher != null) await userVoucher(await db.Set<es.UserVoucher>().SingleAsync(x => x.UserId == CustomerId));
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Valid_coupon_and_owned_voucher_apply_their_promotion_and_auto_evaluation_ignores_them()
+    {
+        var (app, couponId, voucherId) = await SetupAsync();
+        await using var _ = app;
+
+        // Promotion "do user áp" không tự áp
+        var auto = await app.RunAsync(sp => sp.GetRequiredService<IPromotionEngine>().EvaluateAsync(Items, CustomerId));
+        Assert.Equal(0m, auto.TotalDiscountAmount);
+
+        var withCoupon = await ApplyAsync(app, new() { CouponId = couponId });
+        Assert.Equal(Discount, withCoupon.Evaluation.TotalDiscountAmount);
+        Assert.Single(withCoupon.ActiveUserPromotions);
+
+        var withVoucher = await ApplyAsync(app, new() { VoucherId = voucherId });
+        Assert.Equal(Discount, withVoucher.Evaluation.TotalDiscountAmount);
+    }
+
+    public static TheoryData<string> InvalidCoupons => ["inactive", "notStarted", "expired", "exhausted", "reservedOut", "promotionOff"];
+
+    [Theory]
+    [MemberData(nameof(InvalidCoupons))]
+    public async Task Invalid_coupons_are_refused(string state)
+    {
+        var (app, couponId, _) = await SetupAsync();
+        await using var _d = app;
+
+        await MutateAsync(app, coupon: c =>
+        {
+            switch (state)
+            {
+                case "inactive": c.IsActive = false; break;
+                case "notStarted": c.StartedAt = DateTime.UtcNow.AddDays(1); break;
+                case "expired": c.EndedAt = DateTime.UtcNow.AddMinutes(-1); break;
+                case "exhausted": c.UsedCount = c.UsageLimit!.Value; break;
+                case "reservedOut": c.ReservedCount = c.UsageLimit!.Value; break;   // lượt đang giữ chỗ cũng tính
+            }
+            return Task.CompletedTask;
+        });
+        if (state == "promotionOff")
+        {
+            await using var db = app.CreateDbContext();
+            (await db.Set<es.Promotion>().SingleAsync()).IsActive = false;
+            await db.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<BadRequestException>(() => ApplyAsync(app, new() { CouponId = couponId }));
+    }
+
+    [Fact]
+    public async Task Vouchers_must_be_owned_unused_unexpired_and_have_uses_left()
+    {
+        var (app, _, voucherId) = await SetupAsync();
+        await using var _d = app;
+
+        // Không sở hữu
+        await Assert.ThrowsAsync<BadRequestException>(() => ApplyAsync(app, new() { VoucherId = voucherId }, OtherCustomerId));
+
+        // Đã dùng
+        await MutateAsync(app, userVoucher: uv => { uv.IsUsed = true; return Task.CompletedTask; });
+        await Assert.ThrowsAsync<BadRequestException>(() => ApplyAsync(app, new() { VoucherId = voucherId }));
+
+        // Hết hạn riêng của user
+        await MutateAsync(app, userVoucher: uv => { uv.IsUsed = false; uv.ExpiredAt = DateTime.UtcNow.AddMinutes(-1); return Task.CompletedTask; });
+        await Assert.ThrowsAsync<BadRequestException>(() => ApplyAsync(app, new() { VoucherId = voucherId }));
+
+        // Hết lượt toàn cục (UsageLimit > 0)
+        await MutateAsync(app,
+            userVoucher: uv => { uv.ExpiredAt = null; return Task.CompletedTask; },
+            voucher: v => { v.UsageLimit = 1; v.UsedCount = 1; return Task.CompletedTask; });
+        await Assert.ThrowsAsync<BadRequestException>(() => ApplyAsync(app, new() { VoucherId = voucherId }));
+
+        // Không tồn tại
+        await Assert.ThrowsAsync<NotFoundException>(() => ApplyAsync(app, new() { VoucherId = 999_999 }));
+    }
+
+    [Fact]
+    public async Task A_code_that_became_invalid_is_dropped_on_recalculation_instead_of_failing_checkout()
+    {
+        var (app, couponId, _) = await SetupAsync();
+        await using var _d = app;
+
+        var applied = await ApplyAsync(app, new() { CouponId = couponId });
+        Assert.Equal(Discount, applied.Evaluation.TotalDiscountAmount);
+
+        await MutateAsync(app, coupon: c => { c.IsActive = false; return Task.CompletedTask; });
+
+        var recalculated = await app.RunAsync(sp => sp.GetRequiredService<IPromotionEngine>()
+            .RecalculatePromotionsAsync(Items, [new() { CouponId = couponId }], CustomerId));
+        Assert.Equal(0m, recalculated.Evaluation.TotalDiscountAmount);
+        Assert.Empty(recalculated.ActiveUserPromotions);
+    }
+
+    // s13: Description tuỳ chọn ở DTO nhưng NOT NULL ở DB → tạo voucher / sửa coupon/voucher không mô tả trả 500
+    [Fact]
+    public async Task Codes_without_a_description_can_be_created_and_updated()
+    {
+        var (app, couponId, voucherId) = await SetupAsync();   // voucher đã được tạo không có mô tả
+        await using var _d = app;
+
+        await using (var db = app.CreateDbContext())
+        {
+            var promotion = await db.Set<es.Promotion>().AsNoTracking().SingleAsync();
+            var coupon = await db.Set<es.PromotionCoupon>().AsNoTracking().SingleAsync();
+            var voucher = await db.Set<es.PromotionVoucher>().AsNoTracking().SingleAsync();
+            Assert.Equal(string.Empty, voucher.Description);
+
+            await app.RunAsync(sp => sp.GetRequiredService<ICouponService>().UpdateCoupon(couponId, new UpdateCouponDto
+            {
+                PromotionCouponId = couponId, PromotionId = promotion.Id, Code = coupon.Code, UsageLimit = coupon.UsageLimit,
+                Description = null, StartedAt = coupon.StartedAt, EndedAt = coupon.EndedAt, IsActive = true
+            }));
+            await app.RunAsync(sp => sp.GetRequiredService<IVoucherService>().UpdateVoucher(voucherId, new UpdateVoucherDto
+            {
+                VoucherName = voucher.VoucherName, VoucherCode = voucher.VoucherCode, Description = null,
+                StartedAt = voucher.StartedAt, EndedAt = voucher.EndedAt, IsActive = true
+            }));
+        }
+
+        await using var check = app.CreateDbContext();
+        Assert.Equal(string.Empty, (await check.Set<es.PromotionCoupon>().AsNoTracking().SingleAsync()).Description);
+        Assert.Equal(string.Empty, (await check.Set<es.PromotionVoucher>().AsNoTracking().SingleAsync()).Description);
+    }
+}

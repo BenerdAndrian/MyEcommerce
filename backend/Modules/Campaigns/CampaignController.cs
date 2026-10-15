@@ -128,9 +128,7 @@ namespace es.Controllers
             int id,
             AddCampaignImageDto dto)
         {
-            await _CampaignService.AddCampaignImage(id, dto);
-
-            return Ok();
+            return Ok(await _CampaignService.AddCampaignImage(id, dto));
         }
 
 

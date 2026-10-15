@@ -7,7 +7,7 @@ public interface IProductImageService
         List<UploadProductImageDto> images,
         string folder);
 
-    Task<List<UploadImageToCloudDto>> GetProductImagesAsync(
+    Task<List<ProductImageDto>> GetProductImagesAsync(
         int productId);
 
     Task DeleteProductImageAsync(

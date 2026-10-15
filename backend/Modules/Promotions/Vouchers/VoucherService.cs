@@ -168,6 +168,9 @@ public class VoucherService : IVoucherService
         var voucher =
             _mapper.Map<PromotionVoucher>(dto);
 
+        // Cột NOT NULL, DTO cho phép bỏ trống (trước đây → 500)
+        voucher.Description ??= string.Empty;
+
         voucher.CreatedAt =
             DateTime.UtcNow;
 
@@ -260,7 +263,7 @@ public class VoucherService : IVoucherService
                 dto.VoucherCode;
 
             voucher.Description =
-                dto.Description;
+                dto.Description ?? string.Empty;
 
             voucher.IsActive =
                 dto.IsActive;
@@ -282,8 +285,9 @@ public class VoucherService : IVoucherService
         voucher.VoucherCode =
             dto.VoucherCode;
 
+        // Cột NOT NULL: không mô tả = chuỗi rỗng (trước đây null → 500)
         voucher.Description =
-            dto.Description;
+            dto.Description ?? string.Empty;
 
         voucher.StartedAt =
             dto.StartedAt;
