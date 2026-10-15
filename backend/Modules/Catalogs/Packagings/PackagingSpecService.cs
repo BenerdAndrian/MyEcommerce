@@ -251,6 +251,13 @@ public class PackagingSpecService : IPackagingSpecService
         PackagingSpec spec,
         UpdatePackagingSpecDto dto)
     {
+        // Cùng điều kiện với lúc tạo (trước s14 sửa được thành 0 → tính kiện/phí ship sai)
+        if (dto.Weight <= 0 || dto.Width <= 0 || dto.Length <= 0 || dto.Height <= 0)
+        {
+            throw new BadRequestException(
+                "Cân nặng (gram) và kích thước (cm) đóng gói phải lớn hơn 0.");
+        }
+
         var oldPublicId = spec.PublicId;
 
         // 1. Update thông tin packaging

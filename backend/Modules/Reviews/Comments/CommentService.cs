@@ -186,6 +186,10 @@ public class CommentService : ICommentService
         comment.Content = dto.Content;
         comment.UpdatedAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
+
+        // Ảnh gửi kèm khi sửa (form-data) trước s14 bị bỏ qua: thêm vào comment như POST Images/{id}
+        if (dto.Images is { Count: > 0 })
+            await _imageService.UploadCommentImagesAsync(commentId, dto.Images, "CommentImages");
     }
     
      public async Task<UploadImagesResponseDto> AddCommentImages(

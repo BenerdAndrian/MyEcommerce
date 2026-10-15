@@ -1468,8 +1468,7 @@ public partial class OrderService : IOrderService
                 "Đơn hàng của bạn đã được thanh toán, không thể thay đổi thông tin đơn hàng.");
         }
 
-        if (!string.IsNullOrWhiteSpace(dto.ShippingAddress) &&
-            !IsSameAddress(order, dto))
+        if (!IsSameAddress(order, dto))
         {
             throw new BadRequestException(
                 "Đổi địa chỉ giao hàng bằng PUT api/Order/{orderId}/shipping-address/{userAddressId} (chọn địa chỉ đã lưu).");
@@ -1497,12 +1496,18 @@ public partial class OrderService : IOrderService
         await _unitOfWork.SaveChangesAsync();
     }
 
+    // Endpoint này không đổi địa chỉ: mọi trường địa chỉ được gửi mà khác snapshot → từ chối (trước s14 chỉ so
+    // ShippingAddress, đổi City/StateProvince/PostalCode bị bỏ qua im lặng). ProvinceID/WardID không có trong
+    // snapshot (chỉ lưu tên) nên không so được ở đây.
     private static bool IsSameAddress(Order order, UpdateOrderDto dto)
     {
-        return string.Equals(
-            dto.ShippingAddress?.Trim(),
-            order.ShippingAddressDetail?.Trim(),
-            StringComparison.OrdinalIgnoreCase);
+        return Same(dto.ShippingAddress, order.ShippingAddressDetail) &&
+               (dto.StateProvince == null || Same(dto.StateProvince, order.ShippingStateProvince)) &&
+               (dto.City == null || Same(dto.City, order.ShippingCity)) &&
+               (dto.PostalCode == null || Same(dto.PostalCode, order.ShippingPostalCode));
+
+        static bool Same(string? requested, string? current) =>
+            string.Equals(requested?.Trim() ?? "", current?.Trim() ?? "", StringComparison.OrdinalIgnoreCase);
     }
 
     // =========================================================

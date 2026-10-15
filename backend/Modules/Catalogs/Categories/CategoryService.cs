@@ -43,13 +43,16 @@ public class CategoryService : ICategoryService
 
     public async Task<CategoryResponseDto> UpdateCategory(int id, UpdateCategoryDto updateCategoryDto)
     {
-        //mapping DTO -> Entity
-        var category = _mapper.Map<Category>(updateCategoryDto);
-        category.Id = id;
-    
-        var isCategoryExist = await _CategoryRepository.ExistsAsync(id);
-        if (!isCategoryExist) throw new NotFoundException("Category không tồn tại trong db.");
-        await _CategoryRepository.UpdateAsync(category);
+        // Sửa trên bản ghi đã lưu: trước s14 map ra entity mới rồi Update → CreatedAt bị ghi đè về mặc định
+        var category = await _CategoryRepository.GetByIdAsync(id)
+            ?? throw new NotFoundException("Category không tồn tại trong db.");
+
+        category.CategoryName = updateCategoryDto.CategoryName.Trim();
+        category.CategoryDescription = string.IsNullOrWhiteSpace(updateCategoryDto.CategoryDescription)
+            ? null
+            : updateCategoryDto.CategoryDescription.Trim();
+        category.UpdatedAt = DateTime.UtcNow;
+
         await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<CategoryResponseDto>(category);
 

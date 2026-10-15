@@ -2,12 +2,15 @@ public class AttributeService : IAttributeService
 {
     private readonly IAttributeRepository _attributeRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IBaseRepository<ProductAttribute> _productAttributeRepository;
 
     // Trước s12: không SaveChanges ở đâu cả → tạo/sửa/xóa thuộc tính trả 200 nhưng không lưu gì
     public AttributeService(
         IAttributeRepository attributeRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IBaseRepository<ProductAttribute> productAttributeRepository)
     {
+        _productAttributeRepository = productAttributeRepository;
         _attributeRepository = attributeRepository;
         _unitOfWork = unitOfWork;
     }
@@ -80,7 +83,9 @@ public class AttributeService : IAttributeService
         return new AttributeResponseDto
         {
             AttributeId = attribute.Id,
-            Name = attribute.Name
+            Name = attribute.Name,
+            Unit = attribute.Unit,
+            DataType = attribute.DataType
         };
     }
 
@@ -114,7 +119,17 @@ public class AttributeService : IAttributeService
                 $"Attribute '{name}' already exists.");
         }
 
+        // Trước s14 Unit/DataType bị bỏ qua khi sửa. Giá trị lưu theo cột của DataType → chỉ đổi kiểu khi
+        // chưa sản phẩm nào dùng thuộc tính
+        if (dto.DataType != attribute.DataType &&
+            (await _productAttributeRepository.GetAllAsync(q => q.Where(x => x.AttributeId == id).Take(1))).Count > 0)
+        {
+            throw new ConflictException("Thuộc tính đang được sản phẩm sử dụng, không thể đổi kiểu dữ liệu.");
+        }
+
         attribute.Name = name;
+        attribute.Unit = string.IsNullOrWhiteSpace(dto.Unit) ? null : dto.Unit.Trim();
+        attribute.DataType = dto.DataType;
 
         await _attributeRepository.UpdateAsync(attribute);
         await _unitOfWork.SaveChangesAsync();
@@ -122,7 +137,9 @@ public class AttributeService : IAttributeService
         return new AttributeResponseDto
         {
             AttributeId = attribute.Id,
-            Name = attribute.Name
+            Name = attribute.Name,
+            Unit = attribute.Unit,
+            DataType = attribute.DataType
         };
     }
 

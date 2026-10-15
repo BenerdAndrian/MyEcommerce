@@ -525,70 +525,38 @@ public async Task<WarehouseResponseDto> UpdateAsync(
             latitude,
             longitude);
 
-        // --------------------------------------------------------
-        // Delete preview after successful SaveChanges
-        // --------------------------------------------------------
+        // ----------------------------------------------------
+        // Update address fields (cùng lần lưu với tọa độ)
+        // ----------------------------------------------------
 
-        await _unitOfWork
-            .SaveChangesAsync();
-
-        await _geocodingPreviewStore
-            .DeleteAsync(dto.PreviewToken.Value);
-    }
-    else
-    {
-        // --------------------------------------------------------
-        // Address did not change.
-        // Keep existing geocoding information.
-        // --------------------------------------------------------
-
-        warehouse.WarehouseName =
-            dto.WarehouseName;
-
-        warehouse.IsActive =
-            dto.IsActive;
-
-        return _mapper.Map<WarehouseResponseDto>(
-            warehouse);
+        warehouse.AddressDetail = dto.AddressDetail;
+        warehouse.StateProvince = dto.StateProvince;
+        warehouse.City = dto.City;
+        warehouse.PostalCode = dto.PostalCode;
+        warehouse.ProvinceId = dto.ProvinceId;
+        warehouse.WardId = dto.WardId;
+        warehouse.CountryId = dto.CountryId;
     }
 
     // ============================================================
-    // 6. Update address fields
+    // 6. Fields that never need geocoding
     // ============================================================
+    // Trước s14: địa chỉ không đổi thì đổi tên / IsActive rồi return mà KHÔNG lưu, và ContactPhone không bao giờ
+    // được ghi (GHN cần SĐT kho cho đơn trả hàng).
 
-    warehouse.WarehouseName =
-        dto.WarehouseName;
-
-    warehouse.AddressDetail =
-        dto.AddressDetail;
-
-    warehouse.StateProvince =
-        dto.StateProvince;
-
-    warehouse.City =
-        dto.City;
-
-    warehouse.PostalCode =
-        dto.PostalCode;
-
-    warehouse.ProvinceId =
-        dto.ProvinceId;
-
-    warehouse.WardId =
-        dto.WardId;
-
-    warehouse.CountryId =
-        dto.CountryId;
-
-    warehouse.IsActive =
-        dto.IsActive;
+    warehouse.WarehouseName = dto.WarehouseName;
+    warehouse.IsActive = dto.IsActive;
+    warehouse.ContactPhone = string.IsNullOrWhiteSpace(dto.ContactPhone) ? null : dto.ContactPhone.Trim();
 
     // ============================================================
-    // 7. Save
+    // 7. Save (một lần), rồi mới xóa preview đã dùng
     // ============================================================
 
     await _unitOfWork
         .SaveChangesAsync();
+
+    if (addressChanged)
+        await _geocodingPreviewStore.DeleteAsync(dto.PreviewToken!.Value);
 
     // ============================================================
     // 8. Response
