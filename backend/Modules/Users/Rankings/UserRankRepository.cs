@@ -70,4 +70,7 @@ public class UserRankRepository : BaseRepository<UserRank>, IUserRankRepository
             x.UserId == userId &&
             x.RankId == rankId);
     }
+
+    public Task<bool> AnyForRankAsync(int rankId) =>
+        _dbSet.AnyAsync(x => x.RankId == rankId);
 }

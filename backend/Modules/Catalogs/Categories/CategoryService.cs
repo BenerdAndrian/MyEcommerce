@@ -60,6 +60,6 @@ public class CategoryService : ICategoryService
         var isCategoryExist = await _CategoryRepository.ExistsAsync(id);
         if (!isCategoryExist) throw new NotFoundException("Category không tồn tại trong db.");
         await _CategoryRepository.DeleteByIdAsync(id);
-        await _unitOfWork.SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Danh mục đang có sản phẩm hoặc danh mục con, không thể xóa. Hãy chuyển sản phẩm sang danh mục khác trước.");
     }
 }

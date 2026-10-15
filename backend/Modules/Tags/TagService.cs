@@ -103,7 +103,7 @@ public class TagService : ITagService
         var tag = await _tagRepository.GetTagByIdAsync(id);
         if (tag == null) throw new NotFoundException("không tìm thấy tag.");
         await _tagRepository.DeleteByIdAsync(id);
-        await _unitOfWork.SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Tag đang được sử dụng, không thể xóa.");
     }
 
     public async Task ActivateTag(int id)

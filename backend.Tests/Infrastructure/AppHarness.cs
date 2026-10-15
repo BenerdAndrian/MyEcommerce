@@ -27,6 +27,7 @@ public sealed class AppHarness : IAsyncDisposable
     public FailingSaveInterceptor SaveFailure { get; } = new();
     public FakeCloudStorage Storage { get; } = new();
     public RecordingPushChannel Pushes { get; } = new();
+    public FakeTrackingSource Tracking { get; } = new();
 
     // extraProviders: adapter giả thêm cho provider khác (vd. "GHN") bên cạnh FakeShippingProvider ("EasyPost")
     public AppHarness(IDictionary<string, string?>? configuration = null, params IShippingProvider[] extraProviders)
@@ -64,6 +65,8 @@ public sealed class AppHarness : IAsyncDisposable
         builder.Services.AddSingleton<ICloudStorageService>(Storage);
         // Ghi lại thông báo realtime đã đẩy (SignalR thật vẫn chạy, không có client)
         builder.Services.AddSingleton<INotificationPushChannel>(Pushes);
+        // Đối soát tracking: nguồn giả cho provider của FakeShippingProvider (GHN thật vẫn đăng ký, không cấu hình → null)
+        builder.Services.AddSingleton<ICarrierTrackingSource>(Tracking);
 
         _app = builder.Build();
     }

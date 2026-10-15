@@ -251,3 +251,25 @@ public sealed class FailingSaveInterceptor : Microsoft.EntityFrameworkCore.Diagn
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 }
+
+// Nguồn tracking giả cho provider "EasyPost" của FakeShippingProvider (đối soát tracking định kỳ). Không gọi mạng.
+public sealed class FakeTrackingSource : ICarrierTrackingSource
+{
+    public string ProviderCode => "EasyPost";
+
+    // Mã tracking → trạng thái carrier hiện tại; không có = carrier chưa trả lời được
+    public Dictionary<string, ShipmentStatus> Statuses { get; } = [];
+    public List<string> Queried { get; } = [];
+    public bool Fail { get; set; }
+
+    public Task<CarrierTrackingUpdate?> GetLatestAsync(string trackingNumber, int warehouseId, CancellationToken cancellationToken)
+    {
+        Queried.Add(trackingNumber);
+        if (Fail)
+            throw new HttpRequestException("carrier down");
+
+        return Task.FromResult(Statuses.TryGetValue(trackingNumber, out var status)
+            ? new CarrierTrackingUpdate { TrackingCode = trackingNumber, Status = status, Description = "fake", OccurredAt = DateTime.UtcNow }
+            : null);
+    }
+}

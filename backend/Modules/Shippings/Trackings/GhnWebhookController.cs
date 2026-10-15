@@ -110,13 +110,7 @@ public class GhnWebhookController : ControllerBase
         }
 
         await _shipmentTrackingService.ApplyCarrierTrackingUpdateAsync(
-            new CarrierTrackingUpdate
-            {
-                TrackingCode = payload.OrderCode,
-                Status = status.Value,
-                Description = $"GHN: {detail.Status}",
-                OccurredAt = (detail.UpdatedDate ?? payload.Time ?? DateTime.UtcNow).ToUniversalTime()
-            },
+            GhnStatusMapper.ToUpdate(payload.OrderCode, detail.Status, status.Value, detail.UpdatedDate ?? payload.Time),
             cancellationToken);
 
         return Ok();
@@ -147,6 +141,15 @@ public class GhnWebhookPayload
 // Trạng thái GHN (tài liệu "Order Status Codes") → trạng thái carrier nội bộ
 public static class GhnStatusMapper
 {
+    // Cùng một cách ghi nhận cho webhook và đối soát định kỳ (TrackingReconcileService)
+    public static CarrierTrackingUpdate ToUpdate(string orderCode, string ghnStatus, ShipmentStatus status, DateTime? occurredAt) => new()
+    {
+        TrackingCode = orderCode,
+        Status = status,
+        Description = $"GHN: {ghnStatus}",
+        OccurredAt = (occurredAt ?? DateTime.UtcNow).ToUniversalTime()
+    };
+
     public static ShipmentStatus? Map(string status) => status switch
     {
         "ready_to_pick" or "picking" or "money_collect_picking" => ShipmentStatus.PickUpScheduled,

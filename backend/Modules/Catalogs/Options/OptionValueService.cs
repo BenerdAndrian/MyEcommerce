@@ -128,11 +128,9 @@ public async Task DeleteAsync(int id)
         throw new NotFoundException(
             "Không tìm thấy OptionValue.");
 
-    // TODO:
-    // Kiểm tra OptionValue có đang được ProductVariant sử dụng không.
-
+    // Đang được ProductVariant dùng: khóa ngoại chặn → 409
     await _optionValueRepository.DeleteByIdAsync(optionValue.Id);
 
-    await _unitOfWork.SaveChangesAsync();
+    await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Giá trị tùy chọn đang được biến thể sản phẩm sử dụng, không thể xóa.");
 }
 }

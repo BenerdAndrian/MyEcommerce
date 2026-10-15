@@ -344,8 +344,7 @@ public class VoucherService : IVoucherService
         await _voucherRepository
             .DeleteByIdAsync(id);
 
-        await _unitOfWork
-            .SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Voucher đã có lịch sử sử dụng, không thể xóa. Hãy vô hiệu hóa voucher.");
     }
 
     // =========================================================

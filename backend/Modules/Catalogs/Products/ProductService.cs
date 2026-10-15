@@ -109,6 +109,6 @@ public class ProductService : IProductService
         var isProductExist = await _ProductRepository.ExistsAsync(id);
         if (!isProductExist) throw new NotFoundException("product không tồn tại trong db.");
         await _ProductRepository.DeleteByIdAsync(id);
-        await _unitOfWork.SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Sản phẩm đã có đơn hàng, tồn kho hoặc dữ liệu liên quan, không thể xóa. Hãy ngừng bán sản phẩm (IsActive = false) thay vì xóa.");
     }
 }

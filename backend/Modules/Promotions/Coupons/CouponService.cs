@@ -100,7 +100,7 @@ public class CouponService : ICouponService
         if (coupon == null) throw new NotFoundException("không tìm thấy coupon");
         if (coupon.UsedCount + coupon.ReservedCount >= 1) throw new BadRequestException("hiện coupon đã được người khác sử dụng, ko thể xóa coupon, chỉ có thể vô hiệu hóa coupon.");
         await _couponRepository.DeleteByIdAsync(id);
-        await _unitOfWork.SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Coupon đã có lịch sử sử dụng, không thể xóa. Hãy vô hiệu hóa coupon.");
     }
 
     public async Task ActivateCoupon(int id)

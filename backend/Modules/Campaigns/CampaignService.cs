@@ -82,7 +82,7 @@ public class CampaignService : ICampaignService
         var campaign = await _campaignRepository.GetByIdAsync(id);
         if (campaign == null) throw new NotFoundException("không tìm thấy campaign.");
         await _campaignRepository.DeleteCampaignByIdAsync(id);
-        await _unitOfWork.SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Campaign đang được sử dụng, không thể xóa.");
     }
 
     public async Task ActivateCampaign(int id)

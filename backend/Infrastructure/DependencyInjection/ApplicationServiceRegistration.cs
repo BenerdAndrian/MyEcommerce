@@ -259,6 +259,11 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IShippingProviderService, ShippingProviderService>();
         services.AddScoped<IShipmentService, ShipmentService>();
         services.AddScoped<IShipmentTrackingService, ShipmentTrackingService>();
+        // Đối soát tracking định kỳ khi webhook bị mất (chỉ đọc ở carrier; Tracking:Reconcile:Enabled, mặc định tắt)
+        services.Configure<TrackingReconcileOptions>(configuration.GetSection(TrackingReconcileOptions.SectionName));
+        services.AddScoped<ICarrierTrackingSource, GhnTrackingSource>();
+        services.AddScoped<ITrackingReconcileService, TrackingReconcileService>();
+        if (workersEnabled) services.AddHostedService<TrackingReconcileWorker>();
 
         // Fulfillment / packing
         services.AddScoped<IFulfillmentService, FulfillmentService>();

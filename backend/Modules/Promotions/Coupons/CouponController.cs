@@ -103,7 +103,9 @@ namespace es.Controllers
             return NoContent();
         }
 
+        // PATCH giống promotion/rank (s14); DELETE giữ lại làm alias cũ để không gãy client hiện có
         [Authorize(Roles = "Admin")]
+        [HttpPatch("{id}/activate")]
         [HttpDelete("{id}/activate")]
         public async Task<IActionResult> ActivateCoupon(int id)
         {
@@ -113,6 +115,7 @@ namespace es.Controllers
         }
 
         [Authorize(Roles = "Admin")]
+        [HttpPatch("{id}/deactivate")]
         [HttpDelete("{id}/deActivate")]
         public async Task<IActionResult> DeActivateCoupon(int id)
         {

@@ -609,7 +609,7 @@ public async Task<WarehouseResponseDto> UpdateAsync(
 
         await _warehouseRepository.DeleteByIdAsync(id);
 
-        await _unitOfWork.SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Kho đang có tồn kho, đơn hàng hoặc cấu hình liên quan, không thể xóa. Hãy ngừng hoạt động kho (IsActive = false) thay vì xóa.");
     }
 
    public async Task<List<WarehouseChange>>

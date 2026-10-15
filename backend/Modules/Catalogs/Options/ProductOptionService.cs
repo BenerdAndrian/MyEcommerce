@@ -60,7 +60,7 @@ public class ProductOptionService : IProductOptionService
          var product = await _productOptionRepository.GetByIdAsync(productOptionID);
         if (product == null) throw new NotFoundException("Không tìm thấy productOption nay.");
         await _productOptionRepository.DeleteByIdAsync(productOptionID);
-        await _unitOfWork.SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Tùy chọn đang được biến thể sản phẩm sử dụng, không thể xóa.");
     }
 
     public async Task<ProductOptionResponseDto> UpdateProductOption(int productOptionID, UpdateProductOptionDto dto)

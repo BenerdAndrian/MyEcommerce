@@ -350,6 +350,42 @@ public class GhnProviderTests
 
         Assert.DoesNotContain(handler.Calls, x => x.Path.Contains("/shipping-order/"));
     }
+
+    // s14: đối soát tracking định kỳ dùng Order Detail (chỉ đọc) và cùng ánh xạ trạng thái với webhook
+    [Theory]
+    [InlineData("delivered", ShipmentStatus.Delivered)]
+    [InlineData("transporting", ShipmentStatus.InTransit)]
+    [InlineData("lost", null)]
+    public async Task Tracking_source_maps_the_current_order_detail_like_the_webhook(string ghnStatus, ShipmentStatus? expected)
+    {
+        var (provider, handler) = Create((_, _) => Json(
+            $$"""{ "code": 200, "message": "Success", "data": { "order_code": "L8TEST", "status": "{{ghnStatus}}", "shop_id": 111, "updated_date": "2026-10-14T03:00:00Z" } }"""));
+        using var sqlite = new backend.Tests.Infrastructure.SqliteTestDb();
+        await using var db = sqlite.CreateContext();
+        var source = new GhnTrackingSource(provider, db, NullLogger<GhnTrackingSource>.Instance);
+
+        var update = await source.GetLatestAsync("L8TEST", 1, default);
+
+        Assert.Equal(expected, update?.Status);
+        if (update != null)
+        {
+            Assert.Equal(("L8TEST", new DateTime(2026, 10, 14, 3, 0, 0, DateTimeKind.Utc)), (update.TrackingCode, update.OccurredAt));
+        }
+        var call = Assert.Single(handler.Calls);
+        Assert.Contains("v2/shipping-order/detail?order_code=L8TEST", call.Path);
+        Assert.Equal(DefaultShop, call.ShopId);   // kho không có shop GHN riêng → shop mặc định
+    }
+
+    [Fact]
+    public async Task Tracking_source_returns_nothing_for_an_unknown_order()
+    {
+        var (provider, _) = Create((_, _) => Json(
+            """{ "code": 400, "message": "Lỗi gọi API: corev2_tenant_order_detail - Đơn hàng không tồn tại", "data": null }""", HttpStatusCode.BadRequest));
+        using var sqlite = new backend.Tests.Infrastructure.SqliteTestDb();
+        await using var db = sqlite.CreateContext();
+
+        Assert.Null(await new GhnTrackingSource(provider, db, NullLogger<GhnTrackingSource>.Instance).GetLatestAsync("NOPE", 1, default));
+    }
 }
 
 public class GhnAddressResolutionTests

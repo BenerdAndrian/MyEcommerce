@@ -241,13 +241,11 @@ public class ProductVariantService : IProductVariantService
             throw new NotFoundException(
                 "Không tìm thấy ProductVariant.");
 
-        // TODO:
-        // Kiểm tra variant có đang được Order sử dụng không.
-        // Nếu đã có order thì KHÔNG nên xóa cứng.
+        // Đã có order/tồn/giỏ hàng: khóa ngoại chặn xóa cứng → 409, admin ngừng bán thay vì xóa
 
         await _productVariantRepository.DeleteByIdAsync(variant.Id);
 
-        await _unitOfWork.SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Biến thể đã có đơn hàng, tồn kho, giỏ hàng hoặc dữ liệu liên quan, không thể xóa. Hãy ngừng bán biến thể (IsActive = false) thay vì xóa.");
     }
 
   public async Task<List<ProductVariantChange>>

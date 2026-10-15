@@ -59,7 +59,7 @@ public class UserService : IUserService
         var user = await _userRepository.GetByIdAsync(id);
         if(user == null) throw new NotFoundException("không tìm thấy người dùng này.");
         await _userRepository.DeleteByIdAsync(id);
-        await _unitOfWork.SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Tài khoản đã có đơn hàng hoặc dữ liệu liên quan, không thể xóa.");
     }
 
      public async Task<UserResponseDto> UpdateUserById(int id, UpdateUserDto updateUserDto)

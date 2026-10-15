@@ -100,6 +100,6 @@ public class BrandService : IBrandService
 
         _brandRepository.Delete(brand);
 
-        await _unitOfWork.SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Thương hiệu đang có sản phẩm, không thể xóa.");
     }
 }

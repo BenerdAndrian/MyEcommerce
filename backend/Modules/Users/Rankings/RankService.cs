@@ -8,14 +8,17 @@ public class RankService : IRankService
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly IBaseRepository<PromotionRule> _promotionRuleRepository;
 
     public RankService(
         IRankRepository rankRepository,
         IUserRankRepository userRankRepository,
         IUserRepository userRepository,
         IUnitOfWork unitOfWork,
-        IMapper mapper)
+        IMapper mapper,
+        IBaseRepository<PromotionRule> promotionRuleRepository)
     {
+        _promotionRuleRepository = promotionRuleRepository;
         _rankRepository = rankRepository;
         _userRankRepository = userRankRepository;
         _userRepository = userRepository;
@@ -142,10 +145,28 @@ public class RankService : IRankService
             throw new NotFoundException(
                 "Không tìm thấy rank.");
 
-        var hasUser =
-            await _userRankRepository.HasRankAsync(
-                0,
-                id);
+        // Trước đây chỉ kiểm tra rồi không xóa gì (API trả 204). Rank đã gán cho user là lịch sử hạng
+        // (UserRanks) → không xóa, vô hiệu hóa thay thế.
+        if (await _userRankRepository.AnyForRankAsync(id))
+        {
+            throw new ConflictException(
+                "Rank đã được gán cho người dùng, không thể xóa. Hãy vô hiệu hóa rank thay vì xóa.");
+        }
+
+        // Rule UserRank của promotion lưu id rank dạng chuỗi (không có khóa ngoại)
+        var idText = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var usedByPromotion = await _promotionRuleRepository.GetAllAsync(q => q
+            .Where(x => x.PromotionRuleType == PromotionRuleType.UserRank && x.Value == idText)
+            .Take(1));
+
+        if (usedByPromotion.Count > 0)
+        {
+            throw new ConflictException(
+                "Rank đang được dùng trong điều kiện khuyến mãi, không thể xóa.");
+        }
+
+        await _rankRepository.DeleteByIdAsync(rank.Id);
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Rank đang được sử dụng, không thể xóa.");
     }
 
     public async Task ActivateRank(int id)

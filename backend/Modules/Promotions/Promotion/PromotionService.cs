@@ -345,8 +345,7 @@ public class PromotionService : IPromotionService
         await _promotionRepository
             .DeleteByIdAsync(id);
 
-        await _unitOfWork
-            .SaveChangesAsync();
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Promotion đã có lịch sử sử dụng hoặc đang được dùng, không thể xóa. Hãy vô hiệu hóa promotion.");
     }
 
     // =====================================================

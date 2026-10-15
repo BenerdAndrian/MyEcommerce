@@ -56,6 +56,9 @@ public class ExceptionMiddleware
             ConflictException => StatusCodes.Status409Conflict,
             // Dữ liệu (vd. tồn kho) bị request khác sửa cùng lúc: khách thử lại
             Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException => StatusCodes.Status409Conflict,
+            // Ràng buộc DB chặn thao tác (bản ghi đang được dùng / trùng): lỗi dữ liệu của request, không phải 500
+            Microsoft.EntityFrameworkCore.DbUpdateException db when
+                DbConstraintErrors.IsReferenceViolation(db) || DbConstraintErrors.IsUniqueViolation(db) => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status500InternalServerError
         };
     }
@@ -73,6 +76,10 @@ public class ExceptionMiddleware
         {
             Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException =>
                 "Dữ liệu vừa được cập nhật bởi thao tác khác, vui lòng thử lại.",
+            Microsoft.EntityFrameworkCore.DbUpdateException db when DbConstraintErrors.IsUniqueViolation(db) =>
+                "Dữ liệu đã tồn tại.",
+            Microsoft.EntityFrameworkCore.DbUpdateException db when DbConstraintErrors.IsReferenceViolation(db) =>
+                "Dữ liệu đang được sử dụng hoặc tham chiếu tới bản ghi không tồn tại.",
             // Lỗi không lường trước: không trả chi tiết nội bộ cho client (đã log ở trên)
             _ when statusCode == StatusCodes.Status500InternalServerError =>
                 "Đã có lỗi xảy ra, vui lòng thử lại sau.",
