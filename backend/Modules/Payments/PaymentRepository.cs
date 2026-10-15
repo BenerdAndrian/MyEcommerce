@@ -83,6 +83,11 @@ public class PaymentRepository
         return await _dbSet.AsNoTracking().Where(x => x.AfterSaleId == afterSaleId).OrderBy(x => x.Id).ToListAsync();
     }
 
+    public Task<bool> IsOwnedByUserAsync(int paymentId, int userId)
+    {
+        return _dbSet.AnyAsync(x => x.Id == paymentId && x.Orders.UserID == userId);
+    }
+
     public async Task UpdateOrderPaymentMethod(int paymentId, int paymentMethodId)
     {
         var payment = await _dbSet.FirstOrDefaultAsync(x=>x.Id == paymentId);

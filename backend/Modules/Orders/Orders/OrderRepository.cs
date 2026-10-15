@@ -144,22 +144,13 @@ public class OrderRepository
         return await _dbSet
             .AsNoTracking()
             .Where(x => orderIds.Contains(x.Id))
-            .Include(x => x.OrderItems)
-            .ThenInclude(x => x.ProductVariants)
-            .ThenInclude(x => x.ProductVariantValues)
-            .ThenInclude(x => x.OptionValue)
-            .ThenInclude(x => x.ProductOptions)
+            .WithItemDetails()
             .ToListAsync();
     }
 
     public async Task<List<Order>> GetAllOrdersAsync()
     {
-        return await _dbSet.Include(x => x.OrderItems)
-       .ThenInclude(x => x.ProductVariants)
-       .ThenInclude(x => x.ProductVariantValues)
-       .ThenInclude(x => x.OptionValue)
-       .ThenInclude(x => x.ProductOptions)
-       .ToListAsync();
+        return await _dbSet.WithItemDetails().ToListAsync();
     }
 
     public async Task<List<Order>> GetOrdersByUserIdAsync(int userId)
@@ -218,7 +209,7 @@ public class OrderRepository
         return await _dbSet
             .AsNoTracking()
             .Where(x => orderIds.Contains(x.Id))
-            .Include(x => x.OrderItems)
+            .WithItemDetails()
             .ToListAsync();
     }
 
@@ -231,9 +222,24 @@ public class OrderRepository
         return await _dbSet
             .AsNoTracking()
             .Where(x => orderIds.Contains(x.Id))
-            .Include(x => x.OrderItems)
+            .WithItemDetails()
             .ToListAsync();
     }
+}
+
+internal static class OrderItemDetailQuery
+{
+    // Dữ liệu OrderResponseDto cần cho từng item: tên sản phẩm, SKU, option (thiếu Product → ProductName null)
+    public static IQueryable<Order> WithItemDetails(this IQueryable<Order> orders) =>
+        orders
+            .Include(x => x.OrderItems)
+                .ThenInclude(x => x.ProductVariants)
+                    .ThenInclude(x => x.Product)
+            .Include(x => x.OrderItems)
+                .ThenInclude(x => x.ProductVariants)
+                    .ThenInclude(x => x.ProductVariantValues)
+                        .ThenInclude(x => x.OptionValue)
+                            .ThenInclude(x => x.ProductOptions);
 }
 
 // Trạng thái mới nhất của order sau khi đã khóa (LockOrderForUpdateAsync)

@@ -27,6 +27,24 @@ public class CustomerModuleTests
         Assert.True(mine.Single(x => x.ProductId == 1).MinPrice > 0);
     }
 
+    // s13: danh sách đơn của admin trả ProductName null (thiếu Include Product); đơn theo coupon/voucher thiếu cả SKU
+    [Fact]
+    public async Task Admin_order_list_items_carry_product_name_and_sku()
+    {
+        await using var app = new AppHarness();
+        app.ActAs(1, "Admin");
+
+        var orders = await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().GetOrdersAsync());
+
+        var lines = orders.SelectMany(o => o.OrderItems).ToList();
+        Assert.NotEmpty(lines);
+        Assert.All(lines, x =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(x.ProductName));
+            Assert.False(string.IsNullOrWhiteSpace(x.SKU));
+        });
+    }
+
     [Fact]
     public async Task Tag_detail_lists_tagged_products_with_prices()
     {

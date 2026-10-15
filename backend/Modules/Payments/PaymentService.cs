@@ -10,9 +10,10 @@ public class PaymentService : IPaymentService
     private readonly IPaymentTransactionRepository _paymentTransactionRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly ICurrentUserService _currentUserService;
     public PaymentService(
         // ICollection<IPaymentProvider> paymentProviders,
-        IPaymentRepository paymentRepository,IPaymentMethodRepository paymentMethodRepository,IPaymentTransactionRepository paymentTransactionRepository, IUnitOfWork unitOfWork,IMapper mapper)
+        IPaymentRepository paymentRepository,IPaymentMethodRepository paymentMethodRepository,IPaymentTransactionRepository paymentTransactionRepository, IUnitOfWork unitOfWork,IMapper mapper, ICurrentUserService currentUserService)
     {
       
         _paymentRepository = paymentRepository;
@@ -20,6 +21,7 @@ public class PaymentService : IPaymentService
         _paymentTransactionRepository =paymentTransactionRepository;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
+        _currentUserService = currentUserService;
     }
 
     public async Task<Payment> CreateAsync(CreatePaymentRequest request)
@@ -94,7 +96,9 @@ public class PaymentService : IPaymentService
     public async Task UpdateOrderPaymentMethod(int paymentId, int paymentMethodId)
     {
         var payment = await _paymentRepository.GetByIdAsync(paymentId);
-        if (payment == null) throw new NotFoundException("không tìm thấy thông tin thanh toán đơn.");
+        // Payment của khách khác trả cùng 404 như không tồn tại (không lộ id/phương thức thanh toán)
+        if (payment == null || !await _paymentRepository.IsOwnedByUserAsync(paymentId, _currentUserService.UserId))
+            throw new NotFoundException("không tìm thấy thông tin thanh toán đơn.");
         var paymentMethod = await _paymentMethodRepository.GetByIdAsync(paymentMethodId);
         if (paymentMethod == null) throw new NotFoundException("Không tìm thấy thông tin phương thức thanh toán.");
         if (payment.PaymentMethodId != paymentMethod.Id) throw new BadRequestException("thông tin phương thức thanh toán không giống trong thông tin payment.");

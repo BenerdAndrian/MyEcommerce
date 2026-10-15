@@ -101,6 +101,48 @@ public class GhnLiveStagingProbe(ITestOutputHelper output)
         Assert.Equal("VND", rate.Currency);
     }
 
+    // Chẩn đoán TO_ADDRESS_CONFLICT: cùng phường/tỉnh, đổi phần chữ của địa chỉ (Preview Order, không tạo đơn)
+    [Fact]
+    public async Task Preview_address_text_variants()
+    {
+        if (Environment.GetEnvironmentVariable("GHN_LIVE_TEST") != "1" || Environment.GetEnvironmentVariable("GHN_PROBE_ADDRESS") != "1")
+            return;
+
+        var options = LoadOptions()!;
+        options.BaseUrl = string.IsNullOrWhiteSpace(options.BaseUrl) ? StagingBase : options.BaseUrl;
+        Assert.StartsWith("https://dev-online-gateway.ghn.vn/", options.BaseUrl);
+        using var client = new HttpClient { BaseAddress = new Uri(options.BaseUrl), Timeout = TimeSpan.FromSeconds(30) };
+        var provider = new GhnProvider(client, Options.Create(options), TimeProvider.System, NullLogger<GhnProvider>.Instance);
+        var from = new Address { Street = Environment.GetEnvironmentVariable("GHN_PROBE_FROM") ?? "Quận 7, TP. Hồ Chí Minh", SecondUnitLocation = "Phường Tân Hưng", FirstUnitLocation = "Thành phố Hồ Chí Minh", Country = "VN", ContactName = "Kho" };
+
+        var cases = new (string Street, string Ward, string Province)[]
+        {
+            ("8 Hàng Bài", "Phường Hoàn Kiếm", "Thành phố Hà Nội"),
+            ("8 Hang Bai", "Phường Hoàn Kiếm", "Thành phố Hà Nội"),
+            ("Số 8", "Phường Hoàn Kiếm", "Thành phố Hà Nội"),
+            ("8 Hàng Bài", "Phường Cửa Nam", "Thành phố Hà Nội"),
+            ("12 Lê Lợi", "Phường Bến Thành", "Thành phố Hồ Chí Minh"),
+            ("45 Bạch Đằng", "Phường Hải Châu", "Thành phố Đà Nẵng"),
+        };
+        foreach (var (street, ward, province) in cases)
+        {
+            try
+            {
+                var r = await provider.GetShippingRatesAsync(new CreateShippingRateDto
+                {
+                    FromAddress = from,
+                    ToAddress = new Address { Street = street, SecondUnitLocation = ward, FirstUnitLocation = province, Country = "VN", ContactName = "Khach", ContactPhone = "0987654321" },
+                    ParcelSpec = [new ParcelSpecDto { TotalWeight = 500m, Length = 20m, Width = 15m, Height = 10m }]
+                });
+                output.WriteLine($"{street} | {ward} | {province}: {r.Rates.FirstOrDefault()?.Rate}");
+            }
+            catch (Exception e)
+            {
+                output.WriteLine($"{street} | {ward} | {province}: {e.GetType().Name} {e.Message}");
+            }
+        }
+    }
+
     // Bảng Provinces/Wards của ta (vietnam_locations.json) có khớp tên chuẩn GHN (mô hình mới) không:
     // GhnProvider gửi tên tỉnh đã bỏ tiền tố + tên phường như lưu. Chỉ đọc master data staging.
     [Fact]
