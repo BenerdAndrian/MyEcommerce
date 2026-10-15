@@ -25,6 +25,7 @@ public sealed class OrderPlacedNotificationRule(INotificationPublisher publisher
 public sealed class OrderPaymentNotificationRule(INotificationPublisher publisher, INotificationRecipients recipients)
     : IDomainEventHandler<OrderPaymentStatusChanged>
 {
+    // Hoàn tiền: báo theo từng khoản hoàn (RefundStatusNotificationRule), không theo PaymentStatus của đơn
     public async Task HandleAsync(OrderPaymentStatusChanged e, CancellationToken cancellationToken)
     {
         var rule = nameof(OrderPaymentNotificationRule);
@@ -40,15 +41,6 @@ public sealed class OrderPaymentNotificationRule(INotificationPublisher publishe
                     OrderNotification.Key(e, rule, "shop"), NotificationTypes.OrderNeedsConfirmation,
                     "Đơn hàng mới cần xác nhận", $"Đơn hàng #{e.OrderId} đã thanh toán, cần xác nhận.",
                     await recipients.AdminsAsync(cancellationToken), OrderNotification.Data(e.OrderId)), cancellationToken);
-                break;
-
-            case PaymentStatus.Refunded or PaymentStatus.PartiallyRefunded:
-                await publisher.PublishAsync(new NotificationRequest(
-                    OrderNotification.Key(e, rule, "customer"), NotificationTypes.OrderRefunded,
-                    "Hoàn tiền", e.To == PaymentStatus.Refunded
-                        ? $"Đơn hàng #{e.OrderId} đã được hoàn tiền."
-                        : $"Đơn hàng #{e.OrderId} đã được hoàn tiền một phần.",
-                    [e.UserId], OrderNotification.Data(e.OrderId)), cancellationToken);
                 break;
         }
     }

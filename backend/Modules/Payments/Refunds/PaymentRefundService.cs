@@ -130,6 +130,7 @@ public class PaymentRefundService : IPaymentRefundService
     private readonly IPaymentMethodRepository _paymentMethodRepository;
     private readonly UnpaidOrderOptions _reconcileOptions;
     private readonly ILogger<PaymentRefundService> _logger;
+    private readonly IDomainEventOutbox _domainEvents;
 
     public PaymentRefundService(
         IBaseRepository<PaymentRefund> refundRepository,
@@ -143,8 +144,10 @@ public class PaymentRefundService : IPaymentRefundService
         IPaymentProviderRegistry providers,
         IPaymentMethodRepository paymentMethodRepository,
         IOptions<UnpaidOrderOptions> reconcileOptions,
-        ILogger<PaymentRefundService> logger)
+        ILogger<PaymentRefundService> logger,
+        IDomainEventOutbox domainEvents)
     {
+        _domainEvents = domainEvents;
         _refundRepository = refundRepository;
         _eventRepository = eventRepository;
         _paymentRepository = paymentRepository;
@@ -776,6 +779,9 @@ public class PaymentRefundService : IPaymentRefundService
             RecordedAt = now,
             ActorUserId = ActorUserId()
         });
+
+        // Lưu cùng lần SaveChanges của caller (cùng transaction với nghĩa vụ)
+        _domainEvents.Add(new RefundObligationCreated(refund.OrderId, refund.Amount, refund.Currency, refund.Reason));
     }
 
     // IPN (ẩn danh) và worker không có người dùng: CurrentUserService ném lỗi khi đọc → null

@@ -14,6 +14,7 @@ public class CancelRequestService : ICancelRequestService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly IPaymentRefundService _paymentRefundService;
+    private readonly IDomainEventOutbox _domainEvents;
 
     public CancelRequestService(
         IOrderService orderService,
@@ -25,8 +26,10 @@ public class CancelRequestService : ICancelRequestService
         ICancelRequestRepository cancelRequestRepository,
         IMapper mapper,
         IPaymentRefundService paymentRefundService,
-        IShipmentLabelVoidService labelVoider)
+        IShipmentLabelVoidService labelVoider,
+        IDomainEventOutbox domainEvents)
     {
+        _domainEvents = domainEvents;
         _labelVoider = labelVoider;
         _paymentRefundService = paymentRefundService;
         _orderService = orderService;
@@ -124,6 +127,14 @@ public class CancelRequestService : ICancelRequestService
             await _cancelRequestRepository.AddAsync(cancelRequest);
 
             await _unitOfWork.SaveChangesAsync();
+
+            // Cần admin xử lý: báo admin (cùng transaction, sau khi request có Id)
+            if (cancelRequest.CancellationRequestState == CancellationRequestStates.PendingAdminReview)
+            {
+                _domainEvents.Add(new CancelRequestSubmitted(cancelRequest.Id, orderId, userId));
+                await _unitOfWork.SaveChangesAsync();
+            }
+
             await _unitOfWork.CommitTransactionAsync();
         }
         catch

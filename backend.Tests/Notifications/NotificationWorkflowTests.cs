@@ -148,7 +148,7 @@ public class NotificationWorkflowTests
     }
 
     // Đơn VNPay đã thanh toán qua IPN ký thật của harness (chưa xác nhận)
-    private static async Task<(AppHarness App, int OrderId)> PlacePaidOrderAsync()
+    internal static async Task<(AppHarness App, int OrderId)> PlacePaidOrderAsync()
     {
         var app = new AppHarness();
         await using (var db = app.CreateDbContext())

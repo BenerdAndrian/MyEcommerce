@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 public sealed record OrderPlaced(int OrderId, int UserId) : DomainEvent;
@@ -17,18 +16,11 @@ public sealed class OrderChangeEventSource : IEntityChangeEventSource
             if (entry.Entity is not es.Order order)
                 continue;
 
-            if (Changed<OrderFulfillmentStatus>(entry, nameof(es.Order.OrderFulfillmentStatus), out var fromStatus))
+            if (EntityChanges.Changed<OrderFulfillmentStatus>(entry, nameof(es.Order.OrderFulfillmentStatus), out var fromStatus))
                 yield return new OrderStatusChanged(order.Id, order.UserID, fromStatus, order.OrderFulfillmentStatus);
 
-            if (Changed<PaymentStatus>(entry, nameof(es.Order.PaymentStatus), out var fromPayment))
+            if (EntityChanges.Changed<PaymentStatus>(entry, nameof(es.Order.PaymentStatus), out var fromPayment))
                 yield return new OrderPaymentStatusChanged(order.Id, order.UserID, fromPayment, order.PaymentStatus);
         }
-    }
-
-    private static bool Changed<T>(EntityEntry entry, string property, out T original) where T : struct, Enum
-    {
-        var prop = entry.Property(property);
-        original = (T)prop.OriginalValue!;
-        return prop.IsModified && !Equals(prop.OriginalValue, prop.CurrentValue);
     }
 }

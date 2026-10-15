@@ -19,7 +19,7 @@ public class AfterSaleLogisticsWorkflowTests
     private static IAfterSaleLogisticsService Logistics(IServiceProvider sp) => sp.GetRequiredService<IAfterSaleLogisticsService>();
     private static IPackingService Packing(IServiceProvider sp) => sp.GetRequiredService<IPackingService>();
 
-    private static async Task<int> CreateReturnAsync(AppHarness app, int orderId, int quantity = 1, ReturnReason reason = ReturnReason.SpoiledProduct)
+    internal static async Task<int> CreateReturnAsync(AppHarness app, int orderId, int quantity = 1, ReturnReason reason = ReturnReason.SpoiledProduct)
     {
         int orderItemId;
         await using (var db = app.CreateDbContext())
@@ -105,7 +105,7 @@ public class AfterSaleLogisticsWorkflowTests
     }
 
     // Khách trả qua VNPay: URL thật của ứng dụng → IPN thành công có chữ ký
-    private static async Task PayAfterSaleAsync(AppHarness app, int afterSaleId)
+    internal static async Task PayAfterSaleAsync(AppHarness app, int afterSaleId)
     {
         app.ActAs(CustomerId, "Customer");
         var url = await app.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().CreateAfterSalePaymentUrlAsync(afterSaleId, "127.0.0.1"));

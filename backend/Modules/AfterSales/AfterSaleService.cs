@@ -47,6 +47,7 @@ public class AfterSalesService : IAfterSalesService
     private readonly IAfterSaleLogisticsService _logistics;
     private readonly ILogger<AfterSalesService> _logger;
     private readonly TimeProvider _timeProvider;
+    private readonly IDomainEventOutbox _domainEvents;
 
     // ============================================================
     // CONSTRUCTOR
@@ -84,8 +85,10 @@ public class AfterSalesService : IAfterSalesService
         IPaymentRefundService paymentRefundService,
         IAfterSaleLogisticsService logistics,
         ILogger<AfterSalesService> logger,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IDomainEventOutbox domainEvents)
     {
+        _domainEvents = domainEvents;
         _orderItemLifecycleService = orderItemLifecycleService;
         _businessSettings = businessSettings;
         _paymentRefundService = paymentRefundService;
@@ -123,6 +126,32 @@ public class AfterSalesService : IAfterSalesService
     }
 
 
+
+    // Lưu request mới + sự kiện "có yêu cầu mới" trong cùng transaction (sự kiện cần Id của request)
+    private async Task SaveNewRequestAsync(AfterSales afterSale, CancellationToken cancellationToken)
+    {
+        var ownsTransaction = !_unitOfWork.HasActiveTransaction;
+        if (ownsTransaction)
+            await _unitOfWork.BeginTransactionAsync();
+
+        try
+        {
+            await _afterSalesRepository.AddAsync(afterSale, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            _domainEvents.Add(new AfterSaleRequested(afterSale.Id, afterSale.OrderId, afterSale.UserId, afterSale.AfterSaleType));
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            if (ownsTransaction)
+                await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            if (ownsTransaction)
+                await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
+    }
 
     // ============================================================
     // GET ALL AFTER-SALES
@@ -373,11 +402,7 @@ public class AfterSalesService : IAfterSalesService
         // 11. SAVE AFTER-SALES
         // ============================================================
 
-        await _afterSalesRepository.AddAsync(
-            returnRequest,
-            cancellationToken);
-
-        await _unitOfWork.SaveChangesAsync();
+        await SaveNewRequestAsync(returnRequest, cancellationToken);
 
 
         // ============================================================
@@ -766,11 +791,7 @@ public class AfterSalesService : IAfterSalesService
         // 18. SAVE
         // ============================================================
 
-        await _afterSalesRepository.AddAsync(
-            afterSales,
-            cancellationToken);
-
-        await _unitOfWork.SaveChangesAsync();
+        await SaveNewRequestAsync(afterSales, cancellationToken);
 
 
         // ============================================================

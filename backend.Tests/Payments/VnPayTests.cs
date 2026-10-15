@@ -106,7 +106,8 @@ public class VnPayIpnTests : IDisposable
                 new PaymentProviderRegistry([provider]),
                 new PaymentMethodRepository(context),
                 Options.Create(new UnpaidOrderOptions()),
-                NullLogger<PaymentRefundService>.Instance),
+                NullLogger<PaymentRefundService>.Instance,
+                new DomainEventOutbox(context)),
             Options.Create(new UnpaidOrderOptions()));
 
         return new VnPayService(online);
