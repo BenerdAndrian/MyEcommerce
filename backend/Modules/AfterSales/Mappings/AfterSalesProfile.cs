@@ -5,7 +5,8 @@ public class AfterSalesProfile : Profile
 {
     public AfterSalesProfile()
     {
-        CreateMap<AfterSales, AfterSalesDto>();
+        CreateMap<AfterSales, AfterSalesDto>()
+            .ForMember(x => x.AfterSaleId, opt => opt.MapFrom(x => x.Id));
 
         CreateMap<AfterSales, AfterSaleDetailDto>()
             .ForMember(x => x.AfterSaleId, opt => opt.MapFrom(x => x.Id))

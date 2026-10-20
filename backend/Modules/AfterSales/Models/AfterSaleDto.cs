@@ -1,5 +1,9 @@
 public class AfterSalesDto
 {
+    // Id để mở chi tiết; trạng thái + ghi chú xử lý để danh sách hiện được kết quả (trước đây thiếu)
+    public int AfterSaleId { get; set; }
+    public AfterSaleRequestStatus AfterSaleRequestStatus { get; set; }
+    public string? ResolutionNote { get; set; }
 
     public int OrderId { get; set; }
 

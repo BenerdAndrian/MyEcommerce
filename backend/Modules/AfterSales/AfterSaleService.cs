@@ -1090,10 +1090,15 @@ public class AfterSalesService : IAfterSalesService
     // Admin
     // ============================================================
 
+    // Lý do bắt buộc (user s14): lưu ở ResolutionNote, khách thấy trong chi tiết/danh sách và thông báo Declined
     public async Task<AfterSaleDetailDto> RejectAfterSalesRequestAsync(
     int afterSalesId,
+    string reason,
     CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new BadRequestException("Vui lòng nhập lý do từ chối.");
+
         var afterSale = await _afterSalesRepository
             .GetByIdAsync(
                 afterSalesId,
@@ -1112,6 +1117,7 @@ public class AfterSalesService : IAfterSalesService
 
         afterSale.AfterSaleRequestStatus =
             AfterSaleRequestStatus.Declined;
+        afterSale.ResolutionNote = reason.Trim();
 
         await SaveAndFinalizeOrderAsync(
             afterSale.OrderId,
@@ -1274,133 +1280,10 @@ public class AfterSalesService : IAfterSalesService
             afterSale.Item.ReturnQuantity);
     }
 
-    private AfterSaleDetailDto MapToAfterSaleDetailDto(
-        AfterSales afterSale)
-    {
-        return new AfterSaleDetailDto
-        {
-            AfterSaleId = afterSale.Id,
-
-            OrderId = afterSale.OrderId,
-
-            AfterSaleType = afterSale.AfterSaleType,
-
-            ReturnReason = afterSale.ReturnReason,
-
-            ExchangeReason = afterSale.ExchangeReason,
-
-            RequestedAt = afterSale.RequestedAt,
-
-            InspectedAt = afterSale.InspectedAt,
-
-            Note = afterSale.Note,
-
-            AfterSaleItems =
-                    new AfterSaleItemDto
-                    {
-                        OrderItemId =
-                            afterSale.Item.OrderItemId,
-
-                        ProductVariantId =
-                            afterSale.Item.ProductVariantId,
-
-                        ReturnQuantity =
-                            afterSale.Item.ReturnQuantity
-                    },
-
-
-
-            AfterSaleExchangeItems =
-                afterSale.ExchangeItem == null ? null! :
-                        new AfterSaleExchangeItemDto
-                        {
-                            ProductVariantId =
-                                afterSale.ExchangeItem.ProductVariantId,
-
-                            ExchangeQuantity =
-                                afterSale.ExchangeItem.Quantity
-                        },
-
-
-
-            PickUpAddress =
-                new AfterSaleAddressSnapshotDto
-                {
-                    ReceiverName =
-                            afterSale.AfterSalePickUpAddressSnapshot.ReceiverName,
-
-                    PhoneNumber =
-                            afterSale.AfterSalePickUpAddressSnapshot.PhoneNumber,
-
-                    CountryName =
-                            afterSale.AfterSalePickUpAddressSnapshot.CountryName,
-
-                    StateProvince =
-                            afterSale.AfterSalePickUpAddressSnapshot.StateProvince,
-
-                    City =
-                            afterSale.AfterSalePickUpAddressSnapshot.City,
-
-                    PostalCode =
-                            afterSale.AfterSalePickUpAddressSnapshot.PostalCode,
-
-                    ProvinceName =
-                            afterSale.AfterSalePickUpAddressSnapshot.ProvinceName,
-
-                    WardName =
-                            afterSale.AfterSalePickUpAddressSnapshot.WardName,
-
-                    AddressDetail =
-                            afterSale.AfterSalePickUpAddressSnapshot.AddressDetail,
-
-                    Latitude =
-                            afterSale.AfterSalePickUpAddressSnapshot.Latitude,
-
-                    Longitude =
-                            afterSale.AfterSalePickUpAddressSnapshot.Longitude
-                },
-
-
-            DeliveryAddress =
-                afterSale.AfterSaleDeliveryAddressSnapshot == null ? null! :
-                new AfterSaleAddressSnapshotDto
-                {
-                    ReceiverName =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.ReceiverName,
-
-                    PhoneNumber =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.PhoneNumber,
-
-                    CountryName =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.CountryName,
-
-                    StateProvince =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.StateProvince,
-
-                    City =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.City,
-
-                    PostalCode =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.PostalCode,
-
-                    ProvinceName =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.ProvinceName,
-
-                    WardName =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.WardName,
-
-                    AddressDetail =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.AddressDetail,
-
-                    Latitude =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.Latitude,
-
-                    Longitude =
-                            afterSale.AfterSaleDeliveryAddressSnapshot.Longitude
-                }
-
-        };
-    }
+    // Cùng profile với GET chi tiết (AfterSalesProfile): bản map tay cũ bỏ sót trạng thái request/kiểm định,
+    // nên approve/reject/handover/close trả AfterSaleRequestStatus mặc định thay vì trạng thái thật
+    private AfterSaleDetailDto MapToAfterSaleDetailDto(AfterSales afterSale) =>
+        _mapper.Map<AfterSaleDetailDto>(afterSale);
 
     // Lưu thay đổi after-sale rồi chốt vòng đời item/promotion của order trong cùng transaction
     // (phải lưu trước: việc chốt đọc trạng thái after-sale từ DB)

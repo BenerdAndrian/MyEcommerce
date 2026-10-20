@@ -160,12 +160,13 @@ public class AfterSalesController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> RejectAfterSalesRequest(
         int afterSalesId,
+        [FromBody] AfterSaleResolutionNoteDto dto,
         CancellationToken cancellationToken)
     {
         var result =
             await _afterSalesService.RejectAfterSalesRequestAsync(
                 afterSalesId,
-
+                dto.Note,
                 cancellationToken);
 
         return Ok(result);

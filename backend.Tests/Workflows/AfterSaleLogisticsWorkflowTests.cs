@@ -19,7 +19,7 @@ public class AfterSaleLogisticsWorkflowTests
     private static IAfterSaleLogisticsService Logistics(IServiceProvider sp) => sp.GetRequiredService<IAfterSaleLogisticsService>();
     private static IPackingService Packing(IServiceProvider sp) => sp.GetRequiredService<IPackingService>();
 
-    internal static async Task<int> CreateReturnAsync(AppHarness app, int orderId, int quantity = 1, ReturnReason reason = ReturnReason.SpoiledProduct)
+    internal static async Task<int> CreateReturnAsync(AppHarness app, int orderId, int quantity = 1, ReturnReason reason = ReturnReason.SpoiledProduct, bool approve = true)
     {
         int orderItemId;
         await using (var db = app.CreateDbContext())
@@ -36,6 +36,9 @@ public class AfterSaleLogisticsWorkflowTests
             PickUpAddressId = 1,
             ImageFiles = []
         }, default));
+
+        if (!approve)
+            return request.AfterSaleId;
 
         await app.ActAsAdminOperatorAsync(AdminId);
         await app.RunAsync(sp => AfterSales(sp).ApproveAfterSalesRequestAsync(request.AfterSaleId, default));

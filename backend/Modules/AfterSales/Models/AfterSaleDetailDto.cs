@@ -11,6 +11,8 @@ public class AfterSaleDetailDto
     public DateTime RequestedAt{set;get;}
     public DateTime? InspectedAt{set;get;}
     public string? Note{set;get;}
+    // Ghi chú xử lý của shop (lý do từ chối, đóng yêu cầu...), khách xem được
+    public string? ResolutionNote{set;get;}
 
     public AfterSaleItemDto AfterSaleItems{set;get;}
     public AfterSaleExchangeItemDto AfterSaleExchangeItems{set;get;}
