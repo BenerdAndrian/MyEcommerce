@@ -9,9 +9,85 @@ public class AuthController : ControllerBase
 {
 
     private readonly IAuthService _authService;
-    public AuthController(IAuthService authService)
+    private readonly IAccountService _accountService;
+    public AuthController(IAuthService authService, IAccountService accountService)
     {
         _authService = authService;
+        _accountService = accountService;
+    }
+
+    // ===== Tự phục vụ tài khoản (s15) =====
+
+    // Đổi mật khẩu khi đã đăng nhập; mọi phiên (JWT) cũ hết hiệu lực → đăng nhập lại
+    [Authorize]
+    [HttpPost("change-password")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordDto dto, CancellationToken cancellationToken)
+    {
+        await _accountService.ChangePasswordAsync(dto, cancellationToken);
+        return NoContent();
+    }
+
+    // Luôn 202 dù email có tồn tại hay không (không dò được tài khoản); link đặt lại gửi qua email
+    [HttpPost("forgot-password")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordDto dto, CancellationToken cancellationToken)
+    {
+        await _accountService.RequestPasswordResetAsync(dto.Email, cancellationToken);
+        return Accepted();
+    }
+
+    [HttpPost("reset-password")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordDto dto, CancellationToken cancellationToken)
+    {
+        await _accountService.ResetPasswordAsync(dto, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("verify-email")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> VerifyEmail(VerifyEmailDto dto, CancellationToken cancellationToken)
+    {
+        await _accountService.VerifyEmailAsync(dto.Token, cancellationToken);
+        return NoContent();
+    }
+
+    // Đổi email (A): bước 1 cần đăng nhập + mật khẩu; email mới chỉ có hiệu lực sau khi bấm link trong email mới
+    [Authorize]
+    [HttpPost("change-email")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> RequestEmailChange(RequestEmailChangeDto dto, CancellationToken cancellationToken)
+    {
+        await _accountService.RequestEmailChangeAsync(dto, cancellationToken);
+        return Accepted();
+    }
+
+    // Link trong email mới (có thể mở trên thiết bị chưa đăng nhập)
+    [HttpPost("confirm-email-change")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> ConfirmEmailChange(VerifyEmailDto dto, CancellationToken cancellationToken)
+    {
+        await _accountService.ConfirmEmailChangeAsync(dto.Token, cancellationToken);
+        return NoContent();
+    }
+
+    // Link trong email cũ: "không phải tôi" → hủy + đăng xuất mọi phiên
+    [HttpPost("cancel-email-change")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> CancelEmailChange(VerifyEmailDto dto, CancellationToken cancellationToken)
+    {
+        await _accountService.CancelEmailChangeAsync(dto.Token, cancellationToken);
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpPost("resend-verification")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> ResendVerification([FromServices] ICurrentUserService currentUser, CancellationToken cancellationToken)
+    {
+        await _accountService.SendEmailVerificationAsync(currentUser.UserId, cancellationToken);
+        return Accepted();
     }
     [Authorize]
     [HttpGet("debug")]

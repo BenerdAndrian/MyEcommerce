@@ -112,6 +112,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             // WebSocket/SSE không gửi được header Authorization: SignalR client gửi token qua ?access_token=
             options.Events = new JwtBearerEvents
             {
+                // Đổi/đặt lại mật khẩu → token phát trước đó bị từ chối (s15)
+                OnTokenValidated = SecurityStampValidator.OnTokenValidated,
                 OnMessageReceived = context =>
                 {
                     var token = context.Request.Query["access_token"];

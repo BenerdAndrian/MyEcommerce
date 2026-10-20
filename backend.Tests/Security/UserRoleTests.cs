@@ -29,6 +29,12 @@ public class UserRoleTests
             RoleID = roleId
         }));
 
+        // Quy tắc C (s15): chưa xác thực email → không được nhận role vận hành (role chính hay bổ sung)
+        await Assert.ThrowsAsync<BadRequestException>(() => SetPrimary(4));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => sp.GetRequiredService<IUserRoleService>().AddAsync(registered.Id, "Admin")));
+        Assert.Equal(["Customer"], await Roles());
+        await app.RunAsync(sp => sp.GetRequiredService<IAccountService>().VerifyEmailAsync(app.Emails.LastToken("staff01@shop.invalid")));
+
         // Customer → Warehouse: không còn Customer
         await SetPrimary(4);
         Assert.Equal(["Warehouse"], await Roles());

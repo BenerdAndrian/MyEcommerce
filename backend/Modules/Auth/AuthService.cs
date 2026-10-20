@@ -14,10 +14,12 @@ public class AuthService : IAuthService
     private readonly IRoleRepository _roleRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IUserRoleService _userRoleService;
+    private readonly IAccountService _accountService;
 
     public AuthService(IRoleRepository roleRepository, IAuthRepository authRepository, IUserRepository userRepository,
-        IOptions<JwtSettings> jwtOptions, IUnitOfWork unitOfWork, IUserRoleService userRoleService)
+        IOptions<JwtSettings> jwtOptions, IUnitOfWork unitOfWork, IUserRoleService userRoleService, IAccountService accountService)
     {
+        _accountService = accountService;
         _userRoleService = userRoleService;
         _userRepository = userRepository;
         _authRepository = authRepository;
@@ -60,6 +62,9 @@ public class AuthService : IAuthService
         await _userRoleService.EnsurePrimaryRoleRowAsync(user);
         await _unitOfWork.SaveChangesAsync();
 
+        // Email xác thực gửi sau khi tài khoản đã lưu; lỗi gửi không làm hỏng đăng ký (gửi lại: resend-verification)
+        await _accountService.SendEmailVerificationAsync(user.Id);
+
         return new RegisterResponseDto
         {
             Id = user.Id,
@@ -83,7 +88,9 @@ public class AuthService : IAuthService
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.UserName),
-            new Claim(ClaimTypes.Email,user.Email)
+            new Claim(ClaimTypes.Email,user.Email),
+            // Đổi mật khẩu → stamp đổi → token này bị từ chối (SecurityStampValidator)
+            new Claim(SecurityStampValidator.ClaimType, user.SecurityStamp ?? "")
         };
         claims.AddRange(roleNames.Select(roleName => new Claim(ClaimTypes.Role, roleName)));
         

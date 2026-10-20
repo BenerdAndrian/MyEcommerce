@@ -82,9 +82,7 @@ public static class ApplicationServiceRegistration
             typeof(OrderProfile).Assembly
         );
         //background service
-        services.AddSingleton<IImageDeletionQueue, ImageDeletionQueue>();
-        // Xóa ảnh trên cloud: dùng DB outbox (ImageDeletionJob). Hàng đợi in-memory cũ
-        // (IImageDeletionQueue + ImageDeletionWorker) không còn ai dùng nên không chạy worker đó nữa.
+        // Xóa ảnh trên cloud: dùng DB outbox (ImageDeletionJob)
         if (workersEnabled) services.AddHostedService<ImageDeletionOutboxWorker>();
         // Repositories
         services.AddScoped<IWarehouseRepository,
@@ -125,6 +123,33 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IWarehouseService,
             WarehouseService>();
         services.AddScoped<IAuthService, AuthService>();
+        // Tự phục vụ tài khoản (s15): token một lần + email; cache stamp phiên đăng nhập
+        services.AddMemoryCache();
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        services.Configure<ResendOptions>(configuration.GetSection(ResendOptions.SectionName));
+        services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
+        var emailProvider = EmailProviderSelection.Resolve(configuration["Email:Provider"],
+            hasSmtpHost: !string.IsNullOrWhiteSpace(configuration["Smtp:Host"]),
+            hasResendKey: !string.IsNullOrWhiteSpace(configuration["Resend:ApiKey"]));
+        switch (emailProvider)
+        {
+            case EmailProvider.Smtp:
+                services.AddSingleton<IEmailSender, SmtpEmailSender>();
+                break;
+            case EmailProvider.Resend:
+                // Typed HttpClient: dùng lại kết nối (không cạn socket), timeout ngắn
+                services.AddHttpClient<IEmailSender, ResendEmailSender>((sp, client) =>
+                {
+                    var resend = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<ResendOptions>>().Value;
+                    client.BaseAddress = new Uri(resend.BaseUrl);
+                    client.Timeout = TimeSpan.FromSeconds(Math.Clamp(resend.TimeoutSeconds, 3, 60));
+                });
+                break;
+            default:
+                services.AddSingleton<IEmailSender, LogEmailSender>();
+                break;
+        }
+        services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ICloudStorageService, CloudStorageService>();
         services.AddScoped<IImageService, ImageService>();
@@ -239,6 +264,7 @@ public static class ApplicationServiceRegistration
 
         // Checkout
         services.AddScoped<ICheckoutService, CheckoutService>();
+        services.AddScoped<IGiftAvailability, GiftAvailability>();
         services.AddScoped<ICheckoutCalculationService, CheckoutCalculationService>();
 
         // Shipping

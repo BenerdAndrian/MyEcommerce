@@ -28,6 +28,7 @@ public sealed class AppHarness : IAsyncDisposable
     public FakeCloudStorage Storage { get; } = new();
     public RecordingPushChannel Pushes { get; } = new();
     public FakeTrackingSource Tracking { get; } = new();
+    public RecordingEmailSender Emails { get; } = new();
 
     // extraProviders: adapter giả thêm cho provider khác (vd. "GHN") bên cạnh FakeShippingProvider ("EasyPost")
     public AppHarness(IDictionary<string, string?>? configuration = null, params IShippingProvider[] extraProviders)
@@ -67,6 +68,9 @@ public sealed class AppHarness : IAsyncDisposable
         builder.Services.AddSingleton<INotificationPushChannel>(Pushes);
         // Đối soát tracking: nguồn giả cho provider của FakeShippingProvider (GHN thật vẫn đăng ký, không cấu hình → null)
         builder.Services.AddSingleton<ICarrierTrackingSource>(Tracking);
+        // Email giả: ghi lại để test đọc link đặt lại mật khẩu / xác thực
+        builder.Services.RemoveAll<IEmailSender>();
+        builder.Services.AddSingleton<IEmailSender>(Emails);
 
         _app = builder.Build();
     }

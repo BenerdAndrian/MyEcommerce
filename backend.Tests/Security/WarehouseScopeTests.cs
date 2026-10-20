@@ -45,7 +45,9 @@ public class WarehouseScopeTests
                     UserName = $"u{id}",
                     Email = $"u{id}@shop.invalid",
                     HashedPassword = PasswordHashing.DisabledPasswordMarker,
-                    RoleID = roleId
+                    RoleID = roleId,
+                    // Role vận hành chỉ gán cho email đã xác thực (quy tắc C, s15)
+                    EmailConfirmedAt = DateTime.UtcNow
                 });
             }
             await db.SaveChangesAsync();

@@ -111,6 +111,7 @@ public class UserRoleService : IUserRoleService
 
         if (!await HasRowAsync(userId, role.Id) && role.Id != user.RoleID)
         {
+            PrivilegedRoles.EnsureCanHold(user, role.RoleName);
             await _userRoles.AddAsync(new UserRole
             {
                 UserId = userId,
@@ -149,6 +150,10 @@ public class UserRoleService : IUserRoleService
     {
         if (previousRoleId != user.RoleID)
         {
+            var newRole = await _roles.GetByIdAsync(user.RoleID)
+                ?? throw new NotFoundException("Không có vai trò này.");
+            PrivilegedRoles.EnsureCanHold(user, newRole.RoleName);
+
             var old = await _userRoles.GetAllAsync(q => q.Where(x => x.UserId == user.Id && x.RoleId == previousRoleId));
             foreach (var row in old)
                 await _userRoles.DeleteByIdAsync(row.Id);
@@ -228,4 +233,18 @@ public class UserRolesController : ControllerBase
 
     [HttpDelete("{roleName}")]
     public async Task<IActionResult> Remove(int userId, string roleName) => Ok(await _service.RemoveAsync(userId, roleName));
+}
+
+// Quy tắc C (user duyệt s15): role vận hành (Admin, Warehouse) chỉ gán cho tài khoản đã xác thực email —
+// tài khoản này nhận thông báo vận hành / khôi phục mật khẩu qua email, email sai = mất kiểm soát tài khoản quyền cao.
+// Áp khi gán role bổ sung (UserRoleService.AddAsync) và khi đổi role chính (UserService.UpdateUserById).
+public static class PrivilegedRoles
+{
+    public static readonly IReadOnlySet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Admin", "Warehouse" };
+
+    public static void EnsureCanHold(User user, string roleName)
+    {
+        if (Names.Contains(roleName) && user.EmailConfirmedAt == null)
+            throw new BadRequestException($"Tài khoản cần xác thực email trước khi được gán vai trò {roleName}.");
+    }
 }

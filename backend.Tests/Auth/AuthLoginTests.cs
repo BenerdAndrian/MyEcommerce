@@ -22,7 +22,11 @@ public class AuthLoginTests
                 new BaseRepository<es.Role>(context),
                 new UserRepository(context),
                 new backend.Tests.Fakes.TestCurrentUser { UserId = 1, Role = "Admin" },
-                new UnitOfWork(context)));
+                new UnitOfWork(context)),
+            new AccountService(context, new backend.Tests.Fakes.TestCurrentUser { UserId = 1, Role = "Admin" },
+                new RecordingEmailSender(), Options.Create(new EmailOptions()),
+                new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
+                TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<AccountService>.Instance));
 
     [Theory]
     [InlineData("123456")]
@@ -103,6 +107,7 @@ public class AuthLoginTests
 
         var admin = await context.Users.SingleAsync(x => x.UserName == "admin");
         admin.HashedPassword = PasswordHashing.Hash(DevPassword);
+        admin.EmailConfirmedAt = DateTime.UtcNow;   // quy tắc C: role vận hành cần email đã xác thực
         await context.SaveChangesAsync();
 
         // Admin (vai trò chính) + Warehouse (bổ sung)
