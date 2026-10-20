@@ -102,7 +102,7 @@ public class CatalogWorkflowTests
             await db.SaveChangesAsync();
         }
 
-        var list = await app.RunAsync(sp => sp.GetRequiredService<IProductService>().GetAllProducts());
+        var list = (await app.RunAsync(sp => sp.GetRequiredService<IProductService>().GetProductsAsync(new ProductQueryDto { PageSize = 100 }))).Items;
 
         var noVariants = Assert.Single(list, x => x.ProductID == empty.ProductID);
         Assert.Equal(0m, noVariants.MinPrice);

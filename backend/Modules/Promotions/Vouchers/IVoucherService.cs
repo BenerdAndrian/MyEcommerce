@@ -29,8 +29,7 @@ public interface IVoucherService
     Task RemoveVoucherFromUser(
         int userId,
         int voucherId);
-    Task<List<VoucherChange>> CheckoutReconcile(
-    List<VoucherReconcileInput> inputs);
+
     
     // Lúc đặt hàng: giữ chỗ voucher (ReserveQuantity++), không SaveChanges
     Task UseVoucher(List<UserAppliedPromotionCache> appliedPromotions);
@@ -45,4 +44,6 @@ public interface IVoucherService
     RecalculateCheckoutVouchersAsync(
         List<int> voucherIds,
         CheckoutSession session);
+
+    Task<List<MyVoucherDto>> GetMyVouchersAsync(bool usableOnly);
 }

@@ -60,6 +60,22 @@ public class ProductVariantController : ControllerBase
     }
     
     [Authorize(Roles = "Admin")]
+    [HttpPatch("product-variants/{id:int}/activate")]
+    public async Task<IActionResult> Activate(int id)
+    {
+        await _productVariantService.SetActiveAsync(id, true);
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("product-variants/{id:int}/deactivate")]
+    public async Task<IActionResult> Deactivate(int id)
+    {
+        await _productVariantService.SetActiveAsync(id, false);
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Admin")]
     [HttpDelete("product-variants/{id}")]
     public async Task<IActionResult> Delete(int id)
     {

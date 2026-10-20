@@ -49,7 +49,17 @@ public class OrderProfile : Profile
     .ForMember(
         dest => dest.OptionValues,
         opt => opt.MapFrom(src => src.ProductVariants.ProductVariantValues)
+    )
+    .ForMember(
+        dest => dest.ImageUrl,
+        opt => opt.MapFrom(src => ProductImageRules.PrimaryUrlForVariant(src.ProductVariants))
     );
+
+        // Chi tiết đơn của khách: thêm phương thức thanh toán + shipment giao hàng (gán ở OrderService)
+        CreateMap<Order, OrderDetailDto>()
+            .IncludeBase<Order, OrderResponseDto>()
+            .ForMember(x => x.Payment, opt => opt.Ignore())
+            .ForMember(x => x.Shipments, opt => opt.Ignore());
 
 
         // ==========================================

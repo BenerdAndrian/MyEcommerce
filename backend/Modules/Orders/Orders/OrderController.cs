@@ -68,10 +68,10 @@ public class OrderController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpGet]
-    public async Task<IActionResult> GetOrderesAsync()
+    public async Task<IActionResult> GetOrderesAsync([FromQuery] OrderQueryDto request)
     {
-        var Orderes = await _OrderService.GetOrdersAsync(); //lấy mọi order của mọi user hiện tại
-        return Ok(Orderes);
+        // Phân trang (s15): { items, totalItems, currentPage, pageSize, totalPages }
+        return Ok(await _OrderService.GetOrdersAsync(request));
     }
 
     [Authorize(Roles = "Customer")]
@@ -80,6 +80,14 @@ public class OrderController : ControllerBase
     {
         var Orderes = await _OrderService.GetMyOrdersAsync();
         return Ok(Orderes);
+    }
+
+    // Chi tiết 1 đơn của khách (item + ảnh, thanh toán, shipment + mã vận đơn)
+    [Authorize(Roles = "Customer")]
+    [HttpGet("me/{orderId:int}")]
+    public async Task<IActionResult> GetMyOrderDetailAsync(int orderId)
+    {
+        return Ok(await _OrderService.GetMyOrderDetailAsync(orderId));
     }
 
     [Authorize(Roles = "Admin")]

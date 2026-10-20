@@ -38,8 +38,6 @@ public interface IInventoryService
         ReleaseInventoryDto dto);
 
     Task<StockResponseDto> SaleStockAsync(SaleInventoryDto dto);
-    Task<List<InventoryChange>> CheckoutReconcile(
-    List<InventoryReconcileInput> inputs);
 
     // Task<StockResponseDto> ReturnStockAsync(ReturnInventoryDto dto);
 }

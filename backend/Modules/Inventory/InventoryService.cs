@@ -16,6 +16,9 @@ public class InventoryService : IInventoryService
     private readonly IMapper _mapper;
     private readonly ILogger<InventoryService> _logger;
 
+    // Xem tồn kho (s15): Admin mọi kho, Warehouse chỉ kho được phân công. Nhập/điều chỉnh vẫn chỉ Admin (controller).
+    private readonly IWarehouseScope _warehouseScope;
+
     public InventoryService(
         IStockRepository StockRepository,
         IWarehouseRepository warehouseRepository,
@@ -23,8 +26,10 @@ public class InventoryService : IInventoryService
         IInventoryTransactionRepository inventoryTransactionRepository,
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        ILogger<InventoryService> logger)
+        ILogger<InventoryService> logger,
+        IWarehouseScope warehouseScope)
     {
+        _warehouseScope = warehouseScope;
         _logger = logger;
         _StockRepository = StockRepository;
         _warehouseRepository = warehouseRepository;
@@ -45,7 +50,10 @@ public class InventoryService : IInventoryService
     }
     public async Task<List<StockResponseDto>> GetAllAsync()
     {
+        var viewable = await _warehouseScope.ViewableWarehouseIdsAsync();
         var stocks = await _StockRepository.GetAllAsync();
+        if (viewable != null)
+            stocks = stocks.Where(x => viewable.Contains(x.WarehouseID)).ToList();
         return _mapper.Map<List<StockResponseDto>>(stocks);
     }
 
@@ -53,6 +61,7 @@ public class InventoryService : IInventoryService
     {
         var stock = await _StockRepository.GetByIdAsync(stockId);
         if (stock == null) throw new NotFoundException("không tìm thấy stock.");
+        await _warehouseScope.EnsureAsync(stock.WarehouseID, WarehouseAccess.View);
         return _mapper.Map<StockResponseDto>(stock);
     }
 
@@ -61,6 +70,9 @@ public class InventoryService : IInventoryService
     {
         var stock = await _StockRepository.GetStockByProductVariantIdAsync(productVariantId);
         if (stock == null) throw new NotFoundException("product này ko tồn tại");
+        var viewable = await _warehouseScope.ViewableWarehouseIdsAsync();
+        if (viewable != null)
+            stock = stock.Where(x => viewable.Contains(x.WarehouseID)).ToList();
         return _mapper.Map<List<StockResponseDto>>(stock);
     }
 
@@ -68,6 +80,7 @@ public class InventoryService : IInventoryService
     {
         var warehouse = await _warehouseRepository.GetByIdAsync(warehouseId);
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
+        await _warehouseScope.EnsureAsync(warehouseId, WarehouseAccess.View);
         var productVariants = await _StockRepository.GetProductVariantsByWarehouseAsync(warehouseId);
         return _mapper.Map<List<StockResponseDto>>(productVariants);
     }
@@ -310,142 +323,4 @@ public class InventoryService : IInventoryService
         return _mapper.Map<StockResponseDto>(stock);
     }
 
-    // Kiểm tra tồn kho tại từng warehouse vẫn đủ cho số lượng trong checkout.
-    public async Task<List<InventoryChange>>
-           CheckoutReconcile(
-               List<InventoryReconcileInput> inputs)
-    {
-        if (inputs.Count == 0)
-        {
-            return [];
-        }
-
-        var productVariantIds = inputs
-            .Select(x => x.ProductVariantId)
-            .Distinct()
-            .ToList();
-
-        var stocks =
-            await _StockRepository
-                .GetAllProductVariantStocks(productVariantIds);
-
-        var stockDictionary =
-            stocks
-                .GroupBy(x => (x.ProductVariantID, x.WarehouseID))
-                .ToDictionary(x => x.Key, x => x.First());
-
-        var changes =
-            new List<InventoryChange>();
-
-        foreach (var input in inputs)
-        {
-            if (!stockDictionary.TryGetValue(
-                    (input.ProductVariantId, input.WarehouseId),
-                    out var stock))
-            {
-                changes.Add(new InventoryChange
-                {
-                    Type =
-                        InventoryChangeType.NotFound,
-
-                    ProductVariantId =
-                        input.ProductVariantId,
-
-                    WarehouseId =
-                        input.WarehouseId,
-
-                    OldValue =
-                        input.Quantity,
-
-                    NewValue = null,
-
-                    Message =
-                        $"Inventory for ProductVariant " +
-                        $"{input.ProductVariantId} " +
-                        $"at Warehouse " +
-                        $"{input.WarehouseId} " +
-                        $"was not found."
-                });
-
-                continue;
-            }
-
-            var current = CreateSnapshot(stock);
-
-            if (current.Available < input.Quantity)
-            {
-                changes.Add(new InventoryChange
-                {
-                    Type =
-                        InventoryChangeType.StockChanged,
-
-                    ProductVariantId =
-                        input.ProductVariantId,
-
-                    WarehouseId =
-                        input.WarehouseId,
-
-                    OldValue =
-                        input.Quantity,
-
-                    NewValue =
-                        current,
-
-                    Message =
-                        BuildStockChangeMessage(
-                            input,
-                            current)
-                });
-            }
-        }
-
-        return changes;
-    }
-
-    // =========================================================
-    // SNAPSHOT FROM DATABASE
-    // =========================================================
-
-    private static InventorySnapshot CreateSnapshot(
-        Stock inventory)
-    {
-        return new InventorySnapshot
-        {
-            ProductVariantId =
-                inventory.ProductVariantID,
-
-            WarehouseId =
-                inventory.WarehouseID,
-
-            OnHand =
-                inventory.OnHand,
-
-            Reserved =
-                inventory.ReservedQuantity,
-
-            Available =
-                inventory.Available
-        };
-    }
-
-    private static string BuildStockChangeMessage(
-    InventoryReconcileInput input,
-    InventorySnapshot current)
-    {
-        if (current.Available < input.Quantity)
-        {
-            return
-                $"ProductVariant {input.ProductVariantId} " +
-                $"at Warehouse {input.WarehouseId} " +
-                $"does not have enough stock. " +
-                $"Required: {input.Quantity}, " +
-                $"Available: {current.Available}.";
-        }
-
-        return
-            $"Inventory for ProductVariant " +
-            $"{input.ProductVariantId} " +
-            $"at Warehouse {input.WarehouseId} " +
-            $"has changed.";
-    }
 }

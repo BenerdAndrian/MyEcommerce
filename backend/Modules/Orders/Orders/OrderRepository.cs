@@ -153,18 +153,57 @@ public class OrderRepository
         return await _dbSet.WithItemDetails().ToListAsync();
     }
 
+    // Admin: lọc + phân trang trong SQL (trước trả mọi đơn trong một response)
+    public async Task<PagedResult<Order>> QueryOrdersAsync(OrderQueryDto request)
+    {
+        var query = _dbSet.AsNoTracking()
+            .ApplyFilter(request.Status != null, x => x.OrderFulfillmentStatus == request.Status)
+            .ApplyFilter(request.PaymentStatus != null, x => x.PaymentStatus == request.PaymentStatus)
+            .ApplyFilter(request.UserId != null, x => x.UserID == request.UserId)
+            .ApplyFilter(request.From != null, x => x.CreatedAt >= request.From)
+            .ApplyFilter(request.To != null, x => x.CreatedAt <= request.To);
+
+        var search = request.Search?.Trim();
+        if (!string.IsNullOrEmpty(search))
+        {
+            query = int.TryParse(search, out var orderId)
+                ? query.Where(x => x.Id == orderId)
+                : query.Where(x => x.ReceiverName.Contains(search) || x.ReceiverPhone.Contains(search));
+        }
+
+        // Thứ tự xác định (thêm Id) để Skip/Take + split query không lặp/sót dòng giữa các trang
+        query = (request.SortBy?.ToLowerInvariant(), request.Descending) switch
+        {
+            ("totalamount", true) => query.OrderByDescending(x => x.TotalAmount).ThenByDescending(x => x.Id),
+            ("totalamount", false) => query.OrderBy(x => x.TotalAmount).ThenBy(x => x.Id),
+            ("createdat", false) => query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+            _ => query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+        };
+
+        return await query.WithItemDetails().ToPagedResultAsync(request.CurrentPage, request.PageSize);
+    }
+
+    // Chi tiết một đơn của chính khách: điều kiện chủ sở hữu nằm trong SQL (đơn người khác = không tìm thấy)
+    public async Task<Order?> GetOrderDetailForUserAsync(int orderId, int userId)
+    {
+        return await _dbSet.AsNoTracking()
+            .Where(x => x.Id == orderId && x.UserID == userId)
+            .WithItemDetails()
+            .Include(x => x.OrderWarehouses)
+                .ThenInclude(x => x.Warehouse)
+            .Include(x => x.OrderWarehouses)
+                .ThenInclude(x => x.Shipments.Where(s => s.AftersaleId == null))
+                    .ThenInclude(x => x.Parcels)
+            .FirstOrDefaultAsync();
+    }
+
     public async Task<List<Order>> GetOrdersByUserIdAsync(int userId)
     {
-        return await
-         _dbSet.Include(x => x.OrderItems)
-                    .ThenInclude(x => x.ProductVariants)
-                    .ThenInclude(x => x.Product)
-                    .Include(x => x.OrderItems)
-                    .ThenInclude(x => x.ProductVariants)
-                    .ThenInclude(x => x.ProductVariantValues)
-                    .ThenInclude(x => x.OptionValue)
-                    .ThenInclude(x => x.ProductOptions)
-                    .Where(x => x.UserID == userId).ToListAsync();
+        return await _dbSet.AsNoTracking()
+            .Where(x => x.UserID == userId)
+            .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+            .WithItemDetails()
+            .ToListAsync();
     }
 
     public async Task<Order?> GetByIdWithItemsAsync(int orderId)
@@ -229,12 +268,19 @@ public class OrderRepository
 
 internal static class OrderItemDetailQuery
 {
-    // Dữ liệu OrderResponseDto cần cho từng item: tên sản phẩm, SKU, option (thiếu Product → ProductName null)
+    // Dữ liệu OrderResponseDto cần cho từng item: tên sản phẩm, SKU, option (thiếu Product → ProductName null).
+    // Ảnh variant + ảnh chung sản phẩm cho ImageUrl (ProductImageRules). Nhiều Include collection → split query
+    // (tránh JOIN nhân số dòng: item × ảnh × option).
     public static IQueryable<Order> WithItemDetails(this IQueryable<Order> orders) =>
         orders
             .Include(x => x.OrderItems)
                 .ThenInclude(x => x.ProductVariants)
                     .ThenInclude(x => x.Product)
+                        .ThenInclude(x => x.ProductImages)
+            .Include(x => x.OrderItems)
+                .ThenInclude(x => x.ProductVariants)
+                    .ThenInclude(x => x.ProductImages)
+            .AsSplitQuery()
             .Include(x => x.OrderItems)
                 .ThenInclude(x => x.ProductVariants)
                     .ThenInclude(x => x.ProductVariantValues)

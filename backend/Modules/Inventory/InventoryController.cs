@@ -17,9 +17,10 @@ public class InventoryController : ControllerBase
     // GET
     // =========================
 
+    // Xem tồn kho: Admin mọi kho, Warehouse chỉ kho được phân công (kho khác → 403; danh sách tự lọc)
     // Lấy tất cả Stock / Inventory
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Warehouse")]
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -29,7 +30,7 @@ public class InventoryController : ControllerBase
     }
 
     // Lấy Stock theo StockID
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Warehouse")]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -40,7 +41,7 @@ public class InventoryController : ControllerBase
 
     // Lấy tất cả Stock của một ProductVariant
     // GET /api/inventory/variants/5
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Warehouse")]
     [HttpGet("variants/{variantId:int}")]
     public async Task<IActionResult> GetByProductVariantId(int variantId)
     {
@@ -53,7 +54,7 @@ public class InventoryController : ControllerBase
 
     // Lấy tất cả Stock trong một Warehouse
     // GET /api/inventory/warehouses/2
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Warehouse")]
     [HttpGet("warehouses/{warehouseId:int}")]
     public async Task<IActionResult> GetByWarehouseId(int warehouseId)
     {

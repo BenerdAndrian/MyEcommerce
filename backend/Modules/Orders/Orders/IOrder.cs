@@ -5,7 +5,8 @@ public interface IOrderService
     // Đặt hàng từ checkout session (Redis) của user hiện tại
     Task<PlaceOrderResultDto> PlaceOrderAsync(string checkoutSessionId);
 
-    Task<List<OrderResponseDto>> GetOrdersAsync();
+    Task<PagedResult<OrderResponseDto>> GetOrdersAsync(OrderQueryDto request);
+    Task<OrderDetailDto> GetMyOrderDetailAsync(int orderId);
     Task<List<OrderResponseDto>> GetMyOrdersAsync();
     Task<List<OrderResponseDto>> GetOrdersByUserIdAsync(int userId);
 

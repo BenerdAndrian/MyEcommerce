@@ -16,10 +16,8 @@ public interface IProductVariantService
 
     Task DeleteAsync(int id);
 
-
-    Task<List<ProductVariantChange>>
-        CheckoutReconcile(
-            List<ProductReconcileInput> inputs);
     Task<List<CheckoutProductUpdate>> GetCheckoutProductUpdatesAsync(
     List<int> productVariantIds);
+
+    Task SetActiveAsync(int id, bool isActive);
 }

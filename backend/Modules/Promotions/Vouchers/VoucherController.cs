@@ -29,6 +29,17 @@ namespace es.Controllers
 
 
         // =========================================================
+        // GET /api/vouchers/me?usableOnly=true
+        // Voucher khách đang sở hữu (kèm dùng được không + lý do)
+        // =========================================================
+        [Authorize]
+        [HttpGet("me")]
+        public async Task<IActionResult> GetMyVouchers([FromQuery] bool usableOnly = false)
+        {
+            return Ok(await _voucherService.GetMyVouchersAsync(usableOnly));
+        }
+
+        // =========================================================
         // GET /api/vouchers/{id}
         // Lấy voucher theo Id
         // =========================================================

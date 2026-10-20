@@ -23,6 +23,14 @@ public class OrderResponseDto
 
     public List<OrderItemResponseDto> OrderItems{set;get;} = new();
 
+    // Tiền tệ + mốc thời gian để hiển thị danh sách/chi tiết (s15)
+    public string Currency { get; set; } = "VND";
+    public DateTime CreatedAt { get; set; }
+    // Hạn thanh toán online (null = COD/đơn cũ): FE hiện đếm ngược và nút "thanh toán lại"
+    public DateTime? PaymentExpiresAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }
+    public DateTime? CustomerReceivedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
 }
 
 public class OrderItemResponseDto
@@ -44,4 +52,13 @@ public class OrderItemResponseDto
 
     public decimal TotalPrice { get; set; }
     public List<OptionValueResponseDto> OptionValues{set;get;} = null!;
+
+    // Ảnh của variant (ProductImageRules: ảnh riêng variant → ảnh chung sản phẩm)
+    public string? ImageUrl { get; set; }
+    public bool IsGift { get; set; }
+    // Vòng đời nhận hàng của item: FE dùng để hiện nút "xác nhận đã nhận" / "đổi trả" (còn hạn AfterSalesDeadline)
+    public OrderItemReceiptStatus ReceiptStatus { get; set; }
+    public DateTime? DeliveredAt { get; set; }
+    public DateTime? AfterSalesDeadline { get; set; }
+    public int ReturnedQuantity { get; set; }
 }

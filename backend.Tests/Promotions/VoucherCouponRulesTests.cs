@@ -194,4 +194,33 @@ public class VoucherCouponRulesTests
         Assert.Equal(string.Empty, (await check.Set<es.PromotionCoupon>().AsNoTracking().SingleAsync()).Description);
         Assert.Equal(string.Empty, (await check.Set<es.PromotionVoucher>().AsNoTracking().SingleAsync()).Description);
     }
+
+    // s15: GET api/vouchers/me dùng cùng luật với lúc áp ở checkout (VoucherService.GetUnusableReason)
+    [Fact]
+    public async Task My_vouchers_list_only_the_customers_own_vouchers_with_the_same_usability_rule_as_checkout()
+    {
+        var s = await SetupAsync();
+        await using var app = s.App;
+
+        app.ActAs(CustomerId, "Customer");
+        var mine = Assert.Single(await app.RunAsync(sp => sp.GetRequiredService<IVoucherService>().GetMyVouchersAsync(false)));
+        Assert.Equal(s.VoucherId, mine.VoucherId);
+        Assert.Equal("VCH1K", mine.VoucherCode);
+        Assert.True(mine.IsUsable);
+        Assert.Null(mine.UnusableReason);
+
+        app.ActAs(OtherCustomerId, "Customer");
+        Assert.Empty(await app.RunAsync(sp => sp.GetRequiredService<IVoucherService>().GetMyVouchersAsync(false)));
+
+        await MutateAsync(app, userVoucher: uv => { uv.IsUsed = true; uv.UsedAt = DateTime.UtcNow; return Task.CompletedTask; });
+        app.ActAs(CustomerId, "Customer");
+        var used = Assert.Single(await app.RunAsync(sp => sp.GetRequiredService<IVoucherService>().GetMyVouchersAsync(false)));
+        Assert.False(used.IsUsable);
+        Assert.Equal("Bạn đã sử dụng voucher này.", used.UnusableReason);
+        Assert.Empty(await app.RunAsync(sp => sp.GetRequiredService<IVoucherService>().GetMyVouchersAsync(true)));
+
+        // Áp ở checkout bị từ chối với đúng lý do đó
+        var error = await Assert.ThrowsAsync<BadRequestException>(() => ApplyAsync(app, new PromotionImplementation { VoucherId = s.VoucherId }));
+        Assert.Equal(used.UnusableReason, error.Message);
+    }
 }

@@ -136,4 +136,9 @@ public interface IPackingService
     Task<List<ShipmentReplacementDto>> GetShipmentsNeedReplacementAsync(
         int warehouseId,
         CancellationToken cancellationToken);
+
+    // Hàng đợi đơn của các kho người dùng được xem (GET api/warehouse/orders)
+    Task<PagedResult<WarehouseOrderQueueItemDto>> GetWarehouseOrdersAsync(
+        WarehouseOrderQueryDto request,
+        CancellationToken cancellationToken);
 }

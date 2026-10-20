@@ -38,4 +38,15 @@ public class UserVoucherRepository
                 x => x.IssuedAt)
             .ToListAsync();
     }
+
+    public async Task<List<UserVoucher>> GetByUserIdWithVoucherAsync(int userId)
+    {
+        return await _dbSet
+            .AsNoTracking()
+            .Include(x => x.PromotionVoucher)
+                .ThenInclude(x => x.Promotion)
+            .Where(x => x.UserId == userId)
+            .OrderByDescending(x => x.IssuedAt)
+            .ToListAsync();
+    }
 }

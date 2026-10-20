@@ -16,10 +16,10 @@ public class UserController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpGet]
-    public async Task<IActionResult> GetUsers()
+    // Phân trang (s15): { items, totalItems, currentPage, pageSize, totalPages }
+    public async Task<IActionResult> GetUsers([FromQuery] UserQueryDto request)
     {
-        var users = await _userService.GetUsers();
-        return Ok(users);
+        return Ok(await _userService.GetUsers(request));
     }
 
     [Authorize(Roles = "Admin")]

@@ -15,4 +15,10 @@ public class UserResponseDto
 
         public string RoleName{set;get;} = null!;
 
+        // Mọi role hiệu lực (s12 nhiều role / tài khoản) + ngày tạo cho màn danh sách
+        public List<string> Roles{set;get;} = new();
+        public string? AvatarUrl{set;get;}
+        public DateTime CreatedAt{set;get;}
+        public DateTime? EmailConfirmedAt{set;get;}
+
 }

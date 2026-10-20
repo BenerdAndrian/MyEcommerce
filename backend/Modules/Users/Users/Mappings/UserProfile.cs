@@ -8,6 +8,9 @@ public class UserProfile : Profile
     {
         CreateMap<CreateUserDto, User>()
             .ForMember(x => x.Id, opt => opt.Ignore())
+            .ForMember(x => x.PendingEmail, opt => opt.Ignore())
+            .ForMember(x => x.SecurityStamp, opt => opt.Ignore())
+            .ForMember(x => x.EmailConfirmedAt, opt => opt.Ignore())
             .ForMember(x => x.CreatedAt, opt => opt.Ignore())
             .ForMember(x => x.UpdatedAt, opt => opt.Ignore())
             .ForMember(x => x.HashedPassword, opt => opt.Ignore())
@@ -16,6 +19,10 @@ public class UserProfile : Profile
             .ForMember(x => x.UserAddresses, opt => opt.Ignore());
         CreateMap<UpdateUserDto, User>()
             .ForMember(x => x.Id, opt => opt.Ignore())
+            .ForMember(x => x.PendingEmail, opt => opt.Ignore())
+            // Chỉ đổi qua luồng tài khoản (AccountService), không qua cập nhật hồ sơ
+            .ForMember(x => x.SecurityStamp, opt => opt.Ignore())
+            .ForMember(x => x.EmailConfirmedAt, opt => opt.Ignore())
             .ForMember(x => x.CreatedAt, opt => opt.Ignore())
             .ForMember(x => x.UpdatedAt, opt => opt.Ignore())
             .ForMember(x => x.HashedPassword, opt => opt.Ignore())
@@ -25,6 +32,8 @@ public class UserProfile : Profile
             .ForMember(x => x.RoleID, opt => opt.Ignore());
         CreateMap<User, UserResponseDto>()
             .ForMember(x => x.UserID, opt => opt.MapFrom(x => x.Id))
-            .ForMember(x => x.RoleName, opt => opt.MapFrom(x => x.Role != null ? x.Role.RoleName : string.Empty));
+            .ForMember(x => x.RoleName, opt => opt.MapFrom(x => x.Role != null ? x.Role.RoleName : string.Empty))
+            // Role hiệu lực (UserRoles) gán ở UserRepository.QueryUsersAsync
+            .ForMember(x => x.Roles, opt => opt.Ignore());
     }
 }

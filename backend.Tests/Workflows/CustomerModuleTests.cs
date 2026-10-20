@@ -34,9 +34,9 @@ public class CustomerModuleTests
         await using var app = new AppHarness();
         app.ActAs(1, "Admin");
 
-        var orders = await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().GetOrdersAsync());
+        var orders = await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().GetOrdersAsync(new OrderQueryDto()));
 
-        var lines = orders.SelectMany(o => o.OrderItems).ToList();
+        var lines = orders.Items.SelectMany(o => o.OrderItems).ToList();
         Assert.NotEmpty(lines);
         Assert.All(lines, x =>
         {

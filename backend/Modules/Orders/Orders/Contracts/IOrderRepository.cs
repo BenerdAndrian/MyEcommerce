@@ -8,6 +8,8 @@ public interface IOrderRepository : IBaseRepository<Order>
     Task<List<Order>> GetOrdersByPromotionId(int promotionId);
     Task <List<Order>> GetOrdersByUserIdAsync(int userId);
     Task<List<Order>> GetAllOrdersAsync();
+    Task<PagedResult<Order>> QueryOrdersAsync(OrderQueryDto request);
+    Task<Order?> GetOrderDetailForUserAsync(int orderId, int userId);
     //
     Task<Order?> GetByIdWithItemsAsync(int orderId);
     // Order kèm OrderItems, OrderWarehouses(+Items, Shipments, Parcels), có tracking

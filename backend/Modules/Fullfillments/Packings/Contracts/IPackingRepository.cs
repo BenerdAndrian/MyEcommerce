@@ -38,4 +38,9 @@ public interface IPackingRepository
     void RemoveParcelItem(ParcelItem parcelItem);
 
     void RemoveParcelProvider(OrderWarehouseShipmentParcelProvider parcelProvider);
+
+    Task<PagedResult<WarehouseOrderQueueItemDto>> QueryWarehouseOrdersAsync(
+        WarehouseOrderQueryDto request,
+        IReadOnlyCollection<int>? warehouseIds,
+        CancellationToken cancellationToken);
 }

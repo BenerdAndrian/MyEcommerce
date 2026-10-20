@@ -24,22 +24,8 @@ public class UserService : IUserService
         _authRepository = authRepository;
     }
 
-    public async Task<List<UserResponseDto>> GetUsers()
-    {
-        var users = await _userRepository.GetAllAsync();
-
-        List<UserResponseDto> userList = users.Select
-        (
-            u => new UserResponseDto
-            {
-                UserID = u.Id,
-                UserName = u.UserName,
-                Email = u.Email,
-                RoleID = u.RoleID
-            }).ToList();
-
-        return userList;
-    }
+    public async Task<PagedResult<UserResponseDto>> GetUsers(UserQueryDto request) =>
+        await _userRepository.QueryUsersAsync(request);
 
     public async Task<UserResponseDto> GetUserById(int id)
     {
@@ -85,6 +71,15 @@ public class UserService : IUserService
         if (sameUserName != null && sameUserName.Id != user.Id)
             throw new ConflictException("Tên đăng nhập đã tồn tại.");
 
+        // Đổi email (s15, A): khách phải qua POST api/Auth/change-email (mật khẩu + xác nhận email mới).
+        // Admin sửa hộ được (hỗ trợ khách mất email), email mới khi đó chưa xác thực.
+        if (!string.Equals(user.Email, updateUserDto.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!isAdmin)
+                throw new BadRequestException("Đổi email qua chức năng Đổi email (cần mật khẩu và xác nhận email mới).");
+            user.EmailConfirmedAt = null;
+            user.PendingEmail = null;
+        }
         user.Email = updateUserDto.Email;
         user.UserName = updateUserDto.UserName;
 

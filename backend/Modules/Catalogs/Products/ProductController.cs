@@ -19,10 +19,26 @@ public class ProductController : ControllerBase
 
 
     [HttpGet]
-    public async Task<IActionResult> GetProducts()
+    // Phân trang + lọc (s15): { items, totalItems, currentPage, pageSize, totalPages }. Khách chỉ thấy sản phẩm đang bán.
+    public async Task<IActionResult> GetProducts([FromQuery] ProductQueryDto request)
     {
-        var products = await _ProductService.GetAllProducts();
-        return Ok(products);
+        return Ok(await _ProductService.GetProductsAsync(request));
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("{id:int}/activate")]
+    public async Task<IActionResult> Activate(int id)
+    {
+        await _ProductService.SetProductActiveAsync(id, true);
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("{id:int}/deactivate")]
+    public async Task<IActionResult> Deactivate(int id)
+    {
+        await _ProductService.SetProductActiveAsync(id, false);
+        return NoContent();
     }
 
     [HttpGet("{id}")]

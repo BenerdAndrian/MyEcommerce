@@ -8,4 +8,7 @@ public interface IProductRepository
     Task<Product?>GetProductByIdAsync(int productId);
 
     Task<bool> ExistsAsync(int productId);
+
+    Task<PagedResult<ProductPageRow>> QueryProductPageAsync(ProductQueryDto request, bool sellableOnly);
+    Task<List<Product>> GetForListingAsync(IReadOnlyCollection<int> productIds);
 }

@@ -249,13 +249,17 @@ private async Task<CartItem> UpdateQuantityAsync(
         var userId = _currentUserService.UserId;
 
         // 1. Kiểm tra ProductVariant tồn tại
+        // Kèm Product để kiểm "còn bán" (variant + sản phẩm đang bán)
         var productVariant =
-            await _productVariantRepository.GetByIdAsync(
-                dto.ProductVariantId);
+            (await _productVariantRepository.GetAllProductVariantByIdsAsync(
+                [dto.ProductVariantId])).FirstOrDefault();
 
         if (productVariant == null)
             throw new NotFoundException(
                 "Không tìm thấy sản phẩm.");
+
+        if (!ProductAvailability.IsSellable(productVariant))
+            throw new BadRequestException(ProductAvailability.NotSellableMessage);
         
         var totalAvailableQuantity = await _inventoryService.GetTotalAvailableQuantityFromAllWarehousesAsync(dto.ProductVariantId);
         if(dto.Quantity>totalAvailableQuantity) throw new BadRequestException("Số lượng sản phẩm phải nhỏ hơn hoặc bằng số lượng còn tồn trong kho.");

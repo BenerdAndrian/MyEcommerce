@@ -12,5 +12,9 @@ public class UpdateProductDto
         public int CategoryID{set;get;}
         [StringLength(maximumLength: 200)]
         public string Description{set;get;}
-
+        // null = bỏ thương hiệu
+        public int? BrandId{set;get;}
+        // null = giữ nguyên
+        public ProductType? ProductType{set;get;}
+        public bool? IsActive{set;get;}
 }

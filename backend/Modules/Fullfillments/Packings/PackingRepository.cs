@@ -142,4 +142,65 @@ public class PackingRepository : IPackingRepository
         _context.Set<OrderWarehouseShipmentParcelProvider>()
             .Remove(parcelProvider);
     }
+
+    // Hàng đợi kho: một dòng / OrderWarehouse, chiếu thẳng sang DTO trong SQL (không load đồ thị đơn).
+    // warehouseIds null = mọi kho (Admin xem). Đơn chưa xác nhận / đã hủy không vào hàng đợi.
+    public async Task<PagedResult<WarehouseOrderQueueItemDto>> QueryWarehouseOrdersAsync(
+        WarehouseOrderQueryDto request,
+        IReadOnlyCollection<int>? warehouseIds,
+        CancellationToken cancellationToken)
+    {
+        var query = _context.Set<OrderWarehouse>().AsNoTracking()
+            .Where(x =>
+                x.Order.OrderFulfillmentStatus != OrderFulfillmentStatus.PendingConfirmation &&
+                x.Order.OrderFulfillmentStatus != OrderFulfillmentStatus.Cancelled &&
+                x.TotalQuantity > 0)   // OrderWarehouse chỉ chứa shipment after-sale: không phải việc giao đơn
+            .ApplyFilter(warehouseIds != null, x => warehouseIds!.Contains(x.WarehouseId))
+            .ApplyFilter(request.WarehouseId != null, x => x.WarehouseId == request.WarehouseId);
+
+        if (request.Statuses is { Count: > 0 })
+        {
+            var statuses = request.Statuses;
+            query = query.Where(x => statuses.Contains(x.Status));
+        }
+        else
+        {
+            query = query.Where(x =>
+                x.Status == OrderWarehouseStatus.Packing ||
+                x.Status == OrderWarehouseStatus.PackingConfirmed ||
+                x.Shipments.Any(s => s.AftersaleId == null && s.LabelPurchaseStatus == LabelPurchaseStatus.NeedsReplacement));
+        }
+
+        var search = request.Search?.Trim();
+        if (!string.IsNullOrEmpty(search) && int.TryParse(search, out var orderId))
+            query = query.Where(x => x.OrderId == orderId);
+
+        // FIFO: đơn cũ nhất trước (Descending=true để xem mới nhất trước)
+        query = request.Descending
+            ? query.OrderByDescending(x => x.Order.CreatedAt).ThenByDescending(x => x.Id)
+            : query.OrderBy(x => x.Order.CreatedAt).ThenBy(x => x.Id);
+
+        return await query
+            .Select(x => new WarehouseOrderQueueItemDto
+            {
+                OrderWarehouseId = x.Id,
+                OrderId = x.OrderId,
+                WarehouseId = x.WarehouseId,
+                WarehouseName = x.Warehouse.WarehouseName,
+                Status = x.Status,
+                OrderStatus = x.Order.OrderFulfillmentStatus,
+                OrderCreatedAt = x.Order.CreatedAt,
+                ReceiverName = x.Order.ReceiverName,
+                ShippingProvinceName = x.Order.ShippingProvinceName,
+                TotalQuantity = x.TotalQuantity,
+                ShipmentCount = x.Shipments.Count(s => s.AftersaleId == null && s.Status != OrderWarehouseShipmentStatus.Cancelled),
+                ShipmentsWithoutLabel = x.Shipments.Count(s =>
+                    s.AftersaleId == null &&
+                    s.Status != OrderWarehouseShipmentStatus.Cancelled &&
+                    (s.LabelPurchaseStatus == LabelPurchaseStatus.NotPurchased || s.LabelPurchaseStatus == LabelPurchaseStatus.Failed)),
+                ShipmentsNeedingReplacement = x.Shipments.Count(s =>
+                    s.AftersaleId == null && s.LabelPurchaseStatus == LabelPurchaseStatus.NeedsReplacement)
+            })
+            .ToPagedResultAsync(request.CurrentPage, request.PageSize);
+    }
 }
