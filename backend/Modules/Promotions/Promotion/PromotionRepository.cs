@@ -238,18 +238,4 @@ public async Task<List<Promotion>> GetByIdsAsync(List<int> promotionIds)
         return await _dbSet.Where(x=>promotionIds.Contains(x.Id)).ToListAsync();
     }
 
-    public async Task<List<Promotion>> GetForCheckoutReconcileAsync(List<int> promotionIds)
-    {
-        if (promotionIds.Count == 0)
-            return [];
-
-        return await _dbSet
-            .AsNoTracking()
-            .Where(x => promotionIds.Contains(x.Id))
-            .Include(x => x.PromotionRules)
-            .Include(x => x.PromotionRewards)
-            .Include(x => x.PromotionTargets)
-            .AsSplitQuery()
-            .ToListAsync();
-    }
 }

@@ -15,6 +15,14 @@ public class PaymentRepository
         return await _dbSet.FirstOrDefaultAsync(x=>x.OrderId == orderId && x.AfterSaleId == null);
     }
 
+    // Chỉ đọc, kèm phương thức thanh toán (màn chi tiết đơn)
+    public async Task<Payment?> GetOrderPaymentWithMethodAsync(int orderId)
+    {
+        return await _dbSet.AsNoTracking()
+            .Include(x => x.PaymentMethods)
+            .FirstOrDefaultAsync(x => x.OrderId == orderId && x.AfterSaleId == null);
+    }
+
     public async Task<List<Payment>> GetUnresolvedOnlinePaymentsAsync(
         DateTime now,
         bool reviewOnly,
@@ -83,16 +91,7 @@ public class PaymentRepository
         return await _dbSet.AsNoTracking().Where(x => x.AfterSaleId == afterSaleId).OrderBy(x => x.Id).ToListAsync();
     }
 
-    public Task<bool> IsOwnedByUserAsync(int paymentId, int userId)
-    {
-        return _dbSet.AnyAsync(x => x.Id == paymentId && x.Orders.UserID == userId);
-    }
 
-    public async Task UpdateOrderPaymentMethod(int paymentId, int paymentMethodId)
-    {
-        var payment = await _dbSet.FirstOrDefaultAsync(x=>x.Id == paymentId);
-        payment?.PaymentMethodId = paymentMethodId;
-    }
 
    
 }

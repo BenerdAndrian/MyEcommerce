@@ -10,10 +10,9 @@ public class PaymentService : IPaymentService
     private readonly IPaymentTransactionRepository _paymentTransactionRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
-    private readonly ICurrentUserService _currentUserService;
     public PaymentService(
         // ICollection<IPaymentProvider> paymentProviders,
-        IPaymentRepository paymentRepository,IPaymentMethodRepository paymentMethodRepository,IPaymentTransactionRepository paymentTransactionRepository, IUnitOfWork unitOfWork,IMapper mapper, ICurrentUserService currentUserService)
+        IPaymentRepository paymentRepository,IPaymentMethodRepository paymentMethodRepository,IPaymentTransactionRepository paymentTransactionRepository, IUnitOfWork unitOfWork,IMapper mapper)
     {
       
         _paymentRepository = paymentRepository;
@@ -21,7 +20,6 @@ public class PaymentService : IPaymentService
         _paymentTransactionRepository =paymentTransactionRepository;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
-        _currentUserService = currentUserService;
     }
 
     public async Task<Payment> CreateAsync(CreatePaymentRequest request)
@@ -93,19 +91,6 @@ public class PaymentService : IPaymentService
         return _mapper.Map<List<PaymentResultDto>>(payments);
     }
 
-    public async Task UpdateOrderPaymentMethod(int paymentId, int paymentMethodId)
-    {
-        var payment = await _paymentRepository.GetByIdAsync(paymentId);
-        // Payment của khách khác trả cùng 404 như không tồn tại (không lộ id/phương thức thanh toán)
-        if (payment == null || !await _paymentRepository.IsOwnedByUserAsync(paymentId, _currentUserService.UserId))
-            throw new NotFoundException("không tìm thấy thông tin thanh toán đơn.");
-        var paymentMethod = await _paymentMethodRepository.GetByIdAsync(paymentMethodId);
-        if (paymentMethod == null) throw new NotFoundException("Không tìm thấy thông tin phương thức thanh toán.");
-        if (payment.PaymentMethodId != paymentMethod.Id) throw new BadRequestException("thông tin phương thức thanh toán không giống trong thông tin payment.");
-        await _paymentRepository.UpdateOrderPaymentMethod(paymentId, paymentMethodId);
-
-    }
-
     public async Task SwitchPaymentMethodStatusActive(int paymentMethodId)
     {
         var paymentMethod = await _paymentMethodRepository.GetByIdAsync(paymentMethodId);
@@ -129,134 +114,6 @@ public class PaymentService : IPaymentService
         var paymentTransactions = await _paymentTransactionRepository.GetAllPaymentTransactionByPaymentIdAsync(paymentId);
         return _mapper.Map<List<PaymentTransactionResultDto>>(paymentTransactions);
     }
-  public async Task<List<PaymentChange>>
-    CheckoutReconcile(
-        PaymentReconcileInput input)
-{
-    var paymentMethod =
-        await _paymentMethodRepository
-            .GetForCheckoutReconcileAsync(
-                input.PaymentMethodId);
-
-    if (paymentMethod is null)
-    {
-        return
-        [
-            new PaymentChange
-            {
-                Type =
-                    PaymentChangeType.NotFound,
-
-                PaymentMethodId =
-                    input.PaymentMethodId,
-
-                OldValue =
-                    JsonSerializer.Serialize(input),
-
-                Message =
-                    "Payment method no longer exists."
-            }
-        ];
-    }
-
-    if (!paymentMethod.isActive)
-    {
-        return
-        [
-            new PaymentChange
-            {
-                Type =
-                    PaymentChangeType.Inactive,
-
-                PaymentMethodId =
-                    paymentMethod.Id,
-
-                OldValue =
-                    JsonSerializer.Serialize(input),
-
-                NewValue =
-                    "Inactive",
-
-                Message =
-                    "Payment method is no longer active."
-            }
-        ];
-    }
-
-    var changes =
-        new List<PaymentChange>();
-
-    if (!string.Equals(
-            input.PaymentName,
-            paymentMethod.PaymentName,
-            StringComparison.Ordinal))
-    {
-        changes.Add(new PaymentChange
-        {
-            Type =
-                PaymentChangeType.DataChanged,
-
-            PaymentMethodId =
-                paymentMethod.Id,
-
-            OldValue =
-                input.PaymentName,
-
-            NewValue =
-                paymentMethod.PaymentName,
-
-            Message =
-                "Payment method name has changed."
-        });
-    }
-
-    if (!string.Equals(
-            input.PaymentCode,
-            paymentMethod.PaymentCode,
-            StringComparison.Ordinal))
-    {
-        changes.Add(new PaymentChange
-        {
-            Type =
-                PaymentChangeType.DataChanged,
-
-            PaymentMethodId =
-                paymentMethod.Id,
-
-            OldValue =
-                input.PaymentCode,
-
-            NewValue =
-                paymentMethod.PaymentCode,
-
-            Message =
-                "Payment method code has changed."
-        });
-    }
-
-    if (input.IsOnline != (paymentMethod.PaymentMethodType == PaymentMethodType.Online))
-    {
-        changes.Add(new PaymentChange
-        {
-            Type =
-                PaymentChangeType.DataChanged,
-
-            PaymentMethodId =
-                paymentMethod.Id,
-
-            OldValue =
-                input.IsOnline.ToString(),
-
-            NewValue =
-                (paymentMethod.PaymentMethodType == PaymentMethodType.Online).ToString(),
-
-            Message =
-                "Payment method type has changed."
-        });
-    }
-
-    return changes;
-}
 
     public async Task<PaymentMethods> ValidatePaymentMethodAsync(
         int paymentMethodId)

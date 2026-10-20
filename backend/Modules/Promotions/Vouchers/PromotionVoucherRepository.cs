@@ -21,8 +21,4 @@ public class PromotionVoucherRepository : BaseRepository<PromotionVoucher>, IPro
             .ToListAsync();
     }
 
-    public Task<List<PromotionVoucher>> GetForCheckoutReconcileAsync(List<int> voucherIds)
-    {
-        return GetByVoucherIdsAsync(voucherIds);
-    }
 }

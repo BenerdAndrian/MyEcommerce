@@ -20,6 +20,13 @@ public class AuthorizationTests
     [
         "AuthController.Login",
         "AuthController.Register",
+        // s15: người chưa đăng nhập (quên mật khẩu) — bảo vệ bằng token một lần trong email + rate limit theo IP
+        "AuthController.ForgotPassword",
+        "AuthController.ResetPassword",
+        "AuthController.VerifyEmail",
+        // s15 đổi email: link trong email (mở trên thiết bị chưa đăng nhập), bảo vệ bằng token một lần
+        "AuthController.ConfirmEmailChange",
+        "AuthController.CancelEmailChange",
         "GhnWebhookController.ReceiveAsync",
         "EasyPostWebhookController.ReceiveAsync",
         "LocationController.GetAllCountriesAsync"
@@ -59,22 +66,6 @@ public class AuthorizationTests
         var writes = Actions().Where(x => x.Controller.Name == controller && IsWrite(x.Action)).ToList();
         Assert.NotEmpty(writes);
         Assert.All(writes, x => Assert.Equal("Admin", x.Action.GetCustomAttribute<AuthorizeAttribute>()?.Roles));
-    }
-
-    [Fact]
-    public async Task Payment_method_endpoint_hides_other_customers_payments()
-    {
-        await using var app = new AppHarness();
-        var payments = (IServiceProvider sp) => sp.GetRequiredService<IPaymentService>();
-
-        // seed: payment 1 (method 1) thuộc đơn 1 của user 3
-        app.ActAs(OtherCustomerId, "Customer");
-        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => payments(sp).UpdateOrderPaymentMethod(1, 1)));
-        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => payments(sp).UpdateOrderPaymentMethod(1, 2)));
-
-        app.ActAs(OwnerId, "Customer");
-        await app.RunAsync(sp => payments(sp).UpdateOrderPaymentMethod(1, 1));
-        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => payments(sp).UpdateOrderPaymentMethod(1, 2)));
     }
 
     private static async Task<int> AddCommentAsync(AppHarness app)

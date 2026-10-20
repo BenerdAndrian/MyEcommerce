@@ -21,11 +21,6 @@ public class PromotionCouponRepository : BaseRepository<PromotionCoupon>, IPromo
             .ToListAsync();
     }
 
-    public Task<List<PromotionCoupon>> GetForCheckoutReconcileAsync(List<int> couponIds)
-    {
-        return GetByCouponIdsAsync(couponIds);
-    }
-
     public async Task<bool> HasUserUsedCouponAsync(int couponId, int userId)
     {
         // Lượt đã được trả lại (order hủy / trả hết hàng) thì user được dùng lại coupon

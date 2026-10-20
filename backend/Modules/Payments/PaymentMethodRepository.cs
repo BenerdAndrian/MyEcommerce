@@ -9,7 +9,6 @@ public class PaymentMethodRepository
         : base(context)
     { }
 
-
     public async Task ActivatePaymentMethodByPaymentMethodId(int paymentMethodId)
     {
         var paymentMethod = await _dbSet.FirstOrDefaultAsync(x => x.Id == paymentMethodId);
@@ -22,10 +21,4 @@ public class PaymentMethodRepository
         paymentMethod?.isActive = false;
     }
 
-    public async Task<PaymentMethods?> GetForCheckoutReconcileAsync(int paymentMethodId)
-    {
-        return await _dbSet
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == paymentMethodId);
-    }
 }

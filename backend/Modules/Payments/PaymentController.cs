@@ -25,13 +25,6 @@ public class PaymentController : ControllerBase
         var payments = await _PaymentService.GetPaymentsAsync();
         return Ok(payments);
     }
-    [Authorize(Roles = "Customer")]
-    [HttpPut("{paymentId}/{paymentMethodId}")]
-    public async Task<IActionResult> UpdateOrderPayment(int paymentId, int paymentMethodId)
-    {
-        await _PaymentService.UpdateOrderPaymentMethod(paymentId,paymentMethodId);
-        return Ok();
-    }
     [Authorize(Roles = "Admin")]
     [HttpPatch("{paymentMethodId}/active")]
     public async Task<IActionResult> UpdatePaymentMethodStatusActive(int paymentMethodId)

@@ -21,8 +21,6 @@ public interface ICouponService
     // Order đặt trước khi có PromotionUsageReservation bị hủy: trả lượt dùng (UsedCount--),
     // không SaveChanges. Order mới dùng IPromotionUsageService.
     Task ReleaseCouponsAsync(List<int> couponIds);
-    Task<List<CouponChange>> CheckoutReconcile(
-        List<CouponReconcileInput> inputs);
 
     Task<UserAppliedPromotionCache> ValidateCouponApplicationAsync(
         int couponId,

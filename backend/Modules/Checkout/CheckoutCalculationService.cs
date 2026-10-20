@@ -33,58 +33,6 @@ public class CheckoutCalculationService : ICheckoutCalculationService
     // MAIN REBUILD PIPELINE
     // =========================================================
 
-    public async Task<CheckoutSession> RebuildAsync(
-        CheckoutSession session,
-        CheckoutReconcileResultDto reconcileResult)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(reconcileResult);
-
-        var changes = reconcileResult.CheckoutChanges ?? [];
-
-        if (changes.Count == 0)
-        {
-            session.CheckoutSessionStatus = CheckoutSessionStatus.Active;
-            return session;
-        }
-
-        var impact = ResolveImpact(changes);
-
-        if (impact.HasFlag(CheckoutRebuildImpact.Product))
-        {
-            await RebuildProductsAsync(session, changes);
-        }
-
-        if (impact.HasFlag(CheckoutRebuildImpact.Promotion) ||
-            impact.HasFlag(CheckoutRebuildImpact.Voucher) ||
-            impact.HasFlag(CheckoutRebuildImpact.Coupon) ||
-            impact.HasFlag(CheckoutRebuildImpact.Pricing))
-        {
-            await RecalculatePromotionsAsync(session);
-        }
-
-        // Allocation/parcel/shipment đều tính lại trong một lần gọi shipping option
-        if (impact.HasFlag(CheckoutRebuildImpact.Allocation) ||
-            impact.HasFlag(CheckoutRebuildImpact.Parcel) ||
-            impact.HasFlag(CheckoutRebuildImpact.Shipment))
-        {
-            await RebuildShippingOptionsAsync(session);
-        }
-
-        if (impact.HasFlag(CheckoutRebuildImpact.Payment))
-        {
-            await RebuildPaymentAsync(session);
-        }
-
-        await RecalculateShippingFeesAsync(session);
-
-        RecalculateTotal(session);
-
-        session.CheckoutSessionStatus = CheckoutSessionStatus.Active;
-
-        return session;
-    }
-
     // =========================================================
     // USER ACTIONS
     // =========================================================
@@ -157,126 +105,9 @@ public class CheckoutCalculationService : ICheckoutCalculationService
     // RESOLVE IMPACT
     // =========================================================
 
-    private static CheckoutRebuildImpact ResolveImpact(
-        List<CheckoutChange> changes)
-    {
-        const CheckoutRebuildImpact shippingPipeline =
-            CheckoutRebuildImpact.Allocation |
-            CheckoutRebuildImpact.Parcel |
-            CheckoutRebuildImpact.Shipment |
-            CheckoutRebuildImpact.Shipping |
-            CheckoutRebuildImpact.Total;
-
-        var impact = CheckoutRebuildImpact.None;
-
-        foreach (var change in changes)
-        {
-            impact |= change.CheckoutChangeType switch
-            {
-                CheckoutChangeType.PriceChanged =>
-                    CheckoutRebuildImpact.Product |
-                    CheckoutRebuildImpact.Promotion |
-                    CheckoutRebuildImpact.Voucher |
-                    CheckoutRebuildImpact.Coupon |
-                    CheckoutRebuildImpact.Pricing |
-                    CheckoutRebuildImpact.Total,
-
-                CheckoutChangeType.ProductUnavailable =>
-                    CheckoutRebuildImpact.Product |
-                    CheckoutRebuildImpact.Promotion |
-                    CheckoutRebuildImpact.Voucher |
-                    CheckoutRebuildImpact.Coupon |
-                    CheckoutRebuildImpact.Pricing |
-                    shippingPipeline,
-
-                CheckoutChangeType.ProductDataChanged =>
-                    CheckoutRebuildImpact.Product,
-
-                CheckoutChangeType.StockChanged or
-                CheckoutChangeType.PackagingChanged or
-                CheckoutChangeType.WarehouseChanged or
-                CheckoutChangeType.WarehouseUnavailable or
-                CheckoutChangeType.AddressChanged or
-                CheckoutChangeType.AddressUnavailable =>
-                    shippingPipeline,
-
-                CheckoutChangeType.PromotionChanged or
-                CheckoutChangeType.PromotionExpired or
-                CheckoutChangeType.PromotionUnavailable =>
-                    CheckoutRebuildImpact.Promotion |
-                    CheckoutRebuildImpact.Pricing |
-                    CheckoutRebuildImpact.Total,
-
-                CheckoutChangeType.VoucherExpired or
-                CheckoutChangeType.VoucherUnavailable =>
-                    CheckoutRebuildImpact.Voucher |
-                    CheckoutRebuildImpact.Promotion |
-                    CheckoutRebuildImpact.Pricing |
-                    CheckoutRebuildImpact.Total,
-
-                CheckoutChangeType.CouponExpired or
-                CheckoutChangeType.CouponUnavailable =>
-                    CheckoutRebuildImpact.Coupon |
-                    CheckoutRebuildImpact.Promotion |
-                    CheckoutRebuildImpact.Pricing |
-                    CheckoutRebuildImpact.Total,
-
-                CheckoutChangeType.ShippingFeeChanged or
-                CheckoutChangeType.ShippingMethodUnavailable =>
-                    CheckoutRebuildImpact.Shipping |
-                    CheckoutRebuildImpact.Total,
-
-                CheckoutChangeType.PaymentMethodUnavailable =>
-                    CheckoutRebuildImpact.Payment |
-                    CheckoutRebuildImpact.Total,
-
-                _ => CheckoutRebuildImpact.None
-            };
-        }
-
-        return impact;
-    }
-
     // =========================================================
     // PRODUCT
     // =========================================================
-
-    private async Task RebuildProductsAsync(
-        CheckoutSession session,
-        List<CheckoutChange> changes)
-    {
-        var productVariantIds = changes
-            .Where(x => x.ProductVariantId.HasValue)
-            .Select(x => x.ProductVariantId!.Value)
-            .Distinct()
-            .ToList();
-
-        if (productVariantIds.Count == 0)
-            return;
-
-        var updates =
-            await _productVariantService
-                .GetCheckoutProductUpdatesAsync(productVariantIds);
-
-        var updateDict = updates.ToDictionary(x => x.ProductVariantId);
-
-        foreach (var item in session.CheckoutItems)
-        {
-            if (!updateDict.TryGetValue(item.ProductVariantId, out var update))
-                continue;
-
-            item.ProductId = update.ProductId;
-            item.ProductName = update.ProductName;
-            item.SKU = update.SKU;
-            item.UnitPrice = update.UnitPrice;
-            item.IsRequiredSeparateParcel = update.IsRequiredSeparateParcel;
-            item.OptionValues = update.OptionValues;
-            item.PrimaryProductImage = update.PrimaryProductImage;
-        }
-
-        session.TotalOrderSubtotal =
-            session.CheckoutItems.Sum(x => x.UnitPrice * x.Quantity);
-    }
 
     // =========================================================
     // PROMOTION (auto + voucher/coupon) qua PromotionEngine
@@ -447,37 +278,6 @@ public class CheckoutCalculationService : ICheckoutCalculationService
     // =========================================================
     // PAYMENT
     // =========================================================
-
-    // Phương thức thanh toán hiện tại không còn active -> chọn lại mặc định
-    private async Task RebuildPaymentAsync(
-        CheckoutSession session)
-    {
-        var paymentMethods = await _paymentMethodRepository.GetAllAsync();
-
-        var isCodAvailable =
-            _codAvailabilityPolicy.IsAvailable(session.UserAddress?.Country?.CountryCode);
-
-        var current = paymentMethods.FirstOrDefault(x =>
-            x.Id == session.PaymentMethodId &&
-            x.isActive &&
-            (x.PaymentMethodType != PaymentMethodType.Cod || isCodAvailable));
-
-        if (current == null)
-        {
-            var defaultId =
-                CheckoutPricing.GetDefaultPaymentMethodId(
-                    isCodAvailable,
-                    paymentMethods);
-
-            current = paymentMethods.First(x => x.Id == defaultId);
-        }
-
-        session.PaymentMethodId = current.Id;
-        session.PaymentMethodName = current.PaymentName;
-        session.PaymentMethodCode = current.PaymentCode;
-        session.IsOnlinePayment =
-            current.PaymentMethodType == PaymentMethodType.Online;
-    }
 
     // =========================================================
     // TOTAL

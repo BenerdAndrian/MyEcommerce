@@ -5,7 +5,5 @@ public interface IWarehouseRepository
 {
     Task<List<Warehouse>> GetByWarehouseIds(List<int> warehouseIds);
 
-    Task<List<Warehouse>> GetForCheckoutReconcileAsync(List<int> warehouseIds);
-
     Task<List<Warehouse>> GetActiveWarehouseAsync();
 }

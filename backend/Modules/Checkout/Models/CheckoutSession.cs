@@ -54,8 +54,6 @@ public class CheckoutSession
 
   public CheckoutSessionStatus CheckoutSessionStatus { get; set; }
 
-  public List<CheckoutChange> Changes { get; set; } = [];
-
   public DateTime CreatedAt { get; set; }
 
   // Shipping rate cache

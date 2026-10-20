@@ -19,6 +19,4 @@ public interface IPromotionRepository
     Task<PagedResult<PromotionResponseDto>>
         GetAllPromotions(QueryPromotionDto dto);
 
-    // Promotion kèm Rules/Rewards/Targets để so sánh với snapshot trong checkout
-    Task<List<Promotion>> GetForCheckoutReconcileAsync(List<int> promotionIds);
 }

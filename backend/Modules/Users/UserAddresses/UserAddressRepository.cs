@@ -37,14 +37,4 @@ public class UserAddressRepository : BaseRepository<UserAddress>, IUserAddressRe
                 cancellationToken);
     }
 
-    public async Task<List<UserAddress>> GetForCheckoutReconcileAsync(List<int> addressIds)
-    {
-        if (addressIds.Count == 0)
-            return [];
-
-        return await _dbSet
-            .AsNoTracking()
-            .Where(x => addressIds.Contains(x.Id))
-            .ToListAsync();
-    }
 }

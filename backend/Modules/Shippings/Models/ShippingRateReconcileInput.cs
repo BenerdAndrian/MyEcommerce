@@ -1,5 +1,4 @@
-// Giá ship hiện tại của provider cho 1 phương thức, dùng để so với giá trong checkout session
-public class ShippingRateReconcileResult
+public class ShippingRateReconcileInput
 {
     public int ShippingMethodId { get; set; }
 

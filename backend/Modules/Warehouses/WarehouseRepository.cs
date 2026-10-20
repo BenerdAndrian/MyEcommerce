@@ -20,17 +20,6 @@ public class WarehouseRepository
             .ToListAsync();
     }
 
-    public async Task<List<Warehouse>> GetForCheckoutReconcileAsync(List<int> warehouseIds)
-    {
-        if (warehouseIds.Count == 0)
-            return [];
-
-        return await _dbSet
-            .AsNoTracking()
-            .Where(x => warehouseIds.Contains(x.Id))
-            .ToListAsync();
-    }
-
     public async Task<List<Warehouse>> GetActiveWarehouseAsync()
     {
         return await _dbSet

@@ -13,5 +13,4 @@ public interface IUserAddressRepository : IBaseRepository<UserAddress>
         int userId,
         CancellationToken cancellationToken = default);
 
-    Task<List<UserAddress>> GetForCheckoutReconcileAsync(List<int> addressIds);
 }

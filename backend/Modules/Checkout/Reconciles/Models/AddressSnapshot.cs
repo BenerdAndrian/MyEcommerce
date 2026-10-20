@@ -1,14 +1,3 @@
-public class WarehouseSnapshot
-{
-    public int WarehouseId { get; set; }
-
-    public string WarehouseName { get; set; } = null!;
-
-    public AddressSnapshot Address { get; set; } = null!;
-
-    public bool IsActive { get; set; }
-}
-
 public class AddressSnapshot
 {
     public string AddressDetail { get; set; } = null!;

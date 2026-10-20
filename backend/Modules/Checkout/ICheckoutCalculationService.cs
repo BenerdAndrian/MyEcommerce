@@ -1,4 +1,4 @@
-// Tính lại checkout session; các thao tác đọc/ghi Redis nằm ở CheckoutReconcileService
+// Tính lại checkout session sau mỗi thao tác của khách (áp/bỏ mã, đổi địa chỉ / phương thức / bảo hiểm); đọc/ghi Redis ở CheckoutService
 public interface ICheckoutCalculationService
 {
     Task<CheckoutSession> ApplyVoucherCalculationAsync(CheckoutSession session);
@@ -20,8 +20,4 @@ public interface ICheckoutCalculationService
 
     Task<CheckoutSession> ChangingShippingInsuranceCalculationAsync(
         CheckoutSession session);
-
-    Task<CheckoutSession> RebuildAsync(
-        CheckoutSession session,
-        CheckoutReconcileResultDto reconcileResult);
 }

@@ -20,9 +20,6 @@ public interface IUserAddressService
 
     Task DeleteUserAddressByIdAsync(int addressId);
 
-    Task<List<UserAddressChange>> CheckoutReconcile(
-        List<UserAddressReconcileInput> inputs);
-
     // Địa chỉ phải tồn tại và thuộc về user
     Task<UserAddress> ValidateUserAddressAsync(
         int userAddressId,
