@@ -22,6 +22,9 @@ public interface ICommentService
     // POST
     // =========================================================
 
+    // Trả lời 1 cấp: POST api/comments/{id}/replies
+    Task<UploadImagesResponseDto> ReplyToComment(int commentId, CreateCommentDto dto);
+
     Task<UploadImagesResponseDto> CreateComment(
         int productId,
         CreateCommentDto dto);

@@ -40,5 +40,6 @@ public enum NotificationTypes
     RefundCompleted,
     RefundFailed,
     RefundReviewRequired,
-    PaymentReviewRequired
+    PaymentReviewRequired,
+    CommentReplied
 }

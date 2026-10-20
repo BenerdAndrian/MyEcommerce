@@ -16,6 +16,7 @@ public class CommentService : ICommentService
     private readonly ICommentRepository _commentRepository;
     private readonly IImageDeletionJobService _imageDeletionJobService;
     private readonly IPurchaseVerifier _purchaseVerifier;
+    private readonly IDomainEventOutbox _domainEvents;
     public CommentService(
     IUnitOfWork unitOfWork,
     IUserRepository userRepository,
@@ -27,8 +28,10 @@ public class CommentService : ICommentService
     IMapper mapper,
     ICommentRepository commentRepository,
     IPurchaseVerifier purchaseVerifier,
-    IImageDeletionJobService imageDeletionJobService)
+    IImageDeletionJobService imageDeletionJobService,
+    IDomainEventOutbox domainEvents)
     {
+        _domainEvents = domainEvents;
         _unitOfWork = unitOfWork;
         _userRepository = userRepository;
         _commentLikeRepository = commentLikeRepository;
@@ -42,72 +45,26 @@ public class CommentService : ICommentService
         _imageDeletionJobService = imageDeletionJobService;
     }
 
+    // Admin (kiểm duyệt): mọi bình luận kể cả trả lời (ParentCommentId cho biết là trả lời của bình luận nào)
     public async Task<IEnumerable<CommentResponseDto>> GetAllComments()
     {
         var comments = await _commentRepository.GetAllCommentsAsync();
-        var result = new List<CommentResponseDto>();
-        comments.ForEach(x =>
-        {
-            result.Add(new CommentResponseDto
-            {
-                CommentId = x.Id,
-                ProductId = x.ProductId,
-                ProductName = x.Product.ProductName,
-                UserName = x.User.UserName,
-                IsShopComment = x.IsShopComment,
-                content = x.Content,
-                LikeCount = x.LikeCount,
-                ImageCount = x.CommentImages.Count,
-                CreatedAt = x.CreatedAt,
-                UpdatedAt = x.UpdatedAt
-            });
-        });
-
-        return result;
+        return comments.Select(x => ToDto(x)).ToList();
     }
 
+    // Công khai: bình luận gốc đang hiện, mỗi cái kèm trả lời đang hiện (cũ → mới)
     public async Task<IEnumerable<CommentResponseDto>> GetCommentsByProductId(
         int productId)
     {
         var comments = await _commentRepository.GetCommentsByProductId(productId);
-        var result = comments.Select(x =>
-
-            new CommentResponseDto
-            {
-                CommentId = x.Id,
-                ProductId = x.ProductId,
-                ProductName = x.Product.ProductName,
-                UserName = x.User.UserName,
-                IsShopComment = x.IsShopComment,
-                content = x.Content,
-                LikeCount = x.LikeCount,
-                ImageCount = x.CommentImages.Count,
-                CreatedAt = x.CreatedAt,
-                UpdatedAt = x.UpdatedAt
-            }
-        ).ToList();
-
-        return result;
+        return comments.Select(x => ToDto(x, includeReplies: true)).ToList();
     }
 
     public async Task<IEnumerable<CommentResponseDto>> GetCommentsByUserId(
         int userId)
     {
         var comments = await _commentRepository.GetCommentsByUserId(userId);
-        var result = comments.Select(x => new CommentResponseDto
-        {
-            CommentId = x.Id,
-            ProductId = x.ProductId,
-            ProductName = x.Product.ProductName,
-            UserName = x.User.UserName,
-                IsShopComment = x.IsShopComment,
-            content = x.Content,
-            LikeCount = x.LikeCount,
-            ImageCount = x.CommentImages.Count,
-            CreatedAt = x.CreatedAt,
-            UpdatedAt = x.UpdatedAt
-        });
-        return result;
+        return comments.Select(x => ToDto(x)).ToList();
     }
 
     public async Task<CommentDetailsResponseDto> GetCommentById(
@@ -118,8 +75,7 @@ public class CommentService : ICommentService
         if (comment == null ||
             (!comment.IsActive && comment.UserId != _currentUserService.UserId && !_currentUserService.IsInRole("Admin")))
             throw new NotFoundException("không tìm thấy comment.");
-        var commentImages = comment.CommentImages;
-        var images = commentImages.Select(x => x.ImageUrl).ToList();
+        var images = comment.CommentImages.Select(x => x.ImageUrl).ToList();
         return new CommentDetailsResponseDto
         {
             CommentId = comment.Id,
@@ -132,7 +88,31 @@ public class CommentService : ICommentService
             ImageCount = comment.CommentImages.Count,
             CreatedAt = comment.CreatedAt,
             UpdatedAt = comment.UpdatedAt,
-            Images = images
+            Images = images,
+            ParentCommentId = comment.ParentCommentId,
+            Replies = comment.Replies.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id).Select(r => ToDto(r)).ToList()
+        };
+    }
+
+    // Một chỗ map entity → DTO (trước chép tay 3 lần). Trả lời cần Include User + CommentImages.
+    private static CommentResponseDto ToDto(Comment x, bool includeReplies = false)
+    {
+        var replies = includeReplies ? (x.Replies ?? []).OrderBy(r => r.CreatedAt).ThenBy(r => r.Id).ToList() : [];
+        return new CommentResponseDto
+        {
+            CommentId = x.Id,
+            ProductId = x.ProductId,
+            ProductName = x.Product?.ProductName ?? "",
+            UserName = x.User?.UserName ?? "",
+            IsShopComment = x.IsShopComment,
+            content = x.Content,
+            LikeCount = x.LikeCount,
+            ImageCount = x.CommentImages?.Count ?? 0,
+            CreatedAt = x.CreatedAt,
+            UpdatedAt = x.UpdatedAt,
+            ParentCommentId = x.ParentCommentId,
+            ReplyCount = includeReplies ? replies.Count : x.Replies?.Count ?? 0,
+            Replies = replies.Select(r => ToDto(r)).ToList()
         };
     }
 
@@ -165,10 +145,60 @@ public class CommentService : ICommentService
 
         await _commentRepository.AddAsync(comment);
         await _unitOfWork.SaveChangesAsync();
-        if (dto.Images != null && dto.Images.Any())
-            return await _imageService.UploadCommentImagesAsync(comment.Id, images,"CommentImages");
+        var result = dto.Images != null && dto.Images.Any()
+            ? await _imageService.UploadCommentImagesAsync(comment.Id, images, "CommentImages")
+            : new UploadImagesResponseDto();
+        result.CommentId = comment.Id;
+        return result;
+    }
 
-        return new UploadImagesResponseDto();
+
+    // Trả lời 1 cấp (user s14): chỉ trả lời bình luận gốc đang hiện; người trả lời = khách đã mua sản phẩm
+    // hoặc shop (Admin). Câu trả lời + sự kiện "có trả lời" lưu cùng transaction (sự kiện cần Id câu trả lời).
+    public async Task<UploadImagesResponseDto> ReplyToComment(
+        int commentId,
+        CreateCommentDto dto)
+    {
+        var parent = await _commentRepository.GetByIdAsync(commentId);
+        if (parent == null || !parent.IsActive) throw new NotFoundException("Không tìm thấy comment.");
+        if (parent.ParentCommentId != null) throw new BadRequestException("Chỉ trả lời được bình luận gốc, không trả lời một câu trả lời.");
+        if (string.IsNullOrWhiteSpace(dto.Content)) throw new BadRequestException("Nội dung bình luận không được để trống.");
+
+        var userId = _currentUserService.UserId;
+        var isShop = _currentUserService.IsInRole("Admin");
+        if (!isShop && !await _purchaseVerifier.HasPurchasedAsync(userId, parent.ProductId))
+            throw new BadRequestException("Bạn cần mua và hoàn tất đơn hàng có sản phẩm này để trả lời bình luận.");
+
+        var reply = new Comment
+        {
+            Content = dto.Content,
+            ProductId = parent.ProductId,
+            UserId = userId,
+            IsShopComment = isShop,
+            ParentCommentId = parent.Id,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            await _commentRepository.AddAsync(reply);
+            await _unitOfWork.SaveChangesAsync();
+            _domainEvents.Add(new CommentReplied(reply.Id, parent.Id, parent.ProductId, parent.UserId, userId, isShop));
+            await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
+
+        var result = dto.Images != null && dto.Images.Any()
+            ? await _imageService.UploadCommentImagesAsync(reply.Id, dto.Images, "CommentImages")
+            : new UploadImagesResponseDto();
+        result.CommentId = reply.Id;
+        return result;
     }
 
 
@@ -269,10 +299,16 @@ public class CommentService : ICommentService
         if (!_currentUserService.IsInRole("Admin"))
             EnsureOwner(comment);
 
-        // Ảnh + lượt thích xóa cùng (FK không cascade ở DB; trước đây comment đã có like → 500).
-        // Một transaction: record ảnh và job xóa file trên cloud (outbox) cùng thành công hoặc cùng rollback.
-        var images = await _commentImageRepository.GetAllAsync(q => q.Where(x => x.CommentId == commentId));
-        var likes = await _commentLikeRepository.GetAllAsync(q => q.Where(x => x.CommentId == commentId));
+        // Xóa bình luận gốc thì xóa luôn các trả lời của nó. Ảnh + lượt thích xóa cùng (FK không cascade ở DB;
+        // trước đây comment đã có like → 500). Một transaction: record ảnh và job xóa file trên cloud (outbox)
+        // cùng thành công hoặc cùng rollback.
+        var ids = new List<int>();
+        if (comment.ParentCommentId == null)
+            ids.AddRange(await _commentRepository.GetReplyIdsAsync(commentId));
+        ids.Add(commentId);
+
+        var images = await _commentImageRepository.GetAllAsync(q => q.Where(x => ids.Contains(x.CommentId)));
+        var likes = await _commentLikeRepository.GetAllAsync(q => q.Where(x => ids.Contains(x.CommentId)));
 
         await _unitOfWork.BeginTransactionAsync();
         try
@@ -286,6 +322,11 @@ public class CommentService : ICommentService
                 if (!string.IsNullOrWhiteSpace(image.PublicId))
                     await _imageDeletionJobService.EnqueueDeletionAsync(image.PublicId);
             }
+
+            // Trả lời trước, gốc sau (FK tự tham chiếu NO ACTION)
+            foreach (var id in ids.Where(x => x != commentId))
+                await _commentRepository.DeleteByIdAsync(id);
+            await _unitOfWork.SaveChangesAsync();
 
             await _commentRepository.DeleteByIdAsync(commentId);
             await _unitOfWork.SaveChangesAsync();
@@ -303,22 +344,35 @@ public class CommentService : ICommentService
     // LIKE
     // =========================================================
 
+    // Lượt thích chống trùng: unique (CommentId, UserId) trong DB + bộ đếm cập nhật nguyên tử (AdjustLikeCountAsync).
+    // Hai request thích cùng lúc: một bên vi phạm unique → "đã thích", LikeCount chỉ +1.
     public async Task LikeComment(
         int commentId)
     {
         var comment = await _commentRepository.GetByIdAsync(commentId);
-        if (comment == null) throw new NotFoundException("Không tìm thấy comment.");
+        if (comment == null || !comment.IsActive) throw new NotFoundException("Không tìm thấy comment.");
         var userId = _currentUserService.UserId;
-        var commentLike = await _commentLikeRepository.GetCommentLikeByUserAndCommentId(commentId, userId);
-        if (commentLike != null) throw new BadRequestException("Bạn đã thích comment này.");
-        var like = new CommentLike
+        if (await _commentLikeRepository.GetCommentLikeByUserAndCommentId(commentId, userId) != null)
+            throw new BadRequestException("Bạn đã thích comment này.");
+
+        await _unitOfWork.BeginTransactionAsync();
+        try
         {
-            UserId = userId,
-            CommentId = comment.Id
-        };
-        await _commentLikeRepository.AddAsync(like);
-        comment.LikeCount++;
-        await _unitOfWork.SaveChangesAsync();
+            await _commentLikeRepository.AddAsync(new CommentLike { UserId = userId, CommentId = comment.Id });
+            await _unitOfWork.SaveChangesAsync();
+            await _commentRepository.AdjustLikeCountAsync(commentId, +1);
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException ex) when (DbConstraintErrors.IsUniqueViolation(ex))
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw new BadRequestException("Bạn đã thích comment này.");
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
     }
 
     public async Task UnlikeComment(
@@ -329,11 +383,20 @@ public class CommentService : ICommentService
         var userId = _currentUserService.UserId;
         var commentLike = await _commentLikeRepository.GetCommentLikeByUserAndCommentId(commentId, userId);
         if (commentLike == null) throw new BadRequestException("Bạn chưa thích comment này.");
-        
-        if(comment.LikeCount > 0) comment.LikeCount--;
-        await _commentLikeRepository.DeleteByIdAsync(commentLike.Id);
-       
-        await _unitOfWork.SaveChangesAsync();
+
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            await _commentLikeRepository.DeleteByIdAsync(commentLike.Id);
+            await _unitOfWork.SaveChangesAsync();
+            await _commentRepository.AdjustLikeCountAsync(commentId, -1);
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
     }
 
     // Chỉ chủ comment được sửa nội dung / ảnh (id lấy từ URL, không tin client)

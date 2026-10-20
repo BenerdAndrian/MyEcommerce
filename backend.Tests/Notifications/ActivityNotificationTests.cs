@@ -192,4 +192,36 @@ public class ActivityNotificationTests
         await DispatchAsync(app);
         Assert.Contains(NotificationTypes.AfterSaleHandoverExtended, await TypesForAsync(app, CustomerId));
     }
+
+    [Fact]
+    public async Task Rejecting_a_request_needs_a_reason_that_the_customer_sees_in_the_notice_detail_and_list()
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        await using var _ = app;
+        var afterSaleId = await AfterSaleLogisticsWorkflowTests.CreateReturnAsync(app, orderId, approve: false);
+
+        app.ActAs(AdminId, "Admin");
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            app.RunAsync(sp => AfterSales(sp).RejectAfterSalesRequestAsync(afterSaleId, "  ", default)));
+
+        var rejected = await app.RunAsync(sp => AfterSales(sp).RejectAfterSalesRequestAsync(afterSaleId, "  Sản phẩm đã qua sử dụng  ", default));
+        Assert.Equal(AfterSaleRequestStatus.Declined, rejected.AfterSaleRequestStatus);
+        Assert.Equal("Sản phẩm đã qua sử dụng", rejected.ResolutionNote);
+
+        // Đã từ chối thì không từ chối lại (lý do không bị ghi đè)
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            app.RunAsync(sp => AfterSales(sp).RejectAfterSalesRequestAsync(afterSaleId, "lý do khác", default)));
+
+        await DispatchAsync(app);
+        var notice = Assert.Single(await InboxAsync(app), x => x.UserId == CustomerId && x.Type == NotificationTypes.AfterSaleDeclined);
+        Assert.Contains("Sản phẩm đã qua sử dụng", notice.Message);
+
+        app.ActAs(CustomerId, "Customer");
+        var detail = await app.RunAsync(sp => AfterSales(sp).GetAfterSalesByIdAsync(afterSaleId, default));
+        Assert.Equal("Sản phẩm đã qua sử dụng", detail.ResolutionNote);
+        var mine = await app.RunAsync(sp => AfterSales(sp).GetMyAfterSalesAsync(new AfterSalesQueryDto(), default));
+        var row = Assert.Single(mine.Items, x => x.AfterSaleId == afterSaleId);
+        Assert.Equal(AfterSaleRequestStatus.Declined, row.AfterSaleRequestStatus);
+        Assert.Equal("Sản phẩm đã qua sử dụng", row.ResolutionNote);
+    }
 }

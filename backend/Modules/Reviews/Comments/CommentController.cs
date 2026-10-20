@@ -65,6 +65,15 @@ namespace es.Controllers
             return Ok(await _commentService.CreateComment(productId, dto));
         }
 
+        // POST /api/comments/{id}/replies (multipart Content + Images[] tùy chọn): trả lời 1 cấp bình luận gốc.
+        // Khách đã mua sản phẩm hoặc Admin (shop); tác giả bình luận gốc nhận thông báo.
+        [Authorize(Roles = "Customer,Admin")]
+        [HttpPost("{id:int}/replies")]
+        public async Task<IActionResult> ReplyToComment(int id, [FromForm] CreateCommentDto dto)
+        {
+            return Ok(await _commentService.ReplyToComment(id, dto));
+        }
+
         // PATCH /api/comments/{id}: sửa nội dung comment
         // Tác giả (khách hoặc shop/Admin) — kiểm tra chủ sở hữu trong service
         [Authorize(Roles = "Customer,Admin")]

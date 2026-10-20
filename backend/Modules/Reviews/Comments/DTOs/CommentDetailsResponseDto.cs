@@ -12,4 +12,6 @@ public class CommentDetailsResponseDto
     public DateTime CreatedAt{set;get;}
     public DateTime? UpdatedAt{set;get;}
     public List<string> Images{set;get;} =null!;
+    public int? ParentCommentId{set;get;}
+    public List<CommentResponseDto> Replies{set;get;} = new();
 }

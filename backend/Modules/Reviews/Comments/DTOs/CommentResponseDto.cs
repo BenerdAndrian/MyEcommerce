@@ -11,4 +11,8 @@ public class CommentResponseDto
     public int ImageCount{set;get;}
     public DateTime CreatedAt{set;get;}
     public DateTime? UpdatedAt{set;get;}
+    // null = bình luận gốc. Danh sách theo sản phẩm chỉ trả bình luận gốc, trả lời nằm trong Replies (cũ → mới)
+    public int? ParentCommentId{set;get;}
+    public int ReplyCount{set;get;}
+    public List<CommentResponseDto> Replies{set;get;} = new();
 }
