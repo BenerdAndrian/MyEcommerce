@@ -28,14 +28,15 @@ public static class SecurityStampValidator
         {
             var row = await db.Set<User>().AsNoTracking()
                 .Where(x => x.Id == userId)
-                .Select(x => new { x.SecurityStamp })
+                .Select(x => new { x.SecurityStamp, Inactive = x.LockedAt != null || x.DeletedAt != null })
                 .SingleOrDefaultAsync(cancellationToken);
-            current = (row != null, row?.SecurityStamp);
+            // Khóa / đóng tài khoản (s15c) coi như không còn tài khoản hoạt động
+            current = (row != null && !row.Inactive, row?.SecurityStamp);
             cache.Set(CacheKey(userId), current, CacheDuration);
         }
 
         if (!current.Exists)
-            return false;   // tài khoản đã bị xóa
+            return false;   // tài khoản đã bị xóa / đóng / khóa
 
         return string.Equals(current.Stamp ?? "", principal.FindFirstValue(ClaimType) ?? "", StringComparison.Ordinal);
     }

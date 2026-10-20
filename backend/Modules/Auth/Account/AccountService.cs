@@ -260,18 +260,9 @@ public class AccountService(
         return consumed == 1 ? token.UserId : null;
     }
 
-    private async Task SendSafelyAsync(string to, string subject, string body, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await emailSender.SendAsync(to, subject, body, cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Token đã lưu; khách yêu cầu gửi lại được. Không log nội dung (chứa token).
-            logger.LogError(ex, "Gửi email '{Subject}' thất bại.", subject);
-        }
-    }
+    // Token đã lưu trước khi gửi; lỗi gửi chỉ log (EmailSenderExtensions.SendSafelyAsync)
+    private Task SendSafelyAsync(string to, string subject, string body, CancellationToken cancellationToken) =>
+        emailSender.SendSafelyAsync(logger, to, subject, body, cancellationToken);
 }
 
 public class ChangePasswordDto

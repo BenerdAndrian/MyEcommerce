@@ -16,7 +16,12 @@ public class UserProfile : Profile
             .ForMember(x => x.HashedPassword, opt => opt.Ignore())
             .ForMember(x => x.AvatarUrl, opt => opt.Ignore())
             .ForMember(x => x.Role, opt => opt.Ignore())
-            .ForMember(x => x.UserAddresses, opt => opt.Ignore());
+            .ForMember(x => x.UserAddresses, opt => opt.Ignore())
+            // Khóa / đóng tài khoản chỉ qua AccountStatusService (s15c)
+            .ForMember(x => x.LockedAt, opt => opt.Ignore())
+            .ForMember(x => x.LockReason, opt => opt.Ignore())
+            .ForMember(x => x.LockedByUserId, opt => opt.Ignore())
+            .ForMember(x => x.DeletedAt, opt => opt.Ignore());
         CreateMap<UpdateUserDto, User>()
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.PendingEmail, opt => opt.Ignore())
@@ -29,6 +34,11 @@ public class UserProfile : Profile
             .ForMember(x => x.AvatarUrl, opt => opt.Ignore())
             .ForMember(x => x.Role, opt => opt.Ignore())
             .ForMember(x => x.UserAddresses, opt => opt.Ignore())
+            // Khóa / đóng tài khoản chỉ qua AccountStatusService (s15c)
+            .ForMember(x => x.LockedAt, opt => opt.Ignore())
+            .ForMember(x => x.LockReason, opt => opt.Ignore())
+            .ForMember(x => x.LockedByUserId, opt => opt.Ignore())
+            .ForMember(x => x.DeletedAt, opt => opt.Ignore())
             .ForMember(x => x.RoleID, opt => opt.Ignore());
         CreateMap<User, UserResponseDto>()
             .ForMember(x => x.UserID, opt => opt.MapFrom(x => x.Id))

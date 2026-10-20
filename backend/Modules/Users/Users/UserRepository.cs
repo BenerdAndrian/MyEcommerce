@@ -60,6 +60,15 @@ public class UserRepository
         if (!string.IsNullOrEmpty(search))
             query = query.Where(x => x.UserName.Contains(search) || x.Email.Contains(search));
 
+        query = (request.Status?.Trim().ToLowerInvariant()) switch
+        {
+            "locked" => query.Where(x => x.DeletedAt == null && x.LockedAt != null),
+            "deleted" => query.Where(x => x.DeletedAt != null),
+            "all" => query,
+            null or "" or "active" => query.Where(x => x.DeletedAt == null && x.LockedAt == null),
+            _ => throw new BadRequestException("Status không hợp lệ (active | locked | deleted | all).")
+        };
+
         var role = request.Role?.Trim();
         if (!string.IsNullOrEmpty(role))
         {
@@ -88,7 +97,10 @@ public class UserRepository
                 RoleName = x.Role.RoleName,
                 AvatarUrl = x.AvatarUrl,
                 CreatedAt = x.CreatedAt,
-                EmailConfirmedAt = x.EmailConfirmedAt
+                EmailConfirmedAt = x.EmailConfirmedAt,
+                LockedAt = x.LockedAt,
+                LockReason = x.LockReason,
+                DeletedAt = x.DeletedAt
             })
             .ToPagedResultAsync(request.CurrentPage, request.PageSize);
 

@@ -6,6 +6,23 @@ public interface IEmailSender
     Task SendAsync(string to, string subject, string htmlBody, CancellationToken cancellationToken = default);
 }
 
+public static class EmailSenderExtensions
+{
+    // Email giao dịch gửi SAU khi dữ liệu đã lưu: lỗi gửi chỉ log (không log nội dung — có thể chứa token), luồng
+    // nghiệp vụ không hỏng; khách yêu cầu gửi lại được. Hủy request (OperationCanceledException) vẫn ném ra.
+    public static async Task SendSafelyAsync(this IEmailSender sender, ILogger logger, string to, string subject, string htmlBody, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await sender.SendAsync(to, subject, htmlBody, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Gửi email '{Subject}' thất bại.", subject);
+        }
+    }
+}
+
 public class EmailOptions
 {
     public const string SectionName = "Email";

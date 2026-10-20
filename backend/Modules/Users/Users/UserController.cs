@@ -8,10 +8,12 @@ using Microsoft.AspNetCore.Mvc;
 public class UserController : ControllerBase
 {
     private readonly IUserService _userService;
+    private readonly IAccountStatusService _accountStatusService;
 
-    public UserController(IUserService userService)
+    public UserController(IUserService userService, IAccountStatusService accountStatusService)
     {
         _userService = userService;
+        _accountStatusService = accountStatusService;
     }
 
     [Authorize(Roles = "Admin")]
@@ -42,10 +44,28 @@ public class UserController : ControllerBase
     [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
 
-    public async Task<IActionResult> DeleteUserById(int id)
+    // s15c: xóa = đóng tài khoản (ẩn danh dữ liệu cá nhân, giữ đơn hàng); 409 kèm lý do khi còn việc dở
+    public async Task<IActionResult> DeleteUserById(int id, CancellationToken cancellationToken)
     {
-        await _userService.DeleteUserById(id);
-        return Ok("xóa dữ liệu thành công");
+        await _accountStatusService.CloseAccountAsync(id, cancellationToken);
+        return NoContent();
+    }
+
+    // Khóa / mở khóa tài khoản (s15c, Admin): khóa cần lý do; JWT của tài khoản bị từ chối ngay
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("{id:int}/lock")]
+    public async Task<IActionResult> LockUser(int id, LockAccountDto dto, CancellationToken cancellationToken)
+    {
+        await _accountStatusService.LockAsync(id, dto.Reason, cancellationToken);
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("{id:int}/unlock")]
+    public async Task<IActionResult> UnlockUser(int id, CancellationToken cancellationToken)
+    {
+        await _accountStatusService.UnlockAsync(id, cancellationToken);
+        return NoContent();
     }
 
     [Authorize(Roles = "Admin,Customer")]

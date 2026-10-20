@@ -10,10 +10,23 @@ public class AuthController : ControllerBase
 
     private readonly IAuthService _authService;
     private readonly IAccountService _accountService;
-    public AuthController(IAuthService authService, IAccountService accountService)
+    private readonly IAccountStatusService _accountStatusService;
+    public AuthController(IAuthService authService, IAccountService accountService, IAccountStatusService accountStatusService)
     {
         _authService = authService;
         _accountService = accountService;
+        _accountStatusService = accountStatusService;
+    }
+
+    // Xóa (đóng) tài khoản của chính mình (s15c): cần mật khẩu; chỉ khi không còn đơn / đổi trả / hoàn tiền dở (409 kèm lý do).
+    // Dữ liệu cá nhân bị xóa, đơn hàng giữ lại; mọi phiên đăng xuất ngay.
+    [Authorize]
+    [HttpPost("delete-account")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    public async Task<IActionResult> DeleteAccount(CloseAccountDto dto, CancellationToken cancellationToken)
+    {
+        await _accountStatusService.CloseOwnAccountAsync(dto.CurrentPassword, cancellationToken);
+        return NoContent();
     }
 
     // ===== Tự phục vụ tài khoản (s15) =====

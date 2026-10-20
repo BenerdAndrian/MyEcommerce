@@ -16,7 +16,7 @@ public class DeletionGuardTests
 
     public static TheoryData<string> InUseDeletes => new()
     {
-        "variant", "product", "optionValue", "option", "category", "user", "warehouse"
+        "variant", "product", "optionValue", "option", "category", "warehouse"
     };
 
     [Theory]
@@ -43,7 +43,6 @@ public class DeletionGuardTests
             "optionValue" => sp => sp.GetRequiredService<IOptionValueService>().DeleteAsync(optionValueId),
             "option" => sp => sp.GetRequiredService<IProductOptionService>().DeleteProductOption(optionId),
             "category" => sp => sp.GetRequiredService<ICategoryService>().DeleteCategoryById(categoryId),
-            "user" => sp => sp.GetRequiredService<IUserService>().DeleteUserById(CustomerId),
             "warehouse" => sp => sp.GetRequiredService<IWarehouseService>().DeleteAsync(1),
             _ => throw new ArgumentOutOfRangeException(nameof(target))
         };

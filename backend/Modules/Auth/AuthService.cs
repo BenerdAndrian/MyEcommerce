@@ -77,10 +77,13 @@ public class AuthService : IAuthService
     {
         var user = await _authRepository.GetUserByUsernameAsync(loginRequestDto.Username);
         // Sai username và sai mật khẩu trả cùng 1 lỗi 401 (không lộ username nào tồn tại)
-        if (user == null || !PasswordHashing.Verify(loginRequestDto.Password, user.HashedPassword))
+        if (user == null || AccountStatusRules.IsDeleted(user) || !PasswordHashing.Verify(loginRequestDto.Password, user.HashedPassword))
         {
             throw new UnauthorizedException("Invalid username or password.");
         }
+        // Khóa (s15c): báo lý do sau khi mật khẩu đúng (người không biết mật khẩu không dò được tài khoản bị khóa)
+        if (AccountStatusRules.IsLocked(user))
+            throw new ForbiddenException(AccountStatusRules.LockedMessage(user.LockReason));
         // Một claim cho mỗi role hiệu lực (vai trò chính + UserRoles), vd. Admin + Warehouse
         var roleNames = await _userRoleService.GetRoleNamesAsync(user.Id);
         if (roleNames.Count == 0) throw new NotFoundException("không tìm thấy role của user");

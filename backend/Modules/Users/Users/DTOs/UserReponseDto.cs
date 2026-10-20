@@ -20,5 +20,9 @@ public class UserResponseDto
         public string? AvatarUrl{set;get;}
         public DateTime CreatedAt{set;get;}
         public DateTime? EmailConfirmedAt{set;get;}
+        // s15c: khóa (Admin) / đã đóng tài khoản
+        public DateTime? LockedAt{set;get;}
+        public string? LockReason{set;get;}
+        public DateTime? DeletedAt{set;get;}
 
 }

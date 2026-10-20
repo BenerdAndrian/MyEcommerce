@@ -36,22 +36,18 @@ public class UserService : IUserService
             UserID = user.Id,
             UserName = user.UserName,
             Email = user.Email,
-            RoleID = user.RoleID
+            RoleID = user.RoleID,
+            LockedAt = user.LockedAt,
+            LockReason = user.LockReason,
+            DeletedAt = user.DeletedAt
         };
-    }
-
-    public async Task DeleteUserById(int id)
-    {
-        var user = await _userRepository.GetByIdAsync(id);
-        if(user == null) throw new NotFoundException("không tìm thấy người dùng này.");
-        await _userRepository.DeleteByIdAsync(id);
-        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Tài khoản đã có đơn hàng hoặc dữ liệu liên quan, không thể xóa.");
     }
 
      public async Task<UserResponseDto> UpdateUserById(int id, UpdateUserDto updateUserDto)
     {
         var user = await _userRepository.GetByIdAsync(id);
-        if(user == null) throw new NotFoundException("Không tìm thấy user.");
+        // Tài khoản đã đóng không sửa được (dữ liệu đã ẩn danh)
+        if(user == null || AccountStatusRules.IsDeleted(user)) throw new NotFoundException("Không tìm thấy user.");
 
         // Trước đây Customer sửa được user bất kỳ và tự đổi RoleID (lên Admin).
         // Customer chỉ sửa chính mình và không đổi được role; chỉ Admin đổi role.

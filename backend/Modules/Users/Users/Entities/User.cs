@@ -29,6 +29,14 @@ namespace es
         // Email mới đang chờ xác nhận (luồng đổi email s15): chỉ thay Email khi chủ email mới bấm link
         [StringLength(100)]
         public string? PendingEmail{set;get;}
+
+        // Khóa tài khoản (Admin, s15c): không đăng nhập được, JWT cũ bị từ chối; LockReason hiển thị cho chủ tài khoản
+        public DateTime? LockedAt{set;get;}
+        [StringLength(AccountStatusRules.MaxLockReasonLength)]
+        public string? LockReason{set;get;}
+        public int? LockedByUserId{set;get;}
+        // Đóng tài khoản (s15c): dữ liệu cá nhân đã ẩn danh, đơn/thanh toán giữ lại cho kế toán; không bao giờ mở lại
+        public DateTime? DeletedAt{set;get;}
        
         public virtual ICollection<UserAddress> UserAddresses{set;get;} = new List<UserAddress>();
     }

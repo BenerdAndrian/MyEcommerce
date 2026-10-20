@@ -150,6 +150,7 @@ public static class ApplicationServiceRegistration
                 break;
         }
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IAccountStatusService, AccountStatusService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ICloudStorageService, CloudStorageService>();
         services.AddScoped<IImageService, ImageService>();
