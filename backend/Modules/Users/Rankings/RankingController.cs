@@ -162,6 +162,8 @@ namespace es.Controllers
         // GET /api/users/{userId}/rank-history
         // Lấy lịch sử rank của user
         // =========================================================
+        // Riêng tư (s15): chủ tài khoản hoặc Admin (hạng hiện tại vẫn công khai: huy hiệu cạnh bình luận)
+        [Authorize]
         [HttpGet("/api/users/{userId}/rank-history")]
         public async Task<IActionResult> GetUserRankHistory(int userId)
         {

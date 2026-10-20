@@ -63,6 +63,8 @@ namespace es.Controllers
         // GET /api/users/{userId}/wishlist
         // Xem wishlist của một user
         // =========================================================
+        // Riêng tư (s15): chủ tài khoản hoặc Admin
+        [Authorize]
         [HttpGet("/api/users/{userId}/wishlist")]
         public async Task<IActionResult> GetWishlistByUserId(
             int userId)
@@ -77,6 +79,8 @@ namespace es.Controllers
         // GET /api/products/{productId}/wishlist-users
         // Lấy danh sách user đã thêm product vào wishlist
         // =========================================================
+        // Riêng tư (s15): chỉ Admin biết ai thích sản phẩm; công khai chỉ số lượng (wishlist-count)
+        [Authorize(Roles = "Admin")]
         [HttpGet("/api/products/{productId}/wishlist-users")]
         public async Task<IActionResult> GetUsersByProductId(
             int productId)
@@ -85,6 +89,13 @@ namespace es.Controllers
                 await _wishlistService.GetUsersByProductId(productId);
 
             return Ok(users);
+        }
+
+        // GET /api/products/{productId}/wishlist-count: số lượt thêm vào wishlist (công khai)
+        [HttpGet("/api/products/{productId}/wishlist-count")]
+        public async Task<IActionResult> GetWishlistCount(int productId)
+        {
+            return Ok(new { productId, count = await _wishlistService.CountByProductIdAsync(productId) });
         }
     }
 }

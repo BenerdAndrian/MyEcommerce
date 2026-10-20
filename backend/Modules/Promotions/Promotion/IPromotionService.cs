@@ -42,8 +42,4 @@ public interface IPromotionService
     Task<List<PromotionTargetItem>> PrepareTargetItems(
     List<PromotionEvaluateItem> items);
 
-    Task<List<PromotionChange>> CheckoutReconcile(
-    List<PromotionReconcileInput> inputs);
-
-
 }

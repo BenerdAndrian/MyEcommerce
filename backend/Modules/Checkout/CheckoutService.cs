@@ -30,6 +30,7 @@ namespace Checkout
         private readonly IMapper _mapper;
         private readonly string _orderCurrency;
         private readonly ICodAvailabilityPolicy _codAvailabilityPolicy;
+        private readonly IGiftAvailability _giftAvailability;
 
         public CheckoutService(
             IUnitOfWork unitOfWork,
@@ -50,8 +51,10 @@ namespace Checkout
             ICurrentUserService userCurrentService,
             IMapper mapper,
             IOptions<StoreCurrencyOptions> storeCurrencyOptions,
-            ICodAvailabilityPolicy codAvailabilityPolicy)
+            ICodAvailabilityPolicy codAvailabilityPolicy,
+            IGiftAvailability giftAvailability)
         {
+            _giftAvailability = giftAvailability;
             _codAvailabilityPolicy = codAvailabilityPolicy;
             _orderCurrency = CurrencyPrecision.Normalize(storeCurrencyOptions.Value.BaseCurrency);
             _unitOfWork = unitOfWork;
@@ -207,6 +210,12 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
     {
         throw new BadRequestException(
             "Một hoặc một vài sản phẩm không tồn tại.");
+    }
+
+    if (productVariants.Any(x => !ProductAvailability.IsSellable(x)))
+    {
+        throw new BadRequestException(
+            "Một hoặc một vài sản phẩm đã ngừng bán, vui lòng bỏ khỏi giỏ hàng.");
     }
 
     var productVariantDict =
@@ -439,6 +448,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
             userId,
             session.CheckoutSessionId);
 
+    await _giftAvailability.MarkAsync(session);
     await _redisService.SetAsync(
         checkoutKey,
         session,
@@ -453,31 +463,6 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
         userAddress,
         core,
         promotion);
-}
-private PromotionEvaluationResultDto
-    BuildCheckoutPromotionFromCartCache(
-        CartCalculationCache cache)
-{
-    return new PromotionEvaluationResultDto
-    {
-        Items =
-            cache.Items,
-
-        Order =
-            cache.Order,
-
-        TotalDiscountAmount =
-            cache.TotalDiscountAmount,
-
-        DiscountOnShipping =
-            cache.DiscountOnShipping,
-
-        FreeShipping =
-            cache.FreeShipping,
-
-        OrderRewards =
-            cache.OrderRewards
-    };
 }
         private async Task<UserAddress> GetCheckoutAddressAsync()
         {
@@ -524,6 +509,9 @@ public async Task<CheckoutResultDto> CheckoutItemAsync(
         throw new NotFoundException(
             "Không tìm thấy sản phẩm.");
     }
+
+    if (!ProductAvailability.IsSellable(productVariant))
+        throw new BadRequestException(ProductAvailability.NotSellableMessage);
 
     var userId =
         _userCurrentService.UserId;
@@ -771,6 +759,7 @@ private async Task<CheckoutResultDto>
             userId,
             session.CheckoutSessionId);
 
+    await _giftAvailability.MarkAsync(session);
     await _redisService.SetAsync(
         checkoutKey,
         session,
@@ -1166,20 +1155,6 @@ private void ApplyDefaultShippingMethods(
     }
 }
 
-private bool HasProductNotInCart(
-    List<OrderItemDto> checkoutItems,
-    List<CartItem> cartItems)
-{
-    var cartProductVariantIds =
-        cartItems
-            .Select(x => x.Id)
-            .ToHashSet();
-
-    return checkoutItems.Any(
-        x => !cartProductVariantIds.Contains(
-            x.ProductVariantId));
-}
-
 // Phí ship gốc của các method đang chọn (giảm phí ship tính riêng ở session)
 private decimal CalculateSelectedShippingFee(
     List<ItemShippingOptionDto> itemShippingOptions)
@@ -1441,6 +1416,7 @@ private decimal CalculateSelectedShippingFee(
 
     private async Task<CheckoutResultDto> SaveAndBuildResultAsync(CheckoutSession session)
     {
+        await _giftAvailability.MarkAsync(session);
         await _redisService.SetAsync(
             RedisKeys.CheckoutSession(session.UserId, session.CheckoutSessionId),
             session,

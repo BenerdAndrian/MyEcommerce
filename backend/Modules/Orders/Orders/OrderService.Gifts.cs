@@ -8,6 +8,9 @@ public partial class OrderService
 
     internal sealed record GiftAllocation(GiftRequest Request, int WarehouseId);
 
+    // Kết quả phân bổ quà: quà có hàng + quà bị bỏ vì hết hàng (user s15: bỏ quà, đơn vẫn đặt được)
+    internal sealed record GiftAllocationResult(List<GiftAllocation> Allocated, List<GiftRequest> Dropped);
+
     // Quà tặng từ kết quả PromotionEngine (theo item và theo order), gộp theo (variant, promotion)
     internal static List<GiftRequest> CollectGiftRequests(PromotionEvaluationResultDto evaluation)
     {
@@ -49,14 +52,14 @@ public partial class OrderService
     }
 
     // Chọn kho cho quà tặng trong các kho đã giao đơn này (ưu tiên kho giao item được tặng),
-    // còn đủ hàng sau khi trừ chính các dòng hàng của đơn. Không kho nào đủ -> từ chối,
-    // không bao giờ tạo quà "ảo" không trừ tồn kho.
-    private async Task<List<GiftAllocation>> AllocateGiftsAsync(
+    // còn đủ hàng sau khi trừ chính các dòng hàng của đơn. Không kho nào đủ -> BỎ quà đó (user s15),
+    // đơn vẫn đặt được; không bao giờ tạo quà "ảo" không trừ tồn kho.
+    private async Task<GiftAllocationResult> AllocateGiftsAsync(
         List<GiftRequest> gifts,
         FulfillmentDraft draft)
     {
         if (gifts.Count == 0)
-            return [];
+            return new GiftAllocationResult([], []);
 
         var stocks = await _stockRepository.GetAllProductVariantStocks(
             gifts.Select(x => x.ProductVariantId).Distinct().ToList());
@@ -64,7 +67,7 @@ public partial class OrderService
         return AllocateGifts(gifts, draft, stocks);
     }
 
-    internal static List<GiftAllocation> AllocateGifts(
+    internal static GiftAllocationResult AllocateGifts(
         List<GiftRequest> gifts,
         FulfillmentDraft draft,
         List<Stock> stocks)
@@ -76,6 +79,7 @@ public partial class OrderService
             .ToDictionary(x => x.Key, x => x.Sum(i => i.Quantity));
 
         var result = new List<GiftAllocation>();
+        var dropped = new List<GiftRequest>();
 
         foreach (var gift in gifts)
         {
@@ -108,8 +112,8 @@ public partial class OrderService
 
             if (chosen == null)
             {
-                throw new BadRequestException(
-                    "Quà tặng của chương trình khuyến mãi hiện đã hết hàng tại kho giao đơn. " + CheckoutChangedMessage);
+                dropped.Add(gift);
+                continue;
             }
 
             used[(chosen.Value, gift.ProductVariantId)] =
@@ -118,8 +122,26 @@ public partial class OrderService
             result.Add(new GiftAllocation(gift, chosen.Value));
         }
 
-        return result;
+        return new GiftAllocationResult(result, dropped);
     }
+
+    // Đổi địa chỉ: kho giao mới không còn quà → bỏ dòng quà khỏi đơn (orphan của Order → EF xóa khi SaveChanges)
+    internal static void RemoveDroppedGiftItems(Order order, List<GiftRequest> dropped)
+    {
+        foreach (var gift in dropped)
+        {
+            var item = order.OrderItems.FirstOrDefault(x =>
+                x.IsGift && x.ProductVariantID == gift.ProductVariantId && x.GiftPromotionId == gift.PromotionId);
+            if (item != null)
+                order.OrderItems.Remove(item);
+        }
+    }
+
+    // Ghi chú cho khách về quà đã hết (kết quả đặt hàng / đổi địa chỉ)
+    internal static List<string> DroppedGiftNotes(GiftAllocationResult gifts) =>
+        gifts.Dropped
+            .Select(x => $"Quà tặng (sản phẩm #{x.ProductVariantId} × {x.Quantity}) đã hết hàng nên không kèm theo đơn.")
+            .ToList();
 
     // Gắn quà vào shipment giao hàng đầu tiên của kho đã chọn. Nội dung kiện đổi so với lúc
     // lấy rate -> shipment IsManuallyAdjusted (đóng gói sẽ lấy rate lại). Phí ship khách trả

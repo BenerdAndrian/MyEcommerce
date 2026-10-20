@@ -281,4 +281,45 @@ public class PromotionEngineRulesTests
         ok.PromotionRewards = [Fixed(10)];
         await CreateAsync(app, ok);
     }
+
+    // User s15: điều kiện hạng so theo RequiredPoints của hạng, không theo Id. "Vàng" tạo trước (Id nhỏ hơn)
+    // nhưng điểm cao hơn "Bạc": khách hạng Bạc không được thỏa "≥ Vàng" (trước s15 thỏa vì Id Bạc > Id Vàng).
+    [Fact]
+    public async Task User_rank_rules_compare_rank_points_not_rank_ids()
+    {
+        var (app, a, _) = await SetupAsync();
+        await using var __ = app;
+        int gold, silver;
+        await using (var db = app.CreateDbContext())
+        {
+            var g = new es.Rank { RankName = "Vàng", RequiredPoints = 1000, IsActive = true };
+            db.Add(g);
+            await db.SaveChangesAsync();
+            var sv = new es.Rank { RankName = "Bạc", RequiredPoints = 100, IsActive = true };
+            db.Add(sv);
+            await db.SaveChangesAsync();
+            (gold, silver) = (g.Id, sv.Id);
+            Assert.True(silver > gold);
+            db.Add(new es.UserRank { UserId = CustomerId, RankId = silver, CurrentPoints = 150, RecentUpRankAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        var goldOnly = Promo("GOLD");
+        goldOnly.PromotionRules = [Rule(PromotionRuleType.UserRank, PromotionOperator.GreaterThanOrEqual, gold)];
+        goldOnly.PromotionRewards = [Fixed(1000, RewardApplicationScope.Total)];
+        await CreateAsync(app, goldOnly);
+        Assert.Equal(0m, (await EvaluateAsync(app, (a.VariantId, 1))).TotalDiscountAmount);
+
+        var silverUp = Promo("SILVER", priority: 2);
+        silverUp.PromotionRules = [Rule(PromotionRuleType.UserRank, PromotionOperator.GreaterThanOrEqual, silver)];
+        silverUp.PromotionRewards = [Fixed(500, RewardApplicationScope.Total)];
+        await CreateAsync(app, silverUp);
+        Assert.Equal(500m, (await EvaluateAsync(app, (a.VariantId, 1))).TotalDiscountAmount);
+
+        // Hạng không tồn tại → từ chối khi tạo (trước được lưu và không bao giờ áp)
+        var bogus = Promo("NORANK");
+        bogus.PromotionRules = [Rule(PromotionRuleType.UserRank, PromotionOperator.Equal, 999_999)];
+        bogus.PromotionRewards = [Fixed(1, RewardApplicationScope.Total)];
+        await Assert.ThrowsAsync<BadRequestException>(() => CreateAsync(app, bogus));
+    }
 }

@@ -101,8 +101,12 @@ public class WishlistService : IWishlistService
         await _unitOfWork.SaveChangesAsync();
     }
 
+    // Riêng tư (user s15): chỉ chủ wishlist hoặc Admin; người khác nhận 404 như không tồn tại
     public async Task<WishlistResponseDto> GetWishlistByUserId(int userId)
     {
+        if (userId != _currentUserService.UserId && !_currentUserService.IsInRole("Admin"))
+            throw new NotFoundException("Không tìm thấy user.");
+
         var user = await _userRepository.GetByIdAsync(userId);
 
         if (user == null)
@@ -135,6 +139,14 @@ public class WishlistService : IWishlistService
         };
     }
 
+    public async Task<int> CountByProductIdAsync(int productId)
+    {
+        if (await _productRepository.GetProductByIdAsync(productId) == null)
+            throw new NotFoundException("Không tìm thấy sản phẩm.");
+        return await _wishlistRepository.CountByProductIdAsync(productId);
+    }
+
+    // Admin: ai đã thêm sản phẩm vào wishlist (riêng tư với khách, user s15)
     public async Task<IEnumerable<UserResponseDto>> GetUsersByProductId(
     int productId)
     {

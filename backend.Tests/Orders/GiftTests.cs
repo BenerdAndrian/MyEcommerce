@@ -94,11 +94,11 @@ public class GiftTests
 
         var allocation = OrderService.AllocateGifts([gift], draft, [Stock(1, 50, 10), Stock(2, 50, 2)]);
 
-        Assert.Equal(2, Assert.Single(allocation).WarehouseId);
+        Assert.Equal(2, Assert.Single(allocation.Allocated).WarehouseId);
 
         // Warehouse 2 does not have enough (reserved by others) -> falls back to warehouse 1
         allocation = OrderService.AllocateGifts([gift], draft, [Stock(1, 50, 10), Stock(2, 50, 3, reserved: 2)]);
-        Assert.Equal(1, Assert.Single(allocation).WarehouseId);
+        Assert.Equal(1, Assert.Single(allocation.Allocated).WarehouseId);
     }
 
     [Fact]
@@ -107,17 +107,29 @@ public class GiftTests
         // The order itself buys 3 of variant 50 from warehouse 1, which has 4 available
         var draft = Draft((1, 50, 3));
 
-        Assert.Throws<BadRequestException>(() =>
-            OrderService.AllocateGifts([new OrderService.GiftRequest(50, 2, 10, 50)], draft, [Stock(1, 50, 4)]));
+        var result = OrderService.AllocateGifts([new OrderService.GiftRequest(50, 2, 10, 50)], draft, [Stock(1, 50, 4)]);
+        Assert.Empty(result.Allocated);
+        Assert.Single(result.Dropped);
     }
 
     [Fact]
-    public void Out_of_stock_gift_rejects_instead_of_creating_a_fake_item()
+    // User s15: quà hết hàng bị bỏ (đơn vẫn đặt, có ghi chú), không bao giờ tạo quà "ảo"; quà khác còn hàng vẫn giữ
+    public void Out_of_stock_gift_is_dropped_with_a_note_and_never_becomes_a_fake_item()
     {
         var draft = Draft((1, 7, 1));
 
-        Assert.Throws<BadRequestException>(() =>
-            OrderService.AllocateGifts([new OrderService.GiftRequest(50, 1, 10, 7)], draft, []));
+        var result = OrderService.AllocateGifts(
+            [new OrderService.GiftRequest(50, 1, 10, 7), new OrderService.GiftRequest(60, 1, 11, 7)], draft, [Stock(1, 60, 5)]);
+
+        Assert.Equal(60, Assert.Single(result.Allocated).Request.ProductVariantId);
+        Assert.Equal(50, Assert.Single(result.Dropped).ProductVariantId);
+        Assert.Contains("#50", Assert.Single(OrderService.DroppedGiftNotes(result)));
+
+        var order = new Order();
+        order.OrderItems.Add(new OrderItem { ProductVariantID = 7, Quantity = 1 });
+        order.OrderItems.Add(new OrderItem { ProductVariantID = 50, Quantity = 1, IsGift = true, GiftPromotionId = 10 });
+        OrderService.RemoveDroppedGiftItems(order, result.Dropped);
+        Assert.DoesNotContain(order.OrderItems, x => x.IsGift);
     }
 
     [Fact]

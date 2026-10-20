@@ -1680,6 +1680,17 @@ public class PromotionEngine : IPromotionEngine
                 $"Giá trị '{rule.Value}' của PromotionRule không hợp lệ.");
         }
 
+        // UserRank: giá trị điều kiện là Id hạng → đổi sang điểm của hạng đó (trước s15 so thẳng Id: "≥ Vàng" sai
+        // khi hạng được tạo không theo thứ tự). Hạng đã bị xóa → điều kiện không thỏa.
+        if (rule.RuleType == PromotionRuleType.UserRank)
+        {
+            if (!context.RankPointsById.TryGetValue((int)expectedValue, out var rankPoints))
+            {
+                return new PromotionRuleEvaluationResult { Rule = rule, ActualValue = actualValue, IsSatisfied = false };
+            }
+            expectedValue = rankPoints;
+        }
+
         var isSatisfied = Compare(
             actualValue.Value,
             rule.Operator,
@@ -1813,7 +1824,7 @@ public class PromotionEngine : IPromotionEngine
                 context.OrderSubtotal,
 
             PromotionRuleType.UserRank =>
-                context.UserRank,
+                context.UserRankPoints,
 
             PromotionRuleType.Quantity
                 when target != null =>
@@ -1875,36 +1886,10 @@ public class PromotionEngine : IPromotionEngine
         int userId,
         DateTime now)
     {
-        if (!voucher.IsActive)
-            return "Voucher đã bị vô hiệu hóa.";
-
-        if (voucher.Promotion == null || !voucher.Promotion.IsActive)
-            return "Chương trình khuyến mãi của voucher đã bị vô hiệu hóa.";
-
-        if (voucher.StartedAt > now)
-            return "Voucher chưa đến thời gian sử dụng.";
-
-        if ((voucher.EndedAt.HasValue && voucher.EndedAt.Value < now) ||
-            (voucher.ValidTimeDays.HasValue && voucher.StartedAt + voucher.ValidTimeDays.Value < now))
-            return "Voucher đã hết hạn.";
-
-        if (voucher.UsageLimit > 0 &&
-            voucher.UsedCount + voucher.ReserveQuantity >= voucher.UsageLimit)
-            return "Voucher đã hết lượt sử dụng.";
-
         var userVoucher =
             await _userVoucherRepository.GetByUserIdAndVoucherIdAsync(userId, voucher.Id);
 
-        if (userVoucher == null)
-            return "Bạn không sở hữu voucher này.";
-
-        if (userVoucher.IsUsed)
-            return "Bạn đã sử dụng voucher này.";
-
-        if (userVoucher.ExpiredAt.HasValue && userVoucher.ExpiredAt.Value < now)
-            return "Voucher của bạn đã hết hạn.";
-
-        return null;
+        return VoucherUsabilityRules.GetUnusableReason(voucher, userVoucher, now);
     }
 
     private async Task<string?> GetCouponInvalidReasonAsync(

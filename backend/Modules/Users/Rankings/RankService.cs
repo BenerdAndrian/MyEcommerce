@@ -9,6 +9,7 @@ public class RankService : IRankService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly IBaseRepository<PromotionRule> _promotionRuleRepository;
+    private readonly ICurrentUserService _currentUserService;
 
     public RankService(
         IRankRepository rankRepository,
@@ -16,8 +17,10 @@ public class RankService : IRankService
         IUserRepository userRepository,
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        IBaseRepository<PromotionRule> promotionRuleRepository)
+        IBaseRepository<PromotionRule> promotionRuleRepository,
+        ICurrentUserService currentUserService)
     {
+        _currentUserService = currentUserService;
         _promotionRuleRepository = promotionRuleRepository;
         _rankRepository = rankRepository;
         _userRankRepository = userRankRepository;
@@ -241,6 +244,9 @@ public class RankService : IRankService
     public async Task<IEnumerable<UserRankResponseDto>>
         GetUserRankHistory(int userId)
     {
+        if (userId != _currentUserService.UserId && !_currentUserService.IsInRole("Admin"))
+            throw new NotFoundException("Không tìm thấy user.");
+
         var user =
             await _userRepository.GetByIdAsync(userId);
 
