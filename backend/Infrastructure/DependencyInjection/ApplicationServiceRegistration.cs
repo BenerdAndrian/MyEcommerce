@@ -151,6 +151,9 @@ public static class ApplicationServiceRegistration
         }
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IAccountStatusService, AccountStatusService>();
+        // Báo cáo + thống kê Admin (s15c)
+        services.Configure<StatisticsOptions>(configuration.GetSection(StatisticsOptions.SectionName));
+        services.AddScoped<IStatisticsService, StatisticsService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ICloudStorageService, CloudStorageService>();
         services.AddScoped<IImageService, ImageService>();
