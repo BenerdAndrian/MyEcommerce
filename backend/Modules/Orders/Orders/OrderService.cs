@@ -33,6 +33,8 @@ public partial class OrderService : IOrderService
     private readonly IPaymentTransactionRepository _paymentTransactionRepository;
     private readonly ICodAvailabilityPolicy _codAvailabilityPolicy;
     private readonly IStockRepository _stockRepository;
+    private readonly IProvinceRepository _provinceRepository;
+    private readonly IWardRepository _wardRepository;
     private readonly UnpaidOrderOptions _unpaidOrderOptions;
     private readonly IBusinessSettingsService _businessSettings;
     private readonly TimeProvider _timeProvider;
@@ -67,6 +69,8 @@ public partial class OrderService : IOrderService
         IPaymentTransactionRepository paymentTransactionRepository,
         ICodAvailabilityPolicy codAvailabilityPolicy,
         IStockRepository stockRepository,
+        IProvinceRepository provinceRepository,
+        IWardRepository wardRepository,
         IOptions<UnpaidOrderOptions> unpaidOrderOptions,
         IBusinessSettingsService businessSettings,
         TimeProvider timeProvider,
@@ -101,6 +105,8 @@ public partial class OrderService : IOrderService
         _paymentTransactionRepository = paymentTransactionRepository;
         _codAvailabilityPolicy = codAvailabilityPolicy;
         _stockRepository = stockRepository;
+        _provinceRepository = provinceRepository;
+        _wardRepository = wardRepository;
         _unpaidOrderOptions = unpaidOrderOptions.Value;
         _businessSettings = businessSettings;
         _timeProvider = timeProvider;
@@ -1511,7 +1517,15 @@ public partial class OrderService : IOrderService
                 "Đơn hàng của bạn đã được thanh toán, không thể thay đổi thông tin đơn hàng.");
         }
 
-        if (!IsSameAddress(order, dto))
+        // ProvinceID/WardID: snapshot chỉ lưu tên (FullName lúc đặt) → đổi Id sang tên rồi so; Id không tồn tại = khác
+        var requestedProvinceName = dto.ProvinceID is { } provinceId
+            ? (await _provinceRepository.GetByIdAsync(provinceId))?.FullName ?? $"#{provinceId}"
+            : null;
+        var requestedWardName = dto.WardID is { } wardId
+            ? (await _wardRepository.GetByIdAsync(wardId))?.FullName ?? $"#{wardId}"
+            : null;
+
+        if (!IsSameAddress(order, dto, requestedProvinceName, requestedWardName))
         {
             throw new BadRequestException(
                 "Đổi địa chỉ giao hàng bằng PUT api/Order/{orderId}/shipping-address/{userAddressId} (chọn địa chỉ đã lưu).");
@@ -1540,14 +1554,16 @@ public partial class OrderService : IOrderService
     }
 
     // Endpoint này không đổi địa chỉ: mọi trường địa chỉ được gửi mà khác snapshot → từ chối (trước s14 chỉ so
-    // ShippingAddress, đổi City/StateProvince/PostalCode bị bỏ qua im lặng). ProvinceID/WardID không có trong
-    // snapshot (chỉ lưu tên) nên không so được ở đây.
-    private static bool IsSameAddress(Order order, UpdateOrderDto dto)
+    // ShippingAddress, đổi City/StateProvince/PostalCode bị bỏ qua im lặng; trước s15 ProvinceID/WardID cũng vậy).
+    // Tỉnh/phường so theo tên đã đổi từ Id (snapshot chỉ lưu tên).
+    internal static bool IsSameAddress(Order order, UpdateOrderDto dto, string? requestedProvinceName, string? requestedWardName)
     {
         return Same(dto.ShippingAddress, order.ShippingAddressDetail) &&
                (dto.StateProvince == null || Same(dto.StateProvince, order.ShippingStateProvince)) &&
                (dto.City == null || Same(dto.City, order.ShippingCity)) &&
-               (dto.PostalCode == null || Same(dto.PostalCode, order.ShippingPostalCode));
+               (dto.PostalCode == null || Same(dto.PostalCode, order.ShippingPostalCode)) &&
+               (requestedProvinceName == null || Same(requestedProvinceName, order.ShippingProvinceName)) &&
+               (requestedWardName == null || Same(requestedWardName, order.ShippingWardName));
 
         static bool Same(string? requested, string? current) =>
             string.Equals(requested?.Trim() ?? "", current?.Trim() ?? "", StringComparison.OrdinalIgnoreCase);
