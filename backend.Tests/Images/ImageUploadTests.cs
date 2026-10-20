@@ -120,6 +120,11 @@ public class ImageUploadTests
         var ok = await app.RunAsync(sp => sp.GetRequiredService<es.Services.ICampaignService>()
             .AddCampaignImage(campaignId, new AddCampaignImageDto { Image = File("banner.jpg", "image/jpeg") }));
         Assert.Single(ok.Uploaded);
+
+        // PackagingSpec 1 ảnh: file bị từ chối → 400 kèm lý do (trước: Exception → 500), spec không được tạo
+        var packaging = await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => sp.GetRequiredService<IPackagingSpecService>()
+            .CreateProductVariantPackagingSpec(2, new CreatePackagingSpecDto { Weight = 500m, Length = 20m, Width = 15m, Height = 10m, Image = File("spec.txt", "text/plain") })));
+        Assert.StartsWith("Upload hình ảnh PackagingSpec thất bại:", packaging.Message);
     }
 
     [Theory]

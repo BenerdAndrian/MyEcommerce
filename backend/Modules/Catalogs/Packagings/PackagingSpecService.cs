@@ -211,9 +211,10 @@ public class PackagingSpecService : IPackagingSpecService
                  "PackagingSpecs");
             var uploadedImage = result.imageUploadDtos.FirstOrDefault();
 
+            // File bị từ chối (loại/kích thước) hoặc storage lỗi vĩnh viễn: 400 kèm lý do (trước: Exception → 500)
             if (uploadedImage == null)
-                throw new Exception(
-                    "Upload hình ảnh PackagingSpec thất bại.");
+                throw new BadRequestException(
+                    $"Upload hình ảnh PackagingSpec thất bại: {result.FailRes?.FirstOrDefault()?.Message ?? "không rõ lý do"}");
 
             spec.ImageUrl = uploadedImage.ImageUrl;
             spec.PublicId = uploadedImage.PublicId;
@@ -274,9 +275,10 @@ public class PackagingSpecService : IPackagingSpecService
 
             var uploadedImage = result.imageUploadDtos.FirstOrDefault();
 
+            // File bị từ chối (loại/kích thước) hoặc storage lỗi vĩnh viễn: 400 kèm lý do (trước: Exception → 500)
             if (uploadedImage == null)
-                throw new Exception(
-                    "Upload hình ảnh PackagingSpec thất bại.");
+                throw new BadRequestException(
+                    $"Upload hình ảnh PackagingSpec thất bại: {result.FailRes?.FirstOrDefault()?.Message ?? "không rõ lý do"}");
 
             spec.ImageUrl = uploadedImage.ImageUrl;
             spec.PublicId = uploadedImage.PublicId;

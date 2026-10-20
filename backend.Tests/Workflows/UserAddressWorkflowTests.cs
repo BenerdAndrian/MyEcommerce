@@ -1,0 +1,152 @@
+using Application.Addresses.DTOs;
+using Application.Common.Geocoding;
+using backend.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace backend.Tests.Workflows;
+
+// Địa chỉ khách + kho (s15): lỗi dữ liệu nhập (thiếu/sai tỉnh, phường không thuộc tỉnh, thiếu preview, tọa độ ngoài
+// khoảng) trước đây ném DataAnnotations.ValidationException / ArgumentException → middleware trả 500. Nay 400.
+// Kèm luồng tạo / mặc định / xóa / sửa của chủ địa chỉ và chặn người khác.
+public class UserAddressWorkflowTests
+{
+    private const int CustomerId = 3;
+    private const int OtherCustomerId = 2;
+    private const int AdminId = 1;
+
+    private sealed record Locations(int CountryId, int ProvinceId, int WardId, int OtherProvinceWardId);
+
+    private static async Task<Locations> SeedLocationsAsync(AppHarness app)
+    {
+        await using var db = app.CreateDbContext();
+        var vietnam = await db.Set<es.Countries>().SingleAsync(x => x.CountryName == "Vietnam");
+        var hcm = new es.Province { CountryId = vietnam.Id, FullName = "Thành phố Hồ Chí Minh" };
+        var hn = new es.Province { CountryId = vietnam.Id, FullName = "Thành phố Hà Nội" };
+        var benThanh = new es.Ward { Province = hcm, FullName = "Phường Bến Thành" };
+        var cuaNam = new es.Ward { Province = hn, FullName = "Phường Cửa Nam" };
+        db.AddRange(hcm, hn, benThanh, cuaNam);
+        await db.SaveChangesAsync();
+        return new Locations(vietnam.Id, hcm.Id, benThanh.Id, cuaNam.Id);
+    }
+
+    private static Task<Guid> PreviewAsync(AppHarness app, bool reliable = true) =>
+        app.RunAsync(sp => sp.GetRequiredService<IGeocodingPreviewStore>().CreateAsync(
+            new GeoLocation { Latitude = 10.772, Longitude = 106.698, IsReliable = reliable },
+            TimeSpan.FromMinutes(10)));
+
+    private static CreateUserAddressDto Dto(Locations l, Guid? token, bool isDefault = false) => new()
+    {
+        ReceiverName = "Khách test",
+        ReceiverPhone = "0901234567",
+        CountryId = l.CountryId,
+        ProvinceId = l.ProvinceId,
+        WardId = l.WardId,
+        AddressDetail = "12 Lê Lợi",
+        IsDefault = isDefault,
+        PreviewToken = token
+    };
+
+    private static IUserAddressService Addresses(IServiceProvider sp) => sp.GetRequiredService<IUserAddressService>();
+
+    [Fact]
+    public async Task Invalid_vietnam_address_input_is_a_400_with_a_vietnamese_message()
+    {
+        await using var app = new AppHarness();
+        var l = await SeedLocationsAsync(app);
+        app.ActAs(CustomerId, "Customer");
+
+        async Task Refused(Action<CreateUserAddressDto> change, string message, bool reliable = true)
+        {
+            var dto = Dto(l, await PreviewAsync(app, reliable));
+            change(dto);
+            var error = await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Addresses(sp).CreateAsync(dto)));
+            Assert.Equal(message, error.Message);
+        }
+
+        await Refused(d => d.WardId = l.OtherProvinceWardId, "Phường/xã không thuộc tỉnh/thành đã chọn.");
+        await Refused(d => d.ProvinceId = null, "Vui lòng chọn tỉnh/thành.");
+        await Refused(d => d.WardId = 999_999, "Phường/xã không tồn tại.");
+        await Refused(d => d.ProvinceId = 999_999, "Tỉnh/thành không tồn tại.");
+        await Refused(d => d.City = "HCM", "Địa chỉ Việt Nam dùng tỉnh/thành và phường/xã, không dùng StateProvince/City.");
+        await Refused(d => d.PreviewToken = null, "Vui lòng thực hiện geocoding preview trước.");
+        await Refused(d => d.PreviewToken = Guid.NewGuid(), "Geocoding preview không tồn tại hoặc đã hết hạn.");
+        // Preview không chắc chắn: khách phải chọn trên bản đồ; tọa độ ngoài khoảng → 400 (trước: ArgumentException → 500)
+        await Refused(_ => { }, "Vui lòng chọn vị trí địa chỉ trên bản đồ.", reliable: false);
+        await Refused(d => (d.Latitude, d.Longitude) = (95, 106), "Vĩ độ phải trong khoảng -90 đến 90.", reliable: false);
+
+        await using var db = app.CreateDbContext();
+        Assert.False(await db.Set<UserAddress>().AnyAsync(x => x.AddressDetail == "12 Lê Lợi"));
+    }
+
+    [Fact]
+    public async Task Owner_creates_switches_default_and_deletes_while_others_are_refused()
+    {
+        await using var app = new AppHarness();
+        var l = await SeedLocationsAsync(app);
+        app.ActAs(CustomerId, "Customer");
+
+        var token = await PreviewAsync(app);
+        var first = await app.RunAsync(sp => Addresses(sp).CreateAsync(Dto(l, token, isDefault: true)));
+        // Preview chỉ dùng 1 lần
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Addresses(sp).CreateAsync(Dto(l, token))));
+        var second = await app.RunAsync(async sp => await Addresses(sp).CreateAsync(Dto(l, await PreviewAsync(app), isDefault: true)));
+
+        int firstId, secondId;
+        await using (var db = app.CreateDbContext())
+        {
+            var mine = await db.Set<UserAddress>().AsNoTracking().Where(x => x.UserId == CustomerId && x.AddressDetail == "12 Lê Lợi").OrderBy(x => x.Id).ToListAsync();
+            Assert.Equal(2, mine.Count);
+            (firstId, secondId) = (mine[0].Id, mine[1].Id);
+            Assert.Equal(("Thành phố Hồ Chí Minh", "Phường Bến Thành"), (mine[0].ProvinceName, mine[0].WardName));
+            // Một mặc định duy nhất trong mọi địa chỉ của khách
+            Assert.Equal(secondId, (await db.Set<UserAddress>().AsNoTracking().SingleAsync(x => x.UserId == CustomerId && x.IsDefault)).Id);
+        }
+
+        await app.RunAsync(sp => Addresses(sp).ToggleUserAddressDefaultAsync(firstId));
+
+        app.ActAs(OtherCustomerId, "Customer");
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Addresses(sp).DeleteUserAddressByIdAsync(firstId)));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Addresses(sp).ToggleUserAddressDefaultAsync(secondId)));
+
+        app.ActAs(CustomerId, "Customer");
+        await app.RunAsync(sp => Addresses(sp).DeleteUserAddressByIdAsync(firstId));
+
+        await using (var db = app.CreateDbContext())
+        {
+            Assert.False(await db.Set<UserAddress>().AnyAsync(x => x.Id == firstId));
+            // Xóa địa chỉ mặc định → một địa chỉ còn lại thành mặc định
+            Assert.Single(await db.Set<UserAddress>().AsNoTracking().Where(x => x.UserId == CustomerId && x.IsDefault).ToListAsync());
+        }
+
+        app.ActAs(AdminId, "Admin");
+        Assert.NotEmpty(await app.RunAsync(sp => Addresses(sp).GetUserAddressesByUserIdAsync(CustomerId)));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Addresses(sp).GetUserAddressesByUserIdAsync(999_999)));
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+    }
+
+    [Fact]
+    public async Task Warehouse_create_with_a_ward_outside_the_province_is_a_400()
+    {
+        await using var app = new AppHarness();
+        var l = await SeedLocationsAsync(app);
+        app.ActAs(AdminId, "Admin");
+
+        var error = await Assert.ThrowsAsync<BadRequestException>(async () =>
+        {
+            var token = await PreviewAsync(app);
+            await app.RunAsync(sp => sp.GetRequiredService<IWarehouseService>().CreateAsync(new CreateWarehouseDto
+            {
+                WarehouseName = "Kho test",
+                AddressDetail = "1 Kho",
+                CountryId = l.CountryId,
+                ProvinceId = l.ProvinceId,
+                WardId = l.OtherProvinceWardId,
+                PreviewToken = token,
+                IsActive = true
+            }));
+        });
+        Assert.Equal("Phường/xã không thuộc tỉnh/thành đã chọn.", error.Message);
+    }
+}

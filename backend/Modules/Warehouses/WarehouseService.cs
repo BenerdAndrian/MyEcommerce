@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Application.Common.Geocoding;
 using Infrastructure.Geocoding.Preview;
@@ -84,20 +83,20 @@ public class WarehouseService : IWarehouseService
         if (!string.IsNullOrWhiteSpace(dto.StateProvince) ||
             !string.IsNullOrWhiteSpace(dto.City))
         {
-            throw new ValidationException(
-                "StateProvince and City are not used for Vietnam.");
+            throw new BadRequestException(
+                "Địa chỉ Việt Nam dùng tỉnh/thành và phường/xã, không dùng StateProvince/City.");
         }
 
         if (dto.ProvinceId == null)
         {
-            throw new ValidationException(
-                "Province is required.");
+            throw new BadRequestException(
+                "Vui lòng chọn tỉnh/thành.");
         }
 
         if (dto.WardId == null)
         {
-            throw new ValidationException(
-                "Ward is required.");
+            throw new BadRequestException(
+                "Vui lòng chọn phường/xã.");
         }
 
         // --------------------------------------------------------
@@ -110,8 +109,8 @@ public class WarehouseService : IWarehouseService
 
         if (province == null)
         {
-            throw new ValidationException(
-                "Province does not exist.");
+            throw new BadRequestException(
+                "Tỉnh/thành không tồn tại.");
         }
 
         // --------------------------------------------------------
@@ -124,8 +123,8 @@ public class WarehouseService : IWarehouseService
 
         if (ward == null)
         {
-            throw new ValidationException(
-                "Ward does not exist.");
+            throw new BadRequestException(
+                "Phường/xã không tồn tại.");
         }
 
         // --------------------------------------------------------
@@ -134,8 +133,8 @@ public class WarehouseService : IWarehouseService
 
         if (ward.ProvinceId != dto.ProvinceId)
         {
-            throw new ValidationException(
-                "Ward does not belong to the selected province.");
+            throw new BadRequestException(
+                "Phường/xã không thuộc tỉnh/thành đã chọn.");
         }
     }
     else
@@ -147,26 +146,26 @@ public class WarehouseService : IWarehouseService
         if (dto.ProvinceId != null ||
             dto.WardId != null)
         {
-            throw new ValidationException(
-                "ProvinceId and WardId are only used for Vietnam.");
+            throw new BadRequestException(
+                "Tỉnh/thành và phường/xã chỉ dùng cho địa chỉ Việt Nam.");
         }
 
         if (string.IsNullOrWhiteSpace(dto.StateProvince))
         {
-            throw new ValidationException(
-                "State/province cannot be null.");
+            throw new BadRequestException(
+                "Vui lòng nhập bang/tỉnh (StateProvince).");
         }
 
         if (string.IsNullOrWhiteSpace(dto.City))
         {
-            throw new ValidationException(
-                "City cannot be null.");
+            throw new BadRequestException(
+                "Vui lòng nhập thành phố (City).");
         }
 
         if (string.IsNullOrWhiteSpace(dto.PostalCode))
         {
-            throw new ValidationException(
-                "Postal code cannot be null.");
+            throw new BadRequestException(
+                "Vui lòng nhập mã bưu chính.");
         }
     }
 
@@ -180,7 +179,7 @@ public class WarehouseService : IWarehouseService
 
     if (preview == null)
     {
-        throw new ValidationException(
+        throw new BadRequestException(
             "Geocoding preview không tồn tại hoặc đã hết hạn.");
     }
 
@@ -201,7 +200,7 @@ public class WarehouseService : IWarehouseService
         if (preview.Latitude == null ||
             preview.Longitude == null)
         {
-            throw new ValidationException(
+            throw new BadRequestException(
                 "Geocoding preview không có tọa độ hợp lệ.");
         }
 
@@ -218,7 +217,7 @@ public class WarehouseService : IWarehouseService
         if (dto.Latitude == null ||
             dto.Longitude == null)
         {
-            throw new ValidationException(
+            throw new BadRequestException(
                 "Vui lòng chọn vị trí Warehouse trên bản đồ.");
         }
 
@@ -229,7 +228,7 @@ public class WarehouseService : IWarehouseService
                 latitude,
                 longitude))
         {
-            throw new ValidationException(
+            throw new BadRequestException(
                 "Tọa độ không hợp lệ.");
         }
     }
@@ -344,20 +343,20 @@ public async Task<WarehouseResponseDto> UpdateAsync(
         if (!string.IsNullOrWhiteSpace(dto.StateProvince) ||
             !string.IsNullOrWhiteSpace(dto.City))
         {
-            throw new ValidationException(
-                "StateProvince and City are not used for Vietnam.");
+            throw new BadRequestException(
+                "Địa chỉ Việt Nam dùng tỉnh/thành và phường/xã, không dùng StateProvince/City.");
         }
 
         if (dto.ProvinceId == null)
         {
-            throw new ValidationException(
-                "Province is required.");
+            throw new BadRequestException(
+                "Vui lòng chọn tỉnh/thành.");
         }
 
         if (dto.WardId == null)
         {
-            throw new ValidationException(
-                "Ward is required.");
+            throw new BadRequestException(
+                "Vui lòng chọn phường/xã.");
         }
 
         // --------------------------------------------------------
@@ -370,8 +369,8 @@ public async Task<WarehouseResponseDto> UpdateAsync(
 
         if (province == null)
         {
-            throw new ValidationException(
-                "Province does not exist.");
+            throw new BadRequestException(
+                "Tỉnh/thành không tồn tại.");
         }
 
         // --------------------------------------------------------
@@ -384,8 +383,8 @@ public async Task<WarehouseResponseDto> UpdateAsync(
 
         if (ward == null)
         {
-            throw new ValidationException(
-                "Ward does not exist.");
+            throw new BadRequestException(
+                "Phường/xã không tồn tại.");
         }
 
         // --------------------------------------------------------
@@ -394,8 +393,8 @@ public async Task<WarehouseResponseDto> UpdateAsync(
 
         if (ward.ProvinceId != dto.ProvinceId)
         {
-            throw new ValidationException(
-                "Ward does not belong to the selected province.");
+            throw new BadRequestException(
+                "Phường/xã không thuộc tỉnh/thành đã chọn.");
         }
     }
     else
@@ -407,26 +406,26 @@ public async Task<WarehouseResponseDto> UpdateAsync(
         if (dto.ProvinceId != null ||
             dto.WardId != null)
         {
-            throw new ValidationException(
-                "ProvinceId and WardId are only used for Vietnam.");
+            throw new BadRequestException(
+                "Tỉnh/thành và phường/xã chỉ dùng cho địa chỉ Việt Nam.");
         }
 
         if (string.IsNullOrWhiteSpace(dto.StateProvince))
         {
-            throw new ValidationException(
-                "State/province cannot be null.");
+            throw new BadRequestException(
+                "Vui lòng nhập bang/tỉnh (StateProvince).");
         }
 
         if (string.IsNullOrWhiteSpace(dto.City))
         {
-            throw new ValidationException(
-                "City cannot be null.");
+            throw new BadRequestException(
+                "Vui lòng nhập thành phố (City).");
         }
 
         if (string.IsNullOrWhiteSpace(dto.PostalCode))
         {
-            throw new ValidationException(
-                "Postal code cannot be null.");
+            throw new BadRequestException(
+                "Vui lòng nhập mã bưu chính.");
         }
     }
 
@@ -442,7 +441,7 @@ public async Task<WarehouseResponseDto> UpdateAsync(
 
         if (dto.PreviewToken == null)
         {
-            throw new ValidationException(
+            throw new BadRequestException(
                 "Địa chỉ đã thay đổi. Vui lòng thực hiện geocoding preview trước.");
         }
 
@@ -452,7 +451,7 @@ public async Task<WarehouseResponseDto> UpdateAsync(
 
         if (preview == null)
         {
-            throw new ValidationException(
+            throw new BadRequestException(
                 "Geocoding preview không tồn tại hoặc đã hết hạn.");
         }
 
@@ -468,7 +467,7 @@ public async Task<WarehouseResponseDto> UpdateAsync(
             if (preview.Latitude == null ||
                 preview.Longitude == null)
             {
-                throw new ValidationException(
+                throw new BadRequestException(
                     "Geocoding preview không có tọa độ hợp lệ.");
             }
 
@@ -484,7 +483,7 @@ public async Task<WarehouseResponseDto> UpdateAsync(
             if (dto.Latitude == null ||
                 dto.Longitude == null)
             {
-                throw new ValidationException(
+                throw new BadRequestException(
                     "Vui lòng chọn vị trí Warehouse trên bản đồ.");
             }
 
@@ -495,7 +494,7 @@ public async Task<WarehouseResponseDto> UpdateAsync(
                     latitude,
                     longitude))
             {
-                throw new ValidationException(
+                throw new BadRequestException(
                     "Tọa độ không hợp lệ.");
             }
         }

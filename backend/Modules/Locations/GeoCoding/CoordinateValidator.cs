@@ -16,8 +16,8 @@ public static class CoordinateValidator
     {
         if (latitude.HasValue != longitude.HasValue)
         {
-            throw new ArgumentException(
-                "Latitude and Longitude must be provided together.");
+            throw new BadRequestException(
+                "Vĩ độ và kinh độ phải gửi cùng nhau.");
         }
 
         if (!latitude.HasValue)
@@ -25,14 +25,14 @@ public static class CoordinateValidator
 
         if (latitude.Value < -90 || latitude.Value > 90)
         {
-            throw new ArgumentException(
-                "Latitude must be between -90 and 90.");
+            throw new BadRequestException(
+                "Vĩ độ phải trong khoảng -90 đến 90.");
         }
 
         if (longitude!.Value < -180 || longitude.Value > 180)
         {
-            throw new ArgumentException(
-                "Longitude must be between -180 and 180.");
+            throw new BadRequestException(
+                "Kinh độ phải trong khoảng -180 đến 180.");
         }
     }
 }
