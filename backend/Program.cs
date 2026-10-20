@@ -132,6 +132,12 @@ using (var scope = app.Services.CreateScope())
     // Countries được seed bằng migration (CountrySeedData); tỉnh/xã VN seed lúc chạy nếu trống
     await VietnamLocationSeeder.SeedAsync(context);
 
+    // Môi trường thật (s15c): không chạy trên DB còn dữ liệu demo; tạo Admin đầu tiên từ Bootstrap:Admin nếu chưa có
+    await ProductionBootstrap.EnsureNoDemoDataAsync(context, app.Configuration, app.Environment.IsDevelopment());
+    await ProductionBootstrap.EnsureAdminAsync(context,
+        app.Configuration.GetSection(BootstrapAdminOptions.SectionName).Get<BootstrapAdminOptions>(),
+        app.Logger, app.Environment.IsDevelopment());
+
     // User demo seed bị khoá đăng nhập; chỉ Development mới mở bằng mật khẩu trong user-secrets
     if (app.Environment.IsDevelopment())
     {
