@@ -246,11 +246,12 @@ public partial class OrderService : IOrderService
                 plan,
                 selectedMethods);
 
-        // Quà tặng: hàng thật từ kho đang giao đơn (decision 10)
-        var giftAllocations =
+        // Quà tặng: hàng thật từ kho đang giao đơn (decision 10); quà hết hàng bị bỏ, đơn vẫn đặt (user s15)
+        var gifts =
             await AllocateGiftsAsync(
                 CollectGiftRequests(evaluation),
                 fulfillment);
+        var giftAllocations = gifts.Allocated;
 
         await _unitOfWork.BeginTransactionAsync();
 
@@ -346,7 +347,8 @@ public partial class OrderService : IOrderService
                 OrderId = order.Id,
                 TotalAmount = order.TotalAmount,
                 PaymentMethodCode = paymentMethod.PaymentCode,
-                PaymentUrl = await TryCreatePaymentUrlAsync(order.Id, paymentMethod)
+                PaymentUrl = await TryCreatePaymentUrlAsync(order.Id, paymentMethod),
+                Notes = DroppedGiftNotes(gifts)
             };
         }
         catch
@@ -394,7 +396,7 @@ public partial class OrderService : IOrderService
                 .GetAllProductVariantByIdsAsync(variantIds);
 
         if (variants.Count != variantIds.Count ||
-            variants.Any(x => !x.IsActive))
+            variants.Any(x => !ProductAvailability.IsSellable(x)))
         {
             throw new BadRequestException(
                 "Một hoặc một vài sản phẩm không còn được bán. " + CheckoutChangedMessage);
@@ -1087,10 +1089,51 @@ public partial class OrderService : IOrderService
     // QUERIES
     // =========================================================
 
-    public async Task<List<OrderResponseDto>> GetOrdersAsync()
+    public async Task<PagedResult<OrderResponseDto>> GetOrdersAsync(OrderQueryDto request)
     {
-        var orders = await _orderRepository.GetAllOrdersAsync();
-        return _mapper.Map<List<OrderResponseDto>>(orders);
+        var orders = await _orderRepository.QueryOrdersAsync(request);
+        return _mapper.Map<PagedResult<OrderResponseDto>>(orders);
+    }
+
+    // Một đơn của khách hiện tại; đơn của người khác trả 404 như đơn không tồn tại (không lộ việc đơn có tồn tại)
+    public async Task<OrderDetailDto> GetMyOrderDetailAsync(int orderId)
+    {
+        var order = await _orderRepository.GetOrderDetailForUserAsync(orderId, _currentUserService.UserId)
+            ?? throw new NotFoundException("Không tìm thấy đơn hàng này.");
+
+        var detail = _mapper.Map<OrderDetailDto>(order);
+
+        var payment = await _paymentRepository.GetOrderPaymentWithMethodAsync(orderId);
+        if (payment != null)
+        {
+            detail.Payment = new OrderPaymentSummaryDto
+            {
+                PaymentMethodCode = payment.PaymentMethods.PaymentCode,
+                PaymentMethodName = payment.PaymentMethods.PaymentName,
+                IsOnline = payment.PaymentMethods.PaymentMethodType == PaymentMethodType.Online,
+                Status = payment.PaymentStatus,
+                Amount = payment.Amount,
+                PaidAt = payment.PaidAt
+            };
+        }
+
+        detail.Shipments = order.OrderWarehouses
+            .SelectMany(w => w.Shipments.Select(s => new OrderShipmentSummaryDto
+            {
+                ShipmentId = s.Id,
+                WarehouseId = w.WarehouseId,
+                WarehouseName = w.Warehouse?.WarehouseName,
+                Status = s.Status,
+                ShippingMethodName = s.FulfillmentShippingMethodName ?? s.CheckoutShippingMethodName,
+                Carrier = s.Carrier ?? s.SelectedCarrier ?? s.CheckoutCarrier,
+                TrackingCode = s.TrackingCode,
+                LabelPurchasedAt = s.LabelPurchasedAt,
+                ParcelCount = s.Parcels?.Count ?? 0
+            }))
+            .OrderBy(x => x.ShipmentId)
+            .ToList();
+
+        return detail;
     }
 
     public async Task<List<OrderResponseDto>> GetMyOrdersAsync()
@@ -1524,6 +1567,7 @@ public partial class OrderService : IOrderService
         int userAddressId)
     {
         var userId = _currentUserService.UserId;
+        var droppedGiftNotes = new List<string>();
 
         var order =
             await _orderRepository.GetWithFulfillmentAsync(orderId)
@@ -1596,6 +1640,25 @@ public partial class OrderService : IOrderService
 
         var isPaid = payment.PaymentStatus == PaymentStatus.Paid;
 
+        // Lập phương án + báo giá carrier (HTTP) TRƯỚC transaction/khóa đơn: carrier chậm không giữ khóa đơn
+        // (không chặn hủy / hết hạn / claim label của đơn này). Tồn đơn đang giữ được tính như còn trống;
+        // trong transaction giữ tồn thật kiểm lại (ReserveStockAsync) → hết hàng giữa chừng thì rollback.
+        var heldStock = new StockCredit(order.OrderWarehouses
+            .SelectMany(w => w.Items.Select(i => (w.WarehouseId, i.ProductVariantId, i.Quantity))));
+
+        var plan =
+            await _shippingOptionService.BuildShippingPlanAsync(
+                lines
+                    .Select(x => new OrderItemDto
+                    {
+                        ProductVariantId = x.ProductVariantId,
+                        Quantity = x.Quantity
+                    })
+                    .ToList(),
+                address,
+                ShippingInsurance.UnitValues(order.ShippingInsuranceSelected, order.OrderItems),
+                heldStock);
+
         await _unitOfWork.BeginTransactionAsync();
 
         try
@@ -1612,7 +1675,7 @@ public partial class OrderService : IOrderService
                     "Đơn hàng vừa thay đổi trạng thái, không thể đổi địa chỉ giao hàng.");
             }
 
-            // Trả tồn kho + xóa phân bổ cũ trước, để phân bổ mới thấy cả hàng đơn này đang giữ
+            // Trả tồn kho + xóa phân bổ cũ trước khi giữ tồn theo phương án mới
             foreach (var orderWarehouse in order.OrderWarehouses)
             {
                 foreach (var item in orderWarehouse.Items)
@@ -1630,18 +1693,6 @@ public partial class OrderService : IOrderService
             await _unitOfWork.SaveChangesAsync();
 
             order.OrderWarehouses.Clear();
-
-            var plan =
-                await _shippingOptionService.BuildShippingPlanAsync(
-                    lines
-                        .Select(x => new OrderItemDto
-                        {
-                            ProductVariantId = x.ProductVariantId,
-                            Quantity = x.Quantity
-                        })
-                        .ToList(),
-                    address,
-                    ShippingInsurance.UnitValues(order.ShippingInsuranceSelected, order.OrderItems));
 
             var selectedMethods = new Dictionary<int, ShippingMethodType>();
 
@@ -1707,7 +1758,10 @@ public partial class OrderService : IOrderService
                     plan,
                     selectedMethods);
 
-            var giftAllocations = await AllocateGiftsAsync(giftRequests, fulfillment);
+            var gifts = await AllocateGiftsAsync(giftRequests, fulfillment);
+            var giftAllocations = gifts.Allocated;
+            droppedGiftNotes = DroppedGiftNotes(gifts);
+            RemoveDroppedGiftItems(order, gifts.Dropped);
 
             AttachFulfillment(order, fulfillment);
             AttachGifts(order, giftAllocations);
@@ -1781,7 +1835,8 @@ public partial class OrderService : IOrderService
             OrderId = order.Id,
             TotalAmount = order.TotalAmount,
             PaymentMethodCode = paymentMethod.PaymentCode,
-            PaymentUrl = isPaid ? null : await TryCreatePaymentUrlAsync(order.Id, paymentMethod)
+            PaymentUrl = isPaid ? null : await TryCreatePaymentUrlAsync(order.Id, paymentMethod),
+            Notes = droppedGiftNotes
         };
     }
 

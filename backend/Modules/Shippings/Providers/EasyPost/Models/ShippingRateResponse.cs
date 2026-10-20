@@ -9,6 +9,9 @@ public class ShippingRateResponse
     public List<ShippingRateShipmentResult> Shipments { get; set; } = [];
 
     public List<ShippingRateResultClassified> Rates { get; set; } = [];
+
+    // Ít nhất một provider từ chối địa chỉ người nhận (ShippingAddressRejectedException); không lưu/không trả client
+    public bool AddressRejected { get; set; }
 }
 
 public class ShippingRateShipmentResult

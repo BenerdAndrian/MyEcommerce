@@ -46,7 +46,8 @@ public class ShippingAllocationService : IShippingAllocationService
         CalculateShippingAllocationsAsync(
             List<OrderItemDto> items,
             UserAddress userAddress,
-            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null)
+            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null,
+            StockCredit? stockCredit = null)
     {
         // ------------------------------------------
         // Warehouse allocation
@@ -54,7 +55,7 @@ public class ShippingAllocationService : IShippingAllocationService
 
         var fulfillmentPlan =
             await _warehouseAllocationService
-                .GenerateFullfillmentPlanAsync(items);
+                .GenerateFullfillmentPlanAsync(items, stockCredit);
 
         // ------------------------------------------
         // Classify shipment methods

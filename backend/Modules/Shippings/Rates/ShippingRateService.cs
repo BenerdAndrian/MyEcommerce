@@ -86,6 +86,9 @@ public class ShippingRateService : IShippingRateService
             UserAddress toAddress,
             IReadOnlyDictionary<int, decimal>? insuredUnitValues = null)
     {
+        var anyRate = false;
+        var addressRejected = false;
+
         foreach (var shipmentGroup in fulfillmentShipments)
         {
             foreach (var shipment in shipmentGroup)
@@ -113,9 +116,17 @@ public class ShippingRateService : IShippingRateService
 
                     fulfillmentParcel.ShippingReponse =
                         response;
+
+                    anyRate |= response.Rates.Count > 0;
+                    addressRejected |= response.AddressRejected;
                 }
             }
         }
+
+        // Báo giá cho địa chỉ khách: không còn rate nào và lý do là địa chỉ → khách sửa được, báo đúng lỗi.
+        // Còn rate (provider/kho khác) thì để luồng gọi xử lý như cũ (fail closed nếu thiếu cho item nào).
+        if (!anyRate && addressRejected)
+            throw new BadRequestException(ShippingAddressRejectedException.CustomerMessage);
 
         return fulfillmentShipments;
     }
@@ -158,6 +169,8 @@ public class ShippingRateService : IShippingRateService
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
             {
+                merged.AddressRejected |= ex is ShippingAddressRejectedException;
+
                 _logger.LogWarning(
                     ex,
                     "Provider {Provider} không trả được rate cho kho {WarehouseId}.",

@@ -28,14 +28,16 @@ public class ShippingOptionService : IShippingOptionService
     public async Task<ShippingPlan> BuildShippingPlanAsync(
         List<OrderItemDto> items,
         UserAddress userAddress,
-        IReadOnlyDictionary<int, decimal>? insuredUnitValues = null)
+        IReadOnlyDictionary<int, decimal>? insuredUnitValues = null,
+        StockCredit? stockCredit = null)
     {
         var optimizedShipments =
             await _shippingAllocationService
                 .CalculateShippingAllocationsAsync(
                     items,
                     userAddress,
-                    insuredUnitValues);
+                    insuredUnitValues,
+                    stockCredit);
 
         var bestAllocation =
             _shippingCalculationService
@@ -49,7 +51,8 @@ public class ShippingOptionService : IShippingOptionService
                 .GetSuperFastOptionsAsync(
                     items,
                     userAddress,
-                    insuredUnitValues);
+                    insuredUnitValues,
+                    stockCredit);
 
         MergeSuperFastOptions(
             itemShippingOptions,

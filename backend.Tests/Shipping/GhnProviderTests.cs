@@ -174,6 +174,30 @@ public class GhnProviderTests
         Assert.Empty(handler.Calls);
     }
 
+    // s15: GHN đối chiếu tên đường với phường/xã → lỗi địa chỉ riêng (không phụ thuộc provider), lỗi khác giữ nguyên
+    [Fact]
+    public async Task Address_conflict_on_preview_becomes_a_provider_neutral_address_rejection()
+    {
+        var (ghn, _) = Create((request, _) => request.RequestUri!.PathAndQuery.Contains("/shipping-order/preview")
+            ? Json("""{ "code": 400, "message": "Địa chỉ không hợp lệ", "data": null, "code_message": "TO_ADDRESS_CONFLICT" }""", HttpStatusCode.BadRequest)
+            : Json(PreviewOk));
+        var rateRequest = new CreateShippingRateDto
+        {
+            FromAddress = From(),
+            ToAddress = To(),
+            ParcelSpec = [new ParcelSpecDto { TotalWeight = 200m, Length = 18m, Width = 10m, Height = 3m }]
+        };
+
+        var rejected = await Assert.ThrowsAsync<ShippingAddressRejectedException>(() => ghn.GetShippingRatesAsync(rateRequest));
+        Assert.Equal("GHN", rejected.ProviderCode);
+        Assert.Equal("TO_ADDRESS_CONFLICT", rejected.ProviderReason);
+
+        var (other, _) = Create((_, _) =>
+            Json("""{ "code": 400, "message": "Sai thông tin Required Note", "data": null, "code_message": "USER_ERR_COMMON" }""", HttpStatusCode.BadRequest));
+        var error = await Assert.ThrowsAsync<GhnApiException>(() => other.GetShippingRatesAsync(rateRequest));
+        Assert.False(error.IsAddressRejected);
+    }
+
     private static BuyLabelRequest BuyRequest(params int[] parcelIds) => new()
     {
         OrderWarehouseShipmentId = 7,

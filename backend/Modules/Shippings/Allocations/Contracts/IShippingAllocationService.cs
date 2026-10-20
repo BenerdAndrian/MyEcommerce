@@ -18,7 +18,8 @@ public interface IShippingAllocationService
         CalculateShippingAllocationsAsync(
             List<OrderItemDto> items,
             UserAddress userAddress,
-            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null);
+            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null,
+            StockCredit? stockCredit = null);
     
     /// <summary>
     /// Recalculates the latest shipping rates for

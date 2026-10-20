@@ -51,7 +51,8 @@ public class SuperFastShippingService
         GetSuperFastOptionsAsync(
             List<OrderItemDto> items,
             UserAddress userAddress,
-            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null)
+            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null,
+            StockCredit? stockCredit = null)
     {
         var result =
             new List<SuperFastItemShippingOptionDto>();
@@ -70,7 +71,8 @@ public class SuperFastShippingService
                     item,
                     userAddress,
                     superFastMethod,
-                    insuredUnitValues);
+                    insuredUnitValues,
+                    stockCredit);
 
             if (option != null)
             {
@@ -86,7 +88,8 @@ public class SuperFastShippingService
         OrderItemDto item,
         UserAddress userAddress,
         es.ShippingMethod superFastMethod,
-        IReadOnlyDictionary<int, decimal>? insuredUnitValues)
+        IReadOnlyDictionary<int, decimal>? insuredUnitValues,
+        StockCredit? stockCredit)
 {
     // Chỉ allocation cho item này
     var itemList = new List<OrderItemDto>
@@ -96,7 +99,7 @@ public class SuperFastShippingService
 
     var fulfillmentPlan =
         await _warehouseAllocationService
-            .GenerateFullfillmentPlanAsync(itemList);
+            .GenerateFullfillmentPlanAsync(itemList, stockCredit);
 
      fulfillmentPlan =await FilterSuperFastAllocationsAsync(fulfillmentPlan,userAddress,superFastMethod);
     

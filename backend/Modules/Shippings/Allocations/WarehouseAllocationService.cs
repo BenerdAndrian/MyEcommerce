@@ -31,16 +31,19 @@ public class WarehouseAllocationService
 
     public async Task<List<List<FullFillWarehouse>>>
         GenerateFullfillmentPlanAsync(
-            List<OrderItemDto> items)
+            List<OrderItemDto> items,
+            StockCredit? stockCredit = null)
     {
+        stockCredit ??= StockCredit.None;
+
         var fullStockPlans =
-            await FindWarehousesWithFullStockAsync(items);
+            await FindWarehousesWithFullStockAsync(items, stockCredit);
 
         if (fullStockPlans.Any())
             return fullStockPlans;
 
         var partialStockWarehouses =
-            await FindWarehouseWithPartialStockAsync(items);
+            await FindWarehouseWithPartialStockAsync(items, stockCredit);
 
         if (!partialStockWarehouses.Any())
         {
@@ -69,7 +72,8 @@ public class WarehouseAllocationService
 
     private async Task<List<List<FullFillWarehouse>>>
         FindWarehousesWithFullStockAsync(
-            List<OrderItemDto> items)
+            List<OrderItemDto> items,
+            StockCredit stockCredit)
     {
         var itemIds = items
             .Select(x => x.ProductVariantId)
@@ -102,7 +106,7 @@ public class WarehouseAllocationService
                             == item.ProductVariantId);
 
                 if (stock == null ||
-                    stock.OnHand - stock.ReservedQuantity
+                    stockCredit.AvailableFor(stock)
                         < item.Quantity)
                 {
                     isAvailable = false;
@@ -119,7 +123,7 @@ public class WarehouseAllocationService
                             item.Quantity,
 
                         AvailableQuantity =
-                            stock.Available
+                            stockCredit.AvailableFor(stock)
                     });
             }
 
@@ -146,7 +150,8 @@ public class WarehouseAllocationService
 
     private async Task<List<FullFillWarehouse>>
         FindWarehouseWithPartialStockAsync(
-            List<OrderItemDto> items)
+            List<OrderItemDto> items,
+            StockCredit stockCredit)
     {
         var itemIds = items
             .Select(x => x.ProductVariantId)
@@ -176,7 +181,7 @@ public class WarehouseAllocationService
                         x => x.ProductVariantID
                             == item.ProductVariantId);
 
-                if (stock == null || stock.Available <= 0)
+                if (stock == null || stockCredit.AvailableFor(stock) <= 0)
                     continue;
 
                 orderItemAvailable.Add(
@@ -186,7 +191,7 @@ public class WarehouseAllocationService
                             item.ProductVariantId,
 
                         AvailableQuantity =
-                            stock.Available
+                            stockCredit.AvailableFor(stock)
                     });
             }
 

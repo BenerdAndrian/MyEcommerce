@@ -43,7 +43,8 @@ public class StockRepository
     }
     public async Task<List<Stock>> GetAllProductVariantStocks(List<int> ids)
     {
-       return await _dbSet.Where(x=>ids.Contains(x.ProductVariantID)).ToListAsync();
+       // Chỉ đọc (lập phương án phân bổ / quà): không track, để lần giữ/trả tồn sau đó đọc giá trị mới từ DB
+       return await _dbSet.AsNoTracking().Where(x=>ids.Contains(x.ProductVariantID)).ToListAsync();
 
     }
 

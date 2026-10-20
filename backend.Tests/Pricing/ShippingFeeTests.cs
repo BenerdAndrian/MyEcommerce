@@ -142,6 +142,45 @@ public class ShippingFeeTests
         Assert.Equal(1m, vnd.ExchangeRate);
     }
 
+    // s15: provider từ chối địa chỉ và không còn rate nào → khách thấy lỗi địa chỉ, không phải "không có phương thức vận chuyển";
+    // lỗi carrier khác (mơ hồ) vẫn chỉ cho rate rỗng như trước (fail closed ở checkout)
+    [Fact]
+    public async Task Address_rejection_without_any_rate_tells_the_customer_to_fix_the_address()
+    {
+        var address = new UserAddress
+        {
+            AddressDetail = "8 Hàng Bài",
+            Country = new Countries { CountryName = "Vietnam", CountryCode = "VN" }
+        };
+
+        var converter = new CurrencyConverter(
+            new FakeExchangeRateRepository(),
+            TimeProvider.System,
+            Microsoft.Extensions.Options.Options.Create(new StoreCurrencyOptions { BaseCurrency = "VND" }),
+            Microsoft.Extensions.Options.Options.Create(new ExchangeRateOptions()));
+
+        ShippingRateService Service(Exception error) => new(
+            new ThrowingShippingCalculationService(error),
+            converter,
+            new SingleProviderAvailability(),
+            null!,
+            NullLogger<ShippingRateService>.Instance);
+
+        List<List<FulfillmentShipments>> Groups(out FulfillmentParcel parcel)
+        {
+            parcel = Shipment(1, 0m, "VND", (10, 1, 100m));
+            return [[new FulfillmentShipments { FulfillmentParcels = [parcel] }]];
+        }
+
+        var rejected = await Assert.ThrowsAsync<BadRequestException>(() =>
+            Service(new ShippingAddressRejectedException("GHN", "TO_ADDRESS_CONFLICT")).GetShippingRatesAsync(Groups(out _), address));
+        Assert.Equal(ShippingAddressRejectedException.CustomerMessage, rejected.Message);
+
+        await Service(new HttpRequestException("GHN lỗi (503).")).GetShippingRatesAsync(Groups(out var parcel), address);
+        Assert.Empty(parcel.ShippingReponse.Rates);
+        Assert.False(parcel.ShippingReponse.AddressRejected);
+    }
+
     [Fact]
     public void Classified_copy_keeps_conversion_audit_fields()
     {
@@ -170,6 +209,22 @@ public class ShippingFeeTests
 
         public Task<RouteProvider> GetProviderForWarehouseAsync(int warehouseId, string providerCode)
             => Task.FromResult(new RouteProvider(new FakeShippingProvider(), null));
+    }
+
+    private sealed class ThrowingShippingCalculationService(Exception error) : IShippingCalculationService
+    {
+        public Task<ShippingRateResponse> GetShippingRatesAsync(CreateShippingRateDto request, string shippingCode) => Task.FromException<ShippingRateResponse>(error);
+
+        public ShippingRateResultClassified? FindSuperFastShipping(List<ShippingRateResultClassified> rates, UserAddress userAddress, double? warehouseLatitude, double? warehouseLongitude, ShippingMethod method) => throw new NotSupportedException();
+        public List<BestWarehouseAllocation> GetBestAllocation(List<List<FulfillmentShipments>> allocations) => throw new NotSupportedException();
+        public ShippingRateResultClassified? OptimizeEconomicalShipping(List<ShippingRateResultClassified> rates) => throw new NotSupportedException();
+        public ShippingRateResultClassified? OptimizeSpeedShipping(List<ShippingRateResultClassified> rates) => throw new NotSupportedException();
+        public decimal CalculateTotalWeight(List<ParcelFullfillment> parcels) => throw new NotSupportedException();
+        public decimal CalculateTotalHeight(List<ParcelFullfillment> parcels) => throw new NotSupportedException();
+        public decimal CalculateWidth(List<ParcelFullfillment> parcels) => throw new NotSupportedException();
+        public decimal CalculateLength(List<ParcelFullfillment> parcels) => throw new NotSupportedException();
+        public Task<LabelBoughtResult> BuyLabelAsync(BuyLabelRequest request, string provider, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<LabelBoughtResult> LookupPurchasedLabelsAsync(BuyLabelRequest request, string provider, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class FakeShippingCalculationService : IShippingCalculationService

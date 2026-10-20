@@ -4,5 +4,6 @@ public interface ISuperFastShippingService
         GetSuperFastOptionsAsync(
             List<OrderItemDto> items,
             UserAddress userAddress,
-            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null);
+            IReadOnlyDictionary<int, decimal>? insuredUnitValues = null,
+            StockCredit? stockCredit = null);
 }

@@ -108,12 +108,22 @@ public class GhnProvider : IShippingProvider
                 clientOrderCode: null,
                 items: null);
 
-            var data = await SendAsync<GhnOrderData>(
-                HttpMethod.Post,
-                "v2/shipping-order/preview",
-                body,
-                request.ProviderShopId,
-                cancellationToken);
+            GhnOrderData data;
+
+            try
+            {
+                data = await SendAsync<GhnOrderData>(
+                    HttpMethod.Post,
+                    "v2/shipping-order/preview",
+                    body,
+                    request.ProviderShopId,
+                    cancellationToken);
+            }
+            catch (GhnApiException ex) when (ex.IsAddressRejected)
+            {
+                // Lỗi địa chỉ khách sửa được → báo riêng thay vì "không có phương thức vận chuyển"
+                throw new ShippingAddressRejectedException("GHN", ex.CodeMessage);
+            }
 
             total += data.TotalFee;
 
@@ -593,6 +603,11 @@ public class GhnApiException : HttpRequestException
 
     public string CodeMessage { get; }
     public string? ApiMessage { get; }
+
+    // GHN đối chiếu tên đường với phường/xã (mô hình 2 cấp từ 07/2025): sai → TO_ADDRESS_CONFLICT (staging, s13)
+    private static readonly HashSet<string> AddressRejectionCodes = ["TO_ADDRESS_CONFLICT"];
+
+    public bool IsAddressRejected => AddressRejectionCodes.Contains(CodeMessage);
 
     public bool IsNotFound =>
         CodeMessage == "ORDER_NOT_FOUND" ||
