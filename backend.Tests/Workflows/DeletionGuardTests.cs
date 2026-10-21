@@ -16,7 +16,8 @@ public class DeletionGuardTests
 
     public static TheoryData<string> InUseDeletes => new()
     {
-        "variant", "product", "optionValue", "option", "category", "warehouse"
+        // "option": từ s15e O1 bỏ option được khi tổ hợp variant còn khác nhau (409 khi trùng: CatalogAdminWorkflowTests)
+        "variant", "product", "optionValue", "category", "warehouse"
     };
 
     [Theory]

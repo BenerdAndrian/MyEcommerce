@@ -67,6 +67,7 @@ public class OrderProfile : Profile
         // ==========================================
 
         CreateMap<ProductVariantValue, OptionValueResponseDto>()
+            .ForMember(dest => dest.SortOrder, opt => opt.MapFrom(src => src.OptionValue.SortOrder))
 
             // OptionValueID: lấy trực tiếp từ FK
             .ForMember(

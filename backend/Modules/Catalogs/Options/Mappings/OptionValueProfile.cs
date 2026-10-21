@@ -5,7 +5,9 @@ public class OptionValueProfile : Profile
 {
     public OptionValueProfile()
     {
+        // SortOrder do service gán (cuối danh sách)
         CreateMap<CreateOptionValueDto, OptionValue>()
+            .ForMember(x => x.SortOrder, opt => opt.Ignore())
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.ProductOptions, opt => opt.Ignore())
             .ForMember(x => x.ProductVariantValues, opt => opt.Ignore());

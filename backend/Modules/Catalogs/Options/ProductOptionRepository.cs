@@ -19,7 +19,16 @@ public class ProductOptionRepository
     {
         return await _dbSet
             .Where(x => x.ProductID == productId)
+            .OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
             .ToListAsync();
+    }
+
+    // Option + value của sản phẩm (tracked) cho thêm / bỏ option
+    public async Task<ProductOptions?> GetWithValuesAsync(int productOptionId)
+    {
+        return await _dbSet
+            .Include(x => x.OptionValues)
+            .FirstOrDefaultAsync(x => x.Id == productOptionId);
     }
 
     public async Task<bool> ExistsAsync(

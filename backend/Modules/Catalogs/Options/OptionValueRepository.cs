@@ -24,6 +24,7 @@ public class OptionValueRepository
     {
         return await _dbSet
             .Where(x => x.ProductOptionID == productOptionId)
+            .OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
             .ToListAsync();
     }
 

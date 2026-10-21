@@ -16,6 +16,9 @@ public class OptionValue : Entity
     [StringLength(100)]
     public string Value { set; get; } = null!;
 
+    // Thứ tự hiển thị (S, M, L…), s15e O1; tạo mới = cuối danh sách
+    public int SortOrder { set; get; }
+
     public virtual ICollection<ProductVariantValue> ProductVariantValues { get; set; }
         = new List<ProductVariantValue>();
     // public ICollection<ProductOptions> ProductOptions{set;get;} = new List<ProductOptions>();

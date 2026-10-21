@@ -29,10 +29,13 @@ public class OptionValueService : IOptionValueService
         throw new BadRequestException(
             "OptionValue đã tồn tại.");
 
+    var siblings = await _optionValueRepository.GetByProductOptionIdAsync(productOptionId);
     var optionValue = new OptionValue
     {
         ProductOptionID = productOptionId,
-        Value = dto.Value
+        Value = dto.Value,
+        // Thêm vào cuối danh sách hiển thị (s15e O1)
+        SortOrder = siblings.Count == 0 ? 0 : siblings.Max(x => x.SortOrder) + 1
     };
 
     await _optionValueRepository.AddAsync(optionValue);
@@ -43,7 +46,8 @@ public class OptionValueService : IOptionValueService
     {
         OptionValueID = optionValue.Id,
         ProductOptionID = optionValue.ProductOptionID,
-        Value = optionValue.Value
+        Value = optionValue.Value,
+        SortOrder = optionValue.SortOrder
     };
 }
 
@@ -60,7 +64,8 @@ public async Task<OptionValueResponseDto> GetByIdAsync(int id)
     {
         OptionValueID = optionValue.Id,
         ProductOptionID = optionValue.ProductOptionID,
-        Value = optionValue.Value
+        Value = optionValue.Value,
+        SortOrder = optionValue.SortOrder
     };
 }
 
@@ -81,7 +86,8 @@ public async Task<List<OptionValueResponseDto>>
     {
         OptionValueID = x.Id,
         ProductOptionID = x.ProductOptionID,
-        Value = x.Value
+        Value = x.Value,
+        SortOrder = x.SortOrder
     }).ToList();
 }
 
@@ -106,6 +112,8 @@ public async Task<OptionValueResponseDto> UpdateAsync(
             "OptionValue đã tồn tại.");
 
     optionValue.Value = dto.Value;
+    if (dto.SortOrder.HasValue)
+        optionValue.SortOrder = dto.SortOrder.Value;
 
     await _optionValueRepository.UpdateAsync(optionValue);
 
@@ -115,7 +123,8 @@ public async Task<OptionValueResponseDto> UpdateAsync(
     {
         OptionValueID = optionValue.Id,
         ProductOptionID = optionValue.ProductOptionID,
-        Value = optionValue.Value
+        Value = optionValue.Value,
+        SortOrder = optionValue.SortOrder
     };
 }
 
