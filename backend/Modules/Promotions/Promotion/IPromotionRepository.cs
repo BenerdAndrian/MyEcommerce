@@ -7,6 +7,7 @@ public interface IPromotionRepository
     List<PromotionTargetItem> items);
     Task<List<Promotion>> GetByIdsAsync(List<int> promotionIds);
     Task<Promotion?> GetPromotionById(int id);
+    Task<Promotion?> GetPromotionForUpdateAsync(int id);
 
     Task<bool> PromotionNameExistsAsync(
         string name,

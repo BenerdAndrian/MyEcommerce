@@ -9,9 +9,6 @@ public class PromotionService : IPromotionService
     private readonly IUserRepository _userRepository;
     private readonly IProductVariantRepository _productVariantRepository;
     private readonly IVoucherRepository _voucherRepository;
-    private readonly ICategoryRepository _categoryRepository;
-    private readonly ITagRepository _tagRepository;
-    private readonly IProductTagRepository _ProductTagRepository;
     private readonly IPromotionCouponRepository _couponRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
@@ -32,10 +29,12 @@ public class PromotionService : IPromotionService
         IVoucherRepository voucherRepository,
         IPromotionCouponRepository couponRepository,
         IUserRepository userRepository,
+        IProductVariantRepository productVariantRepository,
         IUnitOfWork unitOfWork,
         IMapper mapper)
     {
         _userRepository = userRepository;
+        _productVariantRepository = productVariantRepository;
         _promotionRepository = promotionRepository;
         _orderRepository = orderRepository;
         _voucherRepository = voucherRepository;
@@ -100,7 +99,7 @@ public class PromotionService : IPromotionService
         dto.PromotionTargets);
 
     ValidateRules(
-        dto.PromotionRules,
+        dto.PromotionRules!,
         dto.PromotionTargets,
         dto.LogicalOperator);
     await EnsureRankRulesExistAsync(dto.PromotionRules);
@@ -171,9 +170,10 @@ public class PromotionService : IPromotionService
 
     Normalize(dto);
 
+    // Bản tracked (GetPromotionById là AsNoTracking → trước đây sửa không lưu gì)
     var promotion =
         await _promotionRepository
-            .GetPromotionById(id);
+            .GetPromotionForUpdateAsync(id);
 
     if (promotion == null)
     {
@@ -192,7 +192,7 @@ public class PromotionService : IPromotionService
         dto.PromotionTargets);
 
     ValidateRules(
-        dto.PromotionRules,
+        dto.PromotionRules!,
         dto.PromotionTargets,
         dto.LogicalOperator);
     await EnsureRankRulesExistAsync(dto.PromotionRules);
@@ -221,12 +221,13 @@ public class PromotionService : IPromotionService
             "Tên Promotion đã tồn tại.");
     }
 
+    // Lượt đang giữ chỗ (đơn chưa xong) cũng là lượt đã cấp
     if (dto.UsageLimit.HasValue &&
         dto.UsageLimit.Value <
-        promotion.UsedCount)
+        promotion.UsedCount + promotion.Reserve)
     {
         throw new BadRequestException(
-            "UsageLimit không thể nhỏ hơn UsedCount hiện tại.");
+            "UsageLimit không thể nhỏ hơn số lượt đã dùng và đang giữ chỗ.");
     }
 
     // =============================================
@@ -272,7 +273,7 @@ public class PromotionService : IPromotionService
 
     promotion.PromotionRules.Clear();
 
-    foreach (var ruleDto in dto.PromotionRules)
+    foreach (var ruleDto in dto.PromotionRules!)
     {
         var rule =
             _mapper.Map<PromotionRule>(
@@ -328,9 +329,11 @@ public class PromotionService : IPromotionService
     {
         ValidateId(id);
 
+        // Rule/reward/target là ClientCascade: phải được track thì EF mới xóa kèm (trước đây mọi promotion
+        // có target/reward đều bị FK chặn → 409)
         var promotion =
             await _promotionRepository
-                .GetByIdAsync(id);
+                .GetPromotionForUpdateAsync(id);
 
         if (promotion == null)
         {
@@ -338,14 +341,14 @@ public class PromotionService : IPromotionService
                 "Không tìm thấy promotion.");
         }
 
-        if (promotion.UsedCount > 0)
+        if (promotion.UsedCount > 0 || promotion.Reserve > 0)
         {
             throw new BadRequestException(
-                "Promotion đã được sử dụng, không thể xóa.");
+                "Promotion đã được sử dụng hoặc đang giữ chỗ cho đơn hàng, không thể xóa.");
         }
 
-        await _promotionRepository
-            .DeleteByIdAsync(id);
+        _promotionRepository
+            .Delete(promotion);
 
         await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Promotion đã có lịch sử sử dụng hoặc đang được dùng, không thể xóa. Hãy vô hiệu hóa promotion.");
     }
@@ -709,6 +712,24 @@ private static void ValidateRule(
             }
         }
 
+        // Giảm phí ship: không có Value thì engine giảm 0 (khuyến mãi âm thầm vô tác dụng)
+        if (reward.PromotionRewardTypes is PromotionRewardTypes.DiscountFixedPriceOnShipping
+                or PromotionRewardTypes.DiscountPercentageOnShipping)
+        {
+            if (!reward.Value.HasValue || reward.Value <= 0)
+            {
+                throw new BadRequestException(
+                    "Giảm phí vận chuyển phải có Value lớn hơn 0.");
+            }
+
+            if (reward.PromotionRewardTypes == PromotionRewardTypes.DiscountPercentageOnShipping &&
+                reward.Value > 100)
+            {
+                throw new BadRequestException(
+                    "Phần trăm giảm phí vận chuyển phải nằm trong khoảng 0 đến 100.");
+            }
+        }
+
         if (reward.PromotionRewardTypes
             == PromotionRewardTypes.FreeShipping)
         {
@@ -825,6 +846,11 @@ private static void ValidateRule(
     private static void Normalize(
         CreatePromotionDto dto)
     {
+        // Client gửi "promotionRules": null = không có điều kiện
+        dto.PromotionRules ??= [];
+        dto.PromotionTargets ??= [];
+        dto.PromotionRewards ??= [];
+
         dto.PromotionCode =
             dto.PromotionCode
                 .Trim()
@@ -842,6 +868,11 @@ private static void ValidateRule(
     private static void Normalize(
         UpdatePromotionDto dto)
     {
+        // Client gửi "promotionRules": null = không có điều kiện
+        dto.PromotionRules ??= [];
+        dto.PromotionTargets ??= [];
+        dto.PromotionRewards ??= [];
+
         dto.PromotionCode =
             dto.PromotionCode
                 .Trim()

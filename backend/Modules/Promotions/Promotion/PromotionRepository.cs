@@ -134,13 +134,29 @@ public class PromotionRepository
     {
         return await _dbSet
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(x => x.PromotionRules)
             .Include(x => x.PromotionRewards)
+                .ThenInclude(x => x.Product)
+            .Include(x => x.PromotionTargets).ThenInclude(x => x.Product)
+            .Include(x => x.PromotionTargets).ThenInclude(x => x.Category)
+            .Include(x => x.PromotionTargets).ThenInclude(x => x.Tag)
             .Include(x => x.PromotionVouchers)
                 .ThenInclude(x => x.UserVouchers)
             .Include(x => x.PromotionCoupons)
             .FirstOrDefaultAsync(x =>
                 x.Id == id);
+    }
+
+    // Bản tracked cho sửa: rule/reward/target được thay hết rồi SaveChanges
+    public async Task<Promotion?> GetPromotionForUpdateAsync(int id)
+    {
+        return await _dbSet
+            .AsSplitQuery()
+            .Include(x => x.PromotionRules)
+            .Include(x => x.PromotionRewards)
+            .Include(x => x.PromotionTargets)
+            .FirstOrDefaultAsync(x => x.Id == id);
     }
 
     public async Task<bool> PromotionNameExistsAsync(

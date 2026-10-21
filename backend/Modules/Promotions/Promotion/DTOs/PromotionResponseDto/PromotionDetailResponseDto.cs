@@ -23,4 +23,8 @@ public class PromotionDetailResponseDto
     public List<CouponResponseDto> Coupons{set;get;} = null!;
     public List<PromotionTargetResponseDto> PromotionTargets { get; set; }
         = [];
+    public List<PromotionRuleResponseDto> PromotionRules { get; set; }
+        = [];
+    public List<PromotionRewardResponseDto> PromotionRewards { get; set; }
+        = [];
 }
