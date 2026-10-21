@@ -10,5 +10,7 @@ public interface IProductVariantSpecificationService
     Task<ProductVariantSpecificationResponseDto>
         GetByIdAsync(int id);
 
+    Task<ProductVariantSpecificationResponseDto> UpdateAsync(int id, UpdateAttributeValueDto dto);
+
     Task DeleteAsync(int id);
 }

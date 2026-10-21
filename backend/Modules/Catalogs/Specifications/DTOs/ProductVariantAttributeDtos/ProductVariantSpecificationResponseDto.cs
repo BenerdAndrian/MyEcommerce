@@ -19,4 +19,7 @@ public class ProductVariantSpecificationResponseDto
     public bool? ValueBool { get; set; }
 
     public int? ValueInt { get; set; }
+
+    // Giá trị hiển thị kèm đơn vị ("6.1 inch", "Có") — s15e
+    public string DisplayValue { get; set; } = "";
 }

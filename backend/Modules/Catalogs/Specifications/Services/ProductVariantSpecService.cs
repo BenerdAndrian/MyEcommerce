@@ -30,7 +30,7 @@ public class ProductVariantSpecificationService
 
         if (specification == null)
             throw new NotFoundException(
-                "Specification not found.");
+                "Không tìm thấy thông số (attribute).");
 
         if (await _productVariantRepository.GetByIdAsync(productVariantId) == null)
             throw new NotFoundException("Không tìm thấy variant.");
@@ -41,23 +41,19 @@ public class ProductVariantSpecificationService
 
         if (exists)
             throw new ConflictException(
-                "This specification already exists for this product variant.");
+                "Biến thể đã có thông số này, hãy sửa giá trị thay vì tạo mới.");
 
-        ValidateValue(
-            specification.DataType,
-            dto);
+        // Chỉ lưu giá trị đúng kiểu của attribute (luật chung AttributeValueRules, s15e)
+        var value = AttributeValueRules.Normalize(
+            specification.DataType, dto.ValueString, dto.ValueDecimal, dto.ValueBool, dto.ValueInt);
 
         var entity = new ProductVariantSpecification
         {
             ProductVariantId = productVariantId,
-
             AttributeId = dto.SpecificationId,
-
-            ValueString = dto.ValueString,
-            ValueDecimal = dto.ValueDecimal,
-            ValueBool = dto.ValueBool,
-            ValueInt = dto.ValueInt
+            CreatedAt = DateTime.UtcNow
         };
+        Apply(entity, value);
 
         await _repository.AddAsync(entity);
         await _unitOfWork.SaveChangesAsync();
@@ -80,72 +76,45 @@ public class ProductVariantSpecificationService
     public async Task<ProductVariantSpecificationResponseDto>
         GetByIdAsync(int id)
     {
-        var entity =
-            await _repository.GetByIdWithSpecificationAsync(id);
+        var entity = await GetOrThrowAsync(id);
 
-        if (entity == null)
-            throw new NotFoundException(
-                "Product variant specification not found.");
+        return Map(entity, entity.Attribute);
+    }
+
+    // s15e: trước chỉ xóa rồi tạo lại được
+    public async Task<ProductVariantSpecificationResponseDto> UpdateAsync(int id, UpdateAttributeValueDto dto)
+    {
+        var entity = await GetOrThrowAsync(id);
+
+        Apply(entity, AttributeValueRules.Normalize(
+            entity.Attribute.DataType, dto.ValueString, dto.ValueDecimal, dto.ValueBool, dto.ValueInt));
+        entity.UpdatedAt = DateTime.UtcNow;
+
+        await _unitOfWork.SaveChangesAsync();
 
         return Map(entity, entity.Attribute);
     }
 
     public async Task DeleteAsync(int id)
     {
-        var entity =
-            await _repository.GetByIdWithSpecificationAsync(id);
+        var entity = await GetOrThrowAsync(id);
 
-        if (entity == null)
-            throw new NotFoundException(
-                "Product variant specification not found.");
-
-        await _repository.DeleteByIdAsync(entity.Id);
+        _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync();
     }
 
-    private static void ValidateValue(
-        AttributeDataType dataType,
-        CreateProductVariantSpecificationDto dto)
+    private async Task<ProductVariantSpecification> GetOrThrowAsync(int id)
     {
-        switch (dataType)
-        {
-            case AttributeDataType.String:
+        return await _repository.GetByIdWithSpecificationAsync(id)
+            ?? throw new NotFoundException("Không tìm thấy thông số của biến thể.");
+    }
 
-                if (dto.ValueString == null)
-                    throw new BadRequestException(
-                        "ValueString is required.");
-
-                break;
-
-            case AttributeDataType.Decimal:
-
-                if (dto.ValueDecimal == null)
-                    throw new BadRequestException(
-                        "ValueDecimal is required.");
-
-                break;
-
-            case AttributeDataType.Integer:
-
-                if (dto.ValueInt == null)
-                    throw new BadRequestException(
-                        "ValueInt is required.");
-
-                break;
-
-            case AttributeDataType.Boolean:
-
-                if (dto.ValueBool == null)
-                    throw new BadRequestException(
-                        "ValueBool is required.");
-
-                break;
-
-            default:
-
-                throw new BadRequestException(
-                    "Unsupported specification data type.");
-        }
+    private static void Apply(ProductVariantSpecification entity, AttributeValueRules.AttributeValue value)
+    {
+        entity.ValueString = value.ValueString;
+        entity.ValueDecimal = value.ValueDecimal;
+        entity.ValueBool = value.ValueBool;
+        entity.ValueInt = value.ValueInt;
     }
 
     private static ProductVariantSpecificationResponseDto Map(
@@ -172,7 +141,10 @@ public class ProductVariantSpecificationService
 
             ValueBool = entity.ValueBool,
 
-            ValueInt = entity.ValueInt
+            ValueInt = entity.ValueInt,
+
+            DisplayValue = AttributeValueRules.Display(
+                specification.DataType, specification.Unit, entity.ValueString, entity.ValueDecimal, entity.ValueBool, entity.ValueInt)
         };
     }
 }

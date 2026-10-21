@@ -3,14 +3,17 @@ public class AttributeService : IAttributeService
     private readonly IAttributeRepository _attributeRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IBaseRepository<ProductAttribute> _productAttributeRepository;
+    private readonly IBaseRepository<ProductVariantSpecification> _variantSpecificationRepository;
 
     // Trước s12: không SaveChanges ở đâu cả → tạo/sửa/xóa thuộc tính trả 200 nhưng không lưu gì
     public AttributeService(
         IAttributeRepository attributeRepository,
         IUnitOfWork unitOfWork,
-        IBaseRepository<ProductAttribute> productAttributeRepository)
+        IBaseRepository<ProductAttribute> productAttributeRepository,
+        IBaseRepository<ProductVariantSpecification> variantSpecificationRepository)
     {
         _productAttributeRepository = productAttributeRepository;
+        _variantSpecificationRepository = variantSpecificationRepository;
         _attributeRepository = attributeRepository;
         _unitOfWork = unitOfWork;
     }
@@ -24,7 +27,7 @@ public class AttributeService : IAttributeService
     var name = dto.Name.Trim();
 
     if (await _attributeRepository.ExistsByNameAsync(name))
-        throw new ConflictException("Attribute already exists.");
+        throw new ConflictException("Thông số (attribute) đã tồn tại.");
 
     var attribute = new Attribute
     {
@@ -56,11 +59,15 @@ public class AttributeService : IAttributeService
         var attributes =
             await _attributeRepository.GetAllAsync();
 
+        // s15e: trả đủ đơn vị + kiểu (trước chỉ Id/Name → admin không biết nhập ô giá trị nào)
         return attributes
+            .OrderBy(x => x.Name)
             .Select(x => new AttributeResponseDto
             {
                 AttributeId = x.Id,
-                Name = x.Name
+                Name = x.Name,
+                Unit = x.Unit,
+                DataType = x.DataType
             })
             .ToList();
     }
@@ -77,7 +84,7 @@ public class AttributeService : IAttributeService
         if (attribute == null)
         {
             throw new NotFoundException(
-                $"Attribute with id {id} was not found.");
+                "Không tìm thấy thông số (attribute).");
         }
 
         return new AttributeResponseDto
@@ -103,7 +110,7 @@ public class AttributeService : IAttributeService
         if (attribute == null)
         {
             throw new NotFoundException(
-                $"Attribute with id {id} was not found.");
+                "Không tìm thấy thông số (attribute).");
         }
 
         var name = dto.Name.Trim();
@@ -116,13 +123,15 @@ public class AttributeService : IAttributeService
         if (exists)
         {
             throw new ConflictException(
-                $"Attribute '{name}' already exists.");
+                $"Thông số '{name}' đã tồn tại.");
         }
 
         // Trước s14 Unit/DataType bị bỏ qua khi sửa. Giá trị lưu theo cột của DataType → chỉ đổi kiểu khi
         // chưa sản phẩm nào dùng thuộc tính
+        // s15e: tính cả thông số variant (trước chỉ xét sản phẩm → đổi kiểu làm giá trị variant nằm sai ô)
         if (dto.DataType != attribute.DataType &&
-            (await _productAttributeRepository.GetAllAsync(q => q.Where(x => x.AttributeId == id).Take(1))).Count > 0)
+            ((await _productAttributeRepository.GetAllAsync(q => q.Where(x => x.AttributeId == id).Take(1))).Count > 0 ||
+             (await _variantSpecificationRepository.GetAllAsync(q => q.Where(x => x.AttributeId == id).Take(1))).Count > 0))
         {
             throw new ConflictException("Thuộc tính đang được sản phẩm sử dụng, không thể đổi kiểu dữ liệu.");
         }
@@ -154,19 +163,12 @@ public class AttributeService : IAttributeService
         if (attribute == null)
         {
             throw new NotFoundException(
-                $"Attribute with id {id} was not found.");
+                "Không tìm thấy thông số (attribute).");
         }
 
-        await _attributeRepository.DeleteByIdAsync(attribute.Id);
+        _attributeRepository.Delete(attribute);
 
-        try
-        {
-            await _unitOfWork.SaveChangesAsync();
-        }
-        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
-        {
-            // Đang được sản phẩm/variant dùng (FK Restrict)
-            throw new ConflictException("Thuộc tính đang được sản phẩm sử dụng, không xóa được.");
-        }
+        // Đang được sản phẩm/variant dùng (FK Restrict) → 409
+        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Thuộc tính đang được sản phẩm sử dụng, không xóa được.");
     }
 }

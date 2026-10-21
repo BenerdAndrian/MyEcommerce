@@ -5,6 +5,8 @@ public class GetProductVariantOptionValueResponseDto
     public string ProductName{set;get;} = null!;
     public int TotalAvailableQuantity{set;get;}
     public List<OptionValueDto> OptionValues{set;get;}=new();
+    // Thông số kỹ thuật riêng của variant (s15e)
+    public List<ProductVariantSpecificationResponseDto> Specifications{set;get;}=new();
 }
 public class OptionValueDto
 {

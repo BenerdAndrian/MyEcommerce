@@ -52,6 +52,16 @@ public class ProductVariantSpecificationController
     }
 
     [Authorize(Roles = "Admin")]
+    [HttpPut(
+        "product-variant-specifications/{id:int}")]
+    public async Task<IActionResult> Update(
+        int id,
+        UpdateAttributeValueDto dto)
+    {
+        return Ok(await _service.UpdateAsync(id, dto));
+    }
+
+    [Authorize(Roles = "Admin")]
     [HttpDelete(
         "product-variant-specifications/{id:int}")]
     public async Task<IActionResult> Delete(int id)

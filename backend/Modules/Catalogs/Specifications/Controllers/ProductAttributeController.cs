@@ -47,6 +47,16 @@ public class ProductAttributeController : ControllerBase
     }
 
     [Authorize(Roles = "Admin")]
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(
+        int productId,
+        int id,
+        UpdateAttributeValueDto dto)
+    {
+        return Ok(await _service.UpdateAsync(productId, id, dto));
+    }
+
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(
         int productId,

@@ -30,7 +30,7 @@ public class ProductAttributeService
 
         if (attribute == null)
             throw new NotFoundException(
-                "Attribute not found.");
+                "Không tìm thấy thông số (attribute).");
 
         if (await _productRepository.GetByIdAsync(productId) == null)
             throw new NotFoundException("Không tìm thấy sản phẩm.");
@@ -40,21 +40,20 @@ public class ProductAttributeService
                 dto.AttributeId))
         {
             throw new ConflictException(
-                "This attribute already exists for this product.");
+                "Sản phẩm đã có thông số này, hãy sửa giá trị thay vì tạo mới.");
         }
 
-        ValidateValue(attribute.DataType, dto);
+        // s15e: luật chung với thông số variant; chỉ lưu ô đúng kiểu (trước lưu cả ô thừa)
+        var value = AttributeValueRules.Normalize(
+            attribute.DataType, dto.ValueString, dto.ValueDecimal, dto.ValueBool, dto.ValueInt);
 
         var entity = new ProductAttribute
         {
             ProductId = productId,
             AttributeId = dto.AttributeId,
-
-            ValueString = dto.ValueString,
-            ValueDecimal = dto.ValueDecimal,
-            ValueBool = dto.ValueBool,
-            ValueInt = dto.ValueInt
+            CreatedAt = DateTime.UtcNow
         };
+        Apply(entity, value);
 
         await _repository.AddAsync(entity);
         await _unitOfWork.SaveChangesAsync();
@@ -76,83 +75,54 @@ public class ProductAttributeService
     public async Task<ProductAttributeResponseDto>
         GetByIdAsync(int productId, int id)
     {
-        var entity =
-            await _repository.GetByIdWithAttributeAsync(
-                productId,
-                id);
+        return Map(await GetOrThrowAsync(productId, id), null);
+    }
 
-        if (entity == null)
-            throw new NotFoundException(
-                "Product attribute not found.");
+    // s15e: trước chỉ xóa rồi tạo lại được
+    public async Task<ProductAttributeResponseDto>
+        UpdateAsync(int productId, int id, UpdateAttributeValueDto dto)
+    {
+        var entity = await GetOrThrowAsync(productId, id);
 
-        return Map(entity, entity.Attribute);
+        Apply(entity, AttributeValueRules.Normalize(
+            entity.Attribute.DataType, dto.ValueString, dto.ValueDecimal, dto.ValueBool, dto.ValueInt));
+        entity.UpdatedAt = DateTime.UtcNow;
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return Map(entity, null);
     }
 
     public async Task DeleteAsync(
         int productId,
         int id)
     {
-        var entity =
-            await _repository.GetByIdWithAttributeAsync(
-                productId,
-                id);
+        var entity = await GetOrThrowAsync(productId, id);
 
-        if (entity == null)
-            throw new NotFoundException(
-                "Product attribute not found.");
-
-        await _repository.DeleteByIdAsync(entity.Id);
+        _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync();
     }
 
-    private static void ValidateValue(
-        AttributeDataType dataType,
-        CreateProductAttributeDto dto)
+    private async Task<ProductAttribute> GetOrThrowAsync(int productId, int id)
     {
-        switch (dataType)
-        {
-            case AttributeDataType.String:
+        return await _repository.GetByIdWithAttributeAsync(productId, id)
+            ?? throw new NotFoundException("Không tìm thấy thông số của sản phẩm.");
+    }
 
-                if (dto.ValueString == null)
-                    throw new BadRequestException(
-                        "ValueString is required.");
-
-                break;
-
-            case AttributeDataType.Decimal:
-
-                if (dto.ValueDecimal == null)
-                    throw new BadRequestException(
-                        "ValueDecimal is required.");
-
-                break;
-
-            case AttributeDataType.Integer:
-
-                if (dto.ValueInt == null)
-                    throw new BadRequestException(
-                        "ValueInt is required.");
-
-                break;
-
-            case AttributeDataType.Boolean:
-
-                if (dto.ValueBool == null)
-                    throw new BadRequestException(
-                        "ValueBool is required.");
-
-                break;
-
-            default:
-                throw new BadRequestException(
-                    "Unsupported attribute data type.");
-        }
+    private static void Apply(ProductAttribute entity, AttributeValueRules.AttributeValue value)
+    {
+        entity.ValueString = value.ValueString;
+        entity.ValueDecimal = value.ValueDecimal;
+        entity.ValueBool = value.ValueBool;
+        entity.ValueInt = value.ValueInt;
     }
 
     private static ProductAttributeResponseDto Map(
         ProductAttribute entity,
-        Attribute attribute)
+        Attribute? attribute)
     {
+        attribute ??= entity.Attribute;
+
         return new ProductAttributeResponseDto
         {
             ProductAttributeId = entity.Id,
@@ -173,7 +143,10 @@ public class ProductAttributeService
 
             ValueBool = entity.ValueBool,
 
-            ValueInt = entity.ValueInt
+            ValueInt = entity.ValueInt,
+
+            DisplayValue = AttributeValueRules.Display(
+                attribute.DataType, attribute.Unit, entity.ValueString, entity.ValueDecimal, entity.ValueBool, entity.ValueInt)
         };
     }
 }

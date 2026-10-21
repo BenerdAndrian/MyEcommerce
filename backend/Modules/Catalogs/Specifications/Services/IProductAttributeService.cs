@@ -10,5 +10,7 @@ public interface IProductAttributeService
     Task<ProductAttributeResponseDto>
         GetByIdAsync(int productId, int id);
 
+    Task<ProductAttributeResponseDto> UpdateAsync(int productId, int id, UpdateAttributeValueDto dto);
+
     Task DeleteAsync(int productId, int id);
 }
