@@ -163,6 +163,9 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
         // Giá vốn bình quân (s15e P2)
         services.AddScoped<IVariantCostRepository, VariantCostRepository>();
+        // Tích điểm hạng thành viên (s15e): handler sự kiện tự đăng ký; worker xét hạng hết kỳ
+        services.AddScoped<ILoyaltyService, LoyaltyService>();
+        if (workersEnabled) services.AddHostedService<LoyaltyWorker>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ICloudStorageService, CloudStorageService>();
         services.AddScoped<IImageService, ImageService>();

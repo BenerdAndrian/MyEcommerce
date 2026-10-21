@@ -19,6 +19,10 @@ namespace es
         //expiredAt = null sẽ là rank hiện tại của user
         public DateTime? ExpiredAt{set;get;}
 
+        // Hết kỳ của hạng hiện tại (bắt đầu + Rank.ExpirationDays; null = không hết hạn). Tới hạn thì LoyaltyService
+        // xét lại: đủ điểm → gia hạn, thiếu → xuống hạng (s15e tích điểm)
+        public DateTime? ValidUntil{set;get;}
+
 
     }
 }

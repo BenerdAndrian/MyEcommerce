@@ -65,6 +65,9 @@ public static class BusinessSettingKeys
     // Hạn khách bàn giao hàng trả cho carrier sau khi yêu cầu được duyệt (snapshot vào request)
     public const string AfterSalesReturnHandoverDays = "AfterSales.ReturnHandoverDays";
 
+    // Tích điểm hạng (s15e): số tiền hàng đã trả (không gồm phí ship, tiền tệ của shop) cho 1 điểm
+    public const string LoyaltyMoneyPerPoint = "Loyalty.MoneyPerPoint";
+
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
         new[]
         {
@@ -74,5 +77,7 @@ public static class BusinessSettingKeys
                 "Thời hạn mở yêu cầu trả/đổi sau khi giao thành công"),
             new BusinessSettingDefinition(AfterSalesReturnHandoverDays, 6, 1, 30, "days",
                 "Thời hạn bàn giao hàng trả cho đơn vị vận chuyển sau khi yêu cầu được duyệt"),
+            new BusinessSettingDefinition(LoyaltyMoneyPerPoint, 10_000, 1, 100_000_000, "currency",
+                "Số tiền hàng khách đã trả (không gồm phí ship) để được 1 điểm hạng thành viên"),
         }.ToDictionary(x => x.Key, StringComparer.Ordinal);
 }
