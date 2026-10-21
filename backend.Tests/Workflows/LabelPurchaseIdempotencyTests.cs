@@ -14,8 +14,20 @@ public class LabelPurchaseIdempotencyTests
 
     internal sealed record Ready(AppHarness App, int OrderId, int ShipmentId, string RateId);
 
+    internal sealed record Packing0(AppHarness App, int OrderId, int ShipmentId);
+
     // Đơn VNPay đã thanh toán (IPN test), admin xác nhận, đóng gói xong, đã lấy rates
     internal static async Task<Ready> ReadyForLabelAsync()
+    {
+        var (app, orderId, shipmentId) = await ReadyForPackingAsync();
+        await app.RunAsync(sp => Packing(sp).ConfirmPackingShipmentAsync(shipmentId, default));
+        var rates = await app.RunAsync(sp => Packing(sp).GetRatesAsync(shipmentId, default));
+
+        return new Ready(app, orderId, shipmentId, rates.AvailableRates!.Rates.OrderBy(x => x.Rate).First().RateId);
+    }
+
+    // Đơn VNPay đã thanh toán (IPN test), admin xác nhận; shipment đầu tiên đang đóng gói (chưa xác nhận)
+    internal static async Task<Packing0> ReadyForPackingAsync()
     {
         var app = new AppHarness();
         await using (var db = app.CreateDbContext())
@@ -46,10 +58,8 @@ public class LabelPurchaseIdempotencyTests
         await app.ActAsAdminOperatorAsync(1);
         await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().ConfirmOrderAsync(placed.OrderId));
         var shipmentId = (await app.RunAsync(sp => Packing(sp).GetShipmentsAsync(placed.OrderId, WarehouseId, default))).Single().ShipmentId;
-        await app.RunAsync(sp => Packing(sp).ConfirmPackingShipmentAsync(shipmentId, default));
-        var rates = await app.RunAsync(sp => Packing(sp).GetRatesAsync(shipmentId, default));
 
-        return new Ready(app, placed.OrderId, shipmentId, rates.AvailableRates!.Rates.OrderBy(x => x.Rate).First().RateId);
+        return new Packing0(app, placed.OrderId, shipmentId);
     }
 
     private static IPackingService Packing(IServiceProvider sp) => sp.GetRequiredService<IPackingService>();

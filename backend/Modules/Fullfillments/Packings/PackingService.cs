@@ -399,10 +399,12 @@ public partial class PackingService : IPackingService
     {
         if (config == null) return false;
 
-        return parcel.ParcelHeight > config.MaxParcelHeight
-            || parcel.ParcelWeight > config.MaxParcelWeight
-            || parcel.ParcelLength > config.MaxParcelLength
-            || parcel.ParcelWidth > config.MaxParcelWidth;
+        return ParcelLimitRules.ExceedsLimits(
+            parcel.ParcelHeight,
+            parcel.ParcelWeight,
+            parcel.ParcelLength,
+            parcel.ParcelWidth,
+            config);
     }
 
     // =========================================================

@@ -138,19 +138,12 @@ public class ParcelSplitter : IParcelSplitter
     private bool IsNeededForParcelSplitting(
         ShippingSpecDto specs,ParcelSystemConfig maxParcelspec)
     {
-        
-        return
-            specs.TotalHeight >
-                maxParcelspec.MaxParcelHeight
-            ||
-            specs.TotalWeight >
-                maxParcelspec.MaxParcelWeight
-            ||
-            specs.MaxLength >
-                maxParcelspec.MaxParcelLength
-            ||
-            specs.MaxWidth >
-                maxParcelspec.MaxParcelWidth;
+        return ParcelLimitRules.ExceedsLimits(
+            specs.TotalHeight,
+            specs.TotalWeight,
+            specs.MaxLength,
+            specs.MaxWidth,
+            maxParcelspec);
     }
 
     private List<List<ProductVariantInOrder>>
