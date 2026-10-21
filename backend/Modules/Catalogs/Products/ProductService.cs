@@ -10,6 +10,8 @@ public class ProductService : IProductService
     private readonly ICurrentUserService _currentUserService;
     private readonly IProductVariantService _productVariantService;
     private readonly IProductAttributeService _productAttributeService;
+    private readonly IProductOptionService _productOptionService;
+    private readonly IOptionTemplateService _templates;
     private readonly IUnitOfWork _unitOfWork;
     public ProductService(
         IProductRepository productRepository,
@@ -17,8 +19,12 @@ public class ProductService : IProductService
         ICurrentUserService currentUserService,
         IProductVariantService productVariantService,
         IProductAttributeService productAttributeService,
+        IProductOptionService productOptionService,
+        IOptionTemplateService templates,
         IUnitOfWork unitOfWork)
     {
+        _productOptionService = productOptionService;
+        _templates = templates;
         _productAttributeService = productAttributeService;
         _productVariantService = productVariantService;
         _ProductRepository = productRepository;
@@ -64,6 +70,19 @@ public class ProductService : IProductService
             throw new BadRequestException("Sản phẩm không có tùy chọn cần giá bán (hệ thống tạo biến thể mặc định để bán).");
         }
 
+        var options = createProductDto.Options ?? [];
+        var attributes = createProductDto.Attributes ?? [];
+        if (options.Count > 0 && !createProductDto.HasOptions)
+            throw new BadRequestException("Gửi tùy chọn thì sản phẩm phải là loại có tùy chọn (hasOptions = true).");
+
+        // Thông số bắt buộc của danh mục (cấp sản phẩm) phải có ngay khi tạo
+        var required = (await _templates.GetCategoryTemplatesAsync(createProductDto.CategoryID)).Attributes
+            .Where(x => x.IsRequired && x.Level == AttributeLevel.Product)
+            .ToList();
+        var missing = required.Where(r => attributes.All(a => a.AttributeId != r.AttributeId)).Select(r => r.Name).ToList();
+        if (missing.Count > 0)
+            throw new BadRequestException($"Thiếu thông số bắt buộc của danh mục: {string.Join(", ", missing)}.");
+
         //mapping DTO -> Entity
         var product = new Product
         {
@@ -83,6 +102,11 @@ public class ProductService : IProductService
         {
             await _ProductRepository.AddAsync(product);
             await _unitOfWork.SaveChangesAsync();
+
+            foreach (var option in options)
+                await _productOptionService.CreateProductOption(product.Id, option);
+            foreach (var attribute in attributes)
+                await _productAttributeService.CreateAsync(product.Id, attribute);
 
             if (!createProductDto.HasOptions)
             {

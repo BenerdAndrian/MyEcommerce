@@ -43,5 +43,12 @@ namespace es
         // Số lượng đã trả (return được kiểm định đạt)
         public int ReturnedQuantity{set;get;}
 
+        // Snapshot lúc đặt (s15e, OrderItemSnapshot): null = đơn trước s15e (đọc dữ liệu sống)
+        [System.ComponentModel.DataAnnotations.StringLength(200)]
+        public string? ProductNameSnapshot{set;get;}
+        [System.ComponentModel.DataAnnotations.StringLength(100)]
+        public string? SkuSnapshot{set;get;}
+        public string? OptionsSnapshotJson{set;get;}
+
     }
 }

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 public class ProductOptionService : IProductOptionService
 {
     private readonly IProductOptionRepository _productOptionRepository;
@@ -5,6 +6,7 @@ public class ProductOptionService : IProductOptionService
     private readonly IProductVariantRepository _productVariantRepository;
     private readonly IBaseRepository<ProductVariantValue> _productVariantValueRepository;
     private readonly IBaseRepository<OptionValue> _optionValueRepository;
+    private readonly IBaseRepository<OptionTemplate> _templates;
 
     private readonly IUnitOfWork _unitOfWork;
 
@@ -15,8 +17,10 @@ public class ProductOptionService : IProductOptionService
         IProductVariantRepository productVariantRepository,
         IBaseRepository<ProductVariantValue> productVariantValueRepository,
         IBaseRepository<OptionValue> optionValueRepository,
+        IBaseRepository<OptionTemplate> templates,
         IUnitOfWork unitOfWork)
     {
+        _templates = templates;
         _productOptionRepository = productOptionRepository;
         _productRepository = productRepository;
         _productVariantRepository = productVariantRepository;
@@ -46,18 +50,39 @@ public class ProductOptionService : IProductOptionService
         var product = await _productRepository.GetByIdAsync(productID);
         if (product == null) throw new NotFoundException("Không tìm thấy product.");
 
-        var name = dto.Name.Trim();
+        // O2: từ mẫu → sao chép tên + giá trị đã chọn, giữ liên kết truy vết
+        OptionTemplate? template = null;
+        if (dto.TemplateId is { } templateId)
+        {
+            template = await _templates.GetAllAsync(q => q.Include(x => x.Values).Where(x => x.Id == templateId)) is { Count: 1 } found
+                ? found[0]
+                : throw new BadRequestException("Không tìm thấy mẫu option.");
+        }
+
+        var name = string.IsNullOrWhiteSpace(dto.Name) ? template?.Name : dto.Name.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            throw new BadRequestException("Tên option không được để trống.");
         if (await _productOptionRepository.ExistsAsync(product.Id, name))
             throw new BadRequestException("Option này đã có rồi.");
 
-        var values = (dto.Values ?? [])
-            .Where(x => !string.IsNullOrWhiteSpace(x))
-            .Select(x => x.Trim())
-            .Distinct()
-            .ToList();
+        var picked = new List<(string Value, int? TemplateValueId)>();
+        if (template != null)
+        {
+            var wanted = (dto.TemplateValueIds ?? []).Distinct().ToList();
+            if (wanted.Any(id => template.Values.All(v => v.Id != id)))
+                throw new BadRequestException("Có giá trị không thuộc mẫu option.");
+            picked.AddRange(template.Values
+                .Where(v => wanted.Count == 0 || wanted.Contains(v.Id))
+                .OrderBy(v => v.SortOrder).ThenBy(v => v.Id)
+                .Select(v => (v.Value, (int?)v.Id)));
+        }
+        foreach (var value in (dto.Values ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()))
+            if (picked.All(p => p.Value != value))
+                picked.Add((value, null));
+
         var existingValue = string.IsNullOrWhiteSpace(dto.ValueForExistingVariants) ? null : dto.ValueForExistingVariants.Trim();
-        if (existingValue != null && !values.Contains(existingValue))
-            values.Insert(0, existingValue);
+        if (existingValue != null && picked.All(p => p.Value != existingValue))
+            picked.Insert(0, (existingValue, null));
 
         var variants = await _productVariantRepository.GetByProductIdWithValuesAsync(productID);
         if (variants.Count > 0 && existingValue == null)
@@ -71,12 +96,16 @@ public class ProductOptionService : IProductOptionService
         {
             ProductID = productID,
             OptionName = name,
+            OptionTemplateId = template?.Id,
             SortOrder = options.Count == 0 ? 0 : options.Max(x => x.SortOrder) + 1
         };
-        for (var i = 0; i < values.Count; i++)
-            newOpt.OptionValues.Add(new OptionValue { Value = values[i], SortOrder = i });
+        for (var i = 0; i < picked.Count; i++)
+            newOpt.OptionValues.Add(new OptionValue { Value = picked[i].Value, OptionTemplateValueId = picked[i].TemplateValueId, SortOrder = i });
 
-        await _unitOfWork.BeginTransactionAsync();
+        // Dùng transaction của caller nếu có (tạo sản phẩm kèm option, O2)
+        var ownsTransaction = !_unitOfWork.HasActiveTransaction;
+        if (ownsTransaction)
+            await _unitOfWork.BeginTransactionAsync();
         try
         {
             await _productOptionRepository.AddAsync(newOpt);
@@ -90,11 +119,13 @@ public class ProductOptionService : IProductOptionService
                 await _unitOfWork.SaveChangesAsync();
             }
 
-            await _unitOfWork.CommitTransactionAsync();
+            if (ownsTransaction)
+                await _unitOfWork.CommitTransactionAsync();
         }
         catch
         {
-            await _unitOfWork.RollbackTransactionAsync();
+            if (ownsTransaction)
+                await _unitOfWork.RollbackTransactionAsync();
             throw;
         }
 
@@ -152,6 +183,7 @@ public class ProductOptionService : IProductOptionService
             ProductID = option.ProductID,
             Name = option.OptionName,
             SortOrder = option.SortOrder,
+            TemplateId = option.OptionTemplateId,
             Values = values
                 .OrderBy(x => x.SortOrder).ThenBy(x => x.Id)
                 .Select(x => new OptionValueResponseDto

@@ -40,15 +40,15 @@ public class OrderProfile : Profile
     )
     .ForMember(
         dest => dest.ProductName,
-        opt => opt.MapFrom(src => src.ProductVariants.Product.ProductName)
+        opt => opt.MapFrom(src => OrderItemSnapshot.ProductName(src))
     )
     .ForMember(
         dest => dest.SKU,
-        opt => opt.MapFrom(src => src.ProductVariants.SKU)
+        opt => opt.MapFrom(src => OrderItemSnapshot.Sku(src))
     )
     .ForMember(
         dest => dest.OptionValues,
-        opt => opt.MapFrom(src => src.ProductVariants.ProductVariantValues)
+        opt => opt.MapFrom(src => OrderItemSnapshot.OptionValues(src))
     )
     .ForMember(
         dest => dest.ImageUrl,

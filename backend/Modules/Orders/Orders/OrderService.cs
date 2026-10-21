@@ -291,6 +291,14 @@ public partial class OrderService : IOrderService
                     await _businessSettings.GetIntAsync(BusinessSettingKeys.UnpaidOnlineOrderTimeoutMinutes));
             }
 
+            // Snapshot tên / SKU / option của từng dòng (kể cả quà): đơn cũ không đổi theo catalog
+            var described = (await _productVariantRepository.GetAllProductVariantByIdsAsync(
+                    order.OrderItems.Select(x => x.ProductVariantID).Distinct().ToList()))
+                .ToDictionary(x => x.Id);
+            foreach (var item in order.OrderItems)
+                if (described.TryGetValue(item.ProductVariantID, out var variant))
+                    OrderItemSnapshot.Apply(item, variant);
+
             await _orderRepository.AddAsync(order);
             await _unitOfWork.SaveChangesAsync();
 

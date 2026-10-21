@@ -19,6 +19,9 @@ public class ProductOptions : Entity
     // Thứ tự hiển thị (Màu trước Size…), s15e O1; tạo mới = cuối danh sách
     public int SortOrder{set;get;}
 
+    // O2: mẫu đã sao chép (null = option tự gõ)
+    public int? OptionTemplateId{set;get;}
+
     public virtual ICollection<OptionValue> OptionValues{set;get;}
     = new List<OptionValue>();
 }

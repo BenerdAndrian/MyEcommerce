@@ -29,4 +29,8 @@ public class CreateProductDto
         public string? Sku{set;get;}
 
         public List<InitialStockDto> InitialStocks{set;get;} = new();
+
+        // O2: tạo luôn option (cần HasOptions = true; thường từ mẫu của danh mục) và thông số cấp sản phẩm trong 1 request
+        public List<CreateProductOptionDto> Options{set;get;} = new();
+        public List<CreateProductAttributeDto> Attributes{set;get;} = new();
 }

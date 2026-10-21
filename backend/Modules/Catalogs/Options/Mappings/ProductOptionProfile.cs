@@ -10,6 +10,7 @@ public class ProductOptionProfile : Profile
         CreateMap<CreateProductOptionDto, ProductOptions>()
             .ForMember(x => x.OptionName, opt => opt.MapFrom(x => x.Name))
             .ForMember(x => x.SortOrder, opt => opt.Ignore())
+            .ForMember(x => x.OptionTemplateId, opt => opt.Ignore())
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.ProductID, opt => opt.Ignore())
             .ForMember(x => x.Product, opt => opt.Ignore())
@@ -17,6 +18,7 @@ public class ProductOptionProfile : Profile
         CreateMap<UpdateProductOptionDto, ProductOptions>()
             .ForMember(x => x.OptionName, opt => opt.MapFrom(x => x.Name))
             .ForMember(x => x.SortOrder, opt => opt.Ignore())
+            .ForMember(x => x.OptionTemplateId, opt => opt.Ignore())
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.ProductID, opt => opt.Ignore())
             .ForMember(x => x.Product, opt => opt.Ignore())
@@ -24,6 +26,7 @@ public class ProductOptionProfile : Profile
         CreateMap<ProductOptions, ProductOptionResponseDto>()
             .ForMember(x => x.ProductOptionID, opt => opt.MapFrom(x => x.Id))
             .ForMember(x => x.Name, opt => opt.MapFrom(x => x.OptionName))
-            .ForMember(x => x.Values, opt => opt.Ignore());
+            .ForMember(x => x.Values, opt => opt.Ignore())
+            .ForMember(x => x.TemplateId, opt => opt.MapFrom(x => x.OptionTemplateId));
     }
 }

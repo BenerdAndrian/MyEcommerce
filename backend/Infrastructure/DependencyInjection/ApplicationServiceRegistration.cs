@@ -165,6 +165,10 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IVariantCostRepository, VariantCostRepository>();
         // Tích điểm hạng thành viên (s15e): handler sự kiện tự đăng ký; worker xét hạng hết kỳ
         services.AddScoped<ILoyaltyService, LoyaltyService>();
+        // Mẫu option / thông số theo danh mục (O2)
+        services.AddScoped<IOptionTemplateService, OptionTemplateService>();
+        // Sinh variant theo tổ hợp (O3)
+        services.AddScoped<IVariantGeneratorService, VariantGeneratorService>();
         if (workersEnabled) services.AddHostedService<LoyaltyWorker>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ICloudStorageService, CloudStorageService>();

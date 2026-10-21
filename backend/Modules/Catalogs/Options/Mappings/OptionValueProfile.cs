@@ -8,11 +8,13 @@ public class OptionValueProfile : Profile
         // SortOrder do service gán (cuối danh sách)
         CreateMap<CreateOptionValueDto, OptionValue>()
             .ForMember(x => x.SortOrder, opt => opt.Ignore())
+            .ForMember(x => x.OptionTemplateValueId, opt => opt.Ignore())
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.ProductOptions, opt => opt.Ignore())
             .ForMember(x => x.ProductVariantValues, opt => opt.Ignore());
         // Không đổi option cha khi sửa value
         CreateMap<UpdateOptionValueDto, OptionValue>()
+            .ForMember(x => x.OptionTemplateValueId, opt => opt.Ignore())
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.ProductOptionID, opt => opt.Ignore())
             .ForMember(x => x.ProductOptions, opt => opt.Ignore())
