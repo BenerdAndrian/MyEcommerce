@@ -9,7 +9,7 @@ public class CampaignService : ICampaignService
     private readonly ICampaignImageRepository _campaignImageRepository;
     private readonly ICampaingPromotionRepository _campaignPromotionRepository;
     private readonly IPromotionRepository _promotionRepository;
-    private readonly IImageDeletionJobRepository _imageDeletionJobRepository;
+    private readonly IImageDeletionJobService _imageDeletionJobs;
 
     private readonly ICampaignImageService _imageService;
     private readonly IUnitOfWork _unitOfWork;
@@ -19,7 +19,7 @@ public class CampaignService : ICampaignService
        ICampaignImageRepository campaignImageRepository,
        ICampaingPromotionRepository campaignPromotionRepository,
        IPromotionRepository promotionRepository,
-       IImageDeletionJobRepository imageDeletionJobRepository,
+       IImageDeletionJobService imageDeletionJobs,
        ICampaignImageService imageService,
        IUnitOfWork unitOfWork,
        IMapper mapper)
@@ -28,7 +28,7 @@ public class CampaignService : ICampaignService
         _campaignImageRepository = campaignImageRepository;
         _campaignPromotionRepository = campaignPromotionRepository;
         _promotionRepository = promotionRepository;
-        _imageDeletionJobRepository = imageDeletionJobRepository;
+        _imageDeletionJobs = imageDeletionJobs;
 
         _imageService = imageService;
         _unitOfWork = unitOfWork;
@@ -43,16 +43,32 @@ public class CampaignService : ICampaignService
 
     public async Task<CampaignDetailResponseDto> GetCampaignById(int id)
     {
-        var campaign = await _campaignRepository.GetCampaignByIdAsync(id);
+        // s15c: trước đây campaign không tồn tại trả 200 với body rỗng
+        var campaign = await _campaignRepository.GetCampaignByIdAsync(id)
+            ?? throw new NotFoundException("không tìm thấy campaign.");
         return _mapper.Map<CampaignDetailResponseDto>(campaign);
+    }
+
+    // Tiêu đề / tóm tắt bắt buộc, kết thúc sau bắt đầu (s15c: trước đây nhận campaign rỗng hoặc kết thúc trước khi bắt đầu)
+    private static void EnsureValid(string? title, string? summary, DateTime? startedAt, DateTime? endedAt)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new BadRequestException("Vui lòng nhập tiêu đề chiến dịch.");
+        if (string.IsNullOrWhiteSpace(summary))
+            throw new BadRequestException("Vui lòng nhập nội dung tóm tắt chiến dịch.");
+        if (startedAt.HasValue && endedAt.HasValue && endedAt <= startedAt)
+            throw new BadRequestException("Thời gian kết thúc phải sau thời gian bắt đầu.");
     }
 
     public async Task<CampaignResponseDto> CreateCampaign(
         CreateCampaignDto dto)
     {
+        EnsureValid(dto.Title, dto.SummaryContent, dto.StartedAt, dto.EndedAt);
         var campaign = await _campaignRepository.GetCampaignNameAsync(dto.Title);
-        if (campaign != null) throw new BadRequestException("đã có campaign cùng tên.");
+        if (campaign != null) throw new ConflictException("đã có campaign cùng tên.");
         var createCampaignDto = _mapper.Map<Campaign>(dto);
+        // Mô tả tùy chọn ở API nhưng cột NOT NULL (s15c: thiếu mô tả → 500)
+        createCampaignDto.Description ??= string.Empty;
         await _campaignRepository.AddAsync(createCampaignDto);
         await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<CampaignResponseDto>(createCampaignDto);
@@ -64,11 +80,16 @@ public class CampaignService : ICampaignService
     {
         var campaign = await _campaignRepository.GetByIdAsync(id);
         if (campaign == null) throw new NotFoundException("không tìm thấy campaign.");
-        var campaignTitle = await _campaignRepository.GetCampaignNameAsync(dto.Title);
-        if (campaignTitle != null && campaignTitle.Id != id) throw new BadRequestException("hiện đang có campaign khác bị trùng tên.");
+        // Tiêu đề / tóm tắt trống = giữ giá trị cũ (PATCH), ngày luôn ghi theo request
+        EnsureValid(string.IsNullOrEmpty(dto.Title) ? campaign.Title : dto.Title,
+            string.IsNullOrEmpty(dto.SummaryContent) ? campaign.SummaryContent : dto.SummaryContent,
+            dto.StartedAt, dto.EndedAt);
+        var campaignTitle = string.IsNullOrEmpty(dto.Title) ? null : await _campaignRepository.GetCampaignNameAsync(dto.Title);
+        if (campaignTitle != null && campaignTitle.Id != id) throw new ConflictException("hiện đang có campaign khác bị trùng tên.");
         if (!string.IsNullOrEmpty(dto.Title)) campaign.Title = dto.Title;
         if (!string.IsNullOrEmpty(dto.SummaryContent)) campaign.SummaryContent = dto.SummaryContent;
-        campaign.Description = dto.Description;
+        // null = giữ mô tả cũ (s15c: trước đây ghi null vào cột NOT NULL → 500)
+        if (dto.Description != null) campaign.Description = dto.Description;
         campaign.StartedAt = dto.StartedAt;
         campaign.EndedAt = dto.EndedAt;
 
@@ -81,8 +102,31 @@ public class CampaignService : ICampaignService
     {
         var campaign = await _campaignRepository.GetByIdAsync(id);
         if (campaign == null) throw new NotFoundException("không tìm thấy campaign.");
-        await _campaignRepository.DeleteCampaignByIdAsync(id);
-        await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Campaign đang được sử dụng, không thể xóa.");
+
+        // s15c: quan hệ ảnh / promotion là ClientCascade (DB không cascade) nên trước đây campaign có ảnh hoặc promotion
+        // luôn 409, và ảnh Cloudinary không được xóa. Nay: gỡ liên kết promotion (promotion giữ nguyên), xóa ảnh + đưa
+        // PublicId vào outbox xóa ảnh, xóa campaign — một transaction.
+        var images = await _campaignImageRepository.GetByCampaignIdAsync(id);
+        var links = await _campaignPromotionRepository.GetAllPromotionByCampaignId(id);
+
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            foreach (var link in links)
+                await _campaignPromotionRepository.DeleteByIdAsync(link.Id);
+            await _campaignImageRepository.DeleteAllImageByCampaignIdAsync(id);
+            foreach (var image in images.Where(x => !string.IsNullOrWhiteSpace(x.PublicId)))
+                await _imageDeletionJobs.EnqueueDeletionAsync(image.PublicId);
+            await _campaignRepository.DeleteCampaignByIdAsync(id);
+
+            await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Campaign đang được sử dụng, không thể xóa.");
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
     }
 
     public async Task ActivateCampaign(int id)
@@ -134,13 +178,6 @@ public class CampaignService : ICampaignService
         if (campaignImage == null) throw new NotFoundException("Không tìm thấy hình ảnh chiến dịch");
         if (campaignImage.CampaignId != id) throw new BadRequestException("hình ảnh này không thuộc chiến dịch này.");
         await _imageService.DeleteCampaignImageAsync(imageId);
-    }
-
-    public async Task UpdateCampaignImage(int imageId, UpdateCampaignImageDto dto)
-    {
-        var campaignImage = await _campaignImageRepository.GetCampaignImageByIdAsync(imageId);
-        if (campaignImage == null) throw new NotFoundException("Không tìm thấy hình ảnh chiến dịch");
-
     }
 
     // Campaign Promotion
