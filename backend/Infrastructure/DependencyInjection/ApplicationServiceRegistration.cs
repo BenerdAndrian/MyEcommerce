@@ -158,6 +158,11 @@ public static class ApplicationServiceRegistration
         // Báo cáo + thống kê Admin (s15c)
         services.Configure<StatisticsOptions>(configuration.GetSection(StatisticsOptions.SectionName));
         services.AddScoped<IStatisticsService, StatisticsService>();
+        // Mua hàng / gia công (s15e P1, design/procurement.md)
+        services.AddScoped<IPartnerService, PartnerService>();
+        services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        // Giá vốn bình quân (s15e P2)
+        services.AddScoped<IVariantCostRepository, VariantCostRepository>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ICloudStorageService, CloudStorageService>();
         services.AddScoped<IImageService, ImageService>();

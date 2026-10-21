@@ -85,6 +85,9 @@ public class InventoryController : ControllerBase
     public async Task<IActionResult> Receive(
         ReceiveInventoryDto dto)
     {
+        // Nhập tay (s15e P1): client không được tự gắn phiếu nhập PO; hàng theo PO đi qua api/warehouse/purchase-orders
+        dto.GoodsReceiptLineId = null;
+
         var inventory =
             await _inventoryService.ReceiveStockAsync(dto);
 

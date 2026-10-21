@@ -13,4 +13,19 @@ public class ReceiveInventoryDto
     [Range(1, int.MaxValue,
         ErrorMessage = "Số lượng hàng nhận vào phải lớn hơn 0.")]
     public int ReceivedProductQuantity { get; set; }
+
+    // s15e P1: nguồn hàng (PO, tồn đầu kỳ, hàng có sẵn, được tặng…); mặc định Unspecified như trước
+    public InventorySourceType SourceType { get; set; }
+
+    // Ghi chú thay cho lý do mặc định ("Hàng được nhập về"); bắt buộc khi SourceType = Other
+    [StringLength(255)]
+    public string? Note { get; set; }
+
+    // Do module Procurement gán khi nhập theo phiếu nhập của PO
+    public int? GoodsReceiptLineId { get; set; }
+
+    // P2: giá nhập 1 đơn vị (không gồm VAT). Có → tính lại giá vốn bình quân; không có → giữ bình quân hiện tại.
+    // Hàng có sẵn / được tặng: 0 hoặc giá ước tính do admin nhập.
+    [Range(typeof(decimal), "0", "9999999999999999.9999", ErrorMessage = "Giá nhập không được âm.")]
+    public decimal? UnitCost { get; set; }
 }

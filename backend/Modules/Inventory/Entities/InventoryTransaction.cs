@@ -22,5 +22,15 @@ public class InventoryTransaction : Entity
 
     public int? OrderID { get; set; }
 
+    // Nguồn hàng nhập (s15e P1, design/procurement.md 5b): PO, tồn đầu kỳ, hàng có sẵn, được tặng… ; 0 = dữ liệu cũ
+    public InventorySourceType SourceType { get; set; }
+
+    // Dòng phiếu nhập của PO (nguồn PurchaseOrder)
+    public int? GoodsReceiptLineId { get; set; }
+
+    // Giá vốn đơn vị của lần nhập / xuất này (P2): nhập = giá nhập (hoặc bình quân hiện tại nếu không có giá),
+    // xuất bán = bình quân tại lúc xuất, nhập lại hàng trả = giá đã xuất của đơn đó. null = chưa có giá vốn.
+    public decimal? UnitCost { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }

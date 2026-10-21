@@ -1,0 +1,12 @@
+// Nguồn của một lần tăng tồn (s15e P1). Unspecified = giao dịch trước khi có trường này / không phải nhập hàng.
+public enum InventorySourceType
+{
+    Unspecified = 0,
+    PurchaseOrder = 1,
+    OpeningBalance = 2,
+    Owned = 3,
+    Gift = 4,
+    Return = 5,
+    Adjustment = 6,
+    Other = 7
+}
