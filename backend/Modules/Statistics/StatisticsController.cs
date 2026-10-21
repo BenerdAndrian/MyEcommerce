@@ -22,6 +22,11 @@ public class StatisticsController(IStatisticsService statistics) : ControllerBas
     public async Task<IActionResult> TopProducts([FromQuery] TopProductsQueryDto query, CancellationToken cancellationToken) =>
         Ok(await statistics.GetTopProductsAsync(query, cancellationToken));
 
+    // GET api/admin/statistics/profit?from=&to= : doanh thu thuần, giá vốn hàng bán, lợi nhuận gộp, biên %, giá trị tồn (P2)
+    [HttpGet("profit")]
+    public async Task<IActionResult> Profit([FromQuery] StatisticsQueryDto query, CancellationToken cancellationToken) =>
+        Ok(await statistics.GetProfitAsync(query, cancellationToken));
+
     // GET api/admin/statistics/low-stock?threshold=5&warehouseId=&limit=50
     [HttpGet("low-stock")]
     public async Task<IActionResult> LowStock([FromQuery] LowStockQueryDto query, CancellationToken cancellationToken) =>

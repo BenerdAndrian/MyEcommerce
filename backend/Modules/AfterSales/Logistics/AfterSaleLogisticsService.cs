@@ -226,7 +226,8 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
                 afterSale.Item.ProductVariantId,
                 afterSale.OptedWarehouseId.Value,
                 afterSale.Item.ReturnQuantity,
-                $"Hàng đổi (đổi ý) đạt kiểm định, after-sale {afterSale.Id}");
+                $"Hàng đổi (đổi ý) đạt kiểm định, after-sale {afterSale.Id}",
+                afterSale.OrderId);
 
             afterSale.RestockedAt = now;
         }

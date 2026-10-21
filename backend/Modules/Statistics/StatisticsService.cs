@@ -12,6 +12,7 @@ public interface IStatisticsService
     Task<SalesSeriesDto> GetSalesAsync(SalesQueryDto query, CancellationToken cancellationToken = default);
     Task<List<TopProductDto>> GetTopProductsAsync(TopProductsQueryDto query, CancellationToken cancellationToken = default);
     Task<List<LowStockItemDto>> GetLowStockAsync(LowStockQueryDto query, CancellationToken cancellationToken = default);
+    Task<ProfitReportDto> GetProfitAsync(StatisticsQueryDto query, CancellationToken cancellationToken = default);
 }
 
 public class StatisticsService(
@@ -182,6 +183,48 @@ public class StatisticsService(
                 Available = x.OnHand - x.ReservedQuantity
             })
             .ToListAsync(cancellationToken);
+    }
+
+    // P2: giá vốn từ sổ kho (InventoryService ghi UnitCost ở mọi lần xuất bán / nhập lại hàng trả)
+    public async Task<ProfitReportDto> GetProfitAsync(StatisticsQueryDto query, CancellationToken cancellationToken = default)
+    {
+        var period = Period(query);
+        var overview = await GetOverviewAsync(query, cancellationToken);
+
+        var movements = await db.Set<InventoryTransaction>().AsNoTracking()
+            .Where(x => x.CreatedAt >= period.FromUtc && x.CreatedAt < period.ToUtcExclusive &&
+                        (x.Type == InventoryTransactionType.Sale || (x.Type == InventoryTransactionType.Return && x.OrderID != null)))
+            .Select(x => new { x.Type, x.Quantity, x.UnitCost })
+            .ToListAsync(cancellationToken);
+
+        var sold = movements.Where(x => x.Type == InventoryTransactionType.Sale).ToList();
+        var returned = movements.Where(x => x.Type == InventoryTransactionType.Return).ToList();
+        var cogs = CurrencyPrecision.Round(
+            sold.Sum(x => x.Quantity * (x.UnitCost ?? 0m)) - returned.Sum(x => x.Quantity * (x.UnitCost ?? 0m)), Currency);
+
+        var stock = await db.Set<es.Stock>().AsNoTracking()
+            .Where(x => x.OnHand > 0)
+            .Select(x => new { x.ProductVariantID, x.OnHand })
+            .ToListAsync(cancellationToken);
+        var costs = await db.Set<VariantCost>().AsNoTracking()
+            .ToDictionaryAsync(x => x.ProductVariantId, x => x.AverageCost, cancellationToken);
+
+        var grossProfit = overview.NetRevenue - cogs;
+        return new ProfitReportDto
+        {
+            From = period.From,
+            To = period.To,
+            Currency = Currency,
+            NetRevenue = overview.NetRevenue,
+            CostOfGoodsSold = cogs,
+            GrossProfit = grossProfit,
+            GrossMarginPercent = overview.NetRevenue == 0 ? null : Math.Round(grossProfit * 100m / overview.NetRevenue, 2),
+            UnitsSold = sold.Sum(x => x.Quantity),
+            UnitsReturnedToStock = returned.Sum(x => x.Quantity),
+            UnitsSoldWithoutCost = sold.Where(x => x.UnitCost == null).Sum(x => x.Quantity),
+            InventoryValue = CurrencyPrecision.Round(stock.Where(x => costs.ContainsKey(x.ProductVariantID)).Sum(x => x.OnHand * costs[x.ProductVariantID]), Currency),
+            UnitsInStockWithoutCost = stock.Where(x => !costs.ContainsKey(x.ProductVariantID)).Sum(x => x.OnHand)
+        };
     }
 
     private IQueryable<Order> OrdersCreatedIn(StatisticsPeriod period) =>

@@ -29,7 +29,7 @@ public interface IInventoryService
         AdjustInventoryDto dto);
 
     // Hàng trả đạt kiểm định nhập lại tồn bán được (policy 21). Không SaveChanges (transaction của caller).
-    Task RestockReturnedAsync(int productVariantId, int warehouseId, int quantity, string reason);
+    Task RestockReturnedAsync(int productVariantId, int warehouseId, int quantity, string reason, int? orderId = null);
 
     Task<StockResponseDto> ReserveStockAsync(
         ReserveInventoryDto dto);

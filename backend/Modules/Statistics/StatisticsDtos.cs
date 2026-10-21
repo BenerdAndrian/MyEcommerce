@@ -97,3 +97,25 @@ public class LowStockItemDto
     public int Reserved { get; set; }
     public int Available { get; set; }
 }
+
+// P2 (s15e): lợi nhuận gộp = doanh thu thuần (cùng cách tính overview) − giá vốn hàng bán (sổ kho: xuất bán − hàng trả nhập lại,
+// theo giá vốn bình quân liên hoàn). Doanh thu ghi theo ngày thanh toán, giá vốn theo ngày xuất kho → kỳ ngắn có thể lệch.
+public class ProfitReportDto
+{
+    public DateOnly From { get; set; }
+    public DateOnly To { get; set; }
+    public string Currency { get; set; } = null!;
+    public decimal NetRevenue { get; set; }
+    public decimal CostOfGoodsSold { get; set; }
+    public decimal GrossProfit { get; set; }
+    // null khi doanh thu thuần = 0
+    public decimal? GrossMarginPercent { get; set; }
+    public int UnitsSold { get; set; }
+    public int UnitsReturnedToStock { get; set; }
+    // Đơn vị xuất bán khi variant chưa có giá vốn (giá vốn hàng bán thấp hơn thực tế)
+    public int UnitsSoldWithoutCost { get; set; }
+    // Giá trị tồn hiện tại = Σ tồn × giá vốn bình quân (không theo kỳ); tồn chưa có giá vốn không tính
+    public decimal InventoryValue { get; set; }
+    public int UnitsInStockWithoutCost { get; set; }
+}
+

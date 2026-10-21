@@ -14,6 +14,6 @@ public class SaleInventoryDto
         ErrorMessage = "Số lượng hàng giữ lại phải lớn hơn 0.")]
     public int SaleProductQuantity { get; set; }
 
-    // Thêm sau khi có Order
-    // public int OrderID { get; set; }
+    // Đơn của lần xuất bán (P2: giá vốn theo đơn, hàng trả nhập lại đúng giá đã xuất)
+    public int? OrderId { get; set; }
 }

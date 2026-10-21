@@ -150,7 +150,8 @@ public class ShipmentTrackingService
                     {
                         ProductVariantID = item.ProductVariantId,
                         WarehouseID = shipment.OrderWarehouse.WarehouseId,
-                        SaleProductQuantity = item.Quantity
+                        SaleProductQuantity = item.Quantity,
+                        OrderId = shipment.OrderWarehouse.OrderId
                     });
                 }
             }

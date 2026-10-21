@@ -19,6 +19,9 @@ public class InventoryService : IInventoryService
     // Xem tồn kho (s15): Admin mọi kho, Warehouse chỉ kho được phân công. Nhập/điều chỉnh vẫn chỉ Admin (controller).
     private readonly IWarehouseScope _warehouseScope;
 
+    // Giá vốn bình quân (P2): chỉ InventoryService đổi
+    private readonly IVariantCostRepository _variantCosts;
+
     public InventoryService(
         IStockRepository StockRepository,
         IWarehouseRepository warehouseRepository,
@@ -27,8 +30,10 @@ public class InventoryService : IInventoryService
         IUnitOfWork unitOfWork,
         IMapper mapper,
         ILogger<InventoryService> logger,
-        IWarehouseScope warehouseScope)
+        IWarehouseScope warehouseScope,
+        IVariantCostRepository variantCosts)
     {
+        _variantCosts = variantCosts;
         _warehouseScope = warehouseScope;
         _logger = logger;
         _StockRepository = StockRepository;
@@ -43,8 +48,8 @@ public class InventoryService : IInventoryService
     {
         var productVariant = await _productVariantRepository.GetByIdAsync(productVariantId);
         if (productVariant == null) throw new NotFoundException("Không tìm thấy sản phẩm này.");
+        // Chưa nhập kho ở đâu = còn 0 (trước s15d: 404 → chi tiết variant mới lỗi, thêm giỏ báo "không tìm thấy" thay vì hết hàng)
         var stocks = await _StockRepository.GetStockByProductVariantIdAsync(productVariantId);
-        if (!stocks.Any()) throw new NotFoundException("không tìm thấy dữ liệu hàng của sản phẩm này trong kho.");
         var TotalavailableQuantity = stocks.Sum(x => x.Available);
         return TotalavailableQuantity;
     }
@@ -88,6 +93,12 @@ public class InventoryService : IInventoryService
     public async Task<StockResponseDto> ReceiveStockAsync(
      ReceiveInventoryDto dto)
     {
+        if (dto.SourceType == InventorySourceType.Other && string.IsNullOrWhiteSpace(dto.Note))
+            throw new BadRequestException("Nguồn hàng \"Khác\" cần ghi chú.");
+        // Nguồn PurchaseOrder chỉ đi qua phiếu nhập của PO (không nhập tay lách số đặt / phần vượt cần duyệt)
+        if (dto.SourceType == InventorySourceType.PurchaseOrder && dto.GoodsReceiptLineId == null)
+            throw new BadRequestException("Hàng theo PO phải nhập qua phiếu nhập của PO.");
+
         var productVariant =
             await _productVariantRepository
                 .GetByIdAsync(dto.ProductVariantID);
@@ -103,6 +114,10 @@ public class InventoryService : IInventoryService
         if (warehouse == null)
             throw new NotFoundException(
                 "Kho này không tồn tại.");
+
+        // Tồn toàn shop trước lần nhập này → bình quân liên hoàn
+        var existingQty = await OnHandAllWarehousesAsync(dto.ProductVariantID);
+        var unitCost = await ApplyReceiptCostAsync(dto.ProductVariantID, existingQty, dto.ReceivedProductQuantity, dto.UnitCost);
 
         var stock =
             await _StockRepository.GetStockAsync(
@@ -126,7 +141,10 @@ public class InventoryService : IInventoryService
             Type = InventoryTransactionType.Received,
             QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
             Quantity = dto.ReceivedProductQuantity,
-            Reason = "Hàng được nhập về",
+            Reason = string.IsNullOrWhiteSpace(dto.Note) ? "Hàng được nhập về" : dto.Note.Trim(),
+            SourceType = dto.SourceType,
+            GoodsReceiptLineId = dto.GoodsReceiptLineId,
+            UnitCost = unitCost,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -195,10 +213,18 @@ public class InventoryService : IInventoryService
 
     }
 
-    public async Task RestockReturnedAsync(int productVariantId, int warehouseId, int quantity, string reason)
+    public async Task RestockReturnedAsync(int productVariantId, int warehouseId, int quantity, string reason, int? orderId = null)
     {
         if (quantity <= 0)
             throw new BadRequestException("Số lượng nhập lại không hợp lệ.");
+
+        // P2: hàng trả nhập lại đúng giá vốn đã xuất cho đơn đó (giảm giá vốn hàng bán đúng số đã ghi), tính lại bình quân
+        var soldCost = orderId is { } id
+            ? InventoryCostRules.AverageOf((await _inventoryTransactionRepository.GetAllAsync(q => q.Where(x =>
+                    x.OrderID == id && x.Type == InventoryTransactionType.Sale && x.Stock.ProductVariantID == productVariantId)))
+                .Select(x => (x.Quantity, x.UnitCost)))
+            : null;
+        var unitCost = await ApplyReceiptCostAsync(productVariantId, await OnHandAllWarehousesAsync(productVariantId), quantity, soldCost);
 
         var stock = await _StockRepository.GetStockAsync(productVariantId, warehouseId);
 
@@ -216,6 +242,9 @@ public class InventoryService : IInventoryService
 
         stock.OnHand += quantity;
 
+        // Hàng trả về bán lại được → không còn tính là đã bán
+        await ChangeSoldQuantityAsync(productVariantId, -quantity);
+
         await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
         {
             Stock = stock,
@@ -223,6 +252,9 @@ public class InventoryService : IInventoryService
             QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
             Quantity = quantity,
             Reason = reason,
+            SourceType = InventorySourceType.Return,
+            OrderID = orderId,
+            UnitCost = unitCost,
             CreatedAt = DateTime.UtcNow
         });
     }
@@ -308,12 +340,17 @@ public class InventoryService : IInventoryService
 
         stock.ReservedQuantity -= dto.SaleProductQuantity;
         stock.OnHand -= dto.SaleProductQuantity;
+
+        await ChangeSoldQuantityAsync(dto.ProductVariantID, dto.SaleProductQuantity);
         var inventoryTransaction = new InventoryTransaction
         {
             Stock = stock,
             Type = InventoryTransactionType.Sale,
             QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand, InventoryQuantityType.Reserved },
             Quantity = dto.SaleProductQuantity,
+            // P2: xuất theo giá vốn bình quân tại thời điểm xuất (null = variant chưa có giá vốn)
+            UnitCost = (await _variantCosts.GetTrackedAsync(dto.ProductVariantID))?.AverageCost,
+            OrderID = dto.OrderId,
             Reason = "Xuất sản phẩm khỏi kho và vận chuyển",
             CreatedAt = DateTime.UtcNow
         };
@@ -323,4 +360,42 @@ public class InventoryService : IInventoryService
         return _mapper.Map<StockResponseDto>(stock);
     }
 
+    private async Task<int> OnHandAllWarehousesAsync(int productVariantId) =>
+        (await _StockRepository.GetStockByProductVariantIdAsync(productVariantId)).Sum(x => x?.OnHand ?? 0);
+
+    // Giá vốn bình quân liên hoàn chỉ đổi ở đây (P2): lần nhập có giá → (tồn × bình quân + nhập × giá) / (tồn + nhập).
+    // Không có giá → giữ bình quân, sổ ghi giá bình quân hiện tại (null nếu chưa có). Trả về giá ghi vào sổ cho lần nhập.
+    private async Task<decimal?> ApplyReceiptCostAsync(int productVariantId, int existingQty, int quantity, decimal? unitCost)
+    {
+        var cost = await _variantCosts.GetTrackedAsync(productVariantId);
+        if (unitCost is not { } price)
+            return cost?.AverageCost;
+        if (price < 0)
+            throw new BadRequestException("Giá nhập không được âm.");
+
+        var isNew = cost == null;
+        if (cost == null)
+        {
+            cost = new VariantCost { ProductVariantId = productVariantId };
+            _variantCosts.Add(cost);
+        }
+
+        cost.AverageCost = InventoryCostRules.NewAverage(existingQty, isNew ? null : cost.AverageCost, quantity, price);
+        cost.UpdatedAt = DateTime.UtcNow;
+        cost.Version++;
+        return Math.Round(price, InventoryCostRules.CostDecimals, MidpointRounding.AwayFromZero);
+    }
+
+    // Số đã bán (ProductVariants.SoldQuantity) chỉ đổi ở đây: + khi xuất kho bán, − khi hàng trả nhập lại kho.
+    // Cập nhật thẳng DB nên phải nằm trong transaction của nghiệp vụ: lỗi sau đó thì rollback cùng tồn kho.
+    private async Task ChangeSoldQuantityAsync(int productVariantId, int delta)
+    {
+        if (!_unitOfWork.HasActiveTransaction)
+        {
+            throw new InvalidOperationException(
+                "Cập nhật số đã bán phải chạy trong transaction của nghiệp vụ (cùng thay đổi tồn kho).");
+        }
+
+        await _productVariantRepository.ChangeSoldQuantityAsync(productVariantId, delta);
+    }
 }
