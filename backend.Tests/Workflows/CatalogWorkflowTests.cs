@@ -61,7 +61,7 @@ public class CatalogWorkflowTests
     {
         await using var app = await AdminAppAsync();
 
-        var product = await app.RunAsync(sp => sp.GetRequiredService<IProductService>().CreateProduct(new CreateProductDto { ProductName = "Tai nghe test", Description = "d", CategoryID = 1 }));
+        var product = await app.RunAsync(sp => sp.GetRequiredService<IProductService>().CreateProduct(new CreateProductDto { ProductName = "Tai nghe test", Description = "d", CategoryID = 1, HasOptions = true }));
         var option = await app.RunAsync(sp => sp.GetRequiredService<IProductOptionService>().CreateProductOption(product.ProductID, new CreateProductOptionDto { Name = "Màu" }));
         var black = await app.RunAsync(sp => sp.GetRequiredService<IOptionValueService>().CreateAsync(option.ProductOptionID, new CreateOptionValueDto { ProductOptionID = option.ProductOptionID, Value = "Đen" }));
 
@@ -89,7 +89,7 @@ public class CatalogWorkflowTests
     public async Task Product_list_survives_products_without_variants_and_counts_a_single_unit_as_in_stock()
     {
         await using var app = await AdminAppAsync();
-        var empty = await app.RunAsync(sp => sp.GetRequiredService<IProductService>().CreateProduct(new CreateProductDto { ProductName = "Chưa có variant", Description = "d", CategoryID = 1 }));
+        var empty = await app.RunAsync(sp => sp.GetRequiredService<IProductService>().CreateProduct(new CreateProductDto { ProductName = "Chưa có variant", Description = "d", CategoryID = 1, HasOptions = true }));
 
         // Variant 1 còn đúng 1 đơn vị bán được ở mọi kho
         await using (var db = app.CreateDbContext())

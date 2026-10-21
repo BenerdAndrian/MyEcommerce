@@ -14,6 +14,7 @@ public class ProductVariantService : IProductVariantService
     private readonly IInventoryService _inventoryService;
     private readonly IProductVariantValueRepository _productVariantValueRepository;
     private readonly IStockRepository _stockRepository;
+    private readonly IProductVariantSpecificationService _specifications;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
@@ -25,9 +26,11 @@ public class ProductVariantService : IProductVariantService
         IOptionValueRepository optionValueRepository,
         IProductVariantValueRepository productVariantValueRepository,
         IProductOptionRepository ProductOptionRepository,
+        IProductVariantSpecificationService specifications,
         IUnitOfWork unitOfWork,
         IMapper mapper)
     {
+        _specifications = specifications;
         _productRepository = productRepository;
         _inventoryService = inventoryService;
         _stockRepository = stockRepository;
@@ -50,67 +53,138 @@ public class ProductVariantService : IProductVariantService
             throw new NotFoundException(
                 "Không tìm thấy Product.");
 
-        // 2. Check SKU (duy nhất toàn hệ thống; tham số đầu là variant được loại trừ — tạo mới thì không có.
-        //    Trước đây truyền productId: variant có Id trùng productId bị bỏ qua → SKU trùng lọt qua)
-        var skuExists = await _productVariantRepository
-            .ExistsSkuAsync(0, dto.SKU);
-        if (skuExists)
+        var initialStocks = ValidateInitialStocks(dto.InitialStocks);
+
+        // 2. SKU: bỏ trống → tự sinh; có thì duy nhất toàn hệ thống (tham số đầu là variant được loại trừ — tạo mới
+        //    thì không có. Trước đây truyền productId: variant có Id trùng productId bị bỏ qua → SKU trùng lọt qua)
+        var sku = string.IsNullOrWhiteSpace(dto.SKU)
+            ? await GenerateSkuAsync(id)
+            : dto.SKU.Trim();
+        if (await _productVariantRepository.ExistsSkuAsync(0, sku))
             throw new BadRequestException(
                 "SKU đã tồn tại.");
-        // 3. Check OptionValue
-        var optionValues = await _optionValueRepository.GetByIdsAsync(dto.OptionValueIDs);
-        if (optionValues.Count != dto.OptionValueIDs.Count)
-            throw new NotFoundException(
-                "Một hoặc nhiều OptionValue không tồn tại.");
-        // 4. Check OptionValue thuộc Product
-        foreach (var optionValue in optionValues)
-        {
-            if (optionValue.ProductOptions.ProductID != id)
-            {
-                throw new BadRequestException(
-                    "OptionValue không thuộc Product này.");
-            }
-        }
 
-        // 5. Một variant không được có
-        //    nhiều value thuộc cùng một option
-        var duplicatedOptions = optionValues
-            .GroupBy(x => x.ProductOptionID)
-            .Any(x => x.Count() > 1);
+        // 3. OptionValue có thật, thuộc product, tổ hợp hợp lệ (VariantOptionRules)
+        var optionValues = await LoadProductOptionValuesAsync(id, dto.OptionValueIDs);
+        await EnsureValidCombinationAsync(id, null, optionValues);
 
-        if (duplicatedOptions)
-        {
-            throw new BadRequestException(
-                "Một Variant không thể có nhiều Value của cùng một Option.");
-        }
-
-        // 6. Tạo ProductVariant
-        // var variant = new ProductVariants
-        // {
-        //     ProductID = productId,
-        //     SKU = dto.SKU,
-        //     Price = dto.Price
-        // };
+        // 4. Tạo ProductVariant + ProductVariantValue
         var productVariants = _mapper.Map<ProductVariants>(dto);
         productVariants.ProductID = id;
+        productVariants.SKU = sku;
 
-        // 7. Tạo ProductVariantValue
         foreach (var optionValue in optionValues)
         {
             productVariants.ProductVariantValues.Add(
                 new ProductVariantValue
                 {
-                    OptionValueID = optionValue.Id,
-                
+                    OptionValueID = optionValue.Id
                 });
         }
-        // 8. Add
-        await _productVariantRepository.AddAsync(productVariants);
-        // 9. Save
-        await _unitOfWork.SaveChangesAsync();
-        // 10. Response
+
+        // 5. Lưu variant + nhập tồn ban đầu trong 1 transaction (nhập kho cần Id của variant).
+        //    Đã có transaction của caller (tạo sản phẩm + variant mặc định) thì chạy trong đó.
+        var ownsTransaction = !_unitOfWork.HasActiveTransaction;
+        if (ownsTransaction)
+            await _unitOfWork.BeginTransactionAsync();
+
+        try
+        {
+            await _productVariantRepository.AddAsync(productVariants);
+            await _unitOfWork.SaveChangesAsync();
+
+            foreach (var stock in initialStocks)
+            {
+                await _inventoryService.ReceiveStockAsync(new ReceiveInventoryDto
+                {
+                    ProductVariantID = productVariants.Id,
+                    WarehouseID = stock.WarehouseId,
+                    ReceivedProductQuantity = stock.Quantity,
+                    SourceType = InventorySourceType.OpeningBalance,
+                    UnitCost = stock.UnitCost
+                });
+            }
+
+            if (ownsTransaction)
+                await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            if (ownsTransaction)
+                await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
+
         return _mapper.Map<GetProductVariantResponseDto>(productVariants);
-        
+    }
+
+    // Tồn ban đầu: số lượng không âm, mỗi kho 1 dòng; dòng 0 bỏ qua (kho chưa có hàng = 0)
+    private static List<InitialStockDto> ValidateInitialStocks(List<InitialStockDto>? stocks)
+    {
+        stocks ??= [];
+
+        if (stocks.Any(x => x.Quantity < 0))
+            throw new BadRequestException("Số lượng tồn kho ban đầu không được âm.");
+        if (stocks.Any(x => x.UnitCost < 0))
+            throw new BadRequestException("Giá vốn tồn đầu không được âm.");
+
+        if (stocks.GroupBy(x => x.WarehouseId).Any(g => g.Count() > 1))
+            throw new BadRequestException("Mỗi kho chỉ nhập tồn ban đầu một lần.");
+
+        return stocks.Where(x => x.Quantity > 0).ToList();
+    }
+
+    // SKU tự sinh: SP{productId} cho variant đầu tiên, SP{productId}-{n} cho các variant sau (bỏ qua mã đã có)
+    private async Task<string> GenerateSkuAsync(int productId)
+    {
+        var count = (await _productVariantRepository.GetByProductIdAsync(productId)).Count;
+
+        for (var n = count; ; n++)
+        {
+            var candidate = n == 0 ? $"SP{productId}" : $"SP{productId}-{n + 1}";
+            if (!await _productVariantRepository.ExistsSkuAsync(0, candidate))
+                return candidate;
+        }
+    }
+
+    private async Task<List<OptionValue>> LoadProductOptionValuesAsync(int productId, List<int>? optionValueIds)
+    {
+        var ids = (optionValueIds ?? []).Distinct().ToList();
+        var optionValues = await _optionValueRepository.GetByIdWithProductOptionsAsync(ids);
+
+        if (optionValues.Count != ids.Count)
+            throw new BadRequestException(
+                "Một hoặc nhiều OptionValue không tồn tại.");
+
+        if (optionValues.Any(x => x.ProductOptions.ProductID != productId))
+            throw new BadRequestException(
+                "OptionValue không thuộc Product này.");
+
+        return optionValues;
+    }
+
+    private async Task EnsureValidCombinationAsync(int productId, int? variantId, List<OptionValue> optionValues)
+    {
+        var productOptions = (await _ProductOptionRepository.GetByProductIdAsync(productId))
+            .ToDictionary(x => x.Id, x => x.OptionName);
+
+        var others = (await _productVariantRepository.GetByProductIdWithValuesAsync(productId))
+            .Where(x => x.Id != variantId)
+            .Select(x => new VariantOptionRules.ExistingVariant(
+                x.ProductVariantValues.Select(v => v.OptionValueID).ToList()));
+
+        var violation = VariantOptionRules.Check(
+            productOptions,
+            optionValues.Select(x => (x.ProductOptionID, x.Id)).ToList(),
+            others);
+
+        if (violation == null)
+            return;
+
+        if (violation.IsConflict)
+            throw new ConflictException(violation.Message);
+
+        throw new BadRequestException(violation.Message);
     }
 
     public async Task<List<GetProductVariantResponseDto>>
@@ -166,14 +240,19 @@ public class ProductVariantService : IProductVariantService
             ProductId = variant.ProductID,
             ProductName = product.ProductName,
             TotalAvailableQuantity = totalAvailableQuantity,
-            OptionValues = OptionValues.Select(x => new OptionValueDto
+            // Theo thứ tự option rồi thứ tự value (s15e O1)
+            OptionValues = OptionValues
+                .OrderBy(x => productOptions.FirstOrDefault(o => o.Id == x.ProductOptionID)?.SortOrder ?? 0)
+                .ThenBy(x => x.SortOrder)
+                .Select(x => new OptionValueDto
             {
                 OptionValueID = x.Id,
                 OptionName = productOptions
             .FirstOrDefault(u => u.Id == x.ProductOptionID)
             ?.OptionName,
                 OptionValueName = x.Value,
-            }).ToList()
+            }).ToList(),
+            Specifications = await _specifications.GetByProductVariantIdAsync(variant.Id)
         };
 
     }
@@ -193,26 +272,13 @@ public class ProductVariantService : IProductVariantService
         //ktra xem có sản phẩm nào khác đã dùng sku này ko
         var SkuExist = await _productVariantRepository.ExistsSkuAsync(id, dto.SKU);
         if (SkuExist) throw new BadRequestException("SKU đã được sản phẩm khác dùng.");
-        // 3. Get OptionValue
-        var optionValueIds = dto.OptionValueIDs.Distinct().ToList();
-        var OptionValues = await _optionValueRepository.GetByIdWithProductOptionsAsync(optionValueIds);
-        if(OptionValues.Count != dto.OptionValueIDs.Count) throw new BadRequestException("Một hoặc nhiều OptionValue đang không valid.");
-        if(OptionValues.Any(x=>x.ProductOptions.ProductID != variant.ProductID)) throw new BadRequestException("Một hoặc một vài OptionValue không thuộc product.");
-
-        // 5. Check duplicate Option
-        var duplicatedOptions = OptionValues
-            .GroupBy(x => x.ProductOptionID)
-            .Any(x => x.Count() > 1);
-
-        if (duplicatedOptions)
-        {
-            throw new BadRequestException(
-                "Một Variant không thể có nhiều Value của cùng một Option.");
-        }
+        // 3. OptionValue có thật, thuộc product, tổ hợp hợp lệ (trừ chính variant này)
+        var OptionValues = await LoadProductOptionValuesAsync(variant.ProductID, dto.OptionValueIDs);
+        await EnsureValidCombinationAsync(variant.ProductID, variant.Id, OptionValues);
         // 6. Update thông tin
         variant.SKU = dto.SKU;
         variant.Price = dto.Price;
-        variant.SoldQuantity = dto.SoldQuantity;
+        // SoldQuantity không sửa tay: InventoryService đếm khi xuất kho bán / hàng trả nhập lại kho
 
        
         // 8. Thêm ProductVariantValue mới
@@ -224,10 +290,8 @@ public class ProductVariantService : IProductVariantService
             }
         ).ToList();
 
-        // 9. Update
-        await _productVariantRepository.UpdateAsync(variant);
-
-        // 10. Save
+        // 9. Save: variant đang được track → chỉ ghi cột đã đổi (Update() ghi mọi cột, kể cả SoldQuantity cũ
+        //    đọc lúc đầu request → ghi đè lượt bán vừa cộng)
         await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<GetProductVariantResponseDto>(variant);
     }
@@ -245,16 +309,16 @@ public class ProductVariantService : IProductVariantService
 
     public async Task DeleteAsync(int id)
     {
+        // Nạp kèm ProductVariantValue (ClientCascade: chỉ xóa kèm khi được track; trước s15d mọi variant đều 409)
         var variant = await _productVariantRepository
-            .GetByIdAsync(id);
+            .GetByIdWithValuesAsync(id);
 
         if (variant == null)
             throw new NotFoundException(
                 "Không tìm thấy ProductVariant.");
 
-        // Đã có order/tồn/giỏ hàng: khóa ngoại chặn xóa cứng → 409, admin ngừng bán thay vì xóa
-
-        await _productVariantRepository.DeleteByIdAsync(variant.Id);
+        // Đã có order/tồn/giỏ hàng/spec đóng gói (không nạp): khóa ngoại chặn xóa cứng → 409, admin ngừng bán thay vì xóa
+        _productVariantRepository.Delete(variant);
 
         await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Biến thể đã có đơn hàng, tồn kho, giỏ hàng hoặc dữ liệu liên quan, không thể xóa. Hãy ngừng bán biến thể (IsActive = false) thay vì xóa.");
     }

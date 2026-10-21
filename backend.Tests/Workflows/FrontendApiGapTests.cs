@@ -167,9 +167,9 @@ public class FrontendApiGapTests
         }
         app.ActAs(AdminId, "Admin");
         var hidden = await app.RunAsync(sp => Products(sp).CreateProduct(new CreateProductDto
-            { ProductName = "Sắp ra mắt", Description = "d", CategoryID = 1, BrandId = brandId, IsActive = false }));
+            { ProductName = "Sắp ra mắt", Description = "d", CategoryID = 1, BrandId = brandId, IsActive = false, HasOptions = true }));
         var shown = await app.RunAsync(sp => Products(sp).CreateProduct(new CreateProductDto
-            { ProductName = "Mặc định đang bán", Description = "d", CategoryID = 1 }));
+            { ProductName = "Mặc định đang bán", Description = "d", CategoryID = 1, HasOptions = true }));
         Assert.True(shown.IsActive);   // trước s15: sản phẩm tạo qua API luôn IsActive = false
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Products(sp).CreateProduct(new CreateProductDto
             { ProductName = "Brand lạ", Description = "d", CategoryID = 1, BrandId = 999 })));

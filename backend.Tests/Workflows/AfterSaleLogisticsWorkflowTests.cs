@@ -101,6 +101,12 @@ public class AfterSaleLogisticsWorkflowTests
             .ToDictionaryAsync(x => x.WarehouseId, x => x.Status);
     }
 
+    private static async Task<int> SoldAsync(AppHarness app, int variantId)
+    {
+        await using var db = app.CreateDbContext();
+        return await db.Set<ProductVariants>().AsNoTracking().Where(x => x.Id == variantId).Select(x => x.SoldQuantity).SingleAsync();
+    }
+
     private static async Task<AfterSales> AfterSaleAsync(AppHarness app, int id)
     {
         await using var db = app.CreateDbContext();
@@ -233,12 +239,14 @@ public class AfterSaleLogisticsWorkflowTests
         var warehousesAfterReturn = await WarehouseStatesAsync(app, orderId);
         Assert.Equal(OrderWarehouseStatus.Pending, warehousesAfterReturn[2]);   // kho chỉ có shipment after-sale
         var replacementStockBefore = await StockAsync(app, 3, 2);
+        var (returnedSoldBefore, replacementSoldBefore) = (await SoldAsync(app, 1), await SoldAsync(app, 3));
         await app.RunAsync(sp => AfterSales(sp).ApproveInspection(afterSaleId, "đạt"));
 
-        // Đổi ý → hàng trả nhập lại tồn bán được ở kho nhận (1 lần)
+        // Đổi ý → hàng trả nhập lại tồn bán được ở kho nhận (1 lần), không còn tính là đã bán
         var afterInspection = await AfterSaleAsync(app, afterSaleId);
         Assert.NotNull(afterInspection.RestockedAt);
         Assert.Equal((1, 0), await StockAsync(app, 1, 2));
+        Assert.Equal(returnedSoldBefore - 1, await SoldAsync(app, 1));
 
         // Chênh lệch < 0 → nghĩa vụ hoàn đúng phần chênh lệch theo giá thực trả
         es.OrderItem line;
@@ -272,6 +280,7 @@ public class AfterSaleLogisticsWorkflowTests
         }
         Assert.True(await TrackAsync(app, tracking, ShipmentStatus.InTransit));
         Assert.Equal((replacementStockBefore.OnHand - 1, replacementStockBefore.Reserved), await StockAsync(app, 3, 2));
+        Assert.Equal(replacementSoldBefore + 1, await SoldAsync(app, 3));   // hàng đổi rời kho = bán
         Assert.Equal(AfterSaleRequestStatus.Approved, (await AfterSaleAsync(app, afterSaleId)).AfterSaleRequestStatus);
         Assert.True(await TrackAsync(app, tracking, ShipmentStatus.Delivered));
         Assert.Equal(AfterSaleRequestStatus.Completed, (await AfterSaleAsync(app, afterSaleId)).AfterSaleRequestStatus);
@@ -281,6 +290,7 @@ public class AfterSaleLogisticsWorkflowTests
         // Item gốc không bị coi là "giao lại"; webhook lặp không bán tồn lần 2
         Assert.False(await TrackAsync(app, tracking, ShipmentStatus.Delivered));
         Assert.Equal((replacementStockBefore.OnHand - 1, replacementStockBefore.Reserved), await StockAsync(app, 3, 2));
+        Assert.Equal(replacementSoldBefore + 1, await SoldAsync(app, 3));
     }
 
     [Fact]

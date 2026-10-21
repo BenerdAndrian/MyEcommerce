@@ -8,13 +8,19 @@ public class ProductService : IProductService
     private readonly IProductRepository _ProductRepository;
     private readonly IBaseRepository<Brand> _brandRepository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IProductVariantService _productVariantService;
+    private readonly IProductAttributeService _productAttributeService;
     private readonly IUnitOfWork _unitOfWork;
     public ProductService(
         IProductRepository productRepository,
         IBaseRepository<Brand> brandRepository,
         ICurrentUserService currentUserService,
+        IProductVariantService productVariantService,
+        IProductAttributeService productAttributeService,
         IUnitOfWork unitOfWork)
     {
+        _productAttributeService = productAttributeService;
+        _productVariantService = productVariantService;
         _ProductRepository = productRepository;
         _brandRepository = brandRepository;
         _currentUserService = currentUserService;
@@ -47,6 +53,17 @@ public class ProductService : IProductService
     {
         await EnsureBrandExistsAsync(createProductDto.BrandId);
 
+        // Sản phẩm không tùy chọn bán qua 1 variant mặc định → cần giá ngay; có tùy chọn thì giá/tồn nhập theo từng variant
+        if (createProductDto.HasOptions)
+        {
+            if (createProductDto.Price != null || !string.IsNullOrWhiteSpace(createProductDto.Sku) || createProductDto.InitialStocks.Count > 0)
+                throw new BadRequestException("Sản phẩm có tùy chọn: giá, SKU và tồn kho nhập theo từng biến thể.");
+        }
+        else if (createProductDto.Price == null)
+        {
+            throw new BadRequestException("Sản phẩm không có tùy chọn cần giá bán (hệ thống tạo biến thể mặc định để bán).");
+        }
+
         //mapping DTO -> Entity
         var product = new Product
         {
@@ -58,9 +75,38 @@ public class ProductService : IProductService
             IsActive = createProductDto.IsActive
         };
 
-        await _ProductRepository.AddAsync(product);
-        await _unitOfWork.SaveChangesAsync();
-        return ToDto(product, sellableOnly: false);
+        // Sản phẩm + variant mặc định (+ tồn ban đầu) cùng thành công hoặc cùng hủy
+        await _unitOfWork.BeginTransactionAsync();
+        int? defaultVariantId = null;
+
+        try
+        {
+            await _ProductRepository.AddAsync(product);
+            await _unitOfWork.SaveChangesAsync();
+
+            if (!createProductDto.HasOptions)
+            {
+                var variant = await _productVariantService.CreateAsync(product.Id, new CreateProductVariantDto
+                {
+                    SKU = createProductDto.Sku,
+                    Price = createProductDto.Price!.Value,
+                    OptionValueIDs = [],
+                    InitialStocks = createProductDto.InitialStocks
+                });
+                defaultVariantId = variant.ProductVariantID;
+            }
+
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
+
+        var result = ToDto(product, sellableOnly: false);
+        result.DefaultVariantId = defaultVariantId;
+        return result;
     }
 
     public async Task<ProductResponseDto> GetProductById(int id)
@@ -72,7 +118,9 @@ public class ProductService : IProductService
         if (product == null || (sellableOnly && !product.IsActive))
             throw new NotFoundException("product không có thật.");
 
-        return ToDto(product, sellableOnly);
+        var dto = ToDto(product, sellableOnly);
+        dto.Attributes = await _productAttributeService.GetByProductIdAsync(id);
+        return dto;
     }
 
     public async Task<ProductResponseDto> UpdateProduct(
@@ -115,9 +163,10 @@ public class ProductService : IProductService
     public async Task DeleteProductById(int id)
     {
 
-        var isProductExist = await _ProductRepository.ExistsAsync(id);
-        if (!isProductExist) throw new NotFoundException("product không tồn tại trong db.");
-        await _ProductRepository.DeleteByIdAsync(id);
+        // Nạp kèm option/option value để EF xóa kèm (trước s15d: sản phẩm có option luôn 409)
+        var product = await _ProductRepository.GetForDeletionAsync(id)
+            ?? throw new NotFoundException("product không tồn tại trong db.");
+        _ProductRepository.DeleteWithVariants(product);
         await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Sản phẩm đã có đơn hàng, tồn kho hoặc dữ liệu liên quan, không thể xóa. Hãy ngừng bán sản phẩm (PATCH api/Product/{id}/deactivate) thay vì xóa.");
     }
 

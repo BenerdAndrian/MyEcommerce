@@ -23,6 +23,32 @@ public class ProductRepository
                 x.ProductName == productName);
     }
 
+    // Xóa sản phẩm: variant (+ ProductVariantValue), option + option value phải được track thì EF mới xóa kèm
+    // (ClientCascade; variant mặc định luôn có từ s15d). Lịch sử (đơn/tồn/giỏ...) không nạp → FK vẫn chặn → 409.
+    public async Task<Product?> GetForDeletionAsync(int productId)
+    {
+        var product = await _dbSet
+            .Include(x => x.ProductVariants)
+                .ThenInclude(x => x.ProductVariantValues)
+            .FirstOrDefaultAsync(x => x.Id == productId);
+        if (product != null)
+        {
+            await _storeDbContext.Set<ProductOptions>()
+                .Include(x => x.OptionValues)
+                .Where(x => x.ProductID == productId)
+                .LoadAsync();
+        }
+        return product;
+    }
+
+    // Xóa variant (kéo theo ProductVariantValue) trước, rồi sản phẩm (kéo theo option → option value): ngược thứ tự
+    // thì EF cắt quan hệ OptionValue → ProductVariantValue còn sống và ném lỗi thay vì để DB chặn (409)
+    public void DeleteWithVariants(Product product)
+    {
+        _storeDbContext.RemoveRange(product.ProductVariants);
+        _dbSet.Remove(product);
+    }
+
     public async Task<bool> ExistsAsync(int productId)
     {
         return await _dbSet

@@ -14,5 +14,8 @@ public interface IProductVariantRepository
     Task<List<int>> GetNotExistedProductAsync(List<int> ids);
 
     Task<bool> ExistsSkuAsync(int id, string sku);
+
+    // Số đã bán: cộng (bán) / trừ (hàng trả nhập lại kho) thẳng trong DB, không xuống dưới 0
+    Task ChangeSoldQuantityAsync(int productVariantId, int delta);
     Task<List<PromotionProductVariantData>>GetPromotionDataByVariantIds(List<int> variantIds);
 }

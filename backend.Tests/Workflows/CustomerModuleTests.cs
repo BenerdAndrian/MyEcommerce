@@ -13,7 +13,7 @@ public class CustomerModuleTests
     {
         await using var app = new AppHarness();
         app.ActAs(1, "Admin");
-        var bare = await app.RunAsync(sp => sp.GetRequiredService<IProductService>().CreateProduct(new CreateProductDto { ProductName = "Không ảnh không variant", Description = "d", CategoryID = 1 }));
+        var bare = await app.RunAsync(sp => sp.GetRequiredService<IProductService>().CreateProduct(new CreateProductDto { ProductName = "Không ảnh không variant", Description = "d", CategoryID = 1, HasOptions = true }));
 
         app.ActAs(CustomerId, "Customer");
         var wishlist = (IServiceProvider sp) => sp.GetRequiredService<IWishlistService>();

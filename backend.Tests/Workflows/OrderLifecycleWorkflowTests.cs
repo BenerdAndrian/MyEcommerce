@@ -113,6 +113,16 @@ public class OrderLifecycleWorkflowTests
         Task<bool> Track(ShipmentStatus status) => app.RunAsync(sp => tracking(sp).ApplyCarrierTrackingUpdateAsync(
             new CarrierTrackingUpdate { TrackingCode = trackingCode, Status = status, OccurredAt = DateTime.UtcNow }, default));
 
+        // Số đã bán đếm lúc kiện rời kho (xuất bán), một lần
+        Dictionary<int, int> quantities, soldBefore;
+        await using (var db = app.CreateDbContext())
+        {
+            quantities = await db.OrderItems.AsNoTracking().Where(x => x.OrderID == placed.OrderId)
+                .GroupBy(x => x.ProductVariantID).ToDictionaryAsync(g => g.Key, g => g.Sum(x => x.Quantity));
+            soldBefore = await db.Set<ProductVariants>().AsNoTracking().Where(x => quantities.Keys.Contains(x.Id))
+                .ToDictionaryAsync(x => x.Id, x => x.SoldQuantity);
+        }
+
         Assert.True(await Track(ShipmentStatus.InTransit));
         Assert.True(await Track(ShipmentStatus.OutForDelivery));
         Assert.True(await Track(ShipmentStatus.Delivered));
@@ -136,6 +146,10 @@ public class OrderLifecycleWorkflowTests
             Assert.All(items, x => Assert.NotNull(x.AfterSalesDeadline));
 
             Assert.Equal(3, await db.ShipmentTrackingEvent.CountAsync());
+
+            var soldAfter = await db.Set<ProductVariants>().AsNoTracking().Where(x => quantities.Keys.Contains(x.Id))
+                .ToDictionaryAsync(x => x.Id, x => x.SoldQuantity);
+            Assert.All(quantities, q => Assert.Equal(soldBefore[q.Key] + q.Value, soldAfter[q.Key]));   // webhook lặp không đếm lại
         }
 
         // Chưa Completed thì chưa được đánh giá

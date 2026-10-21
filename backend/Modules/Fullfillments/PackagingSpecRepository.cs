@@ -33,22 +33,6 @@ public class PackagingSpecRepository
             .FirstOrDefaultAsync(x =>
                 x.ProductVariantId == productVariantId);
     }
-    public async Task<PackagingSpec?> GetByProductVariantIdAndMaxApplicableQuantity(
-    int productVariantId,
-    int maxQuantity)
-    {
-        return await _dbSet
-            .Where(x =>
-                x.ProductVariantId == productVariantId &&
-                x.Quantity <= maxQuantity)
-            .OrderByDescending(x => x.Quantity)
-            .FirstOrDefaultAsync();
-    }
-    public async Task<PackagingSpec?> GetByProductVariantIdAndQuantity(int productVariantId, int quantity)
-    {
-        return await _dbSet.FirstOrDefaultAsync(x => x.ProductVariantId == productVariantId && x.Quantity == quantity);
-    }
-
     public async Task<PackagingSpec?> GetByProductVariantOrProductId(
         int productVariantId,
         int productId)

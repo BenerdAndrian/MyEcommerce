@@ -16,4 +16,17 @@ public class CreateProductDto
         public ProductType ProductType{set;get;} = ProductType.Regular;
         // Mặc định đang bán (trước đây không set → mọi sản phẩm tạo qua API là IsActive = false)
         public bool IsActive{set;get;} = true;
+
+        // s15d: thứ được bán là variant. false (mặc định) = sản phẩm không có tùy chọn → tạo luôn 1 variant mặc định
+        // từ Price / Sku / InitialStocks. true = admin thêm option rồi tạo các variant theo tổ hợp.
+        public bool HasOptions{set;get;}
+
+        [Range(typeof(decimal), "0", "9999999999999999.99", ErrorMessage = "Giá phải lớn hơn hoặc bằng 0.")]
+        public decimal? Price{set;get;}
+
+        // Bỏ trống → tự sinh SP{productId}
+        [StringLength(100, ErrorMessage = "SKU không được vượt quá 100 ký tự.")]
+        public string? Sku{set;get;}
+
+        public List<InitialStockDto> InitialStocks{set;get;} = new();
 }

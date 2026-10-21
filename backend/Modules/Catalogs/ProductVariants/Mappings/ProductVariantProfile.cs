@@ -9,6 +9,10 @@ public class ProductVariantProfile : Profile
         // Variant mới đang bán; ProductID do service gán; option values tạo riêng
         CreateMap<CreateProductVariantDto, ProductVariants>()
             .ForMember(x => x.IsActive, opt => opt.MapFrom(_ => true))
+            // Số đã bán do InventoryService đếm, admin không nhập
+            .ForMember(x => x.SoldQuantity, opt => opt.Ignore())
+            // SKU do service gán (có thể tự sinh)
+            .ForMember(x => x.SKU, opt => opt.Ignore())
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.ProductID, opt => opt.Ignore())
             .ForMember(x => x.Product, opt => opt.Ignore())
@@ -19,6 +23,7 @@ public class ProductVariantProfile : Profile
             .ForMember(x => x.Stock, opt => opt.Ignore());
         CreateMap<UpdateProductVariantDto, ProductVariants>()
             .ForMember(x => x.IsActive, opt => opt.Ignore())
+            .ForMember(x => x.SoldQuantity, opt => opt.Ignore())
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.ProductID, opt => opt.Ignore())
             .ForMember(x => x.Product, opt => opt.Ignore())

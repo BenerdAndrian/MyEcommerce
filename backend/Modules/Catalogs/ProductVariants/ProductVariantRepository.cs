@@ -134,4 +134,15 @@ public class ProductVariantRepository
         return await _dbSet
             .AnyAsync(x => x.SKU == sku && x.Id != id);
     }
+
+    // UPDATE … SET SoldQuantity = SoldQuantity + delta (sàn 0): cộng dồn trên giá trị hiện tại trong DB,
+    // hai giao dịch đồng thời không ghi đè nhau (đọc-sửa-ghi trên entity sẽ mất một lượt)
+    public async Task ChangeSoldQuantityAsync(int productVariantId, int delta)
+    {
+        await _dbSet
+            .Where(x => x.Id == productVariantId)
+            .ExecuteUpdateAsync(s => s.SetProperty(
+                x => x.SoldQuantity,
+                x => x.SoldQuantity + delta > 0 ? x.SoldQuantity + delta : 0));
+    }
 }

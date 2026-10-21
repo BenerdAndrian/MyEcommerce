@@ -31,7 +31,7 @@ public class BrandService : IBrandService
             await _brandRepository.GetByIdAsync(id, x=>x.Include(x=>x.Products));
 
         if (brand == null)
-            throw new NotFoundException("Brand not found.");
+            throw new NotFoundException("Không tìm thấy thương hiệu.");
 
         var brandResponse= _mapper.Map<BrandResponseDto>(brand);
         brandResponse.ProductCount = brand.Products.Count();
@@ -47,7 +47,7 @@ public class BrandService : IBrandService
 
         if (exists)
             throw new ConflictException(
-                "Brand name already exists.");
+                "Tên thương hiệu đã tồn tại.");
 
         var brand = _mapper.Map<Brand>(dto);
         brand.CreatedAt = DateTime.UtcNow;
@@ -68,7 +68,7 @@ public class BrandService : IBrandService
             await _brandRepository.GetByIdAsync(id);
 
         if (brand == null)
-            throw new NotFoundException("Brand not found.");
+            throw new NotFoundException("Không tìm thấy thương hiệu.");
 
         var exists =
             await _brandRepository.BrandNameExistsAsync(
@@ -77,7 +77,7 @@ public class BrandService : IBrandService
 
         if (exists)
             throw new ConflictException(
-                "Brand name already exists.");
+                "Tên thương hiệu đã tồn tại.");
 
         _mapper.Map(dto, brand);
 
@@ -96,7 +96,7 @@ public class BrandService : IBrandService
             await _brandRepository.GetByIdAsync(id);
 
         if (brand == null)
-            throw new NotFoundException("Brand not found.");
+            throw new NotFoundException("Không tìm thấy thương hiệu.");
 
         _brandRepository.Delete(brand);
 

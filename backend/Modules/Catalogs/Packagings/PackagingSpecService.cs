@@ -44,59 +44,6 @@ public class PackagingSpecService : IPackagingSpecService
         return _mapper.Map<PackagingResponseDto>(spec);
     }
     
-   public async Task<PackagingSpec> GetPackagingSpecByIdAndQuantityAsync(
-    int productVariantId,
-    int quantity)
-{
-    if (quantity <= 0)
-        throw new ArgumentOutOfRangeException(nameof(quantity));
-
-    var exactSpec = await _packagingSpecRepository
-        .GetByProductVariantIdAndQuantity(productVariantId, quantity);
-
-    if (exactSpec != null)
-        return exactSpec;
-
-    decimal totalWeight = 0;
-    decimal totalHeight = 0;
-    decimal maxWidth = 0;
-    decimal maxLength = 0;
-
-    var remainingQuantity = quantity;
-
-    while (remainingQuantity > 0)
-    {
-        var spec = await _packagingSpecRepository
-            .GetByProductVariantIdAndMaxApplicableQuantity(
-                productVariantId,
-                remainingQuantity);
-
-        if (spec == null || spec.Quantity <= 0 ||
-            spec.Quantity > remainingQuantity)
-        {
-            throw new InvalidOperationException(
-                $"Không tìm thấy PackagingSpec phù hợp cho ProductVariantId={productVariantId}, Quantity={remainingQuantity}.");
-        }
-
-        totalWeight += spec.Weight;
-        totalHeight += spec.Height;
-        maxWidth = Math.Max(maxWidth, spec.Width);
-        maxLength = Math.Max(maxLength, spec.Length);
-
-        remainingQuantity -= spec.Quantity;
-    }
-
-    return new PackagingSpec
-    {
-        ProductVariantId = productVariantId,
-        Quantity = quantity,
-        Weight = totalWeight,
-        Height = totalHeight,
-        Width = maxWidth,
-        Length = maxLength
-    };
-}
-
     public async Task<PackagingResponseDto>
         GetProductVariantPackagingSpecsAsync(int productVariantId)
     {
@@ -163,7 +110,7 @@ public class PackagingSpecService : IPackagingSpecService
 
         if (productVariant == null)
             throw new NotFoundException(
-                "Không tìm thấy sản phẩm.");
+                "Không tìm thấy product variant.");
 
         var productPackagingSpec = new PackagingSpec
         {
@@ -203,6 +150,8 @@ public class PackagingSpecService : IPackagingSpecService
         spec.Height = dto.Height;
         spec.Length = dto.Length;
         spec.Quantity = 1;
+        // Trước s15d mô tả gửi lúc tạo bị bỏ (chỉ lưu khi cập nhật)
+        spec.Description = dto.Description;
 
         if (dto.Image != null)
         {

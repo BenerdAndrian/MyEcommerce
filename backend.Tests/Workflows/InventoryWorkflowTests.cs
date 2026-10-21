@@ -83,4 +83,43 @@ public class InventoryWorkflowTests
         await using var db = app.CreateDbContext();
         return await db.Set<es.Stock>().Where(x => x.ProductVariantID == 1 && x.WarehouseID != 1).SumAsync(x => x.OnHand - x.ReservedQuantity);
     }
+
+    private static async Task<int> SoldAsync(AppHarness app, int variantId)
+    {
+        await using var db = app.CreateDbContext();
+        return await db.Set<ProductVariants>().AsNoTracking().Where(x => x.Id == variantId).Select(x => x.SoldQuantity).SingleAsync();
+    }
+
+    // Số đã bán (s15d): đổi thẳng trong DB nên chỉ chạy trong transaction của nghiệp vụ (rollback cùng tồn kho), sàn 0
+    [Fact]
+    public async Task Sold_quantity_changes_only_inside_the_business_transaction_and_never_goes_below_zero()
+    {
+        await using var app = new AppHarness();
+        app.ActAs(1, "Admin");
+        var sold = await SoldAsync(app, 1);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => app.RunAsync(sp => Inventory(sp).RestockReturnedAsync(1, 1, 1, "test")));
+        Assert.Equal(sold, await SoldAsync(app, 1));
+
+        // Rollback → số đã bán không đổi
+        await app.RunAsync(async sp =>
+        {
+            var uow = sp.GetRequiredService<IUnitOfWork>();
+            await uow.BeginTransactionAsync();
+            await Inventory(sp).RestockReturnedAsync(1, 1, 1, "test");
+            await uow.RollbackTransactionAsync();
+        });
+        Assert.Equal(sold, await SoldAsync(app, 1));
+
+        // Nhập lại nhiều hơn số đã bán → 0, không âm
+        await app.RunAsync(async sp =>
+        {
+            var uow = sp.GetRequiredService<IUnitOfWork>();
+            await uow.BeginTransactionAsync();
+            await Inventory(sp).RestockReturnedAsync(1, 1, sold + 5, "test");
+            await uow.SaveChangesAsync();
+            await uow.CommitTransactionAsync();
+        });
+        Assert.Equal(0, await SoldAsync(app, 1));
+    }
 }

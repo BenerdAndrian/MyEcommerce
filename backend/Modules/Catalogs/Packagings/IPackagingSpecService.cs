@@ -8,8 +8,4 @@ public interface IPackagingSpecService
     Task UpdateProductVariantPackagingSpecsAsync(int id, UpdatePackagingSpecDto dto);
     Task UpdateProductPackagingSpecsAsync(int id, UpdatePackagingSpecDto dto);
 
-    Task<PackagingSpec> GetPackagingSpecByIdAndQuantityAsync(
-    int productVariantId,
-    int quantity);
-
 }

@@ -23,6 +23,7 @@ public class CategoryService : ICategoryService
     public async Task<CategoryResponseDto> CreateCategory(CreateCategoryDto createCategoryDto)
     {
         var category = _mapper.Map<Category>(createCategoryDto);
+        category.CategoryName = category.CategoryName.Trim();
         var isCategoryExist = await _CategoryRepository.GetByNameAsync(category.CategoryName);
         if (isCategoryExist != null) throw new ConflictException("Category đã tồn tại.");
         await _CategoryRepository.AddAsync(category);
@@ -47,7 +48,12 @@ public class CategoryService : ICategoryService
         var category = await _CategoryRepository.GetByIdAsync(id)
             ?? throw new NotFoundException("Category không tồn tại trong db.");
 
-        category.CategoryName = updateCategoryDto.CategoryName.Trim();
+        // Đổi sang tên của danh mục khác → 409 (trước s15d: không kiểm, tạo 2 danh mục trùng tên)
+        var name = updateCategoryDto.CategoryName.Trim();
+        var sameName = await _CategoryRepository.GetByNameAsync(name);
+        if (sameName != null && sameName.Id != id) throw new ConflictException("Category đã tồn tại.");
+
+        category.CategoryName = name;
         category.CategoryDescription = string.IsNullOrWhiteSpace(updateCategoryDto.CategoryDescription)
             ? null
             : updateCategoryDto.CategoryDescription.Trim();

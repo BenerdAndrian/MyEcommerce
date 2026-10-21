@@ -16,4 +16,8 @@ public class ProductResponseDto
         // Admin: trạng thái bán + loại (Regular/Gift). Khách chỉ thấy sản phẩm đang bán.
         public bool IsActive{set;get;}
         public ProductType ProductType{set;get;}
+        // Chỉ có trong kết quả tạo sản phẩm không tùy chọn: Id variant mặc định vừa tạo (s15d)
+        public int? DefaultVariantId{set;get;}
+        // Chỉ có ở chi tiết sản phẩm (GET api/Product/{id}): thông số kỹ thuật cấp sản phẩm (s15e)
+        public List<ProductAttributeResponseDto>? Attributes{set;get;}
 }

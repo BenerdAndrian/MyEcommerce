@@ -72,7 +72,7 @@ public class ImageUploadTests
         await using var app = new AppHarness();
         app.ActAs(1, "Admin");
         var productId = (await app.RunAsync(sp => sp.GetRequiredService<IProductService>().CreateProduct(
-            new CreateProductDto { ProductName = "Ảnh test", Description = "d", CategoryID = 1 }))).ProductID;
+            new CreateProductDto { ProductName = "Ảnh test", Description = "d", CategoryID = 1, HasOptions = true }))).ProductID;
 
         // Sản phẩm chưa có ảnh: ảnh đầu tiên là ảnh chính
         await app.RunAsync(sp => Products(sp).UploadProductImagesAsync(productId,
