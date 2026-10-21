@@ -115,7 +115,7 @@ public class PromotionService : IPromotionService
         .PromotionCodeExistsAsync(
             dto.PromotionCode))
     {
-        throw new BadRequestException(
+        throw new ConflictException(
             "Promotion code đã tồn tại.");
     }
 
@@ -123,7 +123,7 @@ public class PromotionService : IPromotionService
         .PromotionNameExistsAsync(
             dto.PromotionName))
     {
-        throw new BadRequestException(
+        throw new ConflictException(
             "Tên Promotion đã tồn tại.");
     }
 
@@ -208,7 +208,7 @@ public class PromotionService : IPromotionService
             dto.PromotionCode,
             id))
     {
-        throw new BadRequestException(
+        throw new ConflictException(
             "Promotion code đã tồn tại.");
     }
 
@@ -217,7 +217,7 @@ public class PromotionService : IPromotionService
             dto.PromotionName,
             id))
     {
-        throw new BadRequestException(
+        throw new ConflictException(
             "Tên Promotion đã tồn tại.");
     }
 

@@ -32,6 +32,8 @@ namespace Checkout
         private readonly ICodAvailabilityPolicy _codAvailabilityPolicy;
         private readonly IGiftAvailability _giftAvailability;
 
+        private readonly ICouponCodeResolver _couponCodes;
+
         public CheckoutService(
             IUnitOfWork unitOfWork,
             IRedisService redisService,
@@ -52,8 +54,10 @@ namespace Checkout
             IMapper mapper,
             IOptions<StoreCurrencyOptions> storeCurrencyOptions,
             ICodAvailabilityPolicy codAvailabilityPolicy,
-            IGiftAvailability giftAvailability)
+            IGiftAvailability giftAvailability,
+            ICouponCodeResolver couponCodes)
         {
+            _couponCodes = couponCodes;
             _giftAvailability = giftAvailability;
             _codAvailabilityPolicy = codAvailabilityPolicy;
             _orderCurrency = CurrencyPrecision.Normalize(storeCurrencyOptions.Value.BaseCurrency);
@@ -1332,6 +1336,7 @@ private decimal CalculateSelectedShippingFee(
         Guid checkoutSessionId,
         PromotionImplementation implementation)
     {
+        await _couponCodes.ResolveAsync(implementation);
         ValidateImplementation(implementation);
 
         var session = await GetSessionOrThrowAsync(checkoutSessionId);
@@ -1370,6 +1375,7 @@ private decimal CalculateSelectedShippingFee(
         Guid checkoutSessionId,
         PromotionImplementation implementation)
     {
+        await _couponCodes.ResolveAsync(implementation);
         ValidateImplementation(implementation);
 
         var session = await GetSessionOrThrowAsync(checkoutSessionId);

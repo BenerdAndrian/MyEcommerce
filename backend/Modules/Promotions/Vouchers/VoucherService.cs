@@ -154,14 +154,14 @@ public class VoucherService : IVoucherService
         if (await _voucherRepository
             .VoucherNameExistsAsync(dto.VoucherName))
         {
-            throw new BadRequestException(
+            throw new ConflictException(
                 "Tên voucher đã tồn tại.");
         }
 
         if (await _voucherRepository
             .VoucherCodeExistsAsync(dto.VoucherCode))
         {
-            throw new BadRequestException(
+            throw new ConflictException(
                 "Voucher code đã tồn tại.");
         }
 
@@ -234,7 +234,7 @@ public class VoucherService : IVoucherService
                 dto.VoucherName,
                 id))
         {
-            throw new BadRequestException(
+            throw new ConflictException(
                 "Tên voucher đã tồn tại.");
         }
 
@@ -243,7 +243,7 @@ public class VoucherService : IVoucherService
                 dto.VoucherCode,
                 id))
         {
-            throw new BadRequestException(
+            throw new ConflictException(
                 "Voucher code đã tồn tại.");
         }
 
@@ -363,7 +363,8 @@ public class VoucherService : IVoucherService
             await _userRepository
                 .GetByIdAsync(userId);
 
-        if (user == null)
+        // Tài khoản đã đóng (s15c) không nhận voucher
+        if (user == null || AccountStatusRules.IsDeleted(user))
         {
             throw new NotFoundException(
                 "Không tìm thấy user.");

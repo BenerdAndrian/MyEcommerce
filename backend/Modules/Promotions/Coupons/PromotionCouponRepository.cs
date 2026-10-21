@@ -6,6 +6,9 @@ public class PromotionCouponRepository : BaseRepository<PromotionCoupon>, IPromo
 {
     public PromotionCouponRepository(StoreDbContext _context):base(_context){}
 
+    public Task<bool> CodeExistsAsync(string normalizedCode, int? exceptId) =>
+        _dbSet.AnyAsync(x => x.Code == normalizedCode && (exceptId == null || x.Id != exceptId));
+
     public async Task<List<PromotionCoupon>> GetByCouponIdsAsync(List<int> couponIds)
     {
         if (couponIds.Count == 0)

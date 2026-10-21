@@ -18,8 +18,11 @@ public class CartService : ICartService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
 
-    public CartService(IInventoryService inventoryService,IStockRepository stockRepository,ICartRepository cartRepository, ICartItemRepository cartItemRepository, IMapper mapper, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IProductVariantRepository productVariantRepository, IPromotionEngine promotionEngine, IRedisService redisService)
+    private readonly ICouponCodeResolver _couponCodes;
+
+    public CartService(IInventoryService inventoryService,IStockRepository stockRepository,ICartRepository cartRepository, ICartItemRepository cartItemRepository, IMapper mapper, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IProductVariantRepository productVariantRepository, IPromotionEngine promotionEngine, IRedisService redisService, ICouponCodeResolver couponCodes)
     {
+        _couponCodes = couponCodes;
         _promotionEngine = promotionEngine;
         _redisService = redisService;
         _cartRepository = cartRepository;
@@ -154,6 +157,7 @@ private async Task<CartItem> UpdateQuantityAsync(
     ApplyVoucherOrCouponAsync( List<PromotionImplementation> implementations,
         PromotionImplementation newImplementation)
 {
+    await _couponCodes.ResolveAsync(newImplementation);
     var userId = _currentUserService.UserId;
 
     var cacheKey =

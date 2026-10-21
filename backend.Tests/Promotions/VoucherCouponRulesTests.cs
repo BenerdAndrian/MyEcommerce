@@ -223,4 +223,88 @@ public class VoucherCouponRulesTests
         var error = await Assert.ThrowsAsync<BadRequestException>(() => ApplyAsync(app, new PromotionImplementation { VoucherId = s.VoucherId }));
         Assert.Equal(used.UnusableReason, error.Message);
     }
+
+    // s15c: khách gõ mã coupon (không biết id); mã duy nhất, không phân biệt hoa/thường, khoảng trắng thừa bị bỏ
+    [Fact]
+    public async Task Customers_apply_a_coupon_by_its_code_and_codes_are_unique()
+    {
+        var s = await SetupAsync();
+        await using var app = s.App;
+
+        // Trùng mã khi tạo / sửa → 409
+        await using (var db = app.CreateDbContext())
+        {
+            var promotionId = (await db.Set<es.Promotion>().SingleAsync()).Id;
+            var coupon = await db.Set<es.PromotionCoupon>().AsNoTracking().SingleAsync();
+            await Assert.ThrowsAsync<ConflictException>(() => app.RunAsync(sp => sp.GetRequiredService<ICouponService>().CreateCoupon(new CreateCouponDto
+            {
+                PromotionId = promotionId, Code = " cpn1k ", UsageLimit = 1, StartedAt = coupon.StartedAt, EndedAt = coupon.EndedAt
+            })));
+            var second = await app.RunAsync(sp => sp.GetRequiredService<ICouponService>().CreateCoupon(new CreateCouponDto
+            {
+                PromotionId = promotionId, Code = "OTHER1K", UsageLimit = 1, StartedAt = coupon.StartedAt, EndedAt = coupon.EndedAt
+            }));
+            await Assert.ThrowsAsync<ConflictException>(() => app.RunAsync(sp => sp.GetRequiredService<ICouponService>().UpdateCoupon(second.PromotionCouponId, new UpdateCouponDto
+            {
+                PromotionCouponId = second.PromotionCouponId, PromotionId = promotionId, Code = "CPN1K", UsageLimit = 1,
+                StartedAt = coupon.StartedAt, EndedAt = coupon.EndedAt, IsActive = true
+            })));
+            await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => sp.GetRequiredService<ICouponService>().CreateCoupon(new CreateCouponDto
+            {
+                PromotionId = promotionId, Code = new string('X', CouponCodes.MaxLength + 1), UsageLimit = 1, StartedAt = coupon.StartedAt, EndedAt = coupon.EndedAt
+            })));
+        }
+
+        // Giỏ hàng: chọn hàng rồi áp mã (chữ thường, khoảng trắng) → giảm đúng promotion của coupon
+        app.ActAs(CustomerId, "Customer");
+        var items = await app.RunAsync(sp => sp.GetRequiredService<ICartService>().GetCartItemsAsync());
+        await app.RunAsync(sp => sp.GetRequiredService<ICartService>().SelectCartItemsAsync(items.Select(x => x.CartItemID).ToList(), []));
+        var applied = await app.RunAsync(sp => sp.GetRequiredService<ICartService>().ApplyVoucherOrCouponAsync([], new PromotionImplementation { CouponCode = "  cpn1k " }));
+        Assert.Equal(Discount, applied.TotalDiscountAmount);
+
+        var unknown = await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => sp.GetRequiredService<ICartService>()
+            .ApplyVoucherOrCouponAsync([], new PromotionImplementation { CouponCode = "KHONGCO" })));
+        Assert.Equal("Mã giảm giá không tồn tại.", unknown.Message);
+    }
+
+    // Admin quản lý voucher (s15c coverage): danh sách, chi tiết, cấp / thu hồi, không cấp trùng hay cho tài khoản đã đóng,
+    // không xóa voucher đã cấp, trùng mã → 409
+    [Fact]
+    public async Task Admin_manages_vouchers_through_their_lifecycle()
+    {
+        var s = await SetupAsync();
+        await using var app = s.App;
+        var vouchers = (IServiceProvider sp) => sp.GetRequiredService<IVoucherService>();
+
+        var page = await app.RunAsync(sp => vouchers(sp).GetAllVouchers(new QueryVoucherDto()));
+        Assert.Contains(page.Items, x => x.PromotionVoucherId == s.VoucherId);
+        Assert.NotNull(await app.RunAsync(sp => vouchers(sp).GetVoucherById(s.VoucherId)));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => vouchers(sp).GetVoucherById(999_999)));
+        Assert.Contains(await app.RunAsync(sp => vouchers(sp).GetVoucherUsers(s.VoucherId)), x => x.UserId == CustomerId);
+
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => vouchers(sp).AssignVoucherToUser(CustomerId, s.VoucherId)));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => vouchers(sp).AssignVoucherToUser(999_999, s.VoucherId)));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => vouchers(sp).DeleteVoucher(s.VoucherId)));
+
+        await using (var db = app.CreateDbContext())
+        {
+            var voucher = await db.Set<es.PromotionVoucher>().AsNoTracking().SingleAsync();
+            await Assert.ThrowsAsync<ConflictException>(() => app.RunAsync(sp => vouchers(sp).CreateVoucher(new CreateVoucherDto
+            {
+                PromotionId = voucher.PromotionId, VoucherName = "Khác", VoucherCode = "VCH1K", StartedAt = voucher.StartedAt, EndedAt = voucher.EndedAt
+            })));
+
+            // Tài khoản đã đóng không nhận voucher
+            var closed = await db.Users.SingleAsync(x => x.Id == OtherCustomerId);
+            closed.DeletedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        }
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => vouchers(sp).AssignVoucherToUser(OtherCustomerId, s.VoucherId)));
+
+        // Thu hồi rồi mới xóa được
+        await app.RunAsync(sp => vouchers(sp).RemoveVoucherFromUser(CustomerId, s.VoucherId));
+        Assert.Empty(await app.RunAsync(sp => vouchers(sp).GetVoucherUsers(s.VoucherId)));
+        await app.RunAsync(sp => vouchers(sp).DeleteVoucher(s.VoucherId));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => vouchers(sp).GetVoucherById(s.VoucherId)));
+    }
 }

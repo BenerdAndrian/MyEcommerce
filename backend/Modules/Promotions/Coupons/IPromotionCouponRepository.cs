@@ -8,6 +8,8 @@ public interface IPromotionCouponRepository : IBaseRepository<PromotionCoupon>
     // Mỗi user chỉ được dùng 1 coupon 1 lần
     Task<bool> HasUserUsedCouponAsync(int couponId, int userId);
 
+    Task<bool> CodeExistsAsync(string normalizedCode, int? exceptId);
+
     Task<List<PromotionCoupon>> GetCouponsByPromotionId(int promotionId);
 
     Task<List<PromotionCoupon>> QueryCoupons(QueryCouponDto dto);
