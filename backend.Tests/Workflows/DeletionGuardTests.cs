@@ -135,9 +135,11 @@ public class DeletionGuardTests
     }
 
     [Theory]
-    [InlineData("SQLite Error 19: 'FOREIGN KEY constraint failed'.", "đang được sử dụng")]
-    [InlineData("SQLite Error 19: 'UNIQUE constraint failed: Brands.BrandName'.", "đã tồn tại")]
-    public async Task Constraint_violations_that_reach_the_middleware_return_409_without_internal_details(string providerMessage, string expected)
+    [InlineData("SQLite Error 19: 'FOREIGN KEY constraint failed'.", "đang được sử dụng", 409)]
+    [InlineData("SQLite Error 19: 'UNIQUE constraint failed: Brands.BrandName'.", "đã tồn tại", 409)]
+    // s15c: trường API cho bỏ trống nhưng cột NOT NULL → 400 "thiếu dữ liệu" (lưới an toàn; service vẫn phải kiểm)
+    [InlineData("SQLite Error 19: 'NOT NULL constraint failed: Campaigns.Description'.", "Thiếu dữ liệu bắt buộc", 400)]
+    public async Task Constraint_violations_that_reach_the_middleware_return_4xx_without_internal_details(string providerMessage, string expected, int status)
     {
         var context = new DefaultHttpContext();
         context.Response.Body = new MemoryStream();
@@ -147,7 +149,7 @@ public class DeletionGuardTests
 
         context.Response.Body.Position = 0;
         var body = await new StreamReader(context.Response.Body).ReadToEndAsync();
-        Assert.Equal(409, context.Response.StatusCode);
+        Assert.Equal(status, context.Response.StatusCode);
         Assert.Contains(expected, JsonDocument.Parse(body).RootElement.GetProperty("message").GetString());
         Assert.DoesNotContain("SQLite", body);
     }

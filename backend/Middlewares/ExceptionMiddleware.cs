@@ -26,6 +26,12 @@ public class ExceptionMiddleware
             {
                 _logger.LogError(ex, "Unhandled exception for {Method} {Path} (trace {TraceId})", context.Request.Method, context.Request.Path, context.TraceIdentifier);
             }
+            else if (ex is Microsoft.EntityFrameworkCore.DbUpdateException notNull && DbConstraintErrors.IsNotNullViolation(notNull))
+            {
+                // Trả 400 cho client nhưng là lỗi code (service chưa kiểm/điền trường bắt buộc): Warning kèm chi tiết DB
+                _logger.LogWarning(ex, "NOT NULL violation for {Method} {Path} (trace {TraceId}): validate the field in the service",
+                    context.Request.Method, context.Request.Path, context.TraceIdentifier);
+            }
             else
             {
                 _logger.LogInformation(
@@ -59,6 +65,7 @@ public class ExceptionMiddleware
             // Ràng buộc DB chặn thao tác (bản ghi đang được dùng / trùng): lỗi dữ liệu của request, không phải 500
             Microsoft.EntityFrameworkCore.DbUpdateException db when
                 DbConstraintErrors.IsReferenceViolation(db) || DbConstraintErrors.IsUniqueViolation(db) => StatusCodes.Status409Conflict,
+            Microsoft.EntityFrameworkCore.DbUpdateException db when DbConstraintErrors.IsNotNullViolation(db) => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status500InternalServerError
         };
     }
@@ -80,6 +87,8 @@ public class ExceptionMiddleware
                 "Dữ liệu đã tồn tại.",
             Microsoft.EntityFrameworkCore.DbUpdateException db when DbConstraintErrors.IsReferenceViolation(db) =>
                 "Dữ liệu đang được sử dụng hoặc tham chiếu tới bản ghi không tồn tại.",
+            Microsoft.EntityFrameworkCore.DbUpdateException db when DbConstraintErrors.IsNotNullViolation(db) =>
+                "Thiếu dữ liệu bắt buộc, vui lòng nhập đủ các trường.",
             // Lỗi không lường trước: không trả chi tiết nội bộ cho client (đã log ở trên)
             _ when statusCode == StatusCodes.Status500InternalServerError =>
                 "Đã có lỗi xảy ra, vui lòng thử lại sau.",

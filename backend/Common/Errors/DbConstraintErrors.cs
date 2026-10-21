@@ -19,6 +19,15 @@ public static class DbConstraintErrors
         _ => false
     };
 
+    // 515: ghi NULL vào cột NOT NULL — trường API cho phép bỏ trống nhưng DB bắt buộc (lưới an toàn s15c: 400 thay vì 500;
+    // vẫn là lỗi code cần sửa ở service, middleware log Warning để tìm ra)
+    public static bool IsNotNullViolation(DbUpdateException ex) => ex.InnerException switch
+    {
+        Microsoft.Data.SqlClient.SqlException sql => sql.Number == 515,
+        { } inner => inner.Message.Contains("NOT NULL constraint failed", StringComparison.Ordinal),
+        _ => false
+    };
+
     // Xóa bản ghi đã có lịch sử (đơn hàng, tồn kho...): 409 kèm hướng dẫn thay vì 500
     public static async Task SaveDeletionAsync(IUnitOfWork unitOfWork, string inUseMessage)
     {
