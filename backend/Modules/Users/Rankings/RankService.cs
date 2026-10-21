@@ -84,7 +84,7 @@ public class RankService : IRankService
             await _rankRepository.GetByNameAsync(dto.RankName);
 
         if (existingRank != null)
-            throw new BadRequestException(
+            throw new ConflictException(
                 "Tên rank đã tồn tại.");
 
         var rank = _mapper.Map<Rank>(dto);
@@ -127,7 +127,7 @@ public class RankService : IRankService
         var duplicateRank = await _rankRepository.IsDuplicatedRank(id,dto.RankName);
         
         if (duplicateRank)
-            throw new BadRequestException(
+            throw new ConflictException(
                 "Tên rank đã tồn tại.");
 
         rank.RankName = dto.RankName;

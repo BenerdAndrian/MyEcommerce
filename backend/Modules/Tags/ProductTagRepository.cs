@@ -14,7 +14,8 @@ public class ProductTagRepository : BaseRepository<ProductTag>, IProductTagRepos
     }
     public async Task<List<ProductTag>?> GetByProductId(int productId)
     {
-        return await _dbSet.Where(x=>x.ProductId == productId).ToListAsync();
+        // Include Tag: trước s15e thiếu → GET api/products/{id}/tags trả phần tử null
+        return await _dbSet.AsNoTracking().Include(x => x.Tag).Where(x=>x.ProductId == productId).ToListAsync();
     }
 
     public async Task<ProductTag?>GetProductTagAsync(int productId, int tagId)

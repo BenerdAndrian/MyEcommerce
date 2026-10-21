@@ -7,6 +7,7 @@ public class TagService : ITagService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IProductTagRepository _productTagRepository;
     private readonly IProductRepository _productRepository;
+    private readonly ICurrentUserService _currentUserService;
     private readonly IMapper _mapper;
 
     public TagService(
@@ -14,32 +15,42 @@ public class TagService : ITagService
      IUnitOfWork unitOfWork,
      IProductTagRepository productTagRepository,
      IProductRepository productRepository,
+     ICurrentUserService currentUserService,
      IMapper mapper)
     {
+        _currentUserService = currentUserService;
         _tagRepository = tagRepository;
         _unitOfWork = unitOfWork;
         _productTagRepository = productTagRepository;
         _productRepository = productRepository;
         _mapper = mapper;
     }
+    // Khách/ẩn danh chỉ thấy tag đang bật và sản phẩm đang bán (s15d; cùng luật ProductService.SellableOnly)
+    private bool PublicView => !_currentUserService.IsInRole("Admin");
+
     public async Task<IEnumerable<TagResponseDto>> GetAllTags()
     {
         var tags = await _tagRepository.GetAllAsync();
         if (tags == null || !tags.Any()) return [];
-        return _mapper.Map<List<TagResponseDto>>(tags);
+        return _mapper.Map<List<TagResponseDto>>(PublicView ? tags.Where(x => x.IsActive) : tags);
     }
 
     public async Task<TagDetailsResponseDto> GetTagById(int id)
     {
         var tag = await _tagRepository.GetTagByIdAsync(id);
-        if (tag == null) throw new NotFoundException("không tìm thấy tag này.");
+        var publicView = PublicView;
+        if (tag == null || (publicView && !tag.IsActive)) throw new NotFoundException("không tìm thấy tag này.");
 
-        var productTags = tag.ProductTags.Select(x => new ProductTagResponseDto
+        // Trước: khách thấy cả sản phẩm / variant ngừng bán trong tag
+        var productTags = tag.ProductTags
+            .Where(x => !publicView || x.Product.IsActive)
+            .Select(x => new { x.Product, Prices = x.Product.ProductVariants.Where(v => !publicView || v.IsActive).Select(v => v.Price).ToList() })
+            .Select(x => new ProductTagResponseDto
         {
-            ProductId = x.ProductId,
+            ProductId = x.Product.Id,
             ProductName = x.Product.ProductName,
-            ProductMinPrice = x.Product.ProductVariants.Select(v => v.Price).DefaultIfEmpty(0m).Min(),
-            ProductMaxPrice = x.Product.ProductVariants.Select(v => v.Price).DefaultIfEmpty(0m).Max(),
+            ProductMinPrice = x.Prices.DefaultIfEmpty(0m).Min(),
+            ProductMaxPrice = x.Prices.DefaultIfEmpty(0m).Max(),
             ProductDescription = x.Product.Description,
             PrimaryImage = x.Product.ProductImages.FirstOrDefault(x => x.IsPrimary)?.ImageUrl
         }).ToList();
@@ -56,8 +67,10 @@ public class TagService : ITagService
         if (product == null) throw new NotFoundException("không tìm thấy sản phẩm.");
         var productTags = await _productTagRepository.GetByProductId(productId);
 
-        var tags = productTags
+        var publicView = PublicView;
+        var tags = (productTags ?? [])
             .Select(x => x.Tag)
+            .Where(x => !publicView || x.IsActive)
             .ToList();
 
         return _mapper.Map<List<TagResponseDto>>(tags);
@@ -83,6 +96,8 @@ public class TagService : ITagService
                 $"Tag thêm mới bị {string.Join(", ", errors)}."
             );
         tag.CreatedAt = DateTime.UtcNow;
+        // Tag mới đang bật (cùng luật sản phẩm s15): trước mặc định false → từ s15e (khách chỉ thấy tag bật) tag mới vô hình
+        tag.IsActive = true;
         await _tagRepository.AddAsync(tag);
         await _unitOfWork.SaveChangesAsync();
     }
@@ -91,10 +106,18 @@ public class TagService : ITagService
     {
         var tag = await _tagRepository.GetTagByIdAsync(id);
         if (tag == null) throw new NotFoundException("không tìm thấy tag.");
+
+        // Bảng Tags không có unique index: trước s15d sửa sang slug/mã/tên của tag khác tạo bản trùng
+        var duplicated = (await _tagRepository.GetAllAsync(q => q.Where(x => x.Id != id &&
+            (x.Slug == dto.Slug || x.TagCode == dto.TagCode || (dto.Title != null && x.Title == dto.Title))).Take(1))).Count > 0;
+        if (duplicated)
+            throw new ConflictException("Slug, mã hoặc tên tag đã được tag khác dùng.");
+
         tag.Slug = dto.Slug;
         tag.TagCode = dto.TagCode;
         tag.Description = dto.Description;
         tag.Title = dto.Title;
+        tag.UpdatedAt = DateTime.UtcNow;
         await _unitOfWork.SaveChangesAsync();
     }
 
