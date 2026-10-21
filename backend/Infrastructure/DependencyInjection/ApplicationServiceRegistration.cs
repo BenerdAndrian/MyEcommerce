@@ -151,6 +151,8 @@ public static class ApplicationServiceRegistration
         }
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IAccountStatusService, AccountStatusService>();
+        // Kiểm địa chỉ + xác nhận tọa độ dùng chung cho địa chỉ khách và kho (s15c)
+        services.AddScoped<IAddressInputService, AddressInputService>();
         // Báo cáo + thống kê Admin (s15c)
         services.Configure<StatisticsOptions>(configuration.GetSection(StatisticsOptions.SectionName));
         services.AddScoped<IStatisticsService, StatisticsService>();

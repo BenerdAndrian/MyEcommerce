@@ -72,7 +72,7 @@ public class UserAddressWorkflowTests
         await Refused(d => d.PreviewToken = null, "Vui lòng thực hiện geocoding preview trước.");
         await Refused(d => d.PreviewToken = Guid.NewGuid(), "Geocoding preview không tồn tại hoặc đã hết hạn.");
         // Preview không chắc chắn: khách phải chọn trên bản đồ; tọa độ ngoài khoảng → 400 (trước: ArgumentException → 500)
-        await Refused(_ => { }, "Vui lòng chọn vị trí địa chỉ trên bản đồ.", reliable: false);
+        await Refused(_ => { }, "Vui lòng chọn vị trí trên bản đồ.", reliable: false);
         await Refused(d => (d.Latitude, d.Longitude) = (95, 106), "Vĩ độ phải trong khoảng -90 đến 90.", reliable: false);
 
         await using var db = app.CreateDbContext();
@@ -148,5 +148,54 @@ public class UserAddressWorkflowTests
             }));
         });
         Assert.Equal("Phường/xã không thuộc tỉnh/thành đã chọn.", error.Message);
+    }
+
+    // Kho dùng cùng AddressInputService: tạo lấy tọa độ preview; sửa đổi địa chỉ bắt buộc preview mới,
+    // sửa tên/trạng thái không cần preview và không đổi tọa độ; preview chỉ dùng một lần
+    [Fact]
+    public async Task Warehouse_create_and_update_confirm_location_through_the_shared_service()
+    {
+        await using var app = new AppHarness();
+        var l = await SeedLocationsAsync(app);
+        app.ActAs(AdminId, "Admin");
+        var warehouses = (IServiceProvider sp) => sp.GetRequiredService<IWarehouseService>();
+
+        var createToken = await PreviewAsync(app);
+        var created = await app.RunAsync(sp => warehouses(sp).CreateAsync(new CreateWarehouseDto
+        {
+            WarehouseName = "Kho Bến Thành", AddressDetail = "1 Kho", CountryId = l.CountryId,
+            ProvinceId = l.ProvinceId, WardId = l.WardId, PreviewToken = createToken, IsActive = true
+        }));
+        int id;
+        await using (var db = app.CreateDbContext())
+        {
+            var row = await db.Set<Warehouse>().AsNoTracking().SingleAsync(x => x.WarehouseName == "Kho Bến Thành");
+            id = row.Id;
+            Assert.Equal((10.772, 106.698), (row.Latitude, row.Longitude));
+            Assert.Equal(GeocodingSource.Mapbox, row.GeocodingSource);
+        }
+        Assert.NotNull(created);
+
+        UpdateWarehouseDto Update(string detail, Guid? token, double? lat = null, double? lng = null) => new()
+        {
+            WarehouseName = "Kho Bến Thành 2", AddressDetail = detail, CountryId = l.CountryId,
+            ProvinceId = l.ProvinceId, WardId = l.WardId, PreviewToken = token, Latitude = lat, Longitude = lng, IsActive = true
+        };
+
+        // Không đổi địa chỉ: không cần preview, tọa độ giữ nguyên
+        await app.RunAsync(sp => warehouses(sp).UpdateAsync(id, Update("1 Kho", null)));
+        // Đổi địa chỉ: thiếu preview → 400; preview đã dùng → 400; preview không chắc chắn + chọn trên bản đồ → lưu tọa độ chọn
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => warehouses(sp).UpdateAsync(id, Update("2 Kho", null))));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => warehouses(sp).UpdateAsync(id, Update("2 Kho", createToken))));
+        var manualToken = await PreviewAsync(app, reliable: false);
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => warehouses(sp).UpdateAsync(id, Update("2 Kho", manualToken))));
+        await app.RunAsync(sp => warehouses(sp).UpdateAsync(id, Update("2 Kho", manualToken, 10.8, 106.7)));
+
+        await using (var db = app.CreateDbContext())
+        {
+            var row = await db.Set<Warehouse>().AsNoTracking().SingleAsync(x => x.Id == id);
+            Assert.Equal(("Kho Bến Thành 2", "2 Kho", 10.8, 106.7), (row.WarehouseName, row.AddressDetail, row.Latitude, row.Longitude));
+            Assert.Equal(GeocodingSource.Manual, row.GeocodingSource);
+        }
     }
 }

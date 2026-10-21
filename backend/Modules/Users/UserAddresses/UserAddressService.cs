@@ -8,28 +8,24 @@ using es;
 public class UserAddressService : IUserAddressService
 {
     private readonly IUserAddressRepository _userAddressRepository;
-    private readonly IWardRepository _wardRepository;
-    private readonly IProvinceRepository _provinceRepository;
-    private readonly IBaseRepository<Countries> _countryRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
-    private readonly IGeocodingPreviewStore _geocodingPreviewStore;
+    private readonly IAddressInputService _addressInput;
 
-    public UserAddressService(IWardRepository wardRepository,
-    IUserRepository userRepository,
-IProvinceRepository provinceRepository,
-IBaseRepository<Countries> countryRepository, IUserAddressRepository userAddressRepository, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IMapper mapper,
-    IGeocodingPreviewStore geocodingPreviewStore)
+    public UserAddressService(
+        IUserRepository userRepository,
+        IUserAddressRepository userAddressRepository,
+        ICurrentUserService currentUserService,
+        IUnitOfWork unitOfWork,
+        IMapper mapper,
+        IAddressInputService addressInput)
     {
-        _geocodingPreviewStore = geocodingPreviewStore;
+        _addressInput = addressInput;
         _userAddressRepository = userAddressRepository;
         _userRepository = userRepository;
         _currentUserService = currentUserService;
-        _wardRepository = wardRepository;
-        _countryRepository = countryRepository;
-        _provinceRepository = provinceRepository;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
     }
@@ -66,260 +62,45 @@ public async Task<UserAddressResponseDto> CreateAsync(
     CreateUserAddressDto dto,
     CancellationToken cancellationToken = default)
 {
-    // ============================================================
-    // 1. Get country
-    // ============================================================
+    // Kiểm địa chỉ + xác nhận tọa độ: một nơi chung với kho (AddressInputService)
+    var validated = await _addressInput.ValidateAsync(
+        new AddressInput(dto.CountryId, dto.ProvinceId, dto.WardId, dto.StateProvince, dto.City, dto.PostalCode),
+        cancellationToken);
+    var location = await _addressInput.ConfirmLocationAsync(dto.PreviewToken, dto.Latitude, dto.Longitude, cancellationToken);
 
-    var country =
-        await _countryRepository.GetByIdAsync(dto.CountryId);
-
-    if (country == null)
-    {
-        throw new NotFoundException(
-            "Không tìm thấy quốc gia/ vùng lãnh thổ này.");
-    }
-
-    // ============================================================
-    // 2. Validate address
-    // ============================================================
-
-    Province? province = null;
-    Ward? ward = null;
-
-    if (country.CountryName == "Vietnam")
-    {
-        // Vietnam không dùng StateProvince / City
-        if (!string.IsNullOrWhiteSpace(dto.StateProvince) ||
-            !string.IsNullOrWhiteSpace(dto.City))
-        {
-            throw new BadRequestException(
-                "Địa chỉ Việt Nam dùng tỉnh/thành và phường/xã, không dùng StateProvince/City.");
-        }
-
-        if (dto.ProvinceId == null)
-        {
-            throw new BadRequestException(
-                "Vui lòng chọn tỉnh/thành.");
-        }
-
-        if (dto.WardId == null)
-        {
-            throw new BadRequestException(
-                "Vui lòng chọn phường/xã.");
-        }
-
-        // Check province
-        province =
-            await _provinceRepository.GetByIdAsync(dto.ProvinceId.Value);
-
-        if (province == null)
-        {
-            throw new BadRequestException(
-                "Tỉnh/thành không tồn tại.");
-        }
-
-        // Check ward
-        ward =
-            await _wardRepository.GetByIdAsync(dto.WardId.Value);
-
-        if (ward == null)
-        {
-            throw new BadRequestException(
-                "Phường/xã không tồn tại.");
-        }
-
-        // Check ward belongs to province
-        if (ward.ProvinceId != dto.ProvinceId)
-        {
-            throw new BadRequestException(
-                "Phường/xã không thuộc tỉnh/thành đã chọn.");
-        }
-    }
-    else
-    {
-        // ========================================================
-        // International address
-        // ========================================================
-
-        if (dto.ProvinceId != null ||
-            dto.WardId != null)
-        {
-            throw new BadRequestException(
-                "Tỉnh/thành và phường/xã chỉ dùng cho địa chỉ Việt Nam.");
-        }
-
-        if (string.IsNullOrWhiteSpace(dto.StateProvince))
-        {
-            throw new BadRequestException(
-                "Vui lòng nhập bang/tỉnh (StateProvince).");
-        }
-
-        if (string.IsNullOrWhiteSpace(dto.City))
-        {
-            throw new BadRequestException(
-                "Vui lòng nhập thành phố (City).");
-        }
-
-        if (string.IsNullOrWhiteSpace(dto.PostalCode))
-        {
-            throw new BadRequestException(
-                "Vui lòng nhập mã bưu chính.");
-        }
-    }
-
-    // ============================================================
-    // 3. Get current user
-    // ============================================================
-
-    var userId =
-        _currentUserService.UserId;
-
-    // ============================================================
-    // 4. Get geocoding preview
-    // ============================================================
-
-    var preview =
-        await _geocodingPreviewStore.GetAsync(
-            dto.PreviewToken ?? throw new BadRequestException(
-                "Vui lòng thực hiện geocoding preview trước."),
-            cancellationToken);
-
-    if (preview == null)
-    {
-        throw new BadRequestException(
-            "Geocoding preview không tồn tại hoặc đã hết hạn.");
-    }
-
-    // ============================================================
-    // 5. Resolve coordinates
-    // ============================================================
-
-    double latitude;
-    double longitude;
-
-    if (preview.IsReliable)
-    {
-        // --------------------------------------------------------
-        // Reliable:
-        // dùng tọa độ đã được Mapbox xác nhận trong preview.
-        // Không tin coordinates từ FE.
-        // --------------------------------------------------------
-
-        if (preview.Latitude == null ||
-            preview.Longitude == null)
-        {
-            throw new BadRequestException(
-                "Geocoding preview không có tọa độ hợp lệ.");
-        }
-
-        latitude = preview.Latitude.Value;
-        longitude = preview.Longitude.Value;
-    }
-    else
-    {
-        // --------------------------------------------------------
-        // Not reliable:
-        // FE đã cho user chọn vị trí trên map.
-        // --------------------------------------------------------
-
-        if (dto.Latitude == null ||
-            dto.Longitude == null)
-        {
-            throw new BadRequestException(
-                "Vui lòng chọn vị trí địa chỉ trên bản đồ.");
-        }
-
-        latitude = dto.Latitude.Value;
-        longitude = dto.Longitude.Value;
-
-        CoordinateValidator.Validate(
-                latitude,
-                longitude);
-    }
-
-    // ============================================================
-    // 6. Handle default address
-    // ============================================================
+    var userId = _currentUserService.UserId;
 
     if (dto.IsDefault)
     {
-        var defaultAddress =
-            await _userAddressRepository
-                .GetCurrentDefaultAddressAsync(
-                    _currentUserService.UserId,
-                    cancellationToken);
-
+        var defaultAddress = await _userAddressRepository.GetCurrentDefaultAddressAsync(userId, cancellationToken);
         if (defaultAddress != null)
-        {
             defaultAddress.IsDefault = false;
-        }
     }
 
-    // ============================================================
-    // 7. Map DTO -> UserAddress
-    // ============================================================
-
-    var userAddress =
-        _mapper.Map<UserAddress>(dto);
-
-    userAddress.UserId =
-        userId;
-
+    var userAddress = _mapper.Map<UserAddress>(dto);
+    userAddress.UserId = userId;
     // Entity lưu tên tỉnh/phường (snapshot) thay vì Id
-    userAddress.ProvinceName =
-        province?.FullName!;
+    userAddress.ProvinceName = validated.Province?.FullName!;
+    userAddress.WardName = validated.Ward?.FullName!;
+    ApplyLocation(userAddress, location);
 
-    userAddress.WardName =
-        ward?.FullName!;
+    await _userAddressRepository.AddAsync(userAddress);
+    await _unitOfWork.SaveChangesAsync(cancellationToken);
+    await _addressInput.ConsumePreviewAsync(dto.PreviewToken!.Value, cancellationToken);
 
-    userAddress.GeocodingProvider =
-        preview.Provider;
+    return _mapper.Map<UserAddressResponseDto>(userAddress);
+}
 
-    userAddress.GeocodingConfidence =
-        preview.Confidence;
-
-    userAddress.GeocodingAccuracy =
-        preview.Accuracy;
-
-    userAddress.GeocodingSource =
-        GeocodingPreviewConfirmation.ResolveSource(
-            preview,
-            latitude,
-            longitude);
-
-    userAddress.Latitude =
-        latitude;
-
-    userAddress.Longitude =
-        longitude;
-
-    userAddress.GeocodedAt =
-        preview.CreatedAtUtc;
-
-    // ============================================================
-    // 8. Save
-    // ============================================================
-
-    await _userAddressRepository
-        .AddAsync(userAddress);
-
-    await _unitOfWork
-        .SaveChangesAsync(cancellationToken);
-
-    // ============================================================
-    // 9. Delete preview
-    // ============================================================
-
-    await _geocodingPreviewStore.DeleteAsync(
-        dto.PreviewToken!.Value,
-        cancellationToken);
-
-    // ============================================================
-    // 10. Response
-    // ============================================================
-
-    return _mapper.Map<UserAddressResponseDto>(
-        userAddress);
+// Tọa độ + nguồn geocode lưu cùng địa chỉ (s15c: sửa địa chỉ trước đây giữ provider/độ tin cậy/nguồn cũ)
+private static void ApplyLocation(UserAddress address, ConfirmedLocation location)
+{
+    address.Latitude = location.Latitude;
+    address.Longitude = location.Longitude;
+    address.GeocodedAt = location.Preview.CreatedAtUtc;
+    address.GeocodingProvider = location.Preview.Provider;
+    address.GeocodingConfidence = location.Preview.Confidence;
+    address.GeocodingAccuracy = location.Preview.Accuracy;
+    address.GeocodingSource = location.Source;
 }
 
     public async Task ToggleUserAddressDefaultAsync(int addressId)
@@ -342,37 +123,12 @@ public async Task<UserAddressResponseDto> CreateAsync(
     UpdateUserAddressDto dto,
     CancellationToken cancellationToken = default)
 {
-    // ============================================================
-    // 1. Get address
-    // ============================================================
+    var userId = _currentUserService.UserId;
 
-    var address =
-        await _userAddressRepository
-            .GetByIdAsync(addressId);
-
-    if (address == null)
-    {
-        throw new NotFoundException(
-            "Không tìm thấy thông tin địa chỉ này.");
-    }
-
-    // ============================================================
-    // 2. Get current user
-    // ============================================================
-
-    var userId =
-        _currentUserService.UserId;
-
-    // Make sure this address belongs to current user
-    if (address.UserId != userId)
-    {
-        throw new NotFoundException(
-            "Không tìm thấy thông tin địa chỉ này.");
-    }
-
-    // ============================================================
-    // 3. Country cannot be changed
-    // ============================================================
+    // Địa chỉ của người khác trả cùng 404 như không tồn tại
+    var address = await _userAddressRepository.GetByIdAsync(addressId);
+    if (address == null || address.UserId != userId)
+        throw new NotFoundException("Không tìm thấy thông tin địa chỉ này.");
 
     if (dto.CountryId != address.CountryId)
     {
@@ -381,204 +137,22 @@ public async Task<UserAddressResponseDto> CreateAsync(
             "vui lòng tạo thông tin địa chỉ mới nếu muốn đổi quốc gia.");
     }
 
-    var country =
-        await _countryRepository
-            .GetByIdAsync(dto.CountryId);
+    var validated = await _addressInput.ValidateAsync(
+        new AddressInput(dto.CountryId, dto.ProvinceId, dto.WardId, dto.StateProvince, dto.City, dto.PostalCode),
+        cancellationToken);
+    var location = await _addressInput.ConfirmLocationAsync(dto.PreviewToken, dto.Latitude, dto.Longitude, cancellationToken);
 
-    if (country == null)
-    {
-        throw new NotFoundException(
-            "Không tìm thấy quốc gia/ vùng lãnh thổ này.");
-    }
-
-    // ============================================================
-    // 4. Validate address
-    // ============================================================
-
-    Province? province = null;
-    Ward? ward = null;
-
-    if (country.CountryName == "Vietnam")
-    {
-        // --------------------------------------------------------
-        // Vietnam
-        // --------------------------------------------------------
-
-        if (!string.IsNullOrWhiteSpace(dto.StateProvince) ||
-            !string.IsNullOrWhiteSpace(dto.City))
-        {
-            throw new BadRequestException(
-                "Địa chỉ Việt Nam dùng tỉnh/thành và phường/xã, không dùng StateProvince/City.");
-        }
-
-        if (dto.ProvinceId == null)
-        {
-            throw new BadRequestException(
-                "Vui lòng chọn tỉnh/thành.");
-        }
-
-        if (dto.WardId == null)
-        {
-            throw new BadRequestException(
-                "Vui lòng chọn phường/xã.");
-        }
-
-        // Check province
-        province =
-            await _provinceRepository
-                .GetByIdAsync(dto.ProvinceId.Value);
-
-        if (province == null)
-        {
-            throw new BadRequestException(
-                "Tỉnh/thành không tồn tại.");
-        }
-
-        // Check ward
-        ward =
-            await _wardRepository
-                .GetByIdAsync(dto.WardId.Value);
-
-        if (ward == null)
-        {
-            throw new BadRequestException(
-                "Phường/xã không tồn tại.");
-        }
-
-        // Check ward belongs to province
-        if (ward.ProvinceId != dto.ProvinceId)
-        {
-            throw new BadRequestException(
-                "Phường/xã không thuộc tỉnh/thành đã chọn.");
-        }
-    }
-    else
-    {
-        // --------------------------------------------------------
-        // International address
-        // --------------------------------------------------------
-
-        if (dto.ProvinceId != null ||
-            dto.WardId != null)
-        {
-            throw new BadRequestException(
-                "Tỉnh/thành và phường/xã chỉ dùng cho địa chỉ Việt Nam.");
-        }
-
-        if (string.IsNullOrWhiteSpace(dto.StateProvince))
-        {
-            throw new BadRequestException(
-                "Vui lòng nhập bang/tỉnh (StateProvince).");
-        }
-
-        if (string.IsNullOrWhiteSpace(dto.City))
-        {
-            throw new BadRequestException(
-                "Vui lòng nhập thành phố (City).");
-        }
-
-        if (string.IsNullOrWhiteSpace(dto.PostalCode))
-        {
-            throw new BadRequestException(
-                "Vui lòng nhập mã bưu chính.");
-        }
-    }
-
-    // ============================================================
-    // 5. Get geocoding preview
-    // ============================================================
-
-    var preview =
-        await _geocodingPreviewStore
-            .GetAsync(
-                dto.PreviewToken ?? throw new BadRequestException(
-                "Vui lòng thực hiện geocoding preview trước."),
-                cancellationToken);
-
-    if (preview == null)
-    {
-        throw new BadRequestException(
-            "Geocoding preview không tồn tại hoặc đã hết hạn.");
-    }
-
-    // ============================================================
-    // 6. Resolve coordinates
-    // ============================================================
-
-    double latitude;
-    double longitude;
-
-    if (preview.IsReliable)
-    {
-        // --------------------------------------------------------
-        // Reliable:
-        // Use coordinates from Redis.
-        // Do NOT trust coordinates sent from FE.
-        // --------------------------------------------------------
-
-        if (preview.Latitude == null ||
-            preview.Longitude == null)
-        {
-            throw new BadRequestException(
-                "Geocoding preview không có tọa độ hợp lệ.");
-        }
-
-        latitude =
-            preview.Latitude.Value;
-
-        longitude =
-            preview.Longitude.Value;
-    }
-    else
-    {
-        // --------------------------------------------------------
-        // Not reliable:
-        // User selected location on FE map.
-        // --------------------------------------------------------
-
-        if (dto.Latitude == null ||
-            dto.Longitude == null)
-        {
-            throw new BadRequestException(
-                "Vui lòng chọn vị trí trên bản đồ.");
-        }
-
-        latitude =
-            dto.Latitude.Value;
-
-        longitude =
-            dto.Longitude.Value;
-
-     CoordinateValidator.Validate(
-                latitude,
-                longitude);
-    }
-
-    // ============================================================
-    // 7. Handle default address
-    // ============================================================
-
+    // Luôn có đúng một địa chỉ mặc định
     if (dto.IsDefault && !address.IsDefault)
     {
-        var defaultAddress =
-            await _userAddressRepository
-                .GetCurrentDefaultAddressAsync(
-                    _currentUserService.UserId,
-                    cancellationToken);
-
+        var defaultAddress = await _userAddressRepository.GetCurrentDefaultAddressAsync(userId, cancellationToken);
         if (defaultAddress != null)
-        {
             defaultAddress.IsDefault = false;
-        }
     }
 
-    // User cannot remove default if this is the only address
     if (!dto.IsDefault && address.IsDefault)
     {
-        var addresses =
-            await _userAddressRepository
-                .GetUserAddressesByUserIdAsync(userId);
-
+        var addresses = await _userAddressRepository.GetUserAddressesByUserIdAsync(userId);
         if (addresses.Count <= 1)
         {
             throw new BadRequestException(
@@ -586,75 +160,25 @@ public async Task<UserAddressResponseDto> CreateAsync(
                 "ít nhất một thông tin đặt làm mặc định.");
         }
 
-        var anotherAddress =
-            addresses.FirstOrDefault(
-                x => x.Id != addressId);
-
+        var anotherAddress = addresses.FirstOrDefault(x => x.Id != addressId);
         if (anotherAddress != null)
-        {
             anotherAddress.IsDefault = true;
-        }
     }
 
-    // ============================================================
-    // 8. Update entity
-    // ============================================================
+    address.ReceiverName = dto.ReceiverName;
+    address.ReceiverPhone = dto.ReceiverPhone;
+    address.StateProvince = dto.StateProvince;
+    address.CountryId = dto.CountryId;
+    address.ProvinceName = validated.Province?.FullName!;
+    address.WardName = validated.Ward?.FullName!;
+    address.PostalCode = dto.PostalCode;
+    address.City = dto.City;
+    address.AddressDetail = dto.AddressDetail;
+    address.IsDefault = dto.IsDefault;
+    ApplyLocation(address, location);
 
-    address.ReceiverName =
-        dto.ReceiverName;
-
-    address.ReceiverPhone =
-        dto.ReceiverPhone;
-
-    address.StateProvince =
-        dto.StateProvince;
-
-    address.CountryId =
-        dto.CountryId;
-
-    address.ProvinceName =
-        province?.FullName!;
-
-    address.WardName =
-        ward?.FullName!;
-
-    address.PostalCode =
-        dto.PostalCode;
-
-    address.City =
-        dto.City;
-
-    address.AddressDetail =
-        dto.AddressDetail;
-
-    address.IsDefault =
-        dto.IsDefault;
-
-    address.Latitude =
-        latitude;
-
-    address.Longitude =
-        longitude;
-
-    address.GeocodedAt =
-        DateTime.UtcNow;
-
-    // ============================================================
-    // 9. Save
-    // ============================================================
-
-    await _unitOfWork
-        .SaveChangesAsync(cancellationToken);
-
-    // ============================================================
-    // 10. Delete preview
-    // ============================================================
-
-    await _geocodingPreviewStore
-        .DeleteAsync(
-            dto.PreviewToken!.Value,
-            cancellationToken);
-
+    await _unitOfWork.SaveChangesAsync(cancellationToken);
+    await _addressInput.ConsumePreviewAsync(dto.PreviewToken!.Value, cancellationToken);
     return true;
 }
 
