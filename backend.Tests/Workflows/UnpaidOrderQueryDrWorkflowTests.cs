@@ -487,4 +487,24 @@ public class UnpaidOrderQueryDrWorkflowTests
             typeof(PaymentReconciliationController), typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute))!;
         Assert.Equal("Admin", attribute.Roles);
     }
+
+    // s15l: một lượt của UnpaidOrderExpiryWorker (tách khỏi timer): hủy đơn quá hạn mà VNPay báo không có giao dịch,
+    // lượt sau không còn gì để làm
+    [Fact]
+    public async Task Worker_pass_expires_due_orders_once()
+    {
+        var placed = await PlaceExpiredVnPayOrderAsync();
+        await using var _ = placed.App;
+        ReplyQueryDr(placed, "91");
+
+        await using var scope = placed.App.CreateScope();
+        var worker = new UnpaidOrderExpiryWorker(
+            scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
+            Microsoft.Extensions.Options.Options.Create(new UnpaidOrderOptions()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<UnpaidOrderExpiryWorker>.Instance);
+
+        Assert.Equal(1, await worker.RunOnceAsync(default));
+        await AssertExpiredAsync(placed);
+        Assert.Equal(0, await worker.RunOnceAsync(default));
+    }
 }

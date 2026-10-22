@@ -9,10 +9,6 @@ public class OrderProfile : Profile
         // Command -> Entity
         // ==========================================
 
-        // CreateOrderCommand/OrderItemCommand -> entity: đã bỏ (OrderService dựng Order trực tiếp)
-
-        
-
 
         // ==========================================
         // Order -> OrderResponseDto

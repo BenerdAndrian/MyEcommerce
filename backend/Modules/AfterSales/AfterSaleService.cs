@@ -16,7 +16,6 @@ public class AfterSalesService : IAfterSalesService
 
     private readonly IAfterSalesRepository _afterSalesRepository;
     private readonly IAftersaleImageService _aftersaleImageService;
-    private readonly ICountriesRepository _countriesRepository;
     private readonly IOrderRepository _orderRepository;
     private readonly IOrderItemRepository _orderItemRepository;
     private readonly IUserAddressRepository _userAddressRepository;
@@ -80,7 +79,6 @@ public class AfterSalesService : IAfterSalesService
         IRedisService redisService,
         IShippingCalculationService shippingCalculation,
         IAftersaleImageService aftersaleImageService,
-        ICountriesRepository countriesRepository,
         IOrderItemLifecycleService orderItemLifecycleService,
         IBusinessSettingsService businessSettings,
         IPaymentRefundService paymentRefundService,
@@ -99,7 +97,6 @@ public class AfterSalesService : IAfterSalesService
         _logger = logger;
         _timeProvider = timeProvider;
         _aftersaleImageService = aftersaleImageService;
-        _countriesRepository = countriesRepository;
         _afterSalesRepository = afterSalesRepository;
         _orderRepository = orderRepository;
         _orderItemRepository = orderItemRepository;
@@ -942,15 +939,10 @@ public class AfterSalesService : IAfterSalesService
         var afterSale = await _afterSalesRepository
             .GetByIdAsync(afterSalesId, cancellationToken);
 
-        if (afterSale == null)
+        // s15l: yêu cầu của người khác trả cùng 404 như không tồn tại (trước 400 "không phải của bạn")
+        if (afterSale == null || afterSale.UserId != _currentUserService.UserId)
             throw new NotFoundException(
                 "Không tìm thấy thông tin yêu cầu.");
-
-        var userId = _currentUserService.UserId;
-
-        if (afterSale.UserId != userId)
-            throw new BadRequestException(
-                "Yêu cầu After-Sales này không phải của bạn.");
 
         if (afterSale.AfterSaleRequestStatus != AfterSaleRequestStatus.Pending)
             throw new BadRequestException(
@@ -1033,8 +1025,9 @@ public class AfterSalesService : IAfterSalesService
         if (at > Now())
             throw new BadRequestException("Thời điểm bàn giao không được ở tương lai.");
 
-        AfterSaleDeadlineRules.MarkHandedOver(afterSale, at);
-        afterSale.ResolutionNote = note;
+        // Giữ mốc sớm nhất (idempotent); ghi chú chỉ đổi khi mốc đổi (s15l: trước lần gọi lặp ghi đè ghi chú cũ)
+        if (AfterSaleDeadlineRules.MarkHandedOver(afterSale, at))
+            afterSale.ResolutionNote = note;
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -1306,24 +1299,5 @@ public class AfterSalesService : IAfterSalesService
             await _unitOfWork.RollbackTransactionAsync();
             throw;
         }
-    }
-
-    // Snapshot địa chỉ after-sale -> UserAddress dùng để lấy rate (cần Country.CountryCode)
-    private async Task<UserAddress> ToShippingAddressAsync(
-        AfterSaleAddressSnapshot? snapshot)
-    {
-        if (snapshot == null)
-            throw new BadRequestException("Thiếu địa chỉ cho yêu cầu after-sale.");
-
-        var country =
-            await _countriesRepository.GetByNameAsync(snapshot.CountryName)
-            ?? throw new BadRequestException(
-                $"Không tìm thấy quốc gia {snapshot.CountryName} của địa chỉ after-sale.");
-
-        var address = _mapper.Map<UserAddress>(snapshot);
-        address.Country = country;
-        address.CountryId = country.Id;
-
-        return address;
     }
 }

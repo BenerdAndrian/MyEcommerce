@@ -109,35 +109,7 @@ public class UnpaidOrderExpiryWorker : BackgroundService
         {
             try
             {
-                List<int> orderIds;
-
-                using (var scope = _scopeFactory.CreateScope())
-                {
-                    orderIds = await scope.ServiceProvider
-                        .GetRequiredService<IOrderService>()
-                        .GetExpirableUnpaidOrderIdsAsync();
-                }
-
-                foreach (var orderId in orderIds)
-                {
-                    stoppingToken.ThrowIfCancellationRequested();
-
-                    try
-                    {
-                        using var scope = _scopeFactory.CreateScope();
-
-                        if (await scope.ServiceProvider
-                                .GetRequiredService<IOrderService>()
-                                .ExpireUnpaidOrderAsync(orderId, stoppingToken))
-                        {
-                            _logger.LogInformation("Đã hủy đơn {OrderId} do quá hạn thanh toán online.", orderId);
-                        }
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        _logger.LogError(ex, "Không hủy được đơn quá hạn thanh toán {OrderId}.", orderId);
-                    }
-                }
+                await RunOnceAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -148,5 +120,43 @@ public class UnpaidOrderExpiryWorker : BackgroundService
                 _logger.LogError(ex, "Lỗi khi quét đơn quá hạn thanh toán.");
             }
         }
+    }
+
+    // Một lượt (s15l: tách khỏi vòng timer để test được): mỗi đơn 1 scope, lỗi một đơn chỉ ghi log. Trả số đơn đã hủy.
+    internal async Task<int> RunOnceAsync(CancellationToken stoppingToken)
+    {
+        List<int> orderIds;
+
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            orderIds = await scope.ServiceProvider
+                .GetRequiredService<IOrderService>()
+                .GetExpirableUnpaidOrderIdsAsync();
+        }
+
+        var expired = 0;
+        foreach (var orderId in orderIds)
+        {
+            stoppingToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+
+                if (await scope.ServiceProvider
+                        .GetRequiredService<IOrderService>()
+                        .ExpireUnpaidOrderAsync(orderId, stoppingToken))
+                {
+                    expired++;
+                    _logger.LogInformation("Đã hủy đơn {OrderId} do quá hạn thanh toán online.", orderId);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Không hủy được đơn quá hạn thanh toán {OrderId}.", orderId);
+            }
+        }
+
+        return expired;
     }
 }
