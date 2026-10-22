@@ -15,6 +15,14 @@ public class PaymentRepository
         return await _dbSet.FirstOrDefaultAsync(x=>x.OrderId == orderId && x.AfterSaleId == null);
     }
 
+    public async Task<List<Payment>> GetAllWithMethodAsync()
+    {
+        return await _dbSet.AsNoTracking()
+            .Include(x => x.PaymentMethods)
+            .OrderByDescending(x => x.Id)
+            .ToListAsync();
+    }
+
     // Chỉ đọc, kèm phương thức thanh toán (màn chi tiết đơn)
     public async Task<Payment?> GetOrderPaymentWithMethodAsync(int orderId)
     {

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging.Abstractions;
 using backend.Tests.Fakes;
 using backend.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -254,5 +256,28 @@ public class AfterSalePaymentReconcileTests
             typeof(PaymentReconciliationController), typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute))!;
         Assert.Equal("Admin", attribute.Roles);
         await Task.CompletedTask;
+    }
+
+    // s15m: một lượt AfterSalePaymentReconcileWorker: link còn mở thì không hỏi VNPay; hết hạn → QueryDR → Paid
+    [Fact]
+    public async Task Reconcile_worker_recovers_a_lost_ipn_only_after_the_link_expires()
+    {
+        var due = await PricierExchangeAwaitingPaymentAsync();
+        await using var _ = due.App;
+        await OpenLinkAsync(due);
+        await using var scope = due.App.CreateScope();
+        var worker = new AfterSalePaymentReconcileWorker(
+            scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(), Options.Create(new UnpaidOrderOptions()),
+            new FixedTimeProvider(DateTime.UtcNow), NullLogger<AfterSalePaymentReconcileWorker>.Instance);
+
+        Assert.Equal(0, await worker.RunOnceAsync(default));
+        Assert.Empty(due.App.VnPayApi.Requests);
+
+        await ExpireLinksAsync(due);
+        ReplyQueryDr(due, "00", "00");
+        Assert.Equal(1, await worker.RunOnceAsync(default));
+        Assert.Equal(PaymentStatus.Paid, (await StateAsync(due)).Payment.PaymentStatus);
+        Assert.Single(due.App.VnPayApi.Requests);
+        Assert.Equal(0, await worker.RunOnceAsync(default));
     }
 }

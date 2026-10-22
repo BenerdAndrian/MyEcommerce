@@ -16,39 +16,6 @@ public class OrderWarehouseShipmentParcelProviderRepository
     }
 
     public async Task<OrderWarehouseShipmentParcelProvider?>
-        GetByShipmentProviderIdAndParcelIdAsync(
-            int orderWarehouseShipmentProviderId,
-            int orderWarehouseShipmentParcelId)
-    {
-        return await _dbSet
-            .FirstOrDefaultAsync(x =>
-                x.OrderWarehouseShipmentProviderId ==
-                    orderWarehouseShipmentProviderId &&
-                x.OrderWarehouseShipmentParcelId ==
-                    orderWarehouseShipmentParcelId);
-    }
-
-    public async Task<List<OrderWarehouseShipmentParcelProvider>>
-        GetByShipmentProviderIdAsync(
-            int orderWarehouseShipmentProviderId)
-    {
-        return await _dbSet
-            .Where(x =>
-                x.OrderWarehouseShipmentProviderId ==
-                orderWarehouseShipmentProviderId)
-            .ToListAsync();
-    }
-
-    public async Task<OrderWarehouseShipmentParcelProvider?>
-        GetByExternalShipmentIdAsync(
-            string externalShipmentId)
-    {
-        return await _dbSet
-            .FirstOrDefaultAsync(x =>
-                x.ExternalShipmentId == externalShipmentId);
-    }
-
-    public async Task<OrderWarehouseShipmentParcelProvider?>
         GetByTrackingNumberAsync(
             string trackingNumber)
     {

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
 using backend.Tests.Fakes;
 using backend.Tests.Infrastructure;
@@ -446,5 +448,33 @@ public class RefundProviderWorkflowTests
         var refund = await check.PaymentRefunds.AsNoTracking().SingleAsync();
         Assert.Equal(PaymentRefundReason.PaymentAfterCancellation, refund.Reason);
         Assert.Null((await check.Set<PaymentRefundEvent>().AsNoTracking().SingleAsync()).ActorUserId);
+    }
+
+    // s15m: một lượt PaymentRefundReconcileWorker chỉ hỏi cổng các lệnh đã đến hạn, không bao giờ gửi lại lệnh hoàn
+    [Fact]
+    public async Task Reconcile_worker_checks_only_due_refunds_and_never_resends()
+    {
+        var paid = await PaidAndCancelledAsync();
+        await using var _ = paid.App;
+        Reply(paid.App, _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        var submitted = await paid.App.RunAsync(sp => Refunds(sp).SubmitToProviderAsync(paid.RefundId));
+        await using var scope = paid.App.CreateScope();
+        PaymentRefundReconcileWorker Worker(DateTime now) => new(
+            scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(), Options.Create(new UnpaidOrderOptions()),
+            new FixedTimeProvider(now), NullLogger<PaymentRefundReconcileWorker>.Instance);
+
+        Assert.Equal(0, await Worker(DateTime.UtcNow).RunOnceAsync(default));   // chưa đến hạn
+        Assert.Empty(Sent(paid.App, "querydr"));
+
+        var amount = ((long)(paid.Order.TotalAmount * 100)).ToString();
+        Reply(paid.App, r => RefundReply(r, "00", "00"), r => QueryDrReply(r, "02", "00", amount));
+        Assert.Equal(1, await Worker(submitted.NextProviderCheckAt!.Value).RunOnceAsync(default));
+
+        await using (var db = paid.App.CreateDbContext())
+            Assert.Equal(PaymentRefundStatus.Completed, (await db.PaymentRefunds.AsNoTracking().SingleAsync(x => x.Id == paid.RefundId)).Status);
+        Assert.Equal(PaymentStatus.Refunded, (await PaymentAsync(paid)).Payment.PaymentStatus);
+        Assert.Single(Sent(paid.App, "refund"));
+        Assert.Single(Sent(paid.App, "querydr"));
+        Assert.Equal(0, await Worker(DateTime.UtcNow.AddDays(1)).RunOnceAsync(default));   // xong rồi: không còn trong hàng đợi
     }
 }

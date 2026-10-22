@@ -30,32 +30,7 @@ public class PaymentRefundReconcileWorker : BackgroundService
         {
             try
             {
-                List<int> refundIds;
-
-                using (var scope = _scopeFactory.CreateScope())
-                {
-                    refundIds = await scope.ServiceProvider
-                        .GetRequiredService<IPaymentRefundService>()
-                        .GetDueForProviderCheckAsync(_timeProvider.GetUtcNow().UtcDateTime);
-                }
-
-                foreach (var refundId in refundIds)
-                {
-                    stoppingToken.ThrowIfCancellationRequested();
-
-                    try
-                    {
-                        // Mỗi lệnh 1 scope: lỗi lệnh này không ảnh hưởng lệnh khác
-                        using var scope = _scopeFactory.CreateScope();
-                        await scope.ServiceProvider
-                            .GetRequiredService<IPaymentRefundService>()
-                            .ReconcileWithProviderAsync(refundId, stoppingToken);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        _logger.LogError(ex, "Không đối soát được lệnh hoàn tiền {RefundId}.", refundId);
-                    }
-                }
+                await RunOnceAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -66,5 +41,39 @@ public class PaymentRefundReconcileWorker : BackgroundService
                 _logger.LogError(ex, "Lỗi khi quét lệnh hoàn tiền cần đối soát.");
             }
         }
+    }
+
+    // Một lượt (s15m: tách khỏi vòng timer để test được): mỗi lệnh 1 scope, lỗi một lệnh chỉ ghi log. Trả số lệnh đã hỏi cổng xong.
+    internal async Task<int> RunOnceAsync(CancellationToken stoppingToken)
+    {
+        List<int> refundIds;
+
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            refundIds = await scope.ServiceProvider
+                .GetRequiredService<IPaymentRefundService>()
+                .GetDueForProviderCheckAsync(_timeProvider.GetUtcNow().UtcDateTime);
+        }
+
+        var checkedCount = 0;
+        foreach (var refundId in refundIds)
+        {
+            stoppingToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                await scope.ServiceProvider
+                    .GetRequiredService<IPaymentRefundService>()
+                    .ReconcileWithProviderAsync(refundId, stoppingToken);
+                checkedCount++;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Không đối soát được lệnh hoàn tiền {RefundId}.", refundId);
+            }
+        }
+
+        return checkedCount;
     }
 }

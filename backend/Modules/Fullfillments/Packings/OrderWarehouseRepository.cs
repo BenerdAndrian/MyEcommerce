@@ -29,33 +29,6 @@ public class OrderWarehouseRepository
                 cancellationToken);
     }
 
-    public async Task<int> GetMaxShipmentNumberAsync(
-        int orderWarehouseId,
-        CancellationToken cancellationToken)
-    {
-        var orderWarehouse = await _dbSet
-            .Include(x => x.Shipments)
-            .FirstOrDefaultAsync(
-                x => x.Id == orderWarehouseId,
-                cancellationToken);
-
-        if (orderWarehouse == null)
-            return 1;
-
-        return orderWarehouse.Shipments.Count + 1;
-    }
-
-    public async Task<List<OrderWarehouse>> GetByOrderIdAndWarehouseIds(
-        int orderId,
-        List<int> warehouseIds)
-    {
-        return await _dbSet
-            .Where(x =>
-                x.OrderId == orderId &&
-                warehouseIds.Contains(x.WarehouseId))
-            .ToListAsync();
-    }
-
     public async Task<List<OrderWarehouseShipment>> GetShipmentsNeedReplacementAsync(
         int warehouseId,
         CancellationToken cancellationToken = default)

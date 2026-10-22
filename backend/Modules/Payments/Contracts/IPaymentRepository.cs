@@ -3,6 +3,8 @@ using es;
 public interface IPaymentRepository : IBaseRepository<Payment>
 {
   Task<Payment?> GetPaymentByOrderId(int orderId);
+  // Chỉ đọc, kèm phương thức thanh toán, mới nhất trước (admin)
+  Task<List<Payment>> GetAllWithMethodAsync();
     Task<Payment?> GetOrderPaymentWithMethodAsync(int orderId);
   // Khoản thu thêm của after-sale (tracking) theo mục đích; danh sách (không tracking)
   Task<Payment?> GetAfterSalePaymentAsync(int afterSaleId, PaymentPurpose purpose);

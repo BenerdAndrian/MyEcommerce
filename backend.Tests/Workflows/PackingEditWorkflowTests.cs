@@ -24,7 +24,7 @@ public class PackingEditWorkflowTests
         Run(app, p => p.GetPackingDetailAsync(orderId, WarehouseId, default));
 
     // Đơn đang đóng gói, mọi hàng trong 1 parcel (gộp nếu checkout chia nhiều parcel)
-    private static async Task<(AppHarness App, int OrderId, int ShipmentId, ParcelDto Parcel)> OneParcelAsync()
+    internal static async Task<(AppHarness App, int OrderId, int ShipmentId, ParcelDto Parcel)> OneParcelAsync()
     {
         var (app, orderId, shipmentId) = await LabelPurchaseIdempotencyTests.ReadyForPackingAsync();
         var shipment = await ShipmentAsync(app, shipmentId);

@@ -30,32 +30,7 @@ public class AfterSalePaymentReconcileWorker : BackgroundService
         {
             try
             {
-                List<int> paymentIds;
-
-                using (var scope = _scopeFactory.CreateScope())
-                {
-                    paymentIds = await scope.ServiceProvider
-                        .GetRequiredService<IOnlinePaymentService>()
-                        .GetAfterSalePaymentIdsDueForReconcileAsync(_timeProvider.GetUtcNow().UtcDateTime);
-                }
-
-                foreach (var paymentId in paymentIds)
-                {
-                    stoppingToken.ThrowIfCancellationRequested();
-
-                    try
-                    {
-                        // Mỗi khoản 1 scope: lỗi khoản này không ảnh hưởng khoản khác
-                        using var scope = _scopeFactory.CreateScope();
-                        await scope.ServiceProvider
-                            .GetRequiredService<IOnlinePaymentService>()
-                            .ReconcileAfterSalePaymentAsync(paymentId, _timeProvider.GetUtcNow().UtcDateTime, stoppingToken);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        _logger.LogError(ex, "Không đối soát được khoản thu after-sale {PaymentId}.", paymentId);
-                    }
-                }
+                await RunOnceAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -66,5 +41,39 @@ public class AfterSalePaymentReconcileWorker : BackgroundService
                 _logger.LogError(ex, "Lỗi khi quét khoản thu after-sale cần đối soát.");
             }
         }
+    }
+
+    // Một lượt (s15m: tách khỏi vòng timer để test được): mỗi khoản 1 scope, lỗi một khoản chỉ ghi log. Trả số khoản đã hỏi cổng xong.
+    internal async Task<int> RunOnceAsync(CancellationToken stoppingToken)
+    {
+        List<int> paymentIds;
+
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            paymentIds = await scope.ServiceProvider
+                .GetRequiredService<IOnlinePaymentService>()
+                .GetAfterSalePaymentIdsDueForReconcileAsync(_timeProvider.GetUtcNow().UtcDateTime);
+        }
+
+        var checkedCount = 0;
+        foreach (var paymentId in paymentIds)
+        {
+            stoppingToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                await scope.ServiceProvider
+                    .GetRequiredService<IOnlinePaymentService>()
+                    .ReconcileAfterSalePaymentAsync(paymentId, _timeProvider.GetUtcNow().UtcDateTime, stoppingToken);
+                checkedCount++;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Không đối soát được khoản thu after-sale {PaymentId}.", paymentId);
+            }
+        }
+
+        return checkedCount;
     }
 }
