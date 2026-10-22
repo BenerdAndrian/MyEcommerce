@@ -175,6 +175,11 @@ public class UserAddressWorkflowTests
             Assert.Equal(GeocodingSource.Mapbox, row.GeocodingSource);
         }
         Assert.NotNull(created);
+        // s15i: tên địa danh có trong kết quả tạo / chi tiết / danh sách (trước luôn null: thiếu Include)
+        Assert.Equal(("Thành phố Hồ Chí Minh", "Phường Bến Thành", "Vietnam"), (created.ProvinceName, created.WardName, created.CountryName));
+        Assert.Equal("Phường Bến Thành", (await app.RunAsync(sp => warehouses(sp).GetByIdAsync(id))).WardName);
+        Assert.Equal("Thành phố Hồ Chí Minh", (await app.RunAsync(sp => warehouses(sp).GetAllAsync())).Single(x => x.WarehouseID == id).ProvinceName);
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => warehouses(sp).GetByIdAsync(999_999)));
 
         UpdateWarehouseDto Update(string detail, Guid? token, double? lat = null, double? lng = null) => new()
         {
@@ -237,5 +242,60 @@ public class UserAddressWorkflowTests
         await using var check = app.CreateDbContext();
         var row = await check.Set<Warehouse>().AsNoTracking().SingleAsync(x => x.Id == 1);
         Assert.Equal(("Kho 1 mới", 10.7301, 106.7215, GeocodingSource.Manual), (row.WarehouseName, row.Latitude, row.Longitude, row.GeocodingSource));
+    }
+
+    // s15i: địa chỉ đầu tiên luôn là mặc định; sửa người nhận / SĐT không cần geocode lại (giữ tọa độ); đổi địa chỉ hoặc
+    // địa chỉ chưa có tọa độ thì bắt buộc preview (RelocationRules — cùng luật với kho); địa chỉ người khác 404
+    [Fact]
+    public async Task First_address_is_default_and_only_address_changes_need_a_new_geocode()
+    {
+        await using var app = new AppHarness();
+        var l = await SeedLocationsAsync(app);
+        await using (var db = app.CreateDbContext())
+        {
+            db.RemoveRange(db.Set<UserAddress>().Where(x => x.UserId == CustomerId));
+            await db.SaveChangesAsync();
+        }
+        app.ActAs(CustomerId, "Customer");
+
+        await app.RunAsync(async sp => await Addresses(sp).CreateAsync(Dto(l, await PreviewAsync(app), isDefault: false)));
+        int id;
+        await using (var db = app.CreateDbContext())
+        {
+            var only = await db.Set<UserAddress>().AsNoTracking().SingleAsync(x => x.UserId == CustomerId);
+            Assert.True(only.IsDefault);
+            id = only.Id;
+        }
+
+        UpdateUserAddressDto Update(string receiver, string detail, Guid? token, double? lat = null, double? lng = null) => new()
+        {
+            ReceiverName = receiver, ReceiverPhone = "0901234567", CountryId = l.CountryId, ProvinceId = l.ProvinceId, WardId = l.WardId,
+            AddressDetail = detail, IsDefault = true, PreviewToken = token, Latitude = lat, Longitude = lng
+        };
+
+        // Chỉ đổi người nhận: không cần preview, tọa độ giữ nguyên
+        Assert.True(await app.RunAsync(sp => Addresses(sp).UpdateAsync(id, Update("Người nhận mới", "12 Lê Lợi", null))));
+        // Đổi địa chỉ: thiếu preview → 400; có preview (chọn trên bản đồ) → tọa độ mới
+        var error = await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Addresses(sp).UpdateAsync(id, Update("Người nhận mới", "99 Hai Bà Trưng", null))));
+        Assert.Contains("đã thay đổi", error.Message);
+        var manual = await PreviewAsync(app, reliable: false);
+        await app.RunAsync(sp => Addresses(sp).UpdateAsync(id, Update("Người nhận mới", "99 Hai Bà Trưng", manual, 10.78, 106.70)));
+
+        await using (var db = app.CreateDbContext())
+        {
+            var row = await db.Set<UserAddress>().AsNoTracking().SingleAsync(x => x.Id == id);
+            Assert.Equal(("Người nhận mới", "99 Hai Bà Trưng", 10.78, 106.70), (row.ReceiverName, row.AddressDetail, row.Latitude, row.Longitude));
+            // Dữ liệu cũ chưa có tọa độ
+            var tracked = await db.Set<UserAddress>().SingleAsync(x => x.Id == id);
+            (tracked.Latitude, tracked.Longitude) = (null, null);
+            await db.SaveChangesAsync();
+        }
+
+        error = await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Addresses(sp).UpdateAsync(id, Update("Người nhận mới", "99 Hai Bà Trưng", null))));
+        Assert.Contains("chưa có tọa độ", error.Message);
+        await app.RunAsync(async sp => await Addresses(sp).UpdateAsync(id, Update("Người nhận mới", "99 Hai Bà Trưng", await PreviewAsync(app))));
+
+        app.ActAs(OtherCustomerId, "Customer");
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Addresses(sp).UpdateAsync(id, Update("x", "99 Hai Bà Trưng", null))));
     }
 }

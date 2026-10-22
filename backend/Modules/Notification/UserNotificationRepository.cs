@@ -32,9 +32,4 @@ public class UserNotificationRepository : BaseRepository<UserNotification>, IUse
     {
         await _dbSet.Where(x=>x.UserId == userId).ExecuteDeleteAsync();
     }
-    
-    public async Task AddManyUserNotifications(List<UserNotification> userNotifications)
-    {
-        await _dbSet.AddRangeAsync(userNotifications);
-    }
 }

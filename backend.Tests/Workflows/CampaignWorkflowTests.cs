@@ -101,4 +101,50 @@ public class CampaignWorkflowTests
         }
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Campaigns(sp).DeleteCampaign(campaignId)));
     }
+
+    // s15i: xóa từng ảnh (ảnh của campaign khác 400, ảnh / campaign lạ 404, xóa → outbox), gỡ promotion khỏi campaign,
+    // DB lỗi sau upload → xóa ảnh vừa lên cloud
+    [Fact]
+    public async Task Single_images_and_promotions_are_removed_from_their_own_campaign_only()
+    {
+        await using var app = new AppHarness();
+        app.ActAs(1, "Admin");
+        await app.RunAsync(sp => Campaigns(sp).CreateCampaign(Dto("Ảnh A")));
+        await app.RunAsync(sp => Campaigns(sp).CreateCampaign(Dto("Ảnh B")));
+
+        int a, b, promotionId;
+        await using (var db = app.CreateDbContext())
+        {
+            a = (await db.Set<es.Campaign>().SingleAsync(x => x.Title == "Ảnh A")).Id;
+            b = (await db.Set<es.Campaign>().SingleAsync(x => x.Title == "Ảnh B")).Id;
+            var promotion = new es.Promotion { PromotionCode = "CAMPX", PromotionName = "Camp X", IsActive = true, StartedAt = DateTime.UtcNow.AddDays(-1) };
+            db.Add(promotion);
+            await db.SaveChangesAsync();
+            promotionId = promotion.Id;
+        }
+
+        var uploaded = await app.RunAsync(sp => Campaigns(sp).AddCampaignImage(a, new AddCampaignImageDto { Image = Image("a.jpg") }));
+        var imageId = Assert.Single(uploaded.Uploaded).CommentImageId;
+
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Campaigns(sp).DeleteCampaignImage(b, imageId)));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Campaigns(sp).DeleteCampaignImage(a, 999_999)));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Campaigns(sp).DeleteCampaignImage(999_999, imageId)));
+        await app.RunAsync(sp => Campaigns(sp).DeleteCampaignImage(a, imageId));
+
+        await using (var db = app.CreateDbContext())
+        {
+            Assert.False(await db.Set<es.CampaignImage>().AnyAsync(x => x.Id == imageId));
+            Assert.Equal(uploaded.Uploaded[0].PublicId, (await db.Set<ImageDeletionJob>().SingleAsync()).PublicId);
+        }
+
+        // DB lỗi sau khi upload: ảnh vừa upload bị xóa khỏi cloud, không để file mồ côi
+        app.SaveFailure.FailNextSave = true;
+        await Assert.ThrowsAsync<DbUpdateException>(() => app.RunAsync(sp => Campaigns(sp).AddCampaignImage(a, new AddCampaignImageDto { Image = Image("b.jpg") })));
+        Assert.Single(app.Storage.Deleted);
+
+        await app.RunAsync(sp => Campaigns(sp).AddPromotionToCampaign(a, promotionId));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Campaigns(sp).RemovePromotionFromCampaign(b, promotionId)));
+        await app.RunAsync(sp => Campaigns(sp).RemovePromotionFromCampaign(a, promotionId));
+        Assert.Empty(await app.RunAsync(sp => Campaigns(sp).GetCampaignPromotions(a)));
+    }
 }

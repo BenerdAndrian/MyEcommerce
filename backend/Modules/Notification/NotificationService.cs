@@ -1,13 +1,11 @@
 public class NotificationService : INotificationService
 {
-    private readonly INotificationRepository _notificationRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IUserNotificationRepository _userNotificationRepository;
     private readonly ICurrentUserService _currentUserService;
 
-    public NotificationService(IUnitOfWork unitOfWork, ICurrentUserService currentUserService, INotificationRepository notificationRepository, IUserNotificationRepository userNotificationRepository)
+    public NotificationService(IUnitOfWork unitOfWork, ICurrentUserService currentUserService, IUserNotificationRepository userNotificationRepository)
     {
-        _notificationRepository = notificationRepository;
         _unitOfWork = unitOfWork;
         _currentUserService = currentUserService;
         _userNotificationRepository = userNotificationRepository;
@@ -48,7 +46,6 @@ public class NotificationService : INotificationService
     public async Task ReadAllAsync()
     {
         var userId = _currentUserService.UserId;
-        var userNotifications = await _userNotificationRepository.GetByUserId(userId);
         await _userNotificationRepository.MarkAllUserNotificationAsReadAsync(userId);
         await _unitOfWork.SaveChangesAsync();
     }
@@ -67,70 +64,6 @@ public class NotificationService : INotificationService
     {
         var userId = _currentUserService.UserId;
         await _userNotificationRepository.DeleteAllUserNotificationsByUserId(userId);
-        await _unitOfWork.SaveChangesAsync();
-    }
-
-    //Internal service
-    //tạo và gửi thông báo tới 1 user cụ thể
-    public async Task CreateAsync(
-    int userId,
-    NotificationTypes type,
-    string title,
-    string message,
-    string? data = null
-    )
-    {
-        var notification = new Notification
-        {
-            NotificationType = type,
-            NotificationTitle = title,
-            Message = message,
-            Data = data,
-        };
-
-        await _notificationRepository.AddAsync(notification);
-
-        var userNotification = new UserNotification
-        {
-            UserId = userId,
-            Notification = notification,
-            IsRead = false,
-            SentAt = DateTime.UtcNow,
-        };
-        await _userNotificationRepository.AddAsync(userNotification);
-        await _unitOfWork.SaveChangesAsync();
-    }
-
-    //tạo và gửi thông báo cho nhiều user(cùng 1 thông báo)
-    public async Task CreateNotificationForManyUsers(
-    List<int> userIds,
-    NotificationTypes type,
-    string title,
-    string message,
-    string? data = null
-    )
-    {
-        if (userIds == null || userIds.Count == 0) throw new BadRequestException("Danh sách user nhận thông báo không được rỗng.");
-        var uniqueUserIds = userIds.Distinct().ToList();
-        var notification = new Notification
-        {
-            NotificationType = type,
-            NotificationTitle = title,
-            Message = message,
-            Data = data,
-        };
-
-        await _notificationRepository.AddAsync(notification);
-
-        var userNotifications = uniqueUserIds.Select(x => new UserNotification
-        {
-            UserId = x,
-            Notification = notification,
-            IsRead = false,
-            SentAt = DateTime.UtcNow,
-        }).ToList();
-
-        await _userNotificationRepository.AddManyUserNotifications(userNotifications);
         await _unitOfWork.SaveChangesAsync();
     }
 }

@@ -19,9 +19,4 @@ public interface IUserAddressService
     Task ToggleUserAddressDefaultAsync(int addressId);
 
     Task DeleteUserAddressByIdAsync(int addressId);
-
-    // Địa chỉ phải tồn tại và thuộc về user
-    Task<UserAddress> ValidateUserAddressAsync(
-        int userAddressId,
-        int userId);
 }

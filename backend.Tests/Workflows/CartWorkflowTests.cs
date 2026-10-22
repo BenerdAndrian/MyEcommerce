@@ -83,4 +83,31 @@ public class CartWorkflowTests
         await app.RunAsync(sp => Cart(sp).DeleteAllCartItemsByIdAsync());
         Assert.Empty(await app.RunAsync(sp => Cart(sp).GetCartItemsAsync()));
     }
+
+    // s15i: sửa / xóa một dòng ĐANG được chọn thì bảng tính khuyến mãi được tính lại cho các dòng còn chọn;
+    // dòng không được chọn chỉ lưu DB (null); bỏ dòng chọn cuối cùng → bảng tính rỗng + xóa cache
+    [Fact]
+    public async Task Changing_selected_lines_recalculates_and_removing_the_last_one_clears_the_calculation()
+    {
+        await using var app = new AppHarness();
+        app.ActAs(CustomerId, "Customer");
+        var items = await app.RunAsync(sp => Cart(sp).GetCartItemsAsync());
+        var first = items.Single(x => x.ProductVariantID == 1).CartItemID;
+        var second = items.Single(x => x.ProductVariantID == 5).CartItemID;
+
+        Assert.Null(await app.RunAsync(sp => Cart(sp).UpdateCartItemQuantityAsync(first, new UpdateCartItemQuantityRequest { Quantity = 1 })));
+
+        await app.RunAsync(sp => Cart(sp).SelectCartItemsAsync([first, second], []));
+        var updated = await app.RunAsync(sp => Cart(sp).UpdateCartItemQuantityAsync(first,
+            new UpdateCartItemQuantityRequest { Quantity = 2, SelectedCartItemIds = [first, second] }));
+        Assert.Equal(2, updated!.Items.Count);
+
+        var afterRemove = await app.RunAsync(sp => Cart(sp).RemoveCartItemAsync(second, [first, second], []));
+        Assert.Single(afterRemove!.Items);
+
+        var empty = await app.RunAsync(sp => Cart(sp).RemoveCartItemAsync(first, [first], []));
+        Assert.Empty(empty!.Items);
+        Assert.Empty(await app.RunAsync(sp => Cart(sp).GetCartItemsAsync()));
+        Assert.Null(await app.Redis.GetAsync<CartCalculationCache>(InteractHub.Api.Infrastructure.Redis.RedisKeys.CartCalculation(CustomerId)));
+    }
 }

@@ -20,6 +20,18 @@ public class WarehouseRepository
             .ToListAsync();
     }
 
+    public async Task<List<Warehouse>> GetAllWithLocationAsync() =>
+        await WithLocation().OrderBy(x => x.Id).ToListAsync();
+
+    public async Task<Warehouse?> GetWithLocationAsync(int id) =>
+        await WithLocation().FirstOrDefaultAsync(x => x.Id == id);
+
+    private IQueryable<Warehouse> WithLocation() =>
+        _dbSet.AsNoTracking()
+            .Include(x => x.Province)
+            .Include(x => x.Ward)
+            .Include(x => x.Country);
+
     public async Task<List<Warehouse>> GetActiveWarehouseAsync()
     {
         return await _dbSet

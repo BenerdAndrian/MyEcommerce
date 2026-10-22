@@ -30,16 +30,6 @@ public class UserAddressService : IUserAddressService
         _mapper = mapper;
     }
 
-    public async Task<List<UserAddress>?> PrepareUserAddressData()
-    {
-
-        var userId = _currentUserService.UserId;
-        var userAddresses = await _userAddressRepository.GetUserAddressesByUserIdAsync(userId);
-        if (userAddresses == null || !userAddresses.Any()) return [];
-        return userAddresses;
-
-    }
-
     public async Task<List<UserAddressResponseDto>> GetUserAddressesByUserIdAsync(int userId)
     {
         var user = await _userRepository.GetByIdAsync(userId);
@@ -70,15 +60,15 @@ public async Task<UserAddressResponseDto> CreateAsync(
 
     var userId = _currentUserService.UserId;
 
-    if (dto.IsDefault)
-    {
-        var defaultAddress = await _userAddressRepository.GetCurrentDefaultAddressAsync(userId, cancellationToken);
-        if (defaultAddress != null)
-            defaultAddress.IsDefault = false;
-    }
+    // Luôn có đúng một địa chỉ mặc định: địa chỉ đầu tiên là mặc định dù client không chọn (s15i)
+    var defaultAddress = await _userAddressRepository.GetCurrentDefaultAddressAsync(userId, cancellationToken);
+    var makeDefault = dto.IsDefault || defaultAddress == null;
+    if (dto.IsDefault && defaultAddress != null)
+        defaultAddress.IsDefault = false;
 
     var userAddress = _mapper.Map<UserAddress>(dto);
     userAddress.UserId = userId;
+    userAddress.IsDefault = makeDefault;
     // Entity lưu tên tỉnh/phường (snapshot) thay vì Id
     userAddress.ProvinceName = validated.Province?.FullName!;
     userAddress.WardName = validated.Ward?.FullName!;
@@ -140,7 +130,24 @@ private static void ApplyLocation(UserAddress address, ConfirmedLocation locatio
     var validated = await _addressInput.ValidateAsync(
         new AddressInput(dto.CountryId, dto.ProvinceId, dto.WardId, dto.StateProvince, dto.City, dto.PostalCode),
         cancellationToken);
-    var location = await _addressInput.ConfirmLocationAsync(dto.PreviewToken, dto.Latitude, dto.Longitude, cancellationToken);
+    var provinceName = validated.Province?.FullName;
+    var wardName = validated.Ward?.FullName;
+
+    // Chỉ đổi người nhận / SĐT / mặc định thì giữ tọa độ (trước s15i luôn bắt preview) — RelocationRules
+    var addressChanged =
+        address.AddressDetail != dto.AddressDetail
+        || address.StateProvince != dto.StateProvince
+        || address.City != dto.City
+        || address.PostalCode != dto.PostalCode
+        || address.ProvinceName != provinceName
+        || address.WardName != wardName;
+    var hasCoordinates = address.Latitude != null && address.Longitude != null;
+    var relocate = RelocationRules.MustRelocate(addressChanged, hasCoordinates, dto.PreviewToken != null);
+    if (relocate && dto.PreviewToken == null)
+        throw new BadRequestException(RelocationRules.MissingPreviewMessage(addressChanged, "Địa chỉ"));
+    var location = relocate
+        ? await _addressInput.ConfirmLocationAsync(dto.PreviewToken, dto.Latitude, dto.Longitude, cancellationToken)
+        : null;
 
     // Luôn có đúng một địa chỉ mặc định
     if (dto.IsDefault && !address.IsDefault)
@@ -169,16 +176,18 @@ private static void ApplyLocation(UserAddress address, ConfirmedLocation locatio
     address.ReceiverPhone = dto.ReceiverPhone;
     address.StateProvince = dto.StateProvince;
     address.CountryId = dto.CountryId;
-    address.ProvinceName = validated.Province?.FullName!;
-    address.WardName = validated.Ward?.FullName!;
+    address.ProvinceName = provinceName!;
+    address.WardName = wardName!;
     address.PostalCode = dto.PostalCode;
     address.City = dto.City;
     address.AddressDetail = dto.AddressDetail;
     address.IsDefault = dto.IsDefault;
-    ApplyLocation(address, location);
+    if (location != null)
+        ApplyLocation(address, location);
 
     await _unitOfWork.SaveChangesAsync(cancellationToken);
-    await _addressInput.ConsumePreviewAsync(dto.PreviewToken!.Value, cancellationToken);
+    if (location != null)
+        await _addressInput.ConsumePreviewAsync(dto.PreviewToken!.Value, cancellationToken);
     return true;
 }
 
@@ -198,21 +207,6 @@ private static void ApplyLocation(UserAddress address, ConfirmedLocation locatio
 
         _userAddressRepository.Delete(address);
         await _unitOfWork.SaveChangesAsync();
-    }
-
-    public async Task<UserAddress> ValidateUserAddressAsync(
-        int userAddressId,
-        int userId)
-    {
-        var address =
-            await _userAddressRepository.GetByIdAndUserIdAsync(
-                userAddressId,
-                userId);
-
-        if (address == null)
-            throw new NotFoundException("Không tìm thấy địa chỉ giao hàng của bạn.");
-
-        return address;
     }
 
 }

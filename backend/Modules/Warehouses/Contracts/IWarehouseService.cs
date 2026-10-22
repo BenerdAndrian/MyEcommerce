@@ -10,8 +10,6 @@ public interface IWarehouseService
     Task<WarehouseResponseDto> UpdateAsync(
         int id,
         UpdateWarehouseDto dto);
-    Task<List<WarehouseDistance>> FindNearestWarehousesAsync(
-    WarehouseSelectionRequest request);
 
     Task DeleteAsync(int id);
 

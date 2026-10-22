@@ -381,7 +381,6 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IUserReportRepository, UserReportRepository>();
         services.AddScoped<IReportService, ReportService>();
         services.AddReportTargetHandlers();
-        services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPurchaseVerifier, PurchaseVerifier>();

@@ -38,7 +38,6 @@ public class CartService : ICartService
     public async Task<List<CartItemResponseDto>> GetCartItemsAsync()
     {
         var userId = _currentUserService.UserId;
-        System.Console.WriteLine($"kết đây userId: {userId}");
         var cart = await _cartRepository.GetByUserIdAsync(userId);
         if (cart == null) return [];
         var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.Id);
