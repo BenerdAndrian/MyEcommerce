@@ -148,4 +148,115 @@ public class EasyPostProviderMappingTests
         Assert.Equal(5.93m, rate.Rate);
         Assert.Null(rate.DeliveryDays);
     }
+
+    // s15g: payload theo tài liệu EasyPost (Refund object / Shipment.refund_status, snake_case). Trước đây 2 model
+    // không có JsonPropertyName → tracking_code / refund_status không bind → void luôn bị coi là thất bại.
+    private static ShippingPurchaseVoidRequest VoidRequest(params (string Shipment, string? Tracking)[] parcels) => new()
+    {
+        Carrier = "USPS",
+        Parcels = parcels
+            .Select((p, i) => new ParcelShipmentVoidRequest { ParcelId = 100 + i, ExternalShipmentId = p.Shipment, TrackingCode = p.Tracking })
+            .ToList()
+    };
+
+    [Theory]
+    [InlineData("refunded", true)]
+    [InlineData("submitted", true)]   // hãng đã nhận hủy, tiền hoàn sau (quy tắc user 2026-10-22)
+    [InlineData("rejected", false)]
+    [InlineData("not_applicable", false)]
+    public async Task Single_void_maps_the_refund_status_of_the_shipment(string refundStatus, bool success)
+    {
+        var (provider, handler) = Create(_ => Json(
+            $$"""{ "id": "shp_1", "object": "Shipment", "tracking_code": "TRK1", "refund_status": "{{refundStatus}}", "status": "unknown" }"""));
+
+        var result = await provider.VoidSingleShippingPurchaseAsync(VoidRequest(("shp_1", "TRK1")), default);
+
+        var refund = Assert.Single(result.ExternalRefunds);
+        Assert.Equal((100, "shp_1", "TRK1", refundStatus, success), (refund.ParcelId, refund.ExternalShipmentId, refund.TrackingCode, refund.Status, refund.Success));
+        Assert.Equal((HttpMethod.Post, "/v2/shipments/shp_1/refund"), Assert.Single(handler.Calls));
+    }
+
+    [Fact]
+    public async Task Multi_void_matches_refunds_to_parcels_by_tracking_code_and_ignores_unknown_ones()
+    {
+        string? body = null;
+        var (provider, handler) = Create(req =>
+        {
+            body = req.Content!.ReadAsStringAsync().Result;
+            return Json("""
+            [
+              { "id": "rfnd_1", "object": "Refund", "tracking_code": "TRK1", "confirmation_number": null, "status": "refunded", "carrier": "USPS", "shipment_id": "shp_1" },
+              { "id": "rfnd_2", "object": "Refund", "tracking_code": "TRK2", "confirmation_number": null, "status": "submitted", "carrier": "USPS", "shipment_id": "shp_2" },
+              { "id": "rfnd_x", "object": "Refund", "tracking_code": "OTHER", "status": "refunded", "carrier": "USPS", "shipment_id": "shp_x" }
+            ]
+            """);
+        });
+
+        var result = await provider.VoidMultiShippingPurchaseAsync(VoidRequest(("shp_1", "TRK1"), ("shp_2", "TRK2")), default);
+
+        Assert.Equal(
+            [(100, "rfnd_1", "shp_1", true), (101, "rfnd_2", "shp_2", true)],
+            result.ExternalRefunds.Select(x => (x.ParcelId, x.RefundId, x.ExternalShipmentId, x.Success)));
+        Assert.Equal((HttpMethod.Post, "/v2/refunds"), Assert.Single(handler.Calls));
+
+        using var json = System.Text.Json.JsonDocument.Parse(body!);
+        var refund = json.RootElement.GetProperty("refund");
+        Assert.Equal("USPS", refund.GetProperty("carrier").GetString());
+        Assert.Equal(["TRK1", "TRK2"], refund.GetProperty("tracking_codes").EnumerateArray().Select(x => x.GetString()));
+    }
+
+    [Fact]
+    public async Task Void_requests_without_carrier_parcels_tracking_or_shipment_id_are_refused_before_calling_easypost()
+    {
+        var (provider, handler) = Create(_ => throw new InvalidOperationException("không được gọi"));
+
+        var noCarrier = VoidRequest(("shp_1", "TRK1"), ("shp_2", "TRK2"));
+        noCarrier.Carrier = "";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.VoidMultiShippingPurchaseAsync(noCarrier, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.VoidMultiShippingPurchaseAsync(VoidRequest(), default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.VoidMultiShippingPurchaseAsync(VoidRequest(("shp_1", "TRK1"), ("shp_2", null)), default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.VoidSingleShippingPurchaseAsync(VoidRequest(("shp_1", "TRK1"), ("shp_2", "TRK2")), default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => provider.VoidSingleShippingPurchaseAsync(VoidRequest(("", "TRK1")), default));
+
+        Assert.Empty(handler.Calls);
+    }
+
+    [Fact]
+    public async Task Multi_parcel_rates_create_one_order_and_keep_its_shipments()
+    {
+        var (provider, handler) = Create(_ => Json("""
+        {
+          "id": "order_1",
+          "shipments": [ { "id": "shp_1", "rates": [] }, { "id": "shp_2", "rates": [] } ],
+          "rates": [ { "id": "rate_o1", "service": "Priority", "carrier": "USPS", "rate": "21.40", "currency": "USD", "delivery_days": 2, "delivery_date_guaranteed": true } ]
+        }
+        """));
+
+        var response = await provider.GetMultiParcelShippingRatesAsync(new CreateShippingRateDto
+        {
+            FromAddress = new Address { Street = "417 Montgomery Street", FirstUnitLocation = "CA", SecondUnitLocation = "San Francisco", Zip = "94104", Country = "US" },
+            ToAddress = new Address { Street = "179 N Harbor Dr", FirstUnitLocation = "CA", SecondUnitLocation = "Redondo Beach", Zip = "90277", Country = "US" },
+            ParcelSpec =
+            [
+                new ParcelSpecDto { TotalWeight = 500m, Length = 20m, Width = 15m, Height = 10m },
+                new ParcelSpecDto { TotalWeight = 800m, Length = 30m, Width = 20m, Height = 10m }
+            ]
+        });
+
+        Assert.Equal("order_1", response.ExternalOrderId);
+        Assert.Equal(["shp_1", "shp_2"], response.Shipments.Select(x => x.ShipmentId));
+        var rate = Assert.Single(response.Rates);
+        Assert.Equal((21.40m, 2, true, ShippingMethodType.NotClassiFied), (rate.Rate, rate.DeliveryDays, rate.DeliveryDateGuaranteed, rate.Method));
+        Assert.Equal((HttpMethod.Post, "/v2/orders"), Assert.Single(handler.Calls));
+    }
+
+    [Theory]
+    [InlineData("VN", "VN", false)]
+    [InlineData("vn", "vn", false)]
+    [InlineData("VN", "US", true)]
+    [InlineData("US", "VN", true)]
+    public void Easypost_serves_international_routes_only(string from, string to, bool expected)
+    {
+        Assert.Equal(expected, Create(_ => Json("{}")).Provider.SupportsRoute(from, to));
+    }
 }

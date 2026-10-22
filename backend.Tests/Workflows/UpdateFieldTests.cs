@@ -85,6 +85,8 @@ public class UpdateFieldTests
             db.Add(ward);
             await db.SaveChangesAsync();
             (warehouse.ProvinceId, warehouse.WardId, warehouse.StateProvince, warehouse.City) = (province.Id, ward.Id, null, null);
+            // Kho đã có tọa độ (kho chưa có tọa độ bắt buộc geocode lại khi sửa, xem UserAddressWorkflowTests)
+            (warehouse.Latitude, warehouse.Longitude) = (21.0368, 105.7826);
             await db.SaveChangesAsync();
             before = await db.Set<Warehouse>().AsNoTracking().SingleAsync(x => x.Id == 2);
         }

@@ -428,7 +428,7 @@ public class EasyPostProvider : IShippingProvider
 
         Status = shipment.RefundStatus,
 
-        Success = shipment.RefundStatus == "refunded"
+        Success = IsVoided(shipment.RefundStatus)
     };
 }
 
@@ -449,9 +449,14 @@ private VoidExternalRefund MapToVoidExternalRefund(
 
         Status = refund.Status,
 
-        Success = refund.Status == "refunded"
+        Success = IsVoided(refund.Status)
     };
 }
+    // Quy tắc user (2026-10-22): hãng đã nhận yêu cầu hủy (submitted) = label đã hủy, mua lại được;
+    // tiền hoàn về sau (USPS duyệt vài ngày). rejected / not_applicable / null = chưa hủy.
+    internal static bool IsVoided(string? refundStatus) =>
+        refundStatus is "submitted" or "refunded";
+
     private ExternalShipment MapToExternalShipment(
         ParcelBuyLabelRequest request,
         EasyPostBuyLabelShipmentResponse shipment)

@@ -6,9 +6,6 @@ using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
 [Route("api/[controller]")]
-//get api/Shipment (admin)
-//put api/Shipment/ShipmentID
-
 
 public class ShipmentController : ControllerBase
 {
@@ -45,13 +42,6 @@ public class ShipmentController : ControllerBase
         return Ok(shippingMethods);
     }
 
-    //chọn method
-    // [HttpPost("shippingMethod/{shippingMethodId}")]
-    // public async Task<IActionResult> SelectShippingMethod(int shippingMethodId)
-    // {
-    //     var shippingMethods = await _ShipmentService.SelectShippingMethod(shippingMethodId);
-    //     return Ok(shippingMethods);
-    // }
     [Authorize(Roles = "Admin")]
     [HttpPatch("shippingMethod/{shippingMethodId}/active")]
     public async Task<IActionResult> UpdateShippingMethodActive(int shippingMethodId)
@@ -75,6 +65,22 @@ public class ShipmentController : ControllerBase
         return Ok(shippingProviders);
     }
 
+    // Công tắc toàn cục của hãng: tắt → không kho nào báo giá qua hãng này (ShippingProviderAvailability)
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("shippingProviders/{shippingProviderId}/active")]
+    public async Task<IActionResult> UpdateShippingProviderActive(int shippingProviderId)
+    {
+        await _shippingProviderService.UpdateShippingProviderActiveAsync(shippingProviderId);
+        return Ok();
+    }
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("shippingProviders/{shippingProviderId}/deactive")]
+    public async Task<IActionResult> UpdateShippingProviderDeActive(int shippingProviderId)
+    {
+        await _shippingProviderService.UpdateShippingProviderDeActiveAsync(shippingProviderId);
+        return Ok();
+    }
+
     [Authorize(Roles = "Customer,Admin")]
     [HttpGet("ShipmentTrackingEvents/{orderID}")]
     public async Task<IActionResult> GetShipmentTrackingEventsByOrderID(int orderID)
@@ -82,11 +88,4 @@ public class ShipmentController : ControllerBase
         var shipmenTrackingEvents = await _shipmentTrackingService.GetOrderTrackingEventsAsync(orderID);
         return Ok(shipmenTrackingEvents);
     }
-
-    // [HttpGet("ShipmentDetails/{ShipmentId}")]
-    // public async Task<IActionResult> GetShipmentDetailsByShipmentId(int ShipmentId)
-    // {
-    //     var shipmentDetails = await _ShipmentService.GetShipmentDetailsByShipmentId(ShipmentId);
-    //     return Ok(shipmentDetails);
-    // }
 }

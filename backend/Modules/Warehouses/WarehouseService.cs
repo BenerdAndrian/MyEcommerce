@@ -93,12 +93,21 @@ public async Task<WarehouseResponseDto> UpdateAsync(
         || warehouse.WardId != dto.WardId
         || warehouse.CountryId != dto.CountryId;
 
-    // Đổi địa chỉ phải geocode lại (tọa độ quyết định kho gần nhất, hỏa tốc, phí ship)
-    if (addressChanged)
+    // Tọa độ quyết định hỏa tốc (khoảng cách kho → khách). Geocode lại khi: đổi địa chỉ, kho chưa có tọa độ
+    // (quy tắc user 2026-10-22: kho phải có tọa độ, kể cả kho cũ / seed), hoặc admin gửi preview mới để chỉnh vị trí.
+    var hasCoordinates = warehouse.Latitude != null && warehouse.Longitude != null;
+    var relocate = addressChanged || !hasCoordinates || dto.PreviewToken != null;
+
+    if (relocate)
     {
-        var location = dto.PreviewToken == null
-            ? throw new BadRequestException("Địa chỉ đã thay đổi. Vui lòng thực hiện geocoding preview trước.")
-            : await _addressInput.ConfirmLocationAsync(dto.PreviewToken, dto.Latitude, dto.Longitude);
+        if (dto.PreviewToken == null)
+        {
+            throw new BadRequestException(addressChanged
+                ? "Địa chỉ đã thay đổi. Vui lòng thực hiện geocoding preview trước."
+                : "Kho chưa có tọa độ. Vui lòng thực hiện geocoding preview cho địa chỉ kho trước.");
+        }
+
+        var location = await _addressInput.ConfirmLocationAsync(dto.PreviewToken, dto.Latitude, dto.Longitude);
         ApplyLocation(warehouse, location);
 
         warehouse.AddressDetail = dto.AddressDetail;
@@ -118,7 +127,7 @@ public async Task<WarehouseResponseDto> UpdateAsync(
 
     // Lưu một lần, rồi mới xóa preview đã dùng
     await _unitOfWork.SaveChangesAsync();
-    if (addressChanged)
+    if (relocate)
         await _addressInput.ConsumePreviewAsync(dto.PreviewToken!.Value);
 
     return _mapper.Map<WarehouseResponseDto>(warehouse);

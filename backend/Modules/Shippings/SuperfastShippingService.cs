@@ -302,38 +302,6 @@ private static bool IsSuperFastSlaSatisfied(
 }
 
 
-private List<ShippingRateResultClassified>? GetSuperFastRatesForEntireItem(
-    List<FulfillmentParcel> shipments,
-    int productVariantId)
-{
-    var itemShipments = shipments
-        .Where(shipment =>
-            shipment.Parcels
-                .SelectMany(parcel => parcel.Items)
-                .Any(item =>
-                    item.ProductVariantId == productVariantId))
-        .ToList();
-
-    if (!itemShipments.Any())
-        return null;
-
-    var rates = new List<ShippingRateResultClassified>();
-
-    foreach (var shipment in itemShipments)
-    {
-        var rate = shipment.ShippingReponse.Rates
-            .FirstOrDefault(x =>
-                x.Method == ShippingMethodType.Superfast);
-
-        if (rate == null)
-            return null;
-
-        rates.Add(rate);
-    }
-
-    return rates;
-}
-
 //trong các allocation có superfast available thì tối ưu allocation có phí thấp nhất, nếu bằng phí thì lấy maxdeliverydays nhỏ nhất.
 private SuperFastCandidate?
     SelectBestSuperFastCandidate(

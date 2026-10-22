@@ -10,8 +10,4 @@ public interface IShippingMethodService
 
     Task UpdateShippingMethodDeActiveAsync(
         int shippingMethodId);
-    
-    Task<ShippingMethod> ValidateShippingMethodAsync(
-        int shippingMethodId,
-        CheckoutSession session);
 }

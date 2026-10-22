@@ -198,4 +198,44 @@ public class UserAddressWorkflowTests
             Assert.Equal(GeocodingSource.Manual, row.GeocodingSource);
         }
     }
+
+    // Quy tắc user 2026-10-22: kho phải có tọa độ (hỏa tốc tính khoảng cách kho → khách). Kho seed chưa có tọa độ:
+    // sửa mà không preview → 400 dù địa chỉ không đổi; preview → lưu tọa độ; sau đó sửa tên không cần preview.
+    // Kho đã có tọa độ vẫn có thể gửi preview mới để chỉnh vị trí mà không đổi địa chỉ.
+    [Fact]
+    public async Task Warehouse_without_coordinates_must_be_geocoded_on_its_next_update()
+    {
+        await using var app = new AppHarness();
+        var l = await SeedLocationsAsync(app);
+        await using (var db = app.CreateDbContext())
+        {
+            var seeded = await db.Set<Warehouse>().SingleAsync(x => x.Id == 1);
+            (seeded.ProvinceId, seeded.WardId, seeded.AddressDetail) = (l.ProvinceId, l.WardId, "1 Kho");
+            await db.SaveChangesAsync();
+            Assert.Null(seeded.Latitude);
+        }
+        app.ActAs(AdminId, "Admin");
+        var warehouses = (IServiceProvider sp) => sp.GetRequiredService<IWarehouseService>();
+        UpdateWarehouseDto Update(string name, Guid? token, double? lat = null, double? lng = null) => new()
+        {
+            WarehouseName = name, AddressDetail = "1 Kho", CountryId = l.CountryId,
+            ProvinceId = l.ProvinceId, WardId = l.WardId, PreviewToken = token, Latitude = lat, Longitude = lng, IsActive = true
+        };
+
+        var error = await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => warehouses(sp).UpdateAsync(1, Update("Kho 1", null))));
+        Assert.Contains("chưa có tọa độ", error.Message);
+
+        var token = await PreviewAsync(app);
+        var saved = await app.RunAsync(sp => warehouses(sp).UpdateAsync(1, Update("Kho 1", token)));
+        Assert.Equal((10.772, 106.698, true), (saved.Latitude, saved.Longitude, saved.IsActive));
+        await app.RunAsync(sp => warehouses(sp).UpdateAsync(1, Update("Kho 1 mới", null)));
+
+        // Chỉnh vị trí bằng bản đồ khi địa chỉ không đổi
+        var manual = await PreviewAsync(app, reliable: false);
+        await app.RunAsync(sp => warehouses(sp).UpdateAsync(1, Update("Kho 1 mới", manual, 10.7301, 106.7215)));
+
+        await using var check = app.CreateDbContext();
+        var row = await check.Set<Warehouse>().AsNoTracking().SingleAsync(x => x.Id == 1);
+        Assert.Equal(("Kho 1 mới", 10.7301, 106.7215, GeocodingSource.Manual), (row.WarehouseName, row.Latitude, row.Longitude, row.GeocodingSource));
+    }
 }

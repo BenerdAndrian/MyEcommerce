@@ -8,14 +8,17 @@ public class ShippingProviderService
 
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IEnumerable<IShippingProvider> _adapters;
 
     public ShippingProviderService(
         IShipmentProviderRepository shippingProviderRepository,
         IMapper mapper,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IEnumerable<IShippingProvider> adapters)
     {
         // Trước s12: bật/tắt chỉ gọi UpdateAsync (không lưu) → không có tác dụng
         _unitOfWork = unitOfWork;
+        _adapters = adapters;
         _shippingProviderRepository =
             shippingProviderRepository;
 
@@ -53,6 +56,16 @@ public class ShippingProviderService
         {
             throw new BadRequestException(
                 "Đơn vị vận chuyển này hiện đang active.");
+        }
+
+        // Danh mục có thể chứa hãng chưa tích hợp (vd. GHTK): bật lên cũng không báo giá được → từ chối
+        if (!_adapters.Any(x => string.Equals(
+                x.ShippingCode,
+                shippingProvider.ShipmentProviderCode,
+                StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new BadRequestException(
+                "Đơn vị vận chuyển này chưa được tích hợp, không thể bật.");
         }
 
         shippingProvider.IsActive = true;

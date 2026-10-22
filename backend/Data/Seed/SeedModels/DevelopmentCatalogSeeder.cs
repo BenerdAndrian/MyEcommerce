@@ -1,3 +1,4 @@
+using Application.Common.Geocoding;
 using ef;
 using es;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +31,19 @@ public static class DevelopmentCatalogSeeder
             if (string.IsNullOrWhiteSpace(warehouse.ContactPhone) && !string.IsNullOrWhiteSpace(location.ContactPhone))
             {
                 warehouse.ContactPhone = location.ContactPhone;
+                await db.SaveChangesAsync(cancellationToken);
+                report.Locations++;
+            }
+
+            // Tọa độ kho (hỏa tốc cần khoảng cách kho → khách): chỉ điền khi trống, nguồn Manual (giá trị cấu hình,
+            // lấy từ geocoding thật của địa chỉ kho dev); admin geocode lại qua PUT api/Warehouse thì đè giá trị này.
+            if ((warehouse.Latitude == null || warehouse.Longitude == null) && location.Latitude != null && location.Longitude != null)
+            {
+                CoordinateValidator.Validate(location.Latitude, location.Longitude);
+                warehouse.Latitude = location.Latitude;
+                warehouse.Longitude = location.Longitude;
+                warehouse.GeocodingSource = GeocodingSource.Manual;
+                warehouse.GeocodedAt = DateTime.UtcNow;
                 await db.SaveChangesAsync(cancellationToken);
                 report.Locations++;
             }
@@ -164,4 +178,7 @@ public class DevSeedLocation
     public string WardName { get; set; } = string.Empty;
     // Chỉ cho kho: SĐT liên hệ (ví dụ Development)
     public string? ContactPhone { get; set; }
+    // Chỉ cho kho: tọa độ (điền khi kho chưa có)
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
 }

@@ -33,4 +33,7 @@ public class WarehouseResponseDto
     public double? Latitude { get; set; }
 
     public double? Longitude { get; set; }
+
+    // s15g: thiếu thì client sửa kho (PUT cần IsActive) phải đoán trạng thái
+    public bool IsActive { get; set; }
 }
