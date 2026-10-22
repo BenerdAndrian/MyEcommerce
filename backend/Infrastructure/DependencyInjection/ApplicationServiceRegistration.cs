@@ -117,7 +117,6 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IUserAddressRepository, UserAddressRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IWardRepository, WardRepository>();
-        services.AddScoped<IOrderAllocationRepository, OrderAllocationRepository>();
         services.AddScoped(typeof(IBaseRepository<>), typeof(BaseRepository<>));
         // Services
         services.AddScoped<ICancelRequestService, CancelRequestService>();

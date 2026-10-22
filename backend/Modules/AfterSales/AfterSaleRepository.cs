@@ -1,5 +1,4 @@
 
-using System.Linq.Expressions;
 using ef;
 using Microsoft.EntityFrameworkCore;
 
@@ -97,17 +96,20 @@ public class AfterSalesRepository
         {
             var search = request.Search.Trim();
 
-            query = query.Where(x =>
-                (x.Note != null && x.Note.Contains(search)) ||
-                (x.InspectionNote != null &&
-                 x.InspectionNote.Contains(search)));
-            
-            // Allow searching by AfterSales ID or Order ID.
+            // Chữ: tìm trong ghi chú / ghi chú kiểm hàng. Số: thêm mã yêu cầu hoặc mã đơn (s15n: trước đây
+            // phần số là Union của query với chính nó → không bao giờ tìm theo mã)
             if (int.TryParse(search, out var id))
             {
-                query = query.Union(
-                    query.Provider.CreateQuery<AfterSales>(
-                        Expression.Constant(query.Expression)));
+                query = query.Where(x =>
+                    x.Id == id || x.OrderId == id ||
+                    (x.Note != null && x.Note.Contains(search)) ||
+                    (x.InspectionNote != null && x.InspectionNote.Contains(search)));
+            }
+            else
+            {
+                query = query.Where(x =>
+                    (x.Note != null && x.Note.Contains(search)) ||
+                    (x.InspectionNote != null && x.InspectionNote.Contains(search)));
             }
         }
 

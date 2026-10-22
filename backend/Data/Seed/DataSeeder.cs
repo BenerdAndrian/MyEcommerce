@@ -782,21 +782,6 @@ public static class SeedData
 
 
         // =========================================================
-        // ORDER ALLOCATION
-        // =========================================================
-
-        modelBuilder.Entity<OrderAllocation>().HasData(
-            new OrderAllocation
-            {
-                Id = 1,
-                OrderItemId = 2,
-                WarehouseId = 2,
-                Quantity = 1
-            }
-        );
-
-
-        // =========================================================
         // PAYMENT
         // =========================================================
 

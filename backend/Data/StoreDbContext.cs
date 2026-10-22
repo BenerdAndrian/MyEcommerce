@@ -44,8 +44,6 @@ namespace ef
         public DbSet<InventoryTransaction> InventoryTransactions { set; get; }
         public DbSet<Payment> Payments { set; get; }
         public DbSet<PaymentMethods> PaymentMethods { set; get; }
-        public DbSet<OrderAllocation> OrderAllocations { set; get; }
-
         public DbSet<PaymentTransaction> PaymentTransaction { set; get; }
         public DbSet<PaymentRefund> PaymentRefunds { set; get; }
         public DbSet<ShipmentProvider> ShipmentProvider { set; get; }
@@ -162,18 +160,6 @@ namespace ef
                          .WithMany(x => x.ProductVariantValues)
                          .HasForeignKey(x => x.OptionValueID)
                          .OnDelete(DeleteBehavior.NoAction);
-
-            modelBuilder.Entity<OrderAllocation>()
-                        .HasOne(x => x.OrderItem)
-                        .WithMany()
-                        .HasForeignKey(x => x.OrderItemId)
-                        .OnDelete(DeleteBehavior.Cascade);
-
-            modelBuilder.Entity<OrderAllocation>()
-                        .HasOne(x => x.Warehouse)
-                        .WithMany()
-                        .HasForeignKey(x => x.WarehouseId)
-                        .OnDelete(DeleteBehavior.NoAction);
 
         }
     }

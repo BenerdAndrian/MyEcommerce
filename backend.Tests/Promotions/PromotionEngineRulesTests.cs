@@ -322,4 +322,55 @@ public class PromotionEngineRulesTests
         bogus.PromotionRewards = [Fixed(1, RewardApplicationScope.Total)];
         await Assert.ThrowsAsync<BadRequestException>(() => CreateAsync(app, bogus));
     }
+
+    // s15o: điều kiện số lượng / thành tiền tính trên đúng nhóm hàng của target (sản phẩm, variant, danh mục, tag),
+    // không phải cả giỏ: hàng khác trong giỏ không giúp đạt điều kiện.
+    public static TheoryData<string, PromotionRuleType> TargetRules => new()
+    {
+        { "product", PromotionRuleType.Quantity }, { "variant", PromotionRuleType.Quantity }, { "category", PromotionRuleType.Quantity }, { "tag", PromotionRuleType.Quantity },
+        { "product", PromotionRuleType.Amount }, { "variant", PromotionRuleType.Amount }, { "category", PromotionRuleType.Amount }, { "tag", PromotionRuleType.Amount },
+    };
+
+    [Theory]
+    [MemberData(nameof(TargetRules))]
+    public async Task Quantity_and_amount_rules_count_only_the_target_group(string targetKind, PromotionRuleType ruleType)
+    {
+        var (app, a, b) = await SetupAsync();
+        await using var _d = app;
+        // Hàng "khác target": khác sản phẩm, variant, tag, và (cho trường hợp danh mục) chuyển sang danh mục khác
+        if (b.CategoryId == a.CategoryId)
+        {
+            await using var db = app.CreateDbContext();
+            var other = await db.Set<es.Category>().Where(x => x.Id != a.CategoryId).Select(x => x.Id).FirstAsync();
+            (await db.Set<ef.Product>().SingleAsync(x => x.Id == b.ProductId)).CategoryID = other;
+            await db.SaveChangesAsync();
+        }
+        int tagId = 0;
+        if (targetKind == "tag")
+        {
+            await using var db = app.CreateDbContext();
+            var tag = new es.Tag { TagCode = "S15O", Description = "d", Slug = "s15o", IsActive = true, CreatedAt = DateTime.UtcNow };
+            db.Add(tag);
+            await db.SaveChangesAsync();
+            db.Add(new es.ProductTag { ProductId = a.ProductId, TagId = tag.Id });
+            await db.SaveChangesAsync();
+            tagId = tag.Id;
+        }
+
+        var p = Promo("TGT" + targetKind + ruleType);
+        p.PromotionTargets = [targetKind switch
+        {
+            "product" => new() { ProductId = a.ProductId },
+            "variant" => new() { ProductVariantId = a.VariantId },
+            "category" => new() { CategoryId = a.CategoryId },
+            _ => new() { TagId = tagId }
+        }];
+        p.PromotionRules = [Rule(ruleType, PromotionOperator.GreaterThanOrEqual, ruleType == PromotionRuleType.Quantity ? 2 : a.Price * 2)];
+        p.PromotionRewards = [Fixed(100)];
+        await CreateAsync(app, p);
+
+        // 1 cái A + nhiều B (khác target) → chưa đạt; 2 cái A → đạt
+        Assert.Equal(0m, ItemOf(await EvaluateAsync(app, (a.VariantId, 1), (b.VariantId, 5)), a.VariantId).DiscountAmount);
+        Assert.Equal(200m, ItemOf(await EvaluateAsync(app, (a.VariantId, 2)), a.VariantId).DiscountAmount);
+    }
 }

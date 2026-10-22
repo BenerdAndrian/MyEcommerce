@@ -76,12 +76,7 @@ public class ProductService : IProductService
             throw new BadRequestException("Gửi tùy chọn thì sản phẩm phải là loại có tùy chọn (hasOptions = true).");
 
         // Thông số bắt buộc của danh mục (cấp sản phẩm) phải có ngay khi tạo
-        var required = (await _templates.GetCategoryTemplatesAsync(createProductDto.CategoryID)).Attributes
-            .Where(x => x.IsRequired && x.Level == AttributeLevel.Product)
-            .ToList();
-        var missing = required.Where(r => attributes.All(a => a.AttributeId != r.AttributeId)).Select(r => r.Name).ToList();
-        if (missing.Count > 0)
-            throw new BadRequestException($"Thiếu thông số bắt buộc của danh mục: {string.Join(", ", missing)}.");
+        await EnsureRequiredCategoryAttributesAsync(createProductDto.CategoryID, attributes.Select(a => a.AttributeId));
 
         //mapping DTO -> Entity
         var product = new Product
@@ -160,9 +155,13 @@ public class ProductService : IProductService
 
         await EnsureBrandExistsAsync(updateProductDto.BrandId);
 
-        // s15n: đổi sang danh mục không tồn tại → 404 như lúc tạo (trước đây lỗi khóa ngoại → 409 chung chung)
+        // Đổi danh mục: danh mục phải tồn tại (404, s15n) và sản phẩm phải đã có thông số bắt buộc của danh mục mới
+        // (cùng luật như lúc tạo; user duyệt 2026-10-22). Admin thêm thông số trước rồi đổi danh mục.
         if (updateProductDto.CategoryID != product.CategoryID)
-            await _templates.GetCategoryTemplatesAsync(updateProductDto.CategoryID);
+        {
+            var current = await _productAttributeService.GetByProductIdAsync(id);
+            await EnsureRequiredCategoryAttributesAsync(updateProductDto.CategoryID, current.Select(a => a.AttributeId));
+        }
 
         product.ProductName = updateProductDto.ProductName;
         product.Description = updateProductDto.Description;
@@ -196,6 +195,18 @@ public class ProductService : IProductService
             ?? throw new NotFoundException("product không tồn tại trong db.");
         _ProductRepository.DeleteWithVariants(product);
         await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Sản phẩm đã có đơn hàng, tồn kho hoặc dữ liệu liên quan, không thể xóa. Hãy ngừng bán sản phẩm (PATCH api/Product/{id}/deactivate) thay vì xóa.");
+    }
+
+    // Một chỗ cho luật "thông số bắt buộc (cấp sản phẩm) của danh mục" — tạo và đổi danh mục. Danh mục lạ → 404.
+    private async Task EnsureRequiredCategoryAttributesAsync(int categoryId, IEnumerable<int> attributeIds)
+    {
+        var present = attributeIds.ToHashSet();
+        var missing = (await _templates.GetCategoryTemplatesAsync(categoryId)).Attributes
+            .Where(x => x.IsRequired && x.Level == AttributeLevel.Product && !present.Contains(x.AttributeId))
+            .Select(x => x.Name)
+            .ToList();
+        if (missing.Count > 0)
+            throw new BadRequestException($"Thiếu thông số bắt buộc của danh mục: {string.Join(", ", missing)}.");
     }
 
     private async Task EnsureBrandExistsAsync(int? brandId)

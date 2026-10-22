@@ -164,4 +164,28 @@ public class OptionTemplateWorkflowTests
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => generator(sp).GenerateAsync(1,
             new GenerateVariantsDto { OptionValueIds = [Value("Màu", "Đen")], Price = 1 })));   // giá trị của sản phẩm khác
     }
+
+    // s15n (user duyệt 2026-10-22): đổi danh mục sản phẩm cũng phải có đủ thông số bắt buộc (cấp sản phẩm) của danh mục mới,
+    // cùng luật như lúc tạo. Admin thêm thông số trước rồi đổi danh mục; giữ danh mục cũ thì không kiểm.
+    [Fact]
+    public async Task Moving_a_product_to_a_category_needs_its_required_attributes_first()
+    {
+        var s = await SetupAsync();
+        await using var app = s.App;
+        Task<ProductResponseDto> Update(int categoryId) => app.RunAsync(sp => sp.GetRequiredService<IProductService>().UpdateProduct(1,
+            new UpdateProductDto { ProductName = "Sản phẩm 1", Description = "d", CategoryID = categoryId }));
+        int oldCategory;
+        await using (var db = app.CreateDbContext())
+            oldCategory = (await db.Set<ef.Product>().AsNoTracking().SingleAsync(x => x.Id == 1)).CategoryID;
+
+        await Update(oldCategory);   // không đổi danh mục: không kiểm thông số
+        var missing = await Assert.ThrowsAsync<BadRequestException>(() => Update(s.CategoryId));
+        Assert.Contains("Chất liệu mẫu", missing.Message);
+        await using (var db = app.CreateDbContext())
+            Assert.Equal(oldCategory, (await db.Set<ef.Product>().AsNoTracking().SingleAsync(x => x.Id == 1)).CategoryID);
+
+        await app.RunAsync(sp => sp.GetRequiredService<IProductAttributeService>().CreateAsync(1,
+            new CreateProductAttributeDto { AttributeId = s.ScreenAttributeId, ValueString = "Cotton" }));
+        Assert.Equal(s.CategoryId, (await Update(s.CategoryId)).CategoryID);
+    }
 }
