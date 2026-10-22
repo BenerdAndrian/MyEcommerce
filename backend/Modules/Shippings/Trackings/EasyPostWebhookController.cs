@@ -50,7 +50,18 @@ public class EasyPostWebhookController : ControllerBase
             return Unauthorized();
         }
 
-        var update = ParseTrackerEvent(body);
+        CarrierTrackingUpdate? update;
+
+        try
+        {
+            update = ParseTrackerEvent(body);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            // Chữ ký đúng nhưng nội dung không đọc được: 400 (trước s15h ném 500 → EasyPost gửi lại mãi)
+            _logger.LogWarning("EasyPost webhook: payload không hợp lệ ({Error}).", ex.GetType().Name);
+            return BadRequest();
+        }
 
         // Event không phải tracker hoặc trạng thái không cần xử lý: trả 200 để EasyPost không gửi lại
         if (update == null)

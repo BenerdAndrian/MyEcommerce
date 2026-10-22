@@ -22,16 +22,4 @@ public interface ICouponService
     // không SaveChanges. Order mới dùng IPromotionUsageService.
     Task ReleaseCouponsAsync(List<int> couponIds);
 
-    Task<UserAppliedPromotionCache> ValidateCouponApplicationAsync(
-        int couponId,
-        CheckoutSession session);
-
-    Task<UserAppliedPromotionCache> ValidateCouponRemoveAsync(
-        int couponId,
-        CheckoutSession session);
-
-    Task<List<UserAppliedPromotionCache>>
-    RecalculateCheckoutCouponsAsync(
-        List<int> couponIds,
-        CheckoutSession session);
 }

@@ -307,4 +307,55 @@ public class VoucherCouponRulesTests
         await app.RunAsync(sp => vouchers(sp).DeleteVoucher(s.VoucherId));
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => vouchers(sp).GetVoucherById(s.VoucherId)));
     }
+
+    // s15h: Admin quản lý coupon — danh sách + kiểm tham số, chi tiết, đơn dùng coupon, bật / tắt, xóa coupon chưa dùng;
+    // sửa coupon không được "mượn" promotion khác để nới thời hạn (trước đây kiểm theo promotion trong request).
+    [Fact]
+    public async Task Admin_manages_coupons_and_cannot_borrow_another_promotions_window()
+    {
+        var s = await SetupAsync();
+        await using var app = s.App;
+        var coupons = (IServiceProvider sp) => sp.GetRequiredService<ICouponService>();
+
+        Assert.Contains(await app.RunAsync(sp => coupons(sp).GetAllCoupons(new QueryCouponDto { SortBy = "UsedCount", Descending = true })), x => x.PromotionCouponId == s.CouponId);
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).GetAllCoupons(new QueryCouponDto { SortBy = "Password" })));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).GetAllCoupons(new QueryCouponDto { PageSize = 0 })));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).GetAllCoupons(new QueryCouponDto { CurrentPage = 0 })));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).GetAllCoupons(new QueryCouponDto { FromDate = DateTime.UtcNow, ToDate = DateTime.UtcNow.AddDays(-1) })));
+
+        var detail = await app.RunAsync(sp => coupons(sp).GetCouponById(s.CouponId));
+        Assert.Equal("CPN1K", detail.Code);
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => coupons(sp).GetCouponById(999_999)));
+        Assert.Empty(await app.RunAsync(sp => coupons(sp).GetCouponOrders(s.CouponId)));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => coupons(sp).GetCouponOrders(999_999)));
+
+        await app.RunAsync(sp => coupons(sp).DeActivateCoupon(s.CouponId));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).DeActivateCoupon(s.CouponId)));
+        await app.RunAsync(sp => coupons(sp).ActivateCoupon(s.CouponId));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).ActivateCoupon(s.CouponId)));
+
+        // Promotion khác chạy 1 năm: không dùng được để gia hạn coupon quá promotion thật (kết thúc sau 5 ngày)
+        var longer = await app.RunAsync(sp => sp.GetRequiredService<IPromotionService>().CreatePromotion(new CreatePromotionDto
+        {
+            PromotionCode = "LONG1K", PromotionName = "Dài hạn", IsUserAppliedPromotion = true, IsActive = true, Priority = 2,
+            StartedAt = DateTime.UtcNow.AddDays(-1), EndedAt = DateTime.UtcNow.AddYears(1), UsageLimit = 100,
+            PromotionRewards = [new() { PromotionRewardTypes = PromotionRewardTypes.DiscountFixedPrice, RewardApplicationScope = RewardApplicationScope.Total, Value = Discount }]
+        }));
+        UpdateCouponDto Update(int promotionId, DateTime endedAt) => new()
+        {
+            PromotionCouponId = s.CouponId, PromotionId = promotionId, Code = "CPN1K", UsageLimit = 10,
+            StartedAt = detail.StartedAt, EndedAt = endedAt, IsActive = true
+        };
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).UpdateCoupon(s.CouponId, Update(longer.PromotionId, DateTime.UtcNow.AddMonths(6)))));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).UpdateCoupon(s.CouponId, Update(0, DateTime.UtcNow.AddMonths(6)))));
+        var updated = await app.RunAsync(sp => coupons(sp).UpdateCoupon(s.CouponId, Update(0, DateTime.UtcNow.AddDays(2))));
+        Assert.Equal(10, updated.UsageLimit);
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => coupons(sp).UpdateCoupon(999_999, Update(0, DateTime.UtcNow.AddDays(2)))));
+
+        // Coupon chưa ai dùng xóa được; xóa lần 2 → 404
+        await app.RunAsync(sp => coupons(sp).DeleteCoupon(s.CouponId));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => coupons(sp).DeleteCoupon(s.CouponId)));
+        await using var db = app.CreateDbContext();
+        Assert.False(await db.Set<es.PromotionCoupon>().AnyAsync(x => x.Id == s.CouponId));
+    }
 }

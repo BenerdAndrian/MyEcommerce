@@ -139,32 +139,7 @@ public sealed class TrackingReconcileWorker(
         {
             try
             {
-                List<TrackingReconcileCandidate> due;
-                using (var scope = scopeFactory.CreateScope())
-                {
-                    due = await scope.ServiceProvider.GetRequiredService<ITrackingReconcileService>()
-                        .GetDueAsync(cursor, timeProvider.GetUtcNow().UtcDateTime, settings.BatchSize, stoppingToken);
-                }
-
-                // Hết danh sách → lần sau quét lại từ đầu
-                cursor = due.Count < settings.BatchSize ? 0 : due[^1].ParcelProviderId;
-
-                foreach (var candidate in due)
-                {
-                    stoppingToken.ThrowIfCancellationRequested();
-
-                    try
-                    {
-                        // Mỗi kiện 1 scope: lỗi kiện này (carrier timeout, xung đột) không ảnh hưởng kiện khác
-                        using var scope = scopeFactory.CreateScope();
-                        await scope.ServiceProvider.GetRequiredService<ITrackingReconcileService>()
-                            .ReconcileAsync(candidate, stoppingToken);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-                    {
-                        logger.LogWarning("Không đối soát được tracking {TrackingNumber} ({Error}).", candidate.TrackingNumber, ex.GetType().Name);
-                    }
-                }
+                cursor = await RunOnceAsync(cursor, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -175,5 +150,37 @@ public sealed class TrackingReconcileWorker(
                 logger.LogError(ex, "Lỗi khi quét kiện cần đối soát tracking.");
             }
         }
+    }
+
+    // Một lượt: lấy tối đa BatchSize kiện sau con trỏ, đối soát từng kiện. Trả con trỏ cho lượt sau
+    // (hết danh sách → 0 để quét lại từ đầu). Tách khỏi vòng timer để test được.
+    internal async Task<int> RunOnceAsync(int cursor, CancellationToken stoppingToken)
+    {
+        var batchSize = Math.Max(1, options.Value.BatchSize);
+        List<TrackingReconcileCandidate> due;
+        using (var scope = scopeFactory.CreateScope())
+        {
+            due = await scope.ServiceProvider.GetRequiredService<ITrackingReconcileService>()
+                .GetDueAsync(cursor, timeProvider.GetUtcNow().UtcDateTime, batchSize, stoppingToken);
+        }
+
+        foreach (var candidate in due)
+        {
+            stoppingToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                // Mỗi kiện 1 scope: lỗi kiện này (carrier timeout, xung đột) không ảnh hưởng kiện khác
+                using var scope = scopeFactory.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<ITrackingReconcileService>()
+                    .ReconcileAsync(candidate, stoppingToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+            {
+                logger.LogWarning("Không đối soát được tracking {TrackingNumber} ({Error}).", candidate.TrackingNumber, ex.GetType().Name);
+            }
+        }
+
+        return due.Count < batchSize ? 0 : due[^1].ParcelProviderId;
     }
 }

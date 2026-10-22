@@ -48,7 +48,15 @@ public class RatingWorkflowTests
         Assert.Equal(productIds.Count, (await app.RunAsync(sp => ratings(sp).GetRatingsByUserId(CustomerId))).Count());
         Assert.NotNull((await app.RunAsync(sp => ratings(sp).GetRatingById(created.RatingID))).Username);
 
+        Assert.Equal(productIds.Count, (await app.RunAsync(sp => ratings(sp).GetAllRatings())).Count(x => x.ProductID == first || productIds.Contains(x.ProductID)));
+
+        // s15h: chỉ người đánh giá xóa được đánh giá của mình
+        await Assert.ThrowsAsync<ForbiddenException>(() => app.RunAsync(sp => ratings(sp).DeleteRating(created.RatingID)));
+        app.ActAs(CustomerId, "Customer");
+        await app.RunAsync(sp => ratings(sp).DeleteRating(created.RatingID));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => ratings(sp).DeleteRating(created.RatingID)));
+
         await using var check = app.CreateDbContext();
-        Assert.Equal(productIds.Count, await check.Set<es.Rating>().CountAsync(x => x.UserID == CustomerId));
+        Assert.Equal(productIds.Count - 1, await check.Set<es.Rating>().CountAsync(x => x.UserID == CustomerId));
     }
 }

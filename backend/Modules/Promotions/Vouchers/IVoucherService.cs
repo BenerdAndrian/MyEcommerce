@@ -31,19 +31,8 @@ public interface IVoucherService
         int voucherId);
 
     
-    // Lúc đặt hàng: giữ chỗ voucher (ReserveQuantity++), không SaveChanges
-    Task UseVoucher(List<UserAppliedPromotionCache> appliedPromotions);
     // Order đặt trước khi có PromotionUsageReservation bị hủy: trả chỗ đã giữ + trả voucher
     // cho user, không SaveChanges. Order mới dùng IPromotionUsageService.
     Task ReleaseVouchersAsync(List<int> voucherIds, int userId);
-    Task<bool> ValidateVoucherApplicationAsync(int voucherId, CheckoutSession session);
-
-    Task<bool> ValidateVoucherRemoveAsync(int voucherId, CheckoutSession session);
-    
-    Task<List<UserAppliedPromotionCache>>
-    RecalculateCheckoutVouchersAsync(
-        List<int> voucherIds,
-        CheckoutSession session);
-
     Task<List<MyVoucherDto>> GetMyVouchersAsync(bool usableOnly);
 }
