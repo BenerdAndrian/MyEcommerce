@@ -309,3 +309,27 @@ public class DocumentDownloadLinkDto
     public string Url { get; set; } = "";
     public DateTime ExpiresAt { get; set; }
 }
+
+// ---------- P5: gửi PO ----------
+public class SendPurchaseOrderDto
+{
+    // Bỏ trống = email của đối tác
+    [StringLength(200)] public string? To { get; set; }
+    // Lời nhắn đầu email (tùy chọn)
+    [StringLength(2000)] public string? Message { get; set; }
+    [StringLength(64)] public string? IdempotencyKey { get; set; }
+}
+
+public class PurchaseOrderDispatchDto
+{
+    public int DispatchId { get; set; }
+    public int PurchaseOrderId { get; set; }
+    public string To { get; set; } = "";
+    public string Subject { get; set; } = "";
+    public int PurchaseOrderVersion { get; set; }
+    public PurchaseOrderDispatchStatus Status { get; set; }
+    public string? Error { get; set; }
+    public int SentByUserId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+}

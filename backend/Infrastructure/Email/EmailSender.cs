@@ -3,7 +3,11 @@
 // Thêm nhà cung cấp = 1 class IEmailSender + 1 giá trị EmailProvider + DI.
 public interface IEmailSender
 {
-    Task SendAsync(string to, string subject, string htmlBody, CancellationToken cancellationToken = default);
+    // Nhà cung cấp chỉ cài 1 hàm (có đính kèm); email không đính kèm đi qua đây với danh sách rỗng
+    Task SendAsync(string to, string subject, string htmlBody, IReadOnlyList<EmailAttachment> attachments, CancellationToken cancellationToken = default);
+
+    Task SendAsync(string to, string subject, string htmlBody, CancellationToken cancellationToken = default) =>
+        SendAsync(to, subject, htmlBody, [], cancellationToken);
 }
 
 public static class EmailSenderExtensions
@@ -39,11 +43,13 @@ public class EmailOptions
 
 public sealed class LogEmailSender(ILogger<LogEmailSender> logger, IHostEnvironment environment) : IEmailSender
 {
-    public Task SendAsync(string to, string subject, string htmlBody, CancellationToken cancellationToken = default)
+    public Task SendAsync(string to, string subject, string htmlBody, IReadOnlyList<EmailAttachment> attachments, CancellationToken cancellationToken = default)
     {
+        EmailAttachment.EnsureWithinLimits(attachments);
         // Nội dung chứa token một lần: chỉ ghi ở Development (để thử luồng); môi trường khác chỉ ghi người nhận + tiêu đề
         if (environment.IsDevelopment())
-            logger.LogInformation("Email (dev, không gửi thật) tới {To}: {Subject}\n{Body}", to, subject, htmlBody);
+            logger.LogInformation("Email (dev, không gửi thật) tới {To}: {Subject} [đính kèm: {Attachments}]\n{Body}", to, subject,
+                string.Join(", ", attachments.Select(x => $"{x.FileName} {x.Content.Length} B")), htmlBody);
         else
             logger.LogWarning("Chưa cấu hình nhà cung cấp email: email tới {To} ({Subject}) không được gửi.", to, subject);
 

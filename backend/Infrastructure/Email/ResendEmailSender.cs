@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
 // Gửi email qua Resend (https://resend.com/docs/api-reference/emails/send-email, đọc 2026-10-20):
-// POST https://api.resend.com/emails, header Authorization: Bearer <Resend:ApiKey>, body { from, to[], subject, html }.
+// POST https://api.resend.com/emails, header Authorization: Bearer <Resend:ApiKey>, body { from, to[], subject, html, attachments? }.
 // - API key chỉ ở user-secrets / secret manager (Resend:ApiKey), không log.
 // - From phải thuộc domain đã xác minh trong Resend. Chưa có domain: "onboarding@resend.dev" chỉ gửi được tới email
 //   chủ tài khoản Resend (đủ để thử ở dev); production cần domain riêng + SPF/DKIM/DMARC.
@@ -22,15 +22,17 @@ public class ResendOptions
 public sealed class ResendEmailSender(HttpClient http, IOptions<EmailOptions> emailOptions, IOptions<ResendOptions> resendOptions, ILogger<ResendEmailSender> logger)
     : IEmailSender
 {
-    public async Task SendAsync(string to, string subject, string htmlBody, CancellationToken cancellationToken = default)
+    public async Task SendAsync(string to, string subject, string htmlBody, IReadOnlyList<EmailAttachment> attachments, CancellationToken cancellationToken = default)
     {
         var apiKey = resendOptions.Value.ApiKey;
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new InvalidOperationException("Chưa cấu hình Resend:ApiKey.");
+        EmailAttachment.EnsureWithinLimits(attachments);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "emails")
         {
-            Content = JsonContent.Create(new ResendSendRequest(emailOptions.Value.From, [to], subject, htmlBody))
+            Content = JsonContent.Create(new ResendSendRequest(emailOptions.Value.From, [to], subject, htmlBody,
+                attachments.Count == 0 ? null : attachments.Select(x => new ResendAttachment(x.FileName, Convert.ToBase64String(x.Content))).ToArray()))
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         // Body JSON buffer sẵn (Content-Length), giống adapter EasyPost/GHN
@@ -54,7 +56,13 @@ public sealed class ResendEmailSender(HttpClient http, IOptions<EmailOptions> em
         [property: JsonPropertyName("from")] string From,
         [property: JsonPropertyName("to")] string[] To,
         [property: JsonPropertyName("subject")] string Subject,
-        [property: JsonPropertyName("html")] string Html);
+        [property: JsonPropertyName("html")] string Html,
+        // Tài liệu Resend: attachments[{ filename, content (base64) }]; null → bỏ khỏi JSON
+        [property: JsonPropertyName("attachments"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ResendAttachment[]? Attachments);
+
+    private sealed record ResendAttachment(
+        [property: JsonPropertyName("filename")] string FileName,
+        [property: JsonPropertyName("content")] string Content);
 
     private sealed record ResendSendResponse([property: JsonPropertyName("id")] string? Id);
 }

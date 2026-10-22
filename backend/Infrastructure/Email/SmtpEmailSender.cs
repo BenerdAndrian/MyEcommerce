@@ -27,13 +27,14 @@ public class SmtpOptions
 public sealed class SmtpEmailSender(IOptions<EmailOptions> emailOptions, IOptions<SmtpOptions> smtpOptions, ILogger<SmtpEmailSender> logger)
     : IEmailSender
 {
-    public async Task SendAsync(string to, string subject, string htmlBody, CancellationToken cancellationToken = default)
+    public async Task SendAsync(string to, string subject, string htmlBody, IReadOnlyList<EmailAttachment> attachments, CancellationToken cancellationToken = default)
     {
         var smtp = smtpOptions.Value;
         if (string.IsNullOrWhiteSpace(smtp.Host))
             throw new InvalidOperationException("Chưa cấu hình Smtp:Host.");
+        EmailAttachment.EnsureWithinLimits(attachments);
 
-        using var message = BuildMessage(ResolveFrom(emailOptions.Value.From, smtp), to, subject, htmlBody);
+        using var message = BuildMessage(ResolveFrom(emailOptions.Value.From, smtp), to, subject, htmlBody, attachments);
         // SmtpClient không thread-safe: mỗi email một client (email giao dịch ít, không cần pool)
         using var client = new SmtpClient(smtp.Host, smtp.Port) { EnableSsl = smtp.EnableSsl, DeliveryMethod = SmtpDeliveryMethod.Network };
         if (!string.IsNullOrWhiteSpace(smtp.Username))
@@ -65,7 +66,7 @@ public sealed class SmtpEmailSender(IOptions<EmailOptions> emailOptions, IOption
         return new MailAddress(address, configured.DisplayName, Encoding.UTF8);
     }
 
-    public static MailMessage BuildMessage(MailAddress from, string to, string subject, string htmlBody)
+    public static MailMessage BuildMessage(MailAddress from, string to, string subject, string htmlBody, IReadOnlyList<EmailAttachment>? attachments = null)
     {
         var message = new MailMessage
         {
@@ -79,6 +80,9 @@ public sealed class SmtpEmailSender(IOptions<EmailOptions> emailOptions, IOption
             HeadersEncoding = Encoding.UTF8
         };
         message.To.Add(new MailAddress(to));
+        // MailMessage.Dispose giải phóng luôn stream của Attachment
+        foreach (var file in attachments ?? [])
+            message.Attachments.Add(new Attachment(new MemoryStream(file.Content), file.FileName, file.ContentType));
         return message;
     }
 }

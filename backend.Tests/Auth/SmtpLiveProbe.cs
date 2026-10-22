@@ -24,7 +24,7 @@ public class SmtpLiveProbe
         var to = Environment.GetEnvironmentVariable("SMTP_PROBE_TO") ?? smtp.Username;
         Assert.False(string.IsNullOrWhiteSpace(to), "No recipient (SMTP_PROBE_TO / Smtp:Username)");
 
-        var sender = new SmtpEmailSender(Options.Create(email), Options.Create(smtp), NullLogger<SmtpEmailSender>.Instance);
+        IEmailSender sender = new SmtpEmailSender(Options.Create(email), Options.Create(smtp), NullLogger<SmtpEmailSender>.Instance);
         await sender.SendAsync(to!, "Kiểm tra email cửa hàng (SMTP)", "<p>Email thử từ backend: gửi qua SMTP thành công.</p>");
     }
 }

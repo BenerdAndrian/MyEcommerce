@@ -29,6 +29,12 @@ public interface IPurchaseOrderService
     Task<PurchaseOrderDto> RecordPaymentAsync(int id, PartnerPaymentInputDto dto, CancellationToken cancellationToken = default);
     Task<PurchaseOrderDto> VoidPaymentAsync(int paymentId, string reason, CancellationToken cancellationToken = default);
     Task<PartnerPayablesDto> GetPartnerPayablesAsync(int partnerId, CancellationToken cancellationToken = default);
+
+    // Gửi PO cho đối tác (P5, Admin): trang in HTML, gửi email, nhật ký gửi
+    Task<string> RenderDocumentAsync(int id, CancellationToken cancellationToken = default);
+    Task<(string FileName, byte[] Content)> RenderPdfAsync(int id, CancellationToken cancellationToken = default);
+    Task<PurchaseOrderDispatchDto> SendToPartnerAsync(int id, SendPurchaseOrderDto dto, CancellationToken cancellationToken = default);
+    Task<List<PurchaseOrderDispatchDto>> ListDispatchesAsync(int id, CancellationToken cancellationToken = default);
 }
 
 public partial class PurchaseOrderService(
@@ -39,7 +45,10 @@ public partial class PurchaseOrderService(
     ICurrentUserService currentUser,
     IOptions<StoreCurrencyOptions> currency,
     TimeProvider timeProvider,
-    IVariantLookupService variantLookup) : IPurchaseOrderService
+    IVariantLookupService variantLookup,
+    IEmailSender emailSender,
+    IOptions<StoreProfileOptions> storeProfile,
+    ILogger<PurchaseOrderService> logger) : IPurchaseOrderService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
     private bool IsAdmin => currentUser.IsInRole("Admin");

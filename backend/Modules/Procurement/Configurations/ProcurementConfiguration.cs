@@ -91,3 +91,15 @@ public class PurchaseDocumentConfiguration : IEntityTypeConfiguration<PurchaseDo
             .HasFilter("[Number] IS NOT NULL AND [VoidedAt] IS NULL");
     }
 }
+
+public class PurchaseOrderDispatchConfiguration : IEntityTypeConfiguration<PurchaseOrderDispatch>
+{
+    public void Configure(EntityTypeBuilder<PurchaseOrderDispatch> builder)
+    {
+        builder.ToTable("PurchaseOrderDispatches");
+        builder.HasOne(x => x.PurchaseOrder).WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.PurchaseOrderId, x.CreatedAt });
+        // ⚙️ Claim-before-send: khóa trùng → đụng index → trả lần gửi đã có, không gửi email thứ 2
+        builder.HasIndex(x => new { x.PurchaseOrderId, x.IdempotencyKey }).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
+    }
+}

@@ -313,3 +313,40 @@ public class PurchaseDocument : Entity
     public DateTime? FileDeletedAt { get; set; }
     public int? FileDeletedByUserId { get; set; }
 }
+
+// ---------- P5: gửi PO cho đối tác (email HTML; phương án B design §3) ----------
+public enum PurchaseOrderDispatchStatus
+{
+    // Đã giữ chỗ (claim) trước khi gọi nhà cung cấp email
+    Sending = 0,
+    Sent = 1,
+    Failed = 2
+}
+
+public class PurchaseOrderDispatch : Entity
+{
+    public int PurchaseOrderId { get; set; }
+    public PurchaseOrder PurchaseOrder { get; set; } = null!;
+
+    [Required, StringLength(200)]
+    public string To { get; set; } = null!;
+
+    [Required, StringLength(300)]
+    public string Subject { get; set; } = null!;
+
+    // PO.Version lúc gửi: đối tác nhận bản nào (PO sửa số lượng sau đó → biết cần gửi lại)
+    public int PurchaseOrderVersion { get; set; }
+
+    public PurchaseOrderDispatchStatus Status { get; set; }
+
+    [StringLength(500)]
+    public string? Error { get; set; }
+
+    // Bấm "Gửi" 2 lần / client gửi lại cùng khóa → 1 email
+    [StringLength(64)]
+    public string? IdempotencyKey { get; set; }
+
+    public int SentByUserId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+}

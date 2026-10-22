@@ -161,6 +161,8 @@ public static class ApplicationServiceRegistration
         // Mua hàng / gia công (s15e P1, design/procurement.md)
         services.AddScoped<IPartnerService, PartnerService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        // Thông tin shop in trên PO gửi đối tác (P5)
+        services.Configure<StoreProfileOptions>(configuration.GetSection(StoreProfileOptions.SectionName));
         // Chứng từ mua hàng trên kho riêng tư (s15e P3b)
         services.Configure<PurchaseDocumentOptions>(configuration.GetSection(PurchaseDocumentOptions.SectionName));
         services.AddScoped<IPrivateDocumentStorage, CloudinaryPrivateDocumentStorage>();

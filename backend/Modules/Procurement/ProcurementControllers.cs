@@ -73,6 +73,24 @@ public class PurchaseOrdersController(IPurchaseOrderService orders) : Controller
     [HttpPost("payments/{paymentId:int}/void")]
     public async Task<IActionResult> VoidPayment(int paymentId, ReasonDto dto, CancellationToken ct) => Ok(await orders.VoidPaymentAsync(paymentId, dto.Reason, ct));
 
+    // P5: PO dạng trang in (HTML; trình duyệt "In → PDF") và gửi email cho đối tác
+    [HttpGet("{id:int}/document")]
+    public async Task<IActionResult> Document(int id, CancellationToken ct) =>
+        Content(await orders.RenderDocumentAsync(id, ct), "text/html; charset=utf-8");
+
+    [HttpGet("{id:int}/document.pdf")]
+    public async Task<IActionResult> DocumentPdf(int id, CancellationToken ct)
+    {
+        var (fileName, content) = await orders.RenderPdfAsync(id, ct);
+        return File(content, "application/pdf", fileName);
+    }
+
+    [HttpPost("{id:int}/send")]
+    public async Task<IActionResult> Send(int id, SendPurchaseOrderDto dto, CancellationToken ct) => Ok(await orders.SendToPartnerAsync(id, dto, ct));
+
+    [HttpGet("{id:int}/dispatches")]
+    public async Task<IActionResult> Dispatches(int id, CancellationToken ct) => Ok(await orders.ListDispatchesAsync(id, ct));
+
     [HttpGet("payables")]
     public async Task<IActionResult> Payables([FromQuery] int partnerId, CancellationToken ct) => Ok(await orders.GetPartnerPayablesAsync(partnerId, ct));
 

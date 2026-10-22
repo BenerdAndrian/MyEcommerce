@@ -53,8 +53,8 @@ public class SmtpEmailSenderTests
         public void Dispose() => listener.Stop();
     }
 
-    private static SmtpEmailSender Create(int port, string? username = null, int timeoutSeconds = 15) =>
-        new(Options.Create(new EmailOptions { From = "Cửa hàng <onboarding@resend.dev>" }),
+    private static IEmailSender Create(int port, string? username = null, int timeoutSeconds = 15) =>
+        new SmtpEmailSender(Options.Create(new EmailOptions { From = "Cửa hàng <onboarding@resend.dev>" }),
             Options.Create(new SmtpOptions { Host = "127.0.0.1", Port = port, EnableSsl = false, Username = username, TimeoutSeconds = timeoutSeconds }),
             NullLogger<SmtpEmailSender>.Instance);
 
@@ -69,6 +69,20 @@ public class SmtpEmailSenderTests
         Assert.Contains(server.Commands, c => c.StartsWith("RCPT TO:<khach@example.com>", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("text/html", server.Data);
         Assert.Contains("charset=utf-8", server.Data, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Attachment_is_sent_as_a_mime_part()
+    {
+        using var server = new FakeSmtpServer();
+        var pdf = System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 test");
+        await Create(server.Port).SendAsync("ncc@example.com", "Đơn đặt hàng PO-1", "<p>PO</p>", [new EmailAttachment("PO-1.pdf", "application/pdf", pdf)]);
+        await server.Session.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Contains("multipart/mixed", server.Data);
+        Assert.Contains("application/pdf", server.Data);
+        Assert.Contains("PO-1.pdf", server.Data);
+        Assert.Contains(Convert.ToBase64String(pdf), server.Data.Replace("\r", "").Replace("\n", ""));
     }
 
     [Fact]
@@ -92,7 +106,7 @@ public class SmtpEmailSenderTests
         using var silent = new FakeSmtpServer(silent: true);
         await Assert.ThrowsAsync<TimeoutException>(() => Create(silent.Port, timeoutSeconds: 3).SendAsync("x@example.com", "s", "b"));
 
-        var missingHost = new SmtpEmailSender(Options.Create(new EmailOptions()), Options.Create(new SmtpOptions()), NullLogger<SmtpEmailSender>.Instance);
+        IEmailSender missingHost = new SmtpEmailSender(Options.Create(new EmailOptions()), Options.Create(new SmtpOptions()), NullLogger<SmtpEmailSender>.Instance);
         await Assert.ThrowsAsync<InvalidOperationException>(() => missingHost.SendAsync("x@example.com", "s", "b"));
     }
 
