@@ -37,6 +37,7 @@ public partial class OrderService : IOrderService
     private readonly IWardRepository _wardRepository;
     private readonly UnpaidOrderOptions _unpaidOrderOptions;
     private readonly IBusinessSettingsService _businessSettings;
+    private readonly ILoyaltyService _loyalty;
     private readonly TimeProvider _timeProvider;
     private readonly ICurrentUserService _currentUserService;
     private readonly IDomainEventOutbox _domainEvents;
@@ -73,6 +74,7 @@ public partial class OrderService : IOrderService
         IWardRepository wardRepository,
         IOptions<UnpaidOrderOptions> unpaidOrderOptions,
         IBusinessSettingsService businessSettings,
+        ILoyaltyService loyalty,
         TimeProvider timeProvider,
         ICurrentUserService currentUserService,
         IDomainEventOutbox domainEvents,
@@ -109,6 +111,7 @@ public partial class OrderService : IOrderService
         _wardRepository = wardRepository;
         _unpaidOrderOptions = unpaidOrderOptions.Value;
         _businessSettings = businessSettings;
+        _loyalty = loyalty;
         _timeProvider = timeProvider;
         _currentUserService = currentUserService;
         _domainEvents = domainEvents;
@@ -220,10 +223,14 @@ public partial class OrderService : IOrderService
             x.Price * session.CheckoutItems
                 .First(i => i.ProductVariantId == x.Id).Quantity);
 
+        // s15q: điểm thưởng — điều kiện Admin phải còn như lúc khách chọn; số dư kiểm lại khi trừ điểm trong transaction
+        var loyaltyDiscount = await ValidateLoyaltyRedemptionAsync(session, Math.Max(0m, subtotal - discountOnTotal));
+
         var total =
             CheckoutPricing.CalculateOrderTotal(
                 subtotal,
                 discountOnTotal,
+                loyaltyDiscount,
                 shippingFee,
                 shippingDiscount,
                 _orderCurrency);
@@ -280,6 +287,13 @@ public partial class OrderService : IOrderService
 
             order.PromotionEvaluationJson = JsonSerializer.Serialize(evaluation);
 
+            if (session.LoyaltyPoints > 0)
+            {
+                order.LoyaltyPointsUsed = session.LoyaltyPoints;
+                order.LoyaltyPointValue = session.LoyaltyTerms!.PointValue;
+                order.LoyaltyDiscountAmount = loyaltyDiscount;
+            }
+
             // Snapshot tiền thực trả theo item (cơ sở hoàn tiền, policy 5.2/6)
             ApplyItemPricingSnapshot(order, evaluation, discountOnTotal, plan.ItemOptions);
 
@@ -304,6 +318,10 @@ public partial class OrderService : IOrderService
 
             // Lưu cùng transaction đặt hàng (commit bên dưới): đơn rollback thì không có thông báo
             _domainEvents.Add(new OrderPlaced(order.Id, userId));
+
+            // s15q: trừ điểm (giữ cho đơn; hủy đơn → trả lại qua sự kiện). Không đủ điểm → 400, rollback cả đơn.
+            if (order.LoyaltyPointsUsed > 0)
+                await _loyalty.RedeemForOrderAsync(userId, order.Id, order.LoyaltyPointsUsed, order.LoyaltyDiscountAmount);
 
             AttachFulfillment(order, fulfillment);
             AttachGifts(order, giftAllocations);
@@ -756,6 +774,26 @@ public partial class OrderService : IOrderService
         return draft;
     }
 
+    // s15q: điểm khách chọn ở checkout — chương trình còn bật và điều kiện (giá trị điểm, %, tối thiểu) vẫn như lúc chọn,
+    // số điểm vẫn hợp lệ với tiền hàng sau giảm giá tính lại; số dư kiểm lần cuối khi trừ (RedeemForOrderAsync).
+    private async Task<decimal> ValidateLoyaltyRedemptionAsync(CheckoutSession session, decimal productAmountAfterDiscounts)
+    {
+        if (session.LoyaltyPoints <= 0)
+            return 0m;
+
+        var options = await _loyalty.GetRedeemOptionsAsync(session.UserId);
+        if (!options.Enabled || session.LoyaltyTerms != options.Terms)
+            throw new BadRequestException("Điều kiện dùng điểm thưởng vừa thay đổi. Vui lòng kiểm tra lại đơn hàng.");
+
+        var error = LoyaltyRedeemRules.Validate(session.LoyaltyPoints, options.SpendablePoints, productAmountAfterDiscounts, options.Terms);
+        if (error != null)
+            throw new BadRequestException(error);
+
+        var discount = CurrencyPrecision.Round(LoyaltyRedeemRules.Discount(session.LoyaltyPoints, options.Terms), _orderCurrency);
+        EnsureSameAmount(discount, session.LoyaltyDiscountAmount);
+        return discount;
+    }
+
     private static void ApplyItemPricingSnapshot(
         Order order,
         PromotionEvaluationResultDto evaluation,
@@ -766,6 +804,7 @@ public partial class OrderService : IOrderService
         var lineVariants = items.Where(x => !x.IsGift).Select(x => x.ProductVariantID).ToHashSet();
 
         OrderItemPricing.ApplyProductDiscounts(items, evaluation, productDiscount, order.Currency);
+        OrderItemPricing.ApplyLoyaltyDiscount(items, order.LoyaltyDiscountAmount, order.Currency);
 
         OrderItemPricing.ApplyShippingSnapshot(
             items,
@@ -1765,6 +1804,7 @@ public partial class OrderService : IOrderService
                 CheckoutPricing.CalculateOrderTotal(
                     order.SubTotal,
                     productDiscount,
+                    order.LoyaltyDiscountAmount,
                     shippingFee,
                     shippingDiscount,
                     order.Currency);

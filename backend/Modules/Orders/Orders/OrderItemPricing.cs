@@ -87,8 +87,29 @@ public static class OrderItemPricing
         }
     }
 
+    // s15q: giảm bằng điểm (cấp đơn) chia cho các dòng theo tiền hàng còn lại sau khuyến mại (largest remainder):
+    // hoàn tiền / tích điểm / hóa đơn theo tiền khách thực trả, điểm không bao giờ đổi thành tiền mặt.
+    public static void ApplyLoyaltyDiscount(IReadOnlyCollection<OrderItem> items, decimal amount, string currency)
+    {
+        foreach (var item in items)
+            item.LoyaltyDiscountAmount = 0m;
+
+        var lines = items.Where(x => !x.IsGift).OrderBy(x => x.ProductVariantID).ToList();
+        if (lines.Count == 0 || amount <= 0)
+            return;
+
+        var shares = AllocateCapped(amount, lines.Select(x =>
+        {
+            var remaining = Math.Max(0m, x.UnitPrice * x.Quantity - x.ProductDiscountAmount);
+            return (x.ProductVariantID, remaining, remaining);
+        }).ToList(), currency);
+
+        foreach (var line in lines)
+            line.LoyaltyDiscountAmount = shares[line.ProductVariantID];
+    }
+
     public static decimal PaidProductAmount(OrderItem item) =>
-        Math.Max(0m, item.UnitPrice * item.Quantity - item.ProductDiscountAmount);
+        Math.Max(0m, item.UnitPrice * item.Quantity - item.ProductDiscountAmount - item.LoyaltyDiscountAmount);
 
     public static decimal PaidShippingAmount(OrderItem item) =>
         Math.Max(0m, item.ShippingFeeAmount - item.ShippingDiscountAmount - item.OrderShippingDiscountAmount);

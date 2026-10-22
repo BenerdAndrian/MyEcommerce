@@ -52,6 +52,11 @@ public class CheckoutSession
 
   public decimal TotalPromotionAppliedOrderPrice { get; set; }
 
+  // s15q: điểm khách chọn dùng + điều kiện lúc chọn (snapshot cài đặt Admin); tính lại phiên thì kẹp theo giới hạn
+  public int LoyaltyPoints { get; set; }
+  public decimal LoyaltyDiscountAmount { get; set; }
+  public LoyaltyRedeemRules.Terms? LoyaltyTerms { get; set; }
+
   public CheckoutSessionStatus CheckoutSessionStatus { get; set; }
 
   public DateTime CreatedAt { get; set; }

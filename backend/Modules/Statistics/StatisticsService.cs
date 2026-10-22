@@ -122,7 +122,8 @@ public class StatisticsService(
                 x.Quantity,
                 x.ReturnedQuantity,
                 x.UnitPrice,
-                x.ProductDiscountAmount
+                x.ProductDiscountAmount,
+                x.LoyaltyDiscountAmount   // s15q: giảm bằng điểm cũng không phải doanh thu tiền
             })
             .ToListAsync(cancellationToken);
 
@@ -141,7 +142,8 @@ public class StatisticsService(
                 {
                     UnitPrice = x.UnitPrice,
                     Quantity = x.Quantity,
-                    ProductDiscountAmount = x.ProductDiscountAmount
+                    ProductDiscountAmount = x.ProductDiscountAmount,
+                    LoyaltyDiscountAmount = x.LoyaltyDiscountAmount
                 }))
             });
 

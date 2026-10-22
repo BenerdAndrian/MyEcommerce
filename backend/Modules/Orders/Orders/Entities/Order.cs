@@ -24,6 +24,10 @@ namespace es
         public bool ShippingInsuranceSelected { get; set; }
         public decimal DiscountAmount { get; set; }
         public decimal TotalAmount { get; set; } //tổng giá sau khi áp khuyến mãi và giá ship
+        // s15q: điểm thưởng đã dùng cho đơn (snapshot giá trị 1 điểm) và số tiền được giảm (đã trừ trong TotalAmount)
+        public int LoyaltyPointsUsed { get; set; }
+        public int LoyaltyPointValue { get; set; }
+        public decimal LoyaltyDiscountAmount { get; set; }
         // ISO 4217 của mọi số tiền trong order (StoreCurrencyOptions.BaseCurrency lúc đặt)
         public string Currency { get; set; } = "VND";
 

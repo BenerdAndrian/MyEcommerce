@@ -4,10 +4,14 @@ using Microsoft.AspNetCore.Mvc;
 // Phản ứng với sự kiện (outbox, at-least-once): không gọi chéo từ OrderService / PaymentRefundService
 public sealed class LoyaltyOrderCompletedHandler(ILoyaltyService loyalty) : IDomainEventHandler<OrderStatusChanged>
 {
+    // Hoàn tất → cộng điểm; hủy (khách hủy, admin hủy, hết hạn thanh toán) → trả lại điểm đã dùng (s15q)
     public Task HandleAsync(OrderStatusChanged domainEvent, CancellationToken cancellationToken) =>
-        domainEvent.To == OrderFulfillmentStatus.Completed
-            ? loyalty.AwardForOrderAsync(domainEvent.OrderId, cancellationToken)
-            : Task.CompletedTask;
+        domainEvent.To switch
+        {
+            OrderFulfillmentStatus.Completed => loyalty.AwardForOrderAsync(domainEvent.OrderId, cancellationToken),
+            OrderFulfillmentStatus.Cancelled => loyalty.ReturnRedeemedAsync(domainEvent.OrderId, cancellationToken),
+            _ => Task.CompletedTask
+        };
 }
 
 public sealed class LoyaltyRefundCompletedHandler(ILoyaltyService loyalty) : IDomainEventHandler<RefundStatusChanged>

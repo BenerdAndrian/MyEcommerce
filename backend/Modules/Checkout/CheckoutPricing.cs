@@ -224,16 +224,18 @@ public static class CheckoutPricing
         return CurrencyPrecision.Round(Math.Max(0m, discount), currency);
     }
 
-    // Tổng phải trả = (tiền hàng - giảm giá hàng) + (phí ship - giảm phí ship)
+    // Tổng phải trả = (tiền hàng - giảm giá hàng - giảm bằng điểm) + (phí ship - giảm phí ship).
+    // s15q: điểm áp sau mọi khuyến mại / voucher và chỉ trừ vào tiền hàng (LoyaltyRedeemRules).
     public static decimal CalculateOrderTotal(
         decimal subtotal,
         decimal discountOnTotal,
+        decimal loyaltyDiscount,
         decimal shippingFee,
         decimal shippingDiscount,
         string currency)
     {
         return CurrencyPrecision.Round(
-            Math.Max(0m, subtotal - discountOnTotal)
+            Math.Max(0m, subtotal - discountOnTotal - loyaltyDiscount)
                 + Math.Max(0m, shippingFee - shippingDiscount),
             currency);
     }

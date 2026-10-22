@@ -26,6 +26,8 @@ namespace es
         // tổng giảm giá hàng của dòng (cấp item + phần cấp đơn) và riêng phần cấp đơn
         public decimal ProductDiscountAmount{set;get;}
         public decimal OrderProductDiscountAmount{set;get;}
+        // s15q: phần giảm bằng điểm thưởng phân bổ cho dòng (sau khuyến mại); tiền hàng thực trả đã trừ phần này
+        public decimal LoyaltyDiscountAmount{set;get;}
         // Phí ship gốc của dòng (đã chia theo shipment), giảm của reward cấp item, freeship cấp đơn phân bổ
         public decimal ShippingFeeAmount{set;get;}
         public decimal ShippingDiscountAmount{set;get;}

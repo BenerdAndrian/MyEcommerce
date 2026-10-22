@@ -33,6 +33,7 @@ namespace Checkout
         private readonly IGiftAvailability _giftAvailability;
 
         private readonly ICouponCodeResolver _couponCodes;
+        private readonly ILoyaltyService _loyalty;
 
         public CheckoutService(
             IUnitOfWork unitOfWork,
@@ -55,8 +56,10 @@ namespace Checkout
             IOptions<StoreCurrencyOptions> storeCurrencyOptions,
             ICodAvailabilityPolicy codAvailabilityPolicy,
             IGiftAvailability giftAvailability,
-            ICouponCodeResolver couponCodes)
+            ICouponCodeResolver couponCodes,
+            ILoyaltyService loyalty)
         {
+            _loyalty = loyalty;
             _couponCodes = couponCodes;
             _giftAvailability = giftAvailability;
             _codAvailabilityPolicy = codAvailabilityPolicy;
@@ -811,6 +814,7 @@ private async Task<CheckoutResultDto>
         CheckoutPricing.CalculateOrderTotal(
             totalOrderSubtotal,
             discountOnTotal,
+            0m,   // phiên mới chưa dùng điểm
             shippingFee,
             shippingDiscount,
             _orderCurrency);
@@ -1468,7 +1472,58 @@ private decimal CalculateSelectedShippingFee(
                 })
                 .ToList(),
             TotalOrderSubtotal = session.TotalOrderSubtotal,
-            TotalPromotionAppliedOrderPrice = session.TotalPromotionAppliedOrderPrice
+            TotalPromotionAppliedOrderPrice = session.TotalPromotionAppliedOrderPrice,
+            LoyaltyPointsUsed = session.LoyaltyPoints,
+            LoyaltyDiscountAmount = session.LoyaltyDiscountAmount,
+            Loyalty = await BuildLoyaltyOptionsAsync(session)
+        };
+    }
+
+    // =========================================================
+    // s15q: DÙNG ĐIỂM (loyalty-extras A) — áp sau khuyến mại + voucher, chỉ trừ tiền hàng
+    // =========================================================
+
+    public async Task<CheckoutLoyaltyOptionsDto> GetLoyaltyOptionsAsync(Guid checkoutSessionId) =>
+        await BuildLoyaltyOptionsAsync(await GetSessionOrThrowAsync(checkoutSessionId));
+
+    // points = 0: bỏ dùng điểm. Kiểm bật/tắt, tối thiểu, số dư, tối đa % (LoyaltyRedeemRules); trừ điểm thật lúc đặt hàng.
+    public async Task<CheckoutResultDto> ApplyLoyaltyPointsAsync(Guid checkoutSessionId, int points)
+    {
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+        var options = await _loyalty.GetRedeemOptionsAsync(session.UserId);
+
+        if (points > 0 && !options.Enabled)
+            throw new BadRequestException("Chương trình dùng điểm giảm giá đang tạm tắt.");
+
+        var error = LoyaltyRedeemRules.Validate(
+            points, options.SpendablePoints, Math.Max(0m, session.TotalOrderSubtotal - session.DiscountOnTotal), options.Terms);
+        if (error != null)
+            throw new BadRequestException(error);
+
+        session.LoyaltyPoints = points;
+        session.LoyaltyTerms = points > 0 ? options.Terms : null;
+        CheckoutCalculationService.RecalculateTotal(session);
+
+        return await SaveAndBuildResultAsync(session);
+    }
+
+    private async Task<CheckoutLoyaltyOptionsDto> BuildLoyaltyOptionsAsync(CheckoutSession session)
+    {
+        var options = await _loyalty.GetRedeemOptionsAsync(session.UserId);
+        var maxForOrder = LoyaltyRedeemRules.MaxPointsForOrder(
+            Math.Max(0m, session.TotalOrderSubtotal - session.DiscountOnTotal), options.Terms);
+
+        return new CheckoutLoyaltyOptionsDto
+        {
+            Enabled = options.Enabled,
+            SpendablePoints = options.SpendablePoints,
+            PointValue = options.Terms.PointValue,
+            MaxRedeemPercent = options.Terms.MaxPercent,
+            MinPoints = options.Terms.MinPoints,
+            MaxUsablePoints = options.Enabled ? Math.Min(options.SpendablePoints, maxForOrder) : 0,
+            ApplyOrder = "Sau khuyến mại và voucher",
+            PointsUsed = session.LoyaltyPoints,
+            DiscountAmount = session.LoyaltyDiscountAmount
         };
     }
 

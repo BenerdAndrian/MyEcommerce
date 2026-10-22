@@ -54,6 +54,9 @@ public class LoyaltyPointEntry : Entity
 
     // s15q: Admin đã điều chỉnh (null = hệ thống)
     public int? CreatedByUserId { get; set; }
+
+    // s15q: đã nhắc khách lô điểm sắp hết hạn
+    public DateTime? ExpiryReminderSentAt { get; set; }
 }
 
 // s15q: một dòng mỗi khách, chỉ để khóa lạc quan (Version) mọi thao tác làm giảm điểm tiêu được: hai lần dùng điểm /

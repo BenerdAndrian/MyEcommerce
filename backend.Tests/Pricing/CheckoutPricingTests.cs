@@ -87,11 +87,15 @@ public class CheckoutPricingTests
     {
         Assert.Equal(
             1_034_568m,
-            CheckoutPricing.CalculateOrderTotal(1_000_000m, CheckoutPricing.RoundDiscount(15_432.4m, "VND"), 50_000m, 0m, "VND"));
+            CheckoutPricing.CalculateOrderTotal(1_000_000m, CheckoutPricing.RoundDiscount(15_432.4m, "VND"), 0m, 50_000m, 0m, "VND"));
 
         Assert.Equal(
             10_000m,
-            CheckoutPricing.CalculateOrderTotal(100_000m, 200_000m, 30_000m, 20_000m, "VND"));
+            CheckoutPricing.CalculateOrderTotal(100_000m, 200_000m, 0m, 30_000m, 20_000m, "VND"));
+
+        // s15q: điểm trừ sau khuyến mại, chỉ vào tiền hàng (không âm, không trừ phí ship)
+        Assert.Equal(40_000m, CheckoutPricing.CalculateOrderTotal(100_000m, 30_000m, 50_000m, 30_000m, 10_000m, "VND"));
+        Assert.Equal(20_000m, CheckoutPricing.CalculateOrderTotal(100_000m, 30_000m, 90_000m, 30_000m, 10_000m, "VND"));
     }
 
     [Fact]

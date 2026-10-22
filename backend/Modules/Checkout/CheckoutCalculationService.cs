@@ -283,13 +283,29 @@ public class CheckoutCalculationService : ICheckoutCalculationService
     // TOTAL
     // =========================================================
 
-    private static void RecalculateTotal(
+    // s15q: điểm áp sau khuyến mại / voucher → kẹp lại số điểm theo tiền hàng sau giảm giá mới (đổi voucher, đổi hàng)
+    internal static void RecalculateTotal(
         CheckoutSession session)
     {
+        if (session.LoyaltyTerms is { } terms)
+        {
+            session.LoyaltyPoints = LoyaltyRedeemRules.Clamp(
+                session.LoyaltyPoints, Math.Max(0m, session.TotalOrderSubtotal - session.DiscountOnTotal), terms);
+            session.LoyaltyDiscountAmount = CurrencyPrecision.Round(LoyaltyRedeemRules.Discount(session.LoyaltyPoints, terms), session.Currency);
+            if (session.LoyaltyPoints == 0)
+                session.LoyaltyTerms = null;
+        }
+        else
+        {
+            session.LoyaltyPoints = 0;
+            session.LoyaltyDiscountAmount = 0m;
+        }
+
         session.TotalPromotionAppliedOrderPrice =
             CheckoutPricing.CalculateOrderTotal(
                 session.TotalOrderSubtotal,
                 session.DiscountOnTotal,
+                session.LoyaltyDiscountAmount,
                 session.TotalShippingFee,
                 session.DiscountShippingFee,
                 session.Currency);

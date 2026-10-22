@@ -15,6 +15,9 @@ public class OrderResponseDto
     public bool ShippingInsuranceSelected { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal TotalAmount { get; set; } //tổng giá sau khi áp khuyến mãi và giá ship
+    // s15q: điểm thưởng đã dùng và số tiền được giảm (đã trừ trong TotalAmount)
+    public int LoyaltyPointsUsed { get; set; }
+    public decimal LoyaltyDiscountAmount { get; set; }
 
     // Snapshot thông tin giao hàng
     public string ReceiverName { get; set; } = null!;

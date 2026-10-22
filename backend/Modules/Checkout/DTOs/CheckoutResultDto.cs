@@ -38,6 +38,11 @@ public class CheckoutResultDto
     public decimal TotalOrderSubtotal { get; set; }
 
     public decimal TotalPromotionAppliedOrderPrice { get; set; }
+
+    // s15q: điểm thưởng đang dùng + lựa chọn dùng điểm của khách
+    public int LoyaltyPointsUsed { get; set; }
+    public decimal LoyaltyDiscountAmount { get; set; }
+    public CheckoutLoyaltyOptionsDto? Loyalty { get; set; }
 }
 
 public class CheckoutItem
@@ -64,3 +69,23 @@ public class CheckoutItem
 
 }
 
+
+
+// s15q: khách xem được bao nhiêu điểm, dùng tối đa bao nhiêu cho đơn này, giá trị quy đổi (cài đặt Admin)
+public class CheckoutLoyaltyOptionsDto
+{
+    public bool Enabled { get; set; }
+    public int SpendablePoints { get; set; }
+    public int PointValue { get; set; }
+    public int MaxRedeemPercent { get; set; }
+    public int MinPoints { get; set; }
+    public int MaxUsablePoints { get; set; }
+    public string ApplyOrder { get; set; } = "";
+    public int PointsUsed { get; set; }
+    public decimal DiscountAmount { get; set; }
+}
+
+public class ApplyLoyaltyPointsRequest
+{
+    public int Points { get; set; }
+}

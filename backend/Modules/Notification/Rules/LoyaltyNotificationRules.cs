@@ -3,7 +3,8 @@
 public sealed class LoyaltyNotificationRule(INotificationPublisher publisher)
     : IDomainEventHandler<MembershipRankChanged>,
       IDomainEventHandler<MembershipRankExpiring>,
-      IDomainEventHandler<LoyaltyPointsAdjusted>
+      IDomainEventHandler<LoyaltyPointsAdjusted>,
+      IDomainEventHandler<LoyaltyPointsExpiring>
 {
     private const string Rule = nameof(LoyaltyNotificationRule);
 
@@ -39,5 +40,11 @@ public sealed class LoyaltyNotificationRule(INotificationPublisher publisher)
             OrderNotification.Key(e, Rule, "customer"), NotificationTypes.LoyaltyPointsAdjusted,
             e.Points > 0 ? "Bạn được cộng điểm thưởng" : "Điểm thưởng đã được điều chỉnh",
             (e.Points > 0 ? $"+{e.Points}" : $"{e.Points}") + $" điểm. Lý do: {e.Reason}",
+            [e.UserId], Data), cancellationToken);
+
+    public Task HandleAsync(LoyaltyPointsExpiring e, CancellationToken cancellationToken) =>
+        publisher.PublishAsync(new NotificationRequest(
+            OrderNotification.Key(e, Rule, "customer"), NotificationTypes.LoyaltyPointsExpiring, "Điểm thưởng sắp hết hạn",
+            $"{e.Points} điểm của bạn sẽ hết hạn từ ngày {Date(e.ExpiresAt)}. Dùng điểm để giảm giá cho đơn hàng tiếp theo.",
             [e.UserId], Data), cancellationToken);
 }

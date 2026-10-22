@@ -57,6 +57,15 @@ namespace es.Controllers
         }
 
         // Checkbox "mua bảo hiểm vận chuyển": { "enabled": true|false }; phí ship được báo giá lại
+        // s15q: điểm thưởng — xem lựa chọn / dùng N điểm (0 = bỏ dùng)
+        [HttpGet("{checkoutSessionId:guid}/loyalty-points")]
+        public async Task<IActionResult> GetLoyaltyOptionsAsync(Guid checkoutSessionId) =>
+            Ok(await _CheckoutService.GetLoyaltyOptionsAsync(checkoutSessionId));
+
+        [HttpPut("{checkoutSessionId:guid}/loyalty-points")]
+        public async Task<IActionResult> ApplyLoyaltyPointsAsync(Guid checkoutSessionId, ApplyLoyaltyPointsRequest request) =>
+            Ok(await _CheckoutService.ApplyLoyaltyPointsAsync(checkoutSessionId, request.Points));
+
         [HttpPut("{checkoutSessionId:guid}/shipping-insurance")]
         public async Task<IActionResult> ChangeShippingInsuranceAsync(
             Guid checkoutSessionId,

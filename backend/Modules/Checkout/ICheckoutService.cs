@@ -11,6 +11,10 @@ public interface ICheckoutService
 
     Task<CheckoutResultDto> ChangeShippingInsuranceAsync(Guid checkoutSessionId, bool enabled);
 
+    // s15q: điểm thưởng (áp sau khuyến mại + voucher)
+    Task<CheckoutLoyaltyOptionsDto> GetLoyaltyOptionsAsync(Guid checkoutSessionId);
+    Task<CheckoutResultDto> ApplyLoyaltyPointsAsync(Guid checkoutSessionId, int points);
+
     Task<CheckoutResultDto> ChangeShippingMethodAsync(
         Guid checkoutSessionId,
         ChangeCheckoutShippingMethodRequest request);

@@ -26,3 +26,6 @@ public sealed record MembershipRankExpiring(
 
 // s15q (loyalty-extras B5): Admin điều chỉnh điểm → khách thấy số điểm + lý do
 public sealed record LoyaltyPointsAdjusted(int UserId, int Points, string Reason) : DomainEvent;
+
+// s15q (loyalty-extras C3): điểm sắp hết hạn (tổng điểm còn lại của các lô hết hạn trong N ngày tới)
+public sealed record LoyaltyPointsExpiring(int UserId, int Points, DateTime ExpiresAt) : DomainEvent;

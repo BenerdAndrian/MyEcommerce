@@ -80,6 +80,15 @@ public static class BusinessSettingKeys
     // s15q: điểm tiêu được hết hạn sau N tháng kể từ lúc cộng (snapshot trên lô điểm); 0 = không hết hạn
     public const string LoyaltyPointLifetimeMonths = "Loyalty.PointLifetimeMonths";
 
+    // s15q (loyalty-extras A, user 2026-10-22/23): dùng điểm giảm giá khi checkout — mọi giá trị Admin đổi được
+    public const string LoyaltyRedeemEnabled = "Loyalty.RedeemEnabled";
+    public const string LoyaltyPointValue = "Loyalty.PointValue";
+    public const string LoyaltyMaxRedeemPercent = "Loyalty.MaxRedeemPercent";
+    public const string LoyaltyMinRedeemPoints = "Loyalty.MinRedeemPoints";
+    // Thứ tự áp dụng: cố định 0 = sau mọi khuyến mại và voucher/coupon (user 2026-10-23: chỉ hiển thị, không đổi được)
+    public const string LoyaltyRedeemOrder = "Loyalty.RedeemOrder";
+    public const string LoyaltyPointExpiryReminderDays = "Loyalty.PointExpiryReminderDays";
+
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
         new[]
         {
@@ -91,6 +100,18 @@ public static class BusinessSettingKeys
                 "Thời hạn bàn giao hàng trả cho đơn vị vận chuyển sau khi yêu cầu được duyệt"),
             new BusinessSettingDefinition(LoyaltyMoneyPerPoint, 10_000, 1, 100_000_000, "currency",
                 "Số tiền hàng khách đã trả (không gồm phí ship) để được 1 điểm hạng thành viên"),
+            new BusinessSettingDefinition(LoyaltyRedeemEnabled, 1, 0, 1, "flag",
+                "Cho phép khách dùng điểm để giảm giá khi đặt hàng (1 = bật, 0 = tắt)"),
+            new BusinessSettingDefinition(LoyaltyPointValue, 100, 1, 1_000_000, "currency",
+                "Giá trị quy đổi: 1 điểm = bao nhiêu tiền (VNĐ) khi dùng để giảm giá"),
+            new BusinessSettingDefinition(LoyaltyMaxRedeemPercent, 50, 1, 100, "percent",
+                "Giảm tối đa bằng điểm, tính trên tiền sản phẩm sau khuyến mại và voucher (%)"),
+            new BusinessSettingDefinition(LoyaltyMinRedeemPoints, 10, 1, 1_000_000, "points",
+                "Số điểm tối thiểu mỗi lần sử dụng"),
+            new BusinessSettingDefinition(LoyaltyRedeemOrder, 0, 0, 0, "fixed",
+                "Thứ tự áp dụng điểm: sau khuyến mại và voucher (cố định)"),
+            new BusinessSettingDefinition(LoyaltyPointExpiryReminderDays, 7, 0, 60, "days",
+                "Nhắc khách trước khi điểm hết hạn bao nhiêu ngày; 0 = không nhắc"),
             new BusinessSettingDefinition(LoyaltyPointLifetimeMonths, 12, 0, 120, "months",
                 "Thời hạn điểm thưởng (tháng, tính từ lúc cộng; áp cho điểm cộng sau khi đổi); 0 = không hết hạn"),
             new BusinessSettingDefinition(LoyaltyRankExpiryReminderDays, 7, 0, 60, "days",

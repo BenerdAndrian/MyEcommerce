@@ -50,5 +50,6 @@ public enum NotificationTypes
     MembershipRankUpgraded,
     MembershipRankDowngraded,
     MembershipRankExpiring,
-    LoyaltyPointsAdjusted
+    LoyaltyPointsAdjusted,
+    LoyaltyPointsExpiring
 }
