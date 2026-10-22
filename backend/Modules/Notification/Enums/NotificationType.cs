@@ -41,5 +41,9 @@ public enum NotificationTypes
     RefundFailed,
     RefundReviewRequired,
     PaymentReviewRequired,
-    CommentReplied
+    CommentReplied,
+    // P6 hóa đơn điện tử (thêm cuối: enum lưu dạng int)
+    SalesInvoiceIssued,
+    SalesInvoiceReviewRequired,
+    SalesInvoiceAdjustmentRequired
 }

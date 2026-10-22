@@ -181,6 +181,22 @@ public static class ApplicationServiceRegistration
         services.Configure<BarcodeOptions>(configuration.GetSection(BarcodeOptions.SectionName));
         services.AddScoped<IVariantBarcodeService, VariantBarcodeService>();
         if (workersEnabled) services.AddHostedService<LoyaltyWorker>();
+        // Hóa đơn điện tử (P6): nhà cung cấp theo EInvoice:Provider; "Fake" chỉ ở Development (fail closed)
+        services.Configure<EInvoiceOptions>(configuration.GetSection(EInvoiceOptions.SectionName));
+        services.AddScoped<ISalesInvoiceService, SalesInvoiceService>();
+        services.AddScoped<IInvoiceBuyerService, InvoiceBuyerService>();
+        var eInvoiceProvider = configuration[$"{EInvoiceOptions.SectionName}:Provider"];
+        if (string.Equals(eInvoiceProvider, "Fake", StringComparison.OrdinalIgnoreCase))
+        {
+            var environment = configuration[HostDefaults.EnvironmentKey] ?? configuration["ASPNETCORE_ENVIRONMENT"] ?? configuration["DOTNET_ENVIRONMENT"] ?? Environments.Production;
+            if (!string.Equals(environment, Environments.Development, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("EInvoice:Provider = Fake chỉ dùng ở Development (hóa đơn giả không có giá trị pháp lý).");
+            services.AddSingleton<FakeEInvoiceProvider>();
+            services.AddSingleton<IEInvoiceProvider>(sp => sp.GetRequiredService<FakeEInvoiceProvider>());
+        }
+        else if (!string.IsNullOrWhiteSpace(eInvoiceProvider))
+            throw new InvalidOperationException($"EInvoice:Provider '{eInvoiceProvider}' chưa có adapter.");
+        if (workersEnabled) services.AddHostedService<SalesInvoiceWorker>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ICloudStorageService, CloudStorageService>();
         services.AddScoped<IImageService, ImageService>();

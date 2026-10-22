@@ -71,6 +71,9 @@ public static class BusinessSettingKeys
     // P4: 1 = phải quét đủ mã mọi đơn vị trong kiện mới xác nhận đóng gói được; 0 = quét là tùy chọn (mặc định)
     public const string PackingRequireScanBeforeConfirm = "Packing.RequireScanBeforeConfirm";
 
+    // P6: thuế suất VAT (%) tách từ giá bán đã gồm thuế khi lập hóa đơn (snapshot trên hóa đơn) — CHỜ kế toán xác nhận
+    public const string InvoiceVatRatePercent = "Invoices.VatRatePercent";
+
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
         new[]
         {
@@ -82,6 +85,8 @@ public static class BusinessSettingKeys
                 "Thời hạn bàn giao hàng trả cho đơn vị vận chuyển sau khi yêu cầu được duyệt"),
             new BusinessSettingDefinition(LoyaltyMoneyPerPoint, 10_000, 1, 100_000_000, "currency",
                 "Số tiền hàng khách đã trả (không gồm phí ship) để được 1 điểm hạng thành viên"),
+            new BusinessSettingDefinition(InvoiceVatRatePercent, 10, 0, 20, "percent",
+                "Thuế suất VAT áp khi lập hóa đơn điện tử (giá bán đã gồm thuế); cần kế toán xác nhận"),
             new BusinessSettingDefinition(PackingRequireScanBeforeConfirm, 0, 0, 1, "flag",
                 "1 = kho phải quét mã đủ mọi sản phẩm trong kiện trước khi xác nhận đóng gói"),
         }.ToDictionary(x => x.Key, StringComparer.Ordinal);
