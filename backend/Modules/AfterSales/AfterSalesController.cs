@@ -160,13 +160,13 @@ public class AfterSalesController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> RejectAfterSalesRequest(
         int afterSalesId,
-        [FromBody] AfterSaleResolutionNoteDto dto,
+        [FromBody] AfterSaleRejectDto dto,
         CancellationToken cancellationToken)
     {
         var result =
             await _afterSalesService.RejectAfterSalesRequestAsync(
                 afterSalesId,
-                dto.Note,
+                new ReasonInput(dto.ReasonTemplateId, dto.Note),
                 cancellationToken);
 
         return Ok(result);
@@ -333,6 +333,15 @@ public class MarkReturnHandedOverDto
     [System.ComponentModel.DataAnnotations.Required]
     [System.ComponentModel.DataAnnotations.StringLength(500, MinimumLength = 3)]
     public string Note { get; set; } = null!;
+}
+
+// s15k: từ chối đổi/trả — chọn mẫu lý do (ReasonPurpose.AfterSaleReject) và/hoặc tự nhập Note
+public class AfterSaleRejectDto
+{
+    public int? ReasonTemplateId { get; set; }
+
+    [System.ComponentModel.DataAnnotations.StringLength(500)]
+    public string? Note { get; set; }
 }
 
 public class AfterSaleResolutionNoteDto

@@ -175,6 +175,8 @@ public class GoodsReceiptLineInputDto
     [Range(0, int.MaxValue)] public int DeliveredQty { get; set; }
     [Range(0, int.MaxValue)] public int RejectedQty { get; set; }
     [StringLength(300)] public string? RejectReason { get; set; }
+    // s15k: hoặc chọn mẫu lý do (ReasonPurpose.ReceiptLineReject)
+    public int? RejectReasonTemplateId { get; set; }
 }
 
 public class CreateGoodsReceiptDto

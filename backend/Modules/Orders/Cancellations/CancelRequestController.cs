@@ -72,9 +72,9 @@ public class CancelRequestController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPost("{CancelRequestId}/decline")]
-    public async Task<IActionResult> DeclineCancelRequestAsync(int CancelRequestId)
+    public async Task<IActionResult> DeclineCancelRequestAsync(int CancelRequestId, [FromBody] ReasonRequestDto dto)
     {
-        await _CancelRequestService.RejectCancelRequest(CancelRequestId);
+        await _CancelRequestService.RejectCancelRequest(CancelRequestId, dto.ToInput());
         return Ok();
     }
 

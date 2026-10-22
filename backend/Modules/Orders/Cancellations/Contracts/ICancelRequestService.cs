@@ -8,7 +8,8 @@ public interface ICancelRequestService
         int cancelRequestId,
         CancellationToken cancellationToken);
     Task ApproveCancelRequest(int cancelRequestId);
-    Task RejectCancelRequest(int cancelRequestId);
+    // Lý do bắt buộc: chọn mẫu (ReasonPurpose.CancelRequestReject) và/hoặc tự nhập
+    Task RejectCancelRequest(int cancelRequestId, ReasonInput reason);
     Task CancelOrderRequestAsync(int orderId, CancelOrderRequestDto dto);
 
 }

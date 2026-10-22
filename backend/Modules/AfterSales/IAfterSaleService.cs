@@ -69,7 +69,7 @@ public interface IAfterSalesService
 
     Task<AfterSaleDetailDto> RejectAfterSalesRequestAsync(
     int afterSalesId,
-    string reason,
+    ReasonInput reason,
     CancellationToken cancellationToken);
 
     // Kiểm định hàng trả về kho. Return đạt → ghi số lượng đã trả + nghĩa vụ hoàn tiền (refund ledger)

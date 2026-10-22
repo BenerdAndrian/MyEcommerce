@@ -379,6 +379,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IWishlistService, WishlistService>();
         services.AddScoped<IReportRepository, ReportRepository>();
         services.AddScoped<IReportReasonTemplateRepository, ReportReasonTemplateRepository>();
+        services.AddScoped<IReportReasonTemplateService, ReportReasonTemplateService>();
+        services.AddScoped<IReasonTemplateService, ReasonTemplateService>();
         services.AddScoped<IUserReportRepository, UserReportRepository>();
         services.AddScoped<IReportService, ReportService>();
         services.AddReportTargetHandlers();

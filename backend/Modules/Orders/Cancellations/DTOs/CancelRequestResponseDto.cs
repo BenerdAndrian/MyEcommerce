@@ -7,4 +7,7 @@ public class CancelRequestResponseDto
         public string? Content{set;get;} 
         public CancellationRequestStates CancellationRequestState{set;get;}
         public DateTime RequestedAt{set;get;}
+        // s15k: lý do Admin từ chối (null khi chưa từ chối)
+        public string? RejectReason { get; set; }
+        public DateTime? RejectedAt { get; set; }
 }

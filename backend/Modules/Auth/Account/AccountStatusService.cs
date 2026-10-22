@@ -10,7 +10,7 @@ using Microsoft.Extensions.Caching.Memory;
 // ⚙️ Hiệu lực ngay: đổi SecurityStamp + xóa cache stamp → JWT đang dùng bị từ chối (instance khác chậm tối đa 30 giây).
 public interface IAccountStatusService
 {
-    Task LockAsync(int userId, string? reason, CancellationToken cancellationToken = default);
+    Task LockAsync(int userId, ReasonInput? reason, CancellationToken cancellationToken = default);
     Task UnlockAsync(int userId, CancellationToken cancellationToken = default);
     Task CloseOwnAccountAsync(string currentPassword, CancellationToken cancellationToken = default);
     Task CloseAccountAsync(int userId, CancellationToken cancellationToken = default);
@@ -22,13 +22,16 @@ public class AccountStatusService(
     IEmailSender emailSender,
     IMemoryCache cache,
     TimeProvider timeProvider,
-    ILogger<AccountStatusService> logger) : IAccountStatusService
+    ILogger<AccountStatusService> logger,
+    IReasonTemplateService reasons) : IAccountStatusService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
-    public async Task LockAsync(int userId, string? reason, CancellationToken cancellationToken = default)
+    public async Task LockAsync(int userId, ReasonInput? reason, CancellationToken cancellationToken = default)
     {
-        var normalized = AccountStatusRules.NormalizeLockReason(reason);
+        // s15k: mẫu lý do (ReasonPurpose.AccountLock) hoặc tự nhập
+        var normalized = AccountStatusRules.NormalizeLockReason(
+            await reasons.ResolveAsync(ReasonPurpose.AccountLock, reason, required: false));
         var user = await FindAsync(userId, cancellationToken);
         AccountStatusRules.EnsureCanLock(user, currentUser.UserId, await IsLastActiveAdminAsync(user, cancellationToken));
 
@@ -160,9 +163,11 @@ public class AccountStatusService(
 
 public class LockAccountDto
 {
-    [Required]
+    // s15k: chọn mẫu lý do và/hoặc tự nhập (ít nhất một)
+    public int? ReasonTemplateId { get; set; }
+
     [StringLength(AccountStatusRules.MaxLockReasonLength)]
-    public string Reason { get; set; } = null!;
+    public string? Reason { get; set; }
 }
 
 public class CloseAccountDto

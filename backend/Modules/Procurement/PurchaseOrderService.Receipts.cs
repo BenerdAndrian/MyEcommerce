@@ -66,8 +66,11 @@ public partial class PurchaseOrderService
         {
             var line = po.Lines.FirstOrDefault(x => x.Id == input.PurchaseOrderLineId)
                 ?? throw new BadRequestException($"Dòng {input.PurchaseOrderLineId} không thuộc PO này.");
-            if (input.RejectedQty > 0 && string.IsNullOrWhiteSpace(input.RejectReason))
-                throw new BadRequestException("Hàng bị loại cần ghi lý do (hỏng, sai mẫu…).");
+            // s15k: hàng bị loại cần lý do — chọn mẫu (ReasonPurpose.ReceiptLineReject) hoặc tự nhập
+            var rejectReason = input.RejectedQty > 0
+                ? await reasons.ResolveAsync(ReasonPurpose.ReceiptLineReject, new ReasonInput(input.RejectReasonTemplateId, input.RejectReason), required: false)
+                    ?? throw new BadRequestException("Hàng bị loại cần ghi lý do (hỏng, sai mẫu…).")
+                : null;
 
             var split = PurchaseOrderRules.SplitDelivery(line.OrderedQty, line.ReceivedQty, input.DeliveredQty, input.RejectedQty);
             line.ReceivedQty += split.Accepted;
@@ -80,7 +83,7 @@ public partial class PurchaseOrderService
                 DeliveredQty = input.DeliveredQty,
                 AcceptedQty = split.Accepted,
                 RejectedQty = input.RejectedQty,
-                RejectReason = string.IsNullOrWhiteSpace(input.RejectReason) ? null : input.RejectReason.Trim(),
+                RejectReason = rejectReason,
                 ExcessQty = split.Excess,
                 ExcessStatus = split.Excess > 0 ? ExcessStatus.Pending : ExcessStatus.None
             });

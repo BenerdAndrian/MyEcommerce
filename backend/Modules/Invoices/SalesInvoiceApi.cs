@@ -61,7 +61,9 @@ public class CustomerInvoiceDto
 
 public class CancelSalesInvoiceDto
 {
-    [Required, StringLength(500)] public string Reason { get; set; } = "";
+    // s15k: chọn mẫu lý do và/hoặc tự nhập (ít nhất một)
+    public int? ReasonTemplateId { get; set; }
+    [StringLength(500)] public string? Reason { get; set; }
 }
 
 // Sự kiện (outbox, at-least-once) → không gọi chéo từ OrderService / PaymentRefundService
@@ -126,7 +128,7 @@ public class SalesInvoicesController(ISalesInvoiceService invoices) : Controller
     public async Task<IActionResult> UpdateBuyer(int id, InvoiceBuyerDto dto, CancellationToken ct) => Ok(await invoices.UpdateBuyerAsync(id, dto, ct));
 
     [HttpPost("{id:int}/cancel")]
-    public async Task<IActionResult> Cancel(int id, CancelSalesInvoiceDto dto, CancellationToken ct) => Ok(await invoices.CancelAsync(id, dto.Reason, ct));
+    public async Task<IActionResult> Cancel(int id, CancelSalesInvoiceDto dto, CancellationToken ct) => Ok(await invoices.CancelAsync(id, new ReasonInput(dto.ReasonTemplateId, dto.Reason), ct));
 
     // Chạy ngay việc của worker (khi BackgroundWorkers:Enabled = false)
     [HttpPost("process")]

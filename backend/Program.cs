@@ -133,6 +133,11 @@ using (var scope = app.Services.CreateScope())
     // Countries được seed bằng migration (CountrySeedData); tỉnh/xã VN seed lúc chạy nếu trống
     await VietnamLocationSeeder.SeedAsync(context);
 
+    // Mẫu lý do phổ biến (nhân viên + báo cáo) cho nơi dùng chưa có mẫu nào; mọi môi trường (s15k)
+    var reasonTemplates = await DefaultReasonTemplates.SeedAsync(context, DateTime.UtcNow);
+    if (reasonTemplates > 0)
+        app.Logger.LogInformation("Đã thêm {Count} mẫu lý do mặc định.", reasonTemplates);
+
     // Môi trường thật (s15c): không chạy trên DB còn dữ liệu demo; tạo Admin đầu tiên từ Bootstrap:Admin nếu chưa có
     await ProductionBootstrap.EnsureNoDemoDataAsync(context, app.Configuration, app.Environment.IsDevelopment());
     await ProductionBootstrap.EnsureAdminAsync(context,

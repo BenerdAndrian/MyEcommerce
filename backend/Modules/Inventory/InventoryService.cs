@@ -22,6 +22,8 @@ public class InventoryService : IInventoryService
     // Giá vốn bình quân (P2): chỉ InventoryService đổi
     private readonly IVariantCostRepository _variantCosts;
 
+    private readonly IReasonTemplateService _reasons;
+
     public InventoryService(
         IStockRepository StockRepository,
         IWarehouseRepository warehouseRepository,
@@ -31,8 +33,10 @@ public class InventoryService : IInventoryService
         IMapper mapper,
         ILogger<InventoryService> logger,
         IWarehouseScope warehouseScope,
-        IVariantCostRepository variantCosts)
+        IVariantCostRepository variantCosts,
+        IReasonTemplateService reasons)
     {
+        _reasons = reasons;
         _variantCosts = variantCosts;
         _warehouseScope = warehouseScope;
         _logger = logger;
@@ -157,6 +161,7 @@ public class InventoryService : IInventoryService
     public async Task<StockResponseDto> AdjustStockAsync(
         AdjustInventoryDto dto)
     {
+        var reason = await _reasons.ResolveAsync(ReasonPurpose.InventoryAdjust, new ReasonInput(dto.ReasonTemplateId, dto.Reason));
         var productVariant = await _productVariantRepository.GetByIdAsync(dto.ProductVariantID);
         if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
         var warehouse = await _warehouseRepository.GetByIdAsync(dto.WarehouseID);
@@ -182,7 +187,7 @@ public class InventoryService : IInventoryService
             Type = InventoryTransactionType.Adjust,
             QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
             Quantity = adjustedQuantity,
-            Reason = dto.Reason,
+            Reason = reason,
             CreatedAt = DateTime.UtcNow
         };
 

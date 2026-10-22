@@ -99,6 +99,10 @@ public class ReportService : IReportService
 
             if (template.ReportTargetId != (int)request.TargetType)
                 throw new BadRequestException("Lý do không áp dụng cho loại đối tượng này.");
+
+            // s15k: Admin đã tắt lý do này
+            if (!template.IsActive)
+                throw new BadRequestException("Lý do này không còn được sử dụng, hãy chọn lý do khác.");
         }
         else if (string.IsNullOrWhiteSpace(request.Data))
         {

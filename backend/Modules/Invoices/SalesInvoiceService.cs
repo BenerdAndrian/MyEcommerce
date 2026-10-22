@@ -20,7 +20,7 @@ public interface ISalesInvoiceService
     Task<SalesInvoiceDto> GetAsync(int id, CancellationToken cancellationToken = default);
     Task<SalesInvoiceDto> CreateForOrderAsync(int orderId, CancellationToken cancellationToken = default);
     Task<SalesInvoiceDto> RetryAsync(int id, CancellationToken cancellationToken = default);
-    Task<SalesInvoiceDto> CancelAsync(int id, string reason, CancellationToken cancellationToken = default);
+    Task<SalesInvoiceDto> CancelAsync(int id, ReasonInput reason, CancellationToken cancellationToken = default);
     // Kế toán sửa người mua trước khi phát hành (vd. MST bị nhà cung cấp từ chối, khách báo sai)
     Task<SalesInvoiceDto> UpdateBuyerAsync(int id, InvoiceBuyerDto dto, CancellationToken cancellationToken = default);
     Task<CustomerInvoiceDto> GetForMyOrderAsync(int orderId, CancellationToken cancellationToken = default);
@@ -34,7 +34,8 @@ public class SalesInvoiceService(
     IDomainEventOutbox outbox,
     ICurrentUserService currentUser,
     TimeProvider timeProvider,
-    ILogger<SalesInvoiceService> logger) : ISalesInvoiceService
+    ILogger<SalesInvoiceService> logger,
+    IReasonTemplateService reasons) : ISalesInvoiceService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
@@ -146,10 +147,10 @@ public class SalesInvoiceService(
         return await GetAsync(id, cancellationToken);
     }
 
-    public async Task<SalesInvoiceDto> CancelAsync(int id, string reason, CancellationToken cancellationToken = default)
+    public async Task<SalesInvoiceDto> CancelAsync(int id, ReasonInput reason, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-            throw new BadRequestException("Cần nhập lý do hủy hóa đơn.");
+        // s15k: mẫu lý do (ReasonPurpose.InvoiceCancel) hoặc tự nhập
+        var reasonText = (await reasons.ResolveAsync(ReasonPurpose.InvoiceCancel, reason))!;
         var invoice = await db.Set<SalesInvoice>().FirstOrDefaultAsync(x => x.Id == id, cancellationToken) ?? throw NotFound();
         switch (invoice.Status)
         {
@@ -161,14 +162,14 @@ public class SalesInvoiceService(
                 // Hủy trên nhà cung cấp trước; lỗi → bản ghi chưa đổi, kế toán thử lại
                 var provider = Provider is { } p && string.Equals(p.Code, invoice.ProviderCode, StringComparison.OrdinalIgnoreCase) ? p
                     : throw new BadRequestException($"Nhà cung cấp {invoice.ProviderCode} của hóa đơn không còn được cấu hình.");
-                await provider.CancelAsync(invoice.InvoiceNo!, reason.Trim(), cancellationToken);
+                await provider.CancelAsync(invoice.InvoiceNo!, reasonText, cancellationToken);
                 break;
         }
 
         invoice.Status = SalesInvoiceStatus.Cancelled;
         invoice.CancelledAt = Now;
         invoice.CancelledByUserId = currentUser.UserId;
-        invoice.CancelReason = reason.Trim();
+        invoice.CancelReason = reasonText;
         Touch(invoice);
         await db.SaveChangesAsync(cancellationToken);
         return ToDto(invoice);

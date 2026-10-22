@@ -48,6 +48,7 @@ public class AfterSalesService : IAfterSalesService
     private readonly ILogger<AfterSalesService> _logger;
     private readonly TimeProvider _timeProvider;
     private readonly IDomainEventOutbox _domainEvents;
+    private readonly IReasonTemplateService _reasons;
 
     // ============================================================
     // CONSTRUCTOR
@@ -86,8 +87,10 @@ public class AfterSalesService : IAfterSalesService
         IAfterSaleLogisticsService logistics,
         ILogger<AfterSalesService> logger,
         TimeProvider timeProvider,
-        IDomainEventOutbox domainEvents)
+        IDomainEventOutbox domainEvents,
+        IReasonTemplateService reasons)
     {
+        _reasons = reasons;
         _domainEvents = domainEvents;
         _orderItemLifecycleService = orderItemLifecycleService;
         _businessSettings = businessSettings;
@@ -1093,11 +1096,11 @@ public class AfterSalesService : IAfterSalesService
     // Lý do bắt buộc (user s14): lưu ở ResolutionNote, khách thấy trong chi tiết/danh sách và thông báo Declined
     public async Task<AfterSaleDetailDto> RejectAfterSalesRequestAsync(
     int afterSalesId,
-    string reason,
+    ReasonInput reason,
     CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-            throw new BadRequestException("Vui lòng nhập lý do từ chối.");
+        // s15k: mẫu lý do (ReasonPurpose.AfterSaleReject) hoặc tự nhập; lưu chữ
+        var reasonText = await _reasons.ResolveAsync(ReasonPurpose.AfterSaleReject, reason);
 
         var afterSale = await _afterSalesRepository
             .GetByIdAsync(
@@ -1117,7 +1120,7 @@ public class AfterSalesService : IAfterSalesService
 
         afterSale.AfterSaleRequestStatus =
             AfterSaleRequestStatus.Declined;
-        afterSale.ResolutionNote = reason.Trim();
+        afterSale.ResolutionNote = reasonText;
 
         await SaveAndFinalizeOrderAsync(
             afterSale.OrderId,

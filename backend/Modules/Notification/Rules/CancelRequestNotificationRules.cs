@@ -41,9 +41,16 @@ public sealed class CancelRequestStateNotificationRule(
         switch (e.To)
         {
             case CancellationRequestStates.Rejected:
+                // s15k: kèm lý do Admin nhập
+                var rejectReason = await db.Set<es.CancellationRequest>()
+                    .Where(x => x.Id == e.CancelRequestId)
+                    .Select(x => x.RejectReason)
+                    .FirstOrDefaultAsync(cancellationToken);
                 await publisher.PublishAsync(new NotificationRequest(
                     OrderNotification.Key(e, rule, "customer"), NotificationTypes.CancelRequestRejected,
-                    "Yêu cầu hủy đơn bị từ chối", $"Đơn hàng #{e.OrderId} sẽ tiếp tục được xử lý và giao tới bạn.",
+                    "Yêu cầu hủy đơn bị từ chối",
+                    (string.IsNullOrWhiteSpace(rejectReason) ? "" : $"Lý do: {rejectReason} ") +
+                    $"Đơn hàng #{e.OrderId} sẽ tiếp tục được xử lý và giao tới bạn.",
                     [e.UserId], CancelRequestNotification.Data(e.CancelRequestId, e.OrderId, $"/orders/{e.OrderId}")), cancellationToken);
 
                 // Label đã hủy trong lúc xử lý yêu cầu: kho phải mua lại trước khi giao

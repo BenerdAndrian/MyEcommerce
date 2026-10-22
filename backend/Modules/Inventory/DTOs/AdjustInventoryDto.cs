@@ -13,7 +13,9 @@ public class AdjustInventoryDto
         ErrorMessage = "số lượng cập nhật phải là số nguyên")]
     public int AdjustProductQuantity { get; set; }
 
-    [Required]
-    [StringLength(100, MinimumLength = 1)]
-    public string Reason { get; set; } = null!;
+    // s15k: chọn mẫu lý do (ReasonPurpose.InventoryAdjust) và/hoặc tự nhập (ít nhất một)
+    public int? ReasonTemplateId { get; set; }
+
+    [StringLength(100)]
+    public string? Reason { get; set; }
 }

@@ -29,3 +29,14 @@ public class ReportTargetConfiguration : IEntityTypeConfiguration<ReportTarget>
             new ReportTarget { Id = (int)ReportTargetType.Product, TargetName = "Sản phẩm" });
     }
 }
+
+public class ReportReasonTemplateConfiguration : IEntityTypeConfiguration<ReportReasonTemplate>
+{
+    public void Configure(EntityTypeBuilder<ReportReasonTemplate> builder)
+    {
+        // s15k: mẫu có sẵn trước khi có cột coi như đang bật
+        builder.Property(x => x.IsActive).HasDefaultValue(true);
+        // Danh sách cho khách: theo loại đối tượng, đang bật, theo thứ tự
+        builder.HasIndex(x => new { x.ReportTargetId, x.IsActive, x.SortOrder });
+    }
+}

@@ -48,7 +48,8 @@ public partial class PurchaseOrderService(
     IVariantLookupService variantLookup,
     IEmailSender emailSender,
     IOptions<StoreProfileOptions> storeProfile,
-    ILogger<PurchaseOrderService> logger) : IPurchaseOrderService
+    ILogger<PurchaseOrderService> logger,
+    IReasonTemplateService reasons) : IPurchaseOrderService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
     private bool IsAdmin => currentUser.IsInRole("Admin");

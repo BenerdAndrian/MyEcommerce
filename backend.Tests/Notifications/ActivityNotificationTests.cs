@@ -65,7 +65,7 @@ public class ActivityNotificationTests
         await app.ActAsAdminOperatorAsync(AdminId);
         var request = Assert.Single(await app.RunAsync(sp => Cancels(sp).GetAllCancelRequestAsync()));
         Assert.True((await app.RunAsync(sp => Cancels(sp).VoidShippingPurchasesAsync(request.CancellationRequestId, default))).Success);
-        await app.RunAsync(sp => Cancels(sp).RejectCancelRequest(request.CancellationRequestId));
+        await app.RunAsync(sp => Cancels(sp).RejectCancelRequest(request.CancellationRequestId, "Đơn đã bàn giao cho đơn vị vận chuyển"));
         await DispatchAsync(app);
 
         inbox = (await InboxAsync(app)).Skip(before).ToList();

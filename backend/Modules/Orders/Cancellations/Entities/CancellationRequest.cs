@@ -17,6 +17,11 @@ namespace es
         public CancellationRequestStates CancellationRequestState{set;get;}
         public DateTime RequestedAt{set;get;}
 
+        // s15k (user duyệt): Admin từ chối phải ghi lý do; khách thấy trong yêu cầu + thông báo
+        [StringLength(500)]
+        public string? RejectReason { get; set; }
+        public DateTime? RejectedAt { get; set; }
+
 
        
     }

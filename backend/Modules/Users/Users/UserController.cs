@@ -56,7 +56,7 @@ public class UserController : ControllerBase
     [HttpPatch("{id:int}/lock")]
     public async Task<IActionResult> LockUser(int id, LockAccountDto dto, CancellationToken cancellationToken)
     {
-        await _accountStatusService.LockAsync(id, dto.Reason, cancellationToken);
+        await _accountStatusService.LockAsync(id, new ReasonInput(dto.ReasonTemplateId, dto.Reason), cancellationToken);
         return NoContent();
     }
 

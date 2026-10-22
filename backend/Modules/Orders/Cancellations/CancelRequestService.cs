@@ -15,6 +15,7 @@ public class CancelRequestService : ICancelRequestService
     private readonly IMapper _mapper;
     private readonly IPaymentRefundService _paymentRefundService;
     private readonly IDomainEventOutbox _domainEvents;
+    private readonly IReasonTemplateService _reasons;
 
     public CancelRequestService(
         IOrderService orderService,
@@ -27,8 +28,10 @@ public class CancelRequestService : ICancelRequestService
         IMapper mapper,
         IPaymentRefundService paymentRefundService,
         IShipmentLabelVoidService labelVoider,
-        IDomainEventOutbox domainEvents)
+        IDomainEventOutbox domainEvents,
+        IReasonTemplateService reasons)
     {
+        _reasons = reasons;
         _domainEvents = domainEvents;
         _labelVoider = labelVoider;
         _paymentRefundService = paymentRefundService;
@@ -268,8 +271,10 @@ public class CancelRequestService : ICancelRequestService
 
     // Admin từ chối: order tiếp tục; shipment đã void/lỗi void cần mua label lại
     public async Task RejectCancelRequest(
-        int cancelRequestId)
+        int cancelRequestId,
+        ReasonInput reason)
     {
+        var reasonText = await _reasons.ResolveAsync(ReasonPurpose.CancelRequestReject, reason);
         var (cancelRequest, order) = await GetRequestWithOrderAsync(cancelRequestId);
 
         if (cancelRequest.CancellationRequestState ==
@@ -295,6 +300,8 @@ public class CancelRequestService : ICancelRequestService
 
         cancelRequest.CancellationRequestState =
             CancellationRequestStates.Rejected;
+        cancelRequest.RejectReason = reasonText;
+        cancelRequest.RejectedAt = DateTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync();
     }

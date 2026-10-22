@@ -269,7 +269,7 @@ public class LabelPurchaseIdempotencyTests
         Assert.True(voided.Success);
         Assert.Contains(firstReference, r.App.Carrier.Voided);
         Assert.Equal(LabelPurchaseStatus.Voided, (await ShipmentAsync(r)).LabelPurchaseStatus);
-        await r.App.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>().RejectCancelRequest(request.CancellationRequestId));
+        await r.App.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>().RejectCancelRequest(request.CancellationRequestId, "Đơn đã bàn giao cho đơn vị vận chuyển"));
         Assert.Equal(LabelPurchaseStatus.NeedsReplacement, (await ShipmentAsync(r)).LabelPurchaseStatus);
 
         await Task.Delay(5);
