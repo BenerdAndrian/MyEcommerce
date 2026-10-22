@@ -23,6 +23,9 @@ namespace es
         // xét lại: đủ điểm → gia hạn, thiếu → xuống hạng (s15e tích điểm)
         public DateTime? ValidUntil{set;get;}
 
+        // s15q: đã nhắc khách sắp hết kỳ hạng (1 lần mỗi kỳ; gia hạn → xóa để kỳ mới nhắc lại)
+        public DateTime? ExpiryReminderSentAt{set;get;}
+
 
     }
 }

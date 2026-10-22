@@ -74,6 +74,12 @@ public static class BusinessSettingKeys
     // P6: thuế suất VAT (%) tách từ giá bán đã gồm thuế khi lập hóa đơn (snapshot trên hóa đơn) — CHỜ kế toán xác nhận
     public const string InvoiceVatRatePercent = "Invoices.VatRatePercent";
 
+    // s15q: nhắc khách trước khi hết kỳ hạng thành viên N ngày (khi sẽ xuống / mất hạng); 0 = không nhắc
+    public const string LoyaltyRankExpiryReminderDays = "Loyalty.RankExpiryReminderDays";
+
+    // s15q: điểm tiêu được hết hạn sau N tháng kể từ lúc cộng (snapshot trên lô điểm); 0 = không hết hạn
+    public const string LoyaltyPointLifetimeMonths = "Loyalty.PointLifetimeMonths";
+
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
         new[]
         {
@@ -85,6 +91,10 @@ public static class BusinessSettingKeys
                 "Thời hạn bàn giao hàng trả cho đơn vị vận chuyển sau khi yêu cầu được duyệt"),
             new BusinessSettingDefinition(LoyaltyMoneyPerPoint, 10_000, 1, 100_000_000, "currency",
                 "Số tiền hàng khách đã trả (không gồm phí ship) để được 1 điểm hạng thành viên"),
+            new BusinessSettingDefinition(LoyaltyPointLifetimeMonths, 12, 0, 120, "months",
+                "Thời hạn điểm thưởng (tháng, tính từ lúc cộng; áp cho điểm cộng sau khi đổi); 0 = không hết hạn"),
+            new BusinessSettingDefinition(LoyaltyRankExpiryReminderDays, 7, 0, 60, "days",
+                "Nhắc khách trước khi hết kỳ hạng thành viên (khi sẽ xuống / mất hạng); 0 = không nhắc"),
             new BusinessSettingDefinition(InvoiceVatRatePercent, 10, 0, 20, "percent",
                 "Thuế suất VAT áp khi lập hóa đơn điện tử (giá bán đã gồm thuế); cần kế toán xác nhận"),
             new BusinessSettingDefinition(PackingRequireScanBeforeConfirm, 0, 0, 1, "flag",

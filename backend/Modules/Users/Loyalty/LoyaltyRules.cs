@@ -62,6 +62,22 @@ public static class LoyaltyRules
         return periodEnded ? Change.Downgrade : Change.Keep;
     }
 
+    // Nhắc trước hết kỳ (s15q): nếu không tích thêm điểm, tới validUntil khách sẽ ra sao. Trả hạng mới (null = mất hạng)
+    // và số điểm còn thiếu để giữ hạng hiện tại; null = vẫn giữ được (không cần nhắc).
+    public sealed record ExpiryOutlook(RankInfo? NewRank, int PointsMissing);
+
+    public static ExpiryOutlook? OutlookAtPeriodEnd(RankInfo current, IEnumerable<RankInfo> activeRanks,
+        IReadOnlyCollection<Entry> entries, DateTime validUntil)
+    {
+        var atEnd = Resolve(activeRanks, entries, validUntil);
+        var change = Decide(current, true, validUntil, atEnd.Rank, validUntil);
+        if (change is not (Change.Downgrade or Change.Drop))
+            return null;
+
+        var missing = current.RequiredPoints - PointsInWindow(entries, current.ExpirationDays, validUntil);
+        return new ExpiryOutlook(atEnd.Rank, Math.Max(1, missing));
+    }
+
     public static DateTime? ValidUntil(RankInfo rank, DateTime from) =>
         rank.ExpirationDays is { } days ? from.AddDays(days) : null;
 }

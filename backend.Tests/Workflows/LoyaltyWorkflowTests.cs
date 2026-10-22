@@ -193,4 +193,66 @@ public class LoyaltyWorkflowTests
         await using (var db = app.CreateDbContext())
             Assert.False(await db.Set<es.UserRank>().AnyAsync(x => x.UserId == 1 && x.ExpiredAt == null));   // Admin không nhận hạng
     }
+
+    // s15q (loyalty-extras C): báo khách khi lên hạng / xuống hạng; nhắc 1 lần trước khi hết kỳ nếu sẽ xuống hạng
+    [Fact]
+    public void Rules_outlook_at_period_end()
+    {
+        var end = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
+        var silver = new LoyaltyRules.RankInfo(1, 0, 365);
+        var gold = new LoyaltyRules.RankInfo(2, 100, 365);
+        // 150 điểm nhưng 120 điểm rơi khỏi cửa sổ trước ngày hết kỳ → còn 30 → xuống Bạc, thiếu 70
+        List<LoyaltyRules.Entry> entries = [new(120, end.AddDays(-370)), new(30, end.AddDays(-10))];
+        var outlook = LoyaltyRules.OutlookAtPeriodEnd(gold, [silver, gold], entries, end);
+        Assert.Equal((1, 70), (outlook!.NewRank!.RankId, outlook.PointsMissing));
+        Assert.Null(LoyaltyRules.OutlookAtPeriodEnd(gold, [silver, gold], [new(100, end.AddDays(-5))], end));   // giữ được
+        Assert.Null(LoyaltyRules.OutlookAtPeriodEnd(gold, [gold], entries, end)!.NewRank);                       // mất hạng
+    }
+
+    [Fact]
+    public async Task Customer_is_told_about_upgrade_reminded_once_before_expiry_and_told_about_downgrade()
+    {
+        var (app, _, _, _, gold, _) = await CompletedOrderAsync();
+        await using var _d = app;
+
+        async Task<List<(NotificationTypes Type, string Message)>> InboxAsync()
+        {
+            await DispatchAsync(app);
+            await using var db = app.CreateDbContext();
+            return (await db.UserNotifications.AsNoTracking().Include(x => x.Notification).Where(x => x.UserId == CustomerId).ToListAsync())
+                .Where(x => x.Notification.NotificationType is NotificationTypes.MembershipRankUpgraded or NotificationTypes.MembershipRankDowngraded or NotificationTypes.MembershipRankExpiring)
+                .Select(x => (x.Notification.NotificationType, x.Notification.Message)).ToList();
+        }
+
+        var upgraded = Assert.Single(await InboxAsync());
+        Assert.Equal(NotificationTypes.MembershipRankUpgraded, upgraded.Type);
+        Assert.Contains("LT Vàng", upgraded.Message);
+
+        // Còn 3 ngày hết kỳ, điểm tích đã cũ (sẽ rơi khỏi cửa sổ 365 ngày) → nhắc 1 lần
+        var current = (await CurrentRankAsync(app))!;
+        await using (var db = app.CreateDbContext())
+        {
+            (await db.Set<es.UserRank>().SingleAsync(x => x.Id == current.Id)).ValidUntil = DateTime.UtcNow.AddDays(3);
+            foreach (var entry in await db.Set<LoyaltyPointEntry>().Where(x => x.UserId == CustomerId).ToListAsync())
+                entry.OccurredAt = DateTime.UtcNow.AddDays(-364);
+            await db.SaveChangesAsync();
+        }
+        await app.RunAsync(sp => Loyalty(sp).ProcessDueAsync());
+        await app.RunAsync(sp => Loyalty(sp).ProcessDueAsync());
+        var expiring = (await InboxAsync()).Where(x => x.Type == NotificationTypes.MembershipRankExpiring).ToList();
+        Assert.Contains("LT Bạc", Assert.Single(expiring).Message);
+
+        // Hết kỳ (điểm đã ra khỏi cửa sổ 365 ngày) → xuống Bạc + báo
+        await using (var db = app.CreateDbContext())
+        {
+            (await db.Set<es.UserRank>().SingleAsync(x => x.Id == current.Id)).ValidUntil = DateTime.UtcNow.AddMinutes(-1);
+            foreach (var entry in await db.Set<LoyaltyPointEntry>().Where(x => x.UserId == CustomerId).ToListAsync())
+                entry.OccurredAt = DateTime.UtcNow.AddDays(-400);
+            await db.SaveChangesAsync();
+        }
+        await app.RunAsync(sp => Loyalty(sp).ProcessDueAsync());
+        var downgraded = Assert.Single(await InboxAsync(), x => x.Type == NotificationTypes.MembershipRankDowngraded);
+        Assert.Contains("LT Bạc", downgraded.Message);
+        Assert.NotEqual(gold, (await CurrentRankAsync(app))!.RankId);
+    }
 }

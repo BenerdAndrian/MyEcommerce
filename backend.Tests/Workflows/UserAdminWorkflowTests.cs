@@ -56,6 +56,7 @@ public class UserAdminWorkflowTests
         public Task EvaluateAsync(int userId, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task<int> ProcessDueAsync(int batchSize = 200, CancellationToken cancellationToken = default) => Task.FromResult(0);
         public Task<LoyaltyStatusDto> GetStatusAsync(int userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<LoyaltyStatusDto> AdjustAsync(int userId, LoyaltyAdjustmentRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     [Fact]

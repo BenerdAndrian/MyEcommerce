@@ -45,5 +45,10 @@ public enum NotificationTypes
     // P6 hóa đơn điện tử (thêm cuối: enum lưu dạng int)
     SalesInvoiceIssued,
     SalesInvoiceReviewRequired,
-    SalesInvoiceAdjustmentRequired
+    SalesInvoiceAdjustmentRequired,
+    // s15q hạng thành viên
+    MembershipRankUpgraded,
+    MembershipRankDowngraded,
+    MembershipRankExpiring,
+    LoyaltyPointsAdjusted
 }

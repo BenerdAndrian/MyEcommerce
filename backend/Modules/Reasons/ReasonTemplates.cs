@@ -15,7 +15,8 @@ public enum ReasonPurpose
     AccountLock = 3,           // Admin khóa tài khoản (chủ tài khoản thấy khi đăng nhập)
     InvoiceCancel = 4,         // Kế toán hủy hóa đơn điện tử
     InventoryAdjust = 5,       // Điều chỉnh tồn kho
-    ReceiptLineReject = 6      // Kho từ chối nhận một phần hàng của PO
+    ReceiptLineReject = 6,     // Kho từ chối nhận một phần hàng của PO
+    LoyaltyAdjust = 7          // s15q: Admin điều chỉnh điểm thành viên (khách thấy)
 }
 
 // Độ dài tối đa chữ lý do của từng nơi dùng (= cột / DTO của bản ghi nghiệp vụ)
@@ -36,6 +37,7 @@ public static class ReasonPurposes
         ReasonPurpose.InvoiceCancel => "Hủy hóa đơn điện tử",
         ReasonPurpose.InventoryAdjust => "Điều chỉnh tồn kho",
         ReasonPurpose.ReceiptLineReject => "Từ chối nhận hàng",
+        ReasonPurpose.LoyaltyAdjust => "Điều chỉnh điểm thành viên",
         _ => purpose.ToString()
     };
 

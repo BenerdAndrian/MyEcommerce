@@ -40,6 +40,11 @@ public static class DefaultReasonTemplates
         (ReasonPurpose.ReceiptLineReject, "Sai mẫu mã / quy cách", "Hàng giao sai mẫu mã hoặc quy cách so với đơn mua."),
         (ReasonPurpose.ReceiptLineReject, "Thiếu tem nhãn / chứng từ", "Hàng thiếu tem nhãn hoặc chứng từ đi kèm."),
         (ReasonPurpose.ReceiptLineReject, "Hết hạn / cận hạn sử dụng", "Hàng hết hạn hoặc cận hạn sử dụng."),
+
+        (ReasonPurpose.LoyaltyAdjust, "Bù điểm đơn hàng bị sót", "Bù điểm cho đơn hàng chưa được cộng điểm."),
+        (ReasonPurpose.LoyaltyAdjust, "Tri ân khách hàng", "Tặng điểm tri ân khách hàng."),
+        (ReasonPurpose.LoyaltyAdjust, "Bồi thường sự cố", "Tặng điểm bồi thường sự cố đơn hàng."),
+        (ReasonPurpose.LoyaltyAdjust, "Thu hồi điểm cộng nhầm", "Thu hồi điểm đã cộng nhầm."),
     ];
 
     private static readonly (ReportTargetType Target, string Title, string Message)[] Reports =

@@ -54,4 +54,10 @@ public class LoyaltyController(ILoyaltyService loyalty) : ControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("api/admin/loyalty/process")]
     public async Task<IActionResult> Process(CancellationToken ct) => Ok(new { processed = await loyalty.ProcessDueAsync(cancellationToken: ct) });
+
+    // s15q: Admin cộng / trừ điểm tay (lý do bắt buộc: mẫu "Điều chỉnh điểm thành viên" và/hoặc tự nhập)
+    [Authorize(Roles = "Admin")]
+    [HttpPost("api/admin/users/{userId:int}/loyalty/adjustments")]
+    public async Task<IActionResult> Adjust(int userId, LoyaltyAdjustmentRequest request, CancellationToken ct) =>
+        Ok(await loyalty.AdjustAsync(userId, request, ct));
 }

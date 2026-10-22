@@ -12,6 +12,17 @@ public interface ILoyaltyService
     Task EvaluateAsync(int userId, CancellationToken cancellationToken = default);
     Task<int> ProcessDueAsync(int batchSize = 200, CancellationToken cancellationToken = default);
     Task<LoyaltyStatusDto> GetStatusAsync(int userId, CancellationToken cancellationToken = default);
+    Task<LoyaltyStatusDto> AdjustAsync(int userId, LoyaltyAdjustmentRequest request, CancellationToken cancellationToken = default);
+}
+
+// s15q (loyalty-extras B): Admin cộng (+) / trừ (−) điểm, lý do bắt buộc (mẫu và/hoặc tự nhập)
+public class LoyaltyAdjustmentRequest
+{
+    public int Points { get; set; }
+    // false = chỉ điểm tiêu được (quà tặng / bồi thường), không tính lên hạng
+    public bool CountsForRank { get; set; } = true;
+    public int? ReasonTemplateId { get; set; }
+    public string? Reason { get; set; }
 }
 
 public class LoyaltyStatusDto
@@ -26,22 +37,29 @@ public class LoyaltyStatusDto
     public string? NextRankName { get; set; }
     public int? PointsToNextRank { get; set; }
     public int MoneyPerPoint { get; set; }
+    // s15q: điểm dùng được để giảm giá (lô chưa hết hạn), tách khỏi điểm hạng
+    public int SpendablePoints { get; set; }
     public List<LoyaltyEntryDto> RecentEntries { get; set; } = [];
 }
 
 public class LoyaltyEntryDto
 {
     public LoyaltyEntryKind Kind { get; set; }
-    public int OrderId { get; set; }
+    public int? OrderId { get; set; }
     public int Points { get; set; }
     public decimal BasisAmount { get; set; }
     public DateTime OccurredAt { get; set; }
+    public bool CountsForRank { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public string? Note { get; set; }
 }
 
 public class LoyaltyService(
     StoreDbContext db,
     IBusinessSettingsService settings,
     ICurrentUserService currentUser,
+    IDomainEventOutbox outbox,
+    IReasonTemplateService reasons,
     TimeProvider timeProvider,
     ILogger<LoyaltyService> logger) : ILoyaltyService
 {
@@ -57,7 +75,9 @@ public class LoyaltyService(
         if (!await db.Set<LoyaltyPointEntry>().AnyAsync(x => x.OrderId == orderId && x.Kind == LoyaltyEntryKind.Earn, cancellationToken))
         {
             var rate = await settings.GetIntAsync(BusinessSettingKeys.LoyaltyMoneyPerPoint, cancellationToken);
+            var lifetime = await settings.GetIntAsync(BusinessSettingKeys.LoyaltyPointLifetimeMonths, cancellationToken);
             var net = await NetProductAmountAsync(order, cancellationToken);
+            var occurredAt = order.CompletedAt ?? Now;
             db.Set<LoyaltyPointEntry>().Add(new LoyaltyPointEntry
             {
                 UserId = order.UserID,
@@ -66,8 +86,10 @@ public class LoyaltyService(
                 Points = LoyaltyRules.PointsFor(net, rate),
                 BasisAmount = net,
                 MoneyPerPoint = rate,
-                OccurredAt = order.CompletedAt ?? Now,
-                CreatedAt = Now
+                OccurredAt = occurredAt,
+                CreatedAt = Now,
+                // Lô điểm tiêu được: hạn dùng snapshot cài đặt lúc cộng (admin đổi sau chỉ áp cho điểm mới)
+                ExpiresAt = LoyaltyWalletRules.ExpiresAt(occurredAt, lifetime)
             });
 
             if (!await TrySaveAsync(cancellationToken))
@@ -85,7 +107,10 @@ public class LoyaltyService(
         if (refund == null || refund.Status != PaymentRefundStatus.Completed || refund.ProductAmount <= 0)
             return;
 
-        var entries = await db.Set<LoyaltyPointEntry>().AsNoTracking().Where(x => x.OrderId == refund.OrderId).ToListAsync(cancellationToken);
+        // Chỉ dòng tích / trừ theo đơn (dùng điểm cho đơn này không tính vào phép trừ)
+        var entries = await db.Set<LoyaltyPointEntry>().AsNoTracking()
+            .Where(x => x.OrderId == refund.OrderId && (x.Kind == LoyaltyEntryKind.Earn || x.Kind == LoyaltyEntryKind.RefundDeduct))
+            .ToListAsync(cancellationToken);
         var earn = entries.FirstOrDefault(x => x.Kind == LoyaltyEntryKind.Earn);
         if (earn == null || entries.Any(x => x.PaymentRefundId == refundId))
             return;
@@ -109,6 +134,11 @@ public class LoyaltyService(
             CreatedAt = Now
         });
 
+        // Điểm tiêu được cũng giảm tương ứng, nhưng chỉ tới 0 (khách đã tiêu thì không ghi nợ)
+        await TouchAccountAsync(order.UserID, cancellationToken);
+        var lots = await LoadLotsAsync(order.UserID, cancellationToken);
+        ApplyTakes(lots, LoyaltyWalletRules.TakeUpTo(lots.Select(ToLot), -delta, Now));
+
         if (await TrySaveAsync(cancellationToken))
             await EvaluateAsync(order.UserID, cancellationToken);
     }
@@ -118,8 +148,7 @@ public class LoyaltyService(
         var now = Now;
         var ranks = await db.Set<Rank>().AsNoTracking().ToListAsync(cancellationToken);
         var active = ranks.Where(x => x.IsActive).Select(Info).ToList();
-        var entries = await db.Set<LoyaltyPointEntry>().AsNoTracking().Where(x => x.UserId == userId)
-            .Select(x => new LoyaltyRules.Entry(x.Points, x.OccurredAt)).ToListAsync(cancellationToken);
+        var entries = await RankEntriesAsync(userId, cancellationToken);
 
         var current = await db.Set<UserRank>().FirstOrDefaultAsync(x => x.UserId == userId && x.ExpiredAt == null, cancellationToken);
         var currentRank = current == null ? null : ranks.FirstOrDefault(x => x.Id == current.RankId);
@@ -139,10 +168,12 @@ public class LoyaltyService(
             case LoyaltyRules.Change.Renew:
                 current!.CurrentPoints = resolved.Points;
                 current.ValidUntil = LoyaltyRules.ValidUntil(resolved.Rank!, now);
+                current.ExpiryReminderSentAt = null;   // kỳ mới: nhắc lại được
                 break;
             case LoyaltyRules.Change.Drop:
                 current!.ExpiredAt = now;
                 current.RecentDownRankAt = now;
+                outbox.Add(new MembershipRankChanged(userId, MembershipRankChange.Dropped, currentRank?.RankName, null, null));
                 break;
             default:   // Assign / Upgrade / Downgrade
                 if (current != null)
@@ -156,6 +187,14 @@ public class LoyaltyService(
                     RecentDownRankAt = change == LoyaltyRules.Change.Downgrade ? now : null,
                     ValidUntil = LoyaltyRules.ValidUntil(resolved.Rank, now)
                 });
+                // Gán hạng 0 điểm cho khách mới không báo (mọi khách đều có); lên hạng / có hạng có điều kiện / xuống hạng thì báo
+                var newRank = ranks.First(x => x.Id == resolved.Rank.RankId);
+                if (change != LoyaltyRules.Change.Assign || newRank.RequiredPoints > 0)
+                {
+                    outbox.Add(new MembershipRankChanged(userId,
+                        change == LoyaltyRules.Change.Downgrade ? MembershipRankChange.Downgraded : MembershipRankChange.Upgraded,
+                        currentRank?.RankName, newRank.RankName, LoyaltyRules.ValidUntil(resolved.Rank, now)));
+                }
                 break;
         }
 
@@ -197,7 +236,51 @@ public class LoyaltyService(
             processed++;
         }
 
+        processed += await RemindExpiringRanksAsync(now, batchSize, cancellationToken);
         return processed;
+    }
+
+    // s15q: hạng sắp hết kỳ (trong Loyalty.RankExpiryReminderDays ngày) mà với điểm hiện có khách sẽ xuống / mất hạng →
+    // nhắc 1 lần mỗi kỳ (UserRank.ExpiryReminderSentAt, lưu cùng sự kiện trong 1 SaveChanges). 0 ngày = tắt.
+    private async Task<int> RemindExpiringRanksAsync(DateTime now, int batchSize, CancellationToken cancellationToken)
+    {
+        var days = await settings.GetIntAsync(BusinessSettingKeys.LoyaltyRankExpiryReminderDays, cancellationToken);
+        if (days <= 0)
+            return 0;
+
+        var horizon = now.AddDays(days);
+        var due = await db.Set<UserRank>()
+            .Where(x => x.ExpiredAt == null && x.ExpiryReminderSentAt == null &&
+                        x.ValidUntil != null && x.ValidUntil > now && x.ValidUntil <= horizon)
+            .OrderBy(x => x.ValidUntil).Take(batchSize).ToListAsync(cancellationToken);
+        if (due.Count == 0)
+            return 0;
+
+        var ranks = await db.Set<Rank>().AsNoTracking().ToListAsync(cancellationToken);
+        var active = ranks.Where(x => x.IsActive).Select(Info).ToList();
+        var reminded = 0;
+
+        foreach (var userRank in due)
+        {
+            var rank = ranks.FirstOrDefault(x => x.Id == userRank.RankId);
+            if (rank == null)
+                continue;
+
+            var entries = await RankEntriesAsync(userRank.UserId, cancellationToken);
+            var outlook = LoyaltyRules.OutlookAtPeriodEnd(Info(rank), active, entries, userRank.ValidUntil!.Value);
+
+            userRank.ExpiryReminderSentAt = now;   // đã xét kỳ này (giữ được hạng thì cũng không xét lại)
+            if (outlook != null)
+            {
+                outbox.Add(new MembershipRankExpiring(userRank.UserId, rank.RankName, userRank.ValidUntil.Value,
+                    outlook.NewRank == null ? null : ranks.First(x => x.Id == outlook.NewRank.RankId).RankName,
+                    outlook.PointsMissing));
+                reminded++;
+            }
+        }
+
+        await TrySaveAsync(cancellationToken);
+        return reminded;
     }
 
     // Riêng tư như lịch sử hạng (s15): chủ tài khoản hoặc Admin
@@ -212,7 +295,7 @@ public class LoyaltyService(
         var ranks = await db.Set<Rank>().AsNoTracking().Where(x => x.IsActive).ToListAsync(cancellationToken);
         var entries = await db.Set<LoyaltyPointEntry>().AsNoTracking().Where(x => x.UserId == userId)
             .OrderByDescending(x => x.OccurredAt).ToListAsync(cancellationToken);
-        var points = entries.Select(x => new LoyaltyRules.Entry(x.Points, x.OccurredAt)).ToList();
+        var points = entries.Where(x => x.CountsForRank).Select(x => new LoyaltyRules.Entry(x.Points, x.OccurredAt)).ToList();
         var current = await db.Set<UserRank>().AsNoTracking().Include(x => x.Rank)
             .FirstOrDefaultAsync(x => x.UserId == userId && x.ExpiredAt == null, cancellationToken);
 
@@ -230,15 +313,102 @@ public class LoyaltyService(
             NextRankName = next?.RankName,
             PointsToNextRank = next == null ? null : Math.Max(0, next.RequiredPoints - LoyaltyRules.PointsInWindow(points, next.ExpirationDays, now)),
             MoneyPerPoint = await settings.GetIntAsync(BusinessSettingKeys.LoyaltyMoneyPerPoint, cancellationToken),
+            SpendablePoints = LoyaltyWalletRules.Balance(entries.Where(x => x.Points > 0).Select(ToLot), now),
             RecentEntries = entries.Take(50).Select(x => new LoyaltyEntryDto
             {
                 Kind = x.Kind,
                 OrderId = x.OrderId,
                 Points = x.Points,
                 BasisAmount = x.BasisAmount,
-                OccurredAt = x.OccurredAt
+                OccurredAt = x.OccurredAt,
+                CountsForRank = x.CountsForRank,
+                ExpiresAt = x.ExpiresAt,
+                Note = x.Note
             }).ToList()
         };
+    }
+
+    // s15q (loyalty-extras B): Admin điều chỉnh điểm. Cộng → lô mới (hạn theo cài đặt hiện tại); trừ → lấy từ các lô sắp
+    // hết hạn trước, không cho xuống dưới 0 điểm tiêu được. CountsForRank: có tính lên hạng không (mặc định có).
+    // ⚙️ LoyaltyAccount.Version: hai lần trừ cùng lúc không tiêu trùng (bên sau 409).
+    public async Task<LoyaltyStatusDto> AdjustAsync(int userId, LoyaltyAdjustmentRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.Points == 0)
+            throw new BadRequestException("Số điểm điều chỉnh phải khác 0.");
+        if (Math.Abs(request.Points) > 10_000_000)
+            throw new BadRequestException("Số điểm điều chỉnh quá lớn.");
+        if (!await db.Set<User>().AnyAsync(x => x.Id == userId && x.DeletedAt == null, cancellationToken))
+            throw new NotFoundException("Không tìm thấy user.");
+
+        var reason = (await reasons.ResolveAsync(ReasonPurpose.LoyaltyAdjust, new ReasonInput(request.ReasonTemplateId, request.Reason)))!;
+        var now = Now;
+
+        await TouchAccountAsync(userId, cancellationToken);
+        var entry = new LoyaltyPointEntry
+        {
+            UserId = userId,
+            Kind = LoyaltyEntryKind.Adjustment,
+            Points = request.Points,
+            CountsForRank = request.CountsForRank,
+            OccurredAt = now,
+            CreatedAt = now,
+            Note = reason,
+            CreatedByUserId = currentUser.UserId
+        };
+
+        if (request.Points > 0)
+        {
+            entry.ExpiresAt = LoyaltyWalletRules.ExpiresAt(now,
+                await settings.GetIntAsync(BusinessSettingKeys.LoyaltyPointLifetimeMonths, cancellationToken));
+        }
+        else
+        {
+            var lots = await LoadLotsAsync(userId, cancellationToken);
+            var takes = LoyaltyWalletRules.TakeExactly(lots.Select(ToLot), -request.Points, now)
+                ?? throw new BadRequestException(
+                    $"Khách chỉ còn {LoyaltyWalletRules.Balance(lots.Select(ToLot), now)} điểm dùng được, không trừ {-request.Points} điểm được.");
+            ApplyTakes(lots, takes);
+        }
+
+        db.Set<LoyaltyPointEntry>().Add(entry);
+        outbox.Add(new LoyaltyPointsAdjusted(userId, request.Points, reason));
+        await db.SaveChangesAsync(cancellationToken);
+
+        if (request.CountsForRank)
+            await EvaluateAsync(userId, cancellationToken);
+
+        return await GetStatusAsync(userId, cancellationToken);
+    }
+
+    private async Task<List<LoyaltyRules.Entry>> RankEntriesAsync(int userId, CancellationToken cancellationToken) =>
+        await db.Set<LoyaltyPointEntry>().AsNoTracking().Where(x => x.UserId == userId && x.CountsForRank)
+            .Select(x => new LoyaltyRules.Entry(x.Points, x.OccurredAt)).ToListAsync(cancellationToken);
+
+    // Lô điểm (dòng dương) của khách, có tracking để cập nhật phần còn lại
+    private Task<List<LoyaltyPointEntry>> LoadLotsAsync(int userId, CancellationToken cancellationToken) =>
+        db.Set<LoyaltyPointEntry>().Where(x => x.UserId == userId && x.Points > 0).ToListAsync(cancellationToken);
+
+    private static LoyaltyWalletRules.Lot ToLot(LoyaltyPointEntry x) =>
+        new(x.Id, x.Points, x.SpendableRemaining, x.ExpiresAt, x.OccurredAt);
+
+    private static void ApplyTakes(List<LoyaltyPointEntry> lots, IEnumerable<LoyaltyWalletRules.Take> takes)
+    {
+        foreach (var take in takes)
+            lots.Single(x => x.Id == take.EntryId).SpendableRemaining = take.RemainingAfter;
+    }
+
+    // ⚙️ Khóa lạc quan theo khách: tăng Version trong cùng SaveChanges với thay đổi lô → song song thì bên sau lỗi concurrency
+    private async Task TouchAccountAsync(int userId, CancellationToken cancellationToken)
+    {
+        var account = await db.Set<LoyaltyAccount>().FirstOrDefaultAsync(x => x.UserId == userId, cancellationToken);
+        if (account == null)
+        {
+            db.Set<LoyaltyAccount>().Add(new LoyaltyAccount { UserId = userId, Version = 1, UpdatedAt = Now });
+            return;   // tạo trùng song song → unique index chặn
+        }
+
+        account.Version++;
+        account.UpdatedAt = Now;
     }
 
     // Tiền hàng khách đã trả (không phí ship) − phần hàng đã hoàn xong (sổ hoàn tiền)
