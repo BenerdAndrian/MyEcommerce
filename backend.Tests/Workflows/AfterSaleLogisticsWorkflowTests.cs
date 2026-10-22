@@ -458,4 +458,32 @@ public class AfterSaleLogisticsWorkflowTests
         Assert.Equal("Admin", Roles(nameof(InteractHub.Api.Controllers.AfterSalesController.VoidShipmentLabel)));
         Assert.Equal("Customer", Roles(nameof(InteractHub.Api.Controllers.AfterSalesController.CreatePaymentUrl)));
     }
+
+    // s15p: hàng thay thế chỉ cho yêu cầu đổi đã đạt kiểm định và đủ tồn; thiếu tồn thì không tạo gì, không giữ tồn
+    [Fact]
+    public async Task Replacement_needs_an_inspected_exchange_and_enough_stock()
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        await using var _ = app;
+
+        var returnId = await CreateReturnAsync(app, orderId);
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Logistics(sp).CreateReplacementShipmentsAsync(returnId, default)));
+
+        var exchangeId = await CreateExchangeAsync(app, orderId, toVariant: 3);
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Logistics(sp).CreateReplacementShipmentsAsync(exchangeId, default)));
+
+        await ShipReturnToWarehouseAsync(app, exchangeId);
+        await app.RunAsync(sp => AfterSales(sp).ApproveInspection(exchangeId, "đạt"));
+        await using (var db = app.CreateDbContext())
+        {
+            foreach (var stock in await db.Set<es.Stock>().Where(x => x.ProductVariantID == 3).ToListAsync())
+                stock.OnHand = stock.ReservedQuantity;   // hết hàng bán được
+            await db.SaveChangesAsync();
+        }
+
+        var message = await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Logistics(sp).CreateReplacementShipmentsAsync(exchangeId, default)));
+        Assert.Contains("tồn kho", message.Message);
+        Assert.DoesNotContain((await app.RunAsync(sp => Logistics(sp).GetAsync(exchangeId, default))).Shipments,
+            x => x.Purpose == AfterSaleShipmentPurpose.Replacement);
+    }
 }
