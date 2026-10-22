@@ -128,6 +128,23 @@ public class ProductVariantRepository
             .ToListAsync();
     }
 
+    public async Task<(int VariantId, string MatchedBy)?> FindIdByCodeAsync(string code, CancellationToken cancellationToken = default)
+    {
+        if (await _dbSet.Where(x => x.Barcode == code).Select(x => (int?)x.Id).FirstOrDefaultAsync(cancellationToken) is { } byBarcode)
+            return (byBarcode, "Barcode");
+        if (await _context.Set<ProductVariantBarcode>().Where(x => x.Code == code).Select(x => (int?)x.ProductVariantId).FirstOrDefaultAsync(cancellationToken) is { } byExtra)
+            return (byExtra, "ExtraBarcode");
+        if (await _dbSet.Where(x => x.SKU == code).Select(x => (int?)x.Id).FirstOrDefaultAsync(cancellationToken) is { } bySku)
+            return (bySku, "Sku");
+        return null;
+    }
+
+    public async Task<ProductVariants?> GetForLookupAsync(int id, CancellationToken cancellationToken = default) =>
+        await _dbSet.AsNoTracking()
+            .Include(x => x.Product)
+            .Include(x => x.ProductVariantValues).ThenInclude(x => x.OptionValue).ThenInclude(x => x.ProductOptions)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
     public async Task<bool> ExistsSkuAsync(int id, string sku)
     {
         //ktra có record nào đang dùng sku này ko

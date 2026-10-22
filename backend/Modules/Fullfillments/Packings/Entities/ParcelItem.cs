@@ -11,4 +11,8 @@ public class ParcelItem : Entity
     public OrderWarehouseItem OrderWarehouseItem { get; set; } = null!;
     
     public int Quantity { get; set; }
+
+    // P4: số đơn vị đã quét xác nhận đúng hàng. Đọc qua PackingScanRules.Effective (sau khi sửa / tách / gộp kiện,
+    // số quét lớn hơn số trong kiện được kẹp lại; phần chuyển sang kiện khác phải quét lại)
+    public int ScannedQuantity { get; set; }
 }

@@ -98,4 +98,22 @@ public static class PurchaseOrderRules
 
     public static bool IsOpenForReceiving(PurchaseOrderStatus status) =>
         status is PurchaseOrderStatus.Issued or PurchaseOrderStatus.PartiallyReceived;
+
+    // P4: mã quét → dòng PO. Khớp variant đã tra được từ mã (mã chính / mã phụ / SKU — VariantLookupService) hoặc
+    // mã hàng của đối tác trên dòng PO. Không khớp / khớp nhiều dòng → BadRequest (nhập theo dòng thay vì đoán)
+    public static PurchaseOrderLine LineForCode(IEnumerable<PurchaseOrderLine> lines, string? code, int? resolvedVariantId)
+    {
+        var normalized = BarcodeRules.Normalize(code) ?? throw new BadRequestException("Dòng phiếu nhập cần id dòng PO hoặc mã quét.");
+        var matches = lines.Where(x =>
+                x.ProductVariantId == resolvedVariantId ||
+                string.Equals(x.SupplierSku?.Trim(), normalized, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        return matches.Count switch
+        {
+            1 => matches[0],
+            0 => throw new BadRequestException($"Mã {normalized} không có trong PO này (sai hàng hoặc chưa đặt)."),
+            _ => throw new BadRequestException($"Mã {normalized} khớp nhiều dòng PO, chọn dòng cụ thể.")
+        };
+    }
 }

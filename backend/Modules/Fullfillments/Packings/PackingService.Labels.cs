@@ -45,6 +45,8 @@ public partial class PackingService
             }
         }
 
+        await EnsureScannedIfRequiredAsync(shipment, cancellationToken);
+
         shipment.ShipmentPackingStatus = ShipmentPackingStatus.PackingConfirmed;
         shipment.UpdatedAt = DateTime.UtcNow;
 

@@ -173,6 +173,11 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IOptionTemplateService, OptionTemplateService>();
         // Sinh variant theo tổ hợp (O3)
         services.AddScoped<IVariantGeneratorService, VariantGeneratorService>();
+        // Tra variant theo mã quét (P4)
+        services.AddScoped<IVariantLookupService, VariantLookupService>();
+        // Mã nội bộ + mã phụ (P4b)
+        services.Configure<BarcodeOptions>(configuration.GetSection(BarcodeOptions.SectionName));
+        services.AddScoped<IVariantBarcodeService, VariantBarcodeService>();
         if (workersEnabled) services.AddHostedService<LoyaltyWorker>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ICloudStorageService, CloudStorageService>();

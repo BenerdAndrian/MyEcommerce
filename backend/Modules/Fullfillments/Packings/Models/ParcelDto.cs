@@ -21,6 +21,9 @@ public class ParcelDto
 
     public int TotalItemQuantity { get; set; }
 
+    // P4: mọi đơn vị trong kiện đã quét đúng mã
+    public bool ScanComplete { get; set; }
+
 
     public List<ParcelWarningDto> Warnings { get; set; } = [];
 

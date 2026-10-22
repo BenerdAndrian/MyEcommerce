@@ -24,6 +24,10 @@ public class ProductVariants : Entity
     [StringLength(100)]
     public string SKU{set;get;} = null!;
     
+    // Mã vạch (P4): mã hãng EAN/UPC hoặc mã nội bộ; duy nhất, không trùng SKU của variant khác (BarcodeRules)
+    [StringLength(BarcodeRules.MaxLength)]
+    public string? Barcode { get; set; }
+
     [Precision(18,2)]
     public decimal Price{set;get;}
     
@@ -40,4 +44,11 @@ public class ProductVariants : Entity
     public virtual ICollection<ProductImage> ProductImages{set;get;} = new List<ProductImage>();
     public virtual ICollection<Stock> Stock{set;get;}
     = new List<Stock>();
+}
+
+public class ProductVariantsBarcodeConfiguration : IEntityTypeConfiguration<ProductVariants>
+{
+    // ⚙️ Unique có lọc: nhiều variant chưa có mã (NULL) không đụng nhau; 2 người gán cùng mã cùng lúc → 1 bên 409
+    public void Configure(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<ProductVariants> builder) =>
+        builder.HasIndex(x => x.Barcode).IsUnique().HasFilter("[Barcode] IS NOT NULL");
 }

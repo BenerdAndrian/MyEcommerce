@@ -67,6 +67,7 @@ public class PurchaseOrderLineDto
     public int LineId { get; set; }
     public int ProductVariantId { get; set; }
     public string Sku { get; set; } = "";
+    public string? Barcode { get; set; }
     public string ProductName { get; set; } = "";
     public string? SupplierSku { get; set; }
     public string? Description { get; set; }
@@ -168,7 +169,9 @@ public class ChangeOrderedQtyDto
 // ---------- Nhận hàng (Admin hoặc Warehouse của kho nhận) ----------
 public class GoodsReceiptLineInputDto
 {
-    [Range(1, int.MaxValue)] public int PurchaseOrderLineId { get; set; }
+    // Gửi id dòng PO, hoặc để 0 và gửi Code (mã quét: mã vạch / SKU của variant / mã hàng của đối tác) — P4
+    [Range(0, int.MaxValue)] public int PurchaseOrderLineId { get; set; }
+    [StringLength(100)] public string? Code { get; set; }
     [Range(0, int.MaxValue)] public int DeliveredQty { get; set; }
     [Range(0, int.MaxValue)] public int RejectedQty { get; set; }
     [StringLength(300)] public string? RejectReason { get; set; }

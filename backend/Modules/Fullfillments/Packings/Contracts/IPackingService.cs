@@ -141,4 +141,16 @@ public interface IPackingService
     Task<PagedResult<WarehouseOrderQueueItemDto>> GetWarehouseOrdersAsync(
         WarehouseOrderQueryDto request,
         CancellationToken cancellationToken);
+
+    // P4: quét mã xác nhận đúng hàng trong kiện
+    Task<ParcelDto> ScanParcelItemAsync(
+        int shipmentId,
+        int parcelId,
+        ScanParcelItemRequest request,
+        CancellationToken cancellationToken);
+
+    Task<ParcelDto> ResetParcelScansAsync(
+        int shipmentId,
+        int parcelId,
+        CancellationToken cancellationToken);
 }

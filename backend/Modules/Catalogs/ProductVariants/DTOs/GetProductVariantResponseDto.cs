@@ -7,6 +7,8 @@ public class GetProductVariantResponseDto
 
     public string SKU { get; set; } = null!;
 
+    public string? Barcode { get; set; }
+
     public decimal Price { get; set; }
 
     public int SoldQuantity{set;get;}

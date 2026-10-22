@@ -17,6 +17,7 @@ public class ProductVariantService : IProductVariantService
     private readonly IProductVariantSpecificationService _specifications;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly IVariantBarcodeService _barcodes;
 
     public ProductVariantService(
         IInventoryService inventoryService,
@@ -28,8 +29,10 @@ public class ProductVariantService : IProductVariantService
         IProductOptionRepository ProductOptionRepository,
         IProductVariantSpecificationService specifications,
         IUnitOfWork unitOfWork,
-        IMapper mapper)
+        IMapper mapper,
+        IVariantBarcodeService barcodes)
     {
+        _barcodes = barcodes;
         _specifications = specifications;
         _productRepository = productRepository;
         _inventoryService = inventoryService;
@@ -63,6 +66,8 @@ public class ProductVariantService : IProductVariantService
         if (await _productVariantRepository.ExistsSkuAsync(0, sku))
             throw new BadRequestException(
                 "SKU đã tồn tại.");
+        var barcode = BarcodeRules.NormalizeForStorage(dto.Barcode);
+        await _barcodes.EnsureCodesFreeAsync(0, sku, barcode);
 
         // 3. OptionValue có thật, thuộc product, tổ hợp hợp lệ (VariantOptionRules)
         var optionValues = await LoadProductOptionValuesAsync(id, dto.OptionValueIDs);
@@ -72,6 +77,7 @@ public class ProductVariantService : IProductVariantService
         var productVariants = _mapper.Map<ProductVariants>(dto);
         productVariants.ProductID = id;
         productVariants.SKU = sku;
+        productVariants.Barcode = barcode;
 
         foreach (var optionValue in optionValues)
         {
@@ -92,6 +98,13 @@ public class ProductVariantService : IProductVariantService
         {
             await _productVariantRepository.AddAsync(productVariants);
             await _unitOfWork.SaveChangesAsync();
+
+            // P4b: chưa có mã (hàng của shop / hàng không nhãn) → EAN-13 nội bộ dựng từ Id (cần Id → sau lần lưu đầu)
+            if (productVariants.Barcode == null)
+            {
+                await _barcodes.AssignInternalIfMissingAsync(productVariants);
+                await _unitOfWork.SaveChangesAsync();
+            }
 
             foreach (var stock in initialStocks)
             {
@@ -206,6 +219,7 @@ public class ProductVariantService : IProductVariantService
                 ProductVariantID = variant.Id,
                 ProductID = variant.ProductID,
                 SKU = variant.SKU,
+                Barcode = variant.Barcode,
                 Price = variant.Price,
 
                 OptionValues = variant.ProductVariantValues
@@ -272,11 +286,15 @@ public class ProductVariantService : IProductVariantService
         //ktra xem có sản phẩm nào khác đã dùng sku này ko
         var SkuExist = await _productVariantRepository.ExistsSkuAsync(id, dto.SKU);
         if (SkuExist) throw new BadRequestException("SKU đã được sản phẩm khác dùng.");
+        // Barcode: null = giữ, "" = xóa, khác = đổi
+        var barcode = dto.Barcode == null ? variant.Barcode : BarcodeRules.NormalizeForStorage(dto.Barcode);
+        await _barcodes.EnsureCodesFreeAsync(id, dto.SKU, barcode);
         // 3. OptionValue có thật, thuộc product, tổ hợp hợp lệ (trừ chính variant này)
         var OptionValues = await LoadProductOptionValuesAsync(variant.ProductID, dto.OptionValueIDs);
         await EnsureValidCombinationAsync(variant.ProductID, variant.Id, OptionValues);
         // 6. Update thông tin
         variant.SKU = dto.SKU;
+        variant.Barcode = barcode;
         variant.Price = dto.Price;
         // SoldQuantity không sửa tay: InventoryService đếm khi xuất kho bán / hàng trả nhập lại kho
 

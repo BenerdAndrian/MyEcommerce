@@ -13,6 +13,8 @@ public class ProductVariantProfile : Profile
             .ForMember(x => x.SoldQuantity, opt => opt.Ignore())
             // SKU do service gán (có thể tự sinh)
             .ForMember(x => x.SKU, opt => opt.Ignore())
+            // Mã vạch do service chuẩn hóa + kiểm (BarcodeRules)
+            .ForMember(x => x.Barcode, opt => opt.Ignore())
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.ProductID, opt => opt.Ignore())
             .ForMember(x => x.Product, opt => opt.Ignore())
@@ -22,6 +24,7 @@ public class ProductVariantProfile : Profile
             .ForMember(x => x.ProductImages, opt => opt.Ignore())
             .ForMember(x => x.Stock, opt => opt.Ignore());
         CreateMap<UpdateProductVariantDto, ProductVariants>()
+            .ForMember(x => x.Barcode, opt => opt.Ignore())
             .ForMember(x => x.IsActive, opt => opt.Ignore())
             .ForMember(x => x.SoldQuantity, opt => opt.Ignore())
             .ForMember(x => x.Id, opt => opt.Ignore())

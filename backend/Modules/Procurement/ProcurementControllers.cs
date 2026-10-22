@@ -101,6 +101,10 @@ public class ReceivingController(IPurchaseOrderService orders) : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Ok(await orders.GetForReceivingAsync(id, ct));
 
+    // P4: quét mã khi nhận hàng → dòng PO
+    [HttpGet("{id:int}/lines/lookup")]
+    public async Task<IActionResult> LookupLine(int id, [FromQuery] string? code, CancellationToken ct) => Ok(await orders.FindLineByCodeAsync(id, code, ct));
+
     [HttpPost("{id:int}/receipts")]
     public async Task<IActionResult> Receive(int id, CreateGoodsReceiptDto dto, CancellationToken ct) => Ok(await orders.CreateReceiptAsync(id, dto, ct));
 }

@@ -43,6 +43,9 @@ public partial class PurchaseOrderService
         var inputs = dto.Lines ?? [];
         if (inputs.Count == 0 || inputs.All(x => x.DeliveredQty == 0))
             throw new BadRequestException("Phiếu nhập cần ít nhất một dòng có số lượng giao.");
+        // Dòng gửi bằng mã quét → id dòng PO (P4)
+        foreach (var input in inputs.Where(x => x.PurchaseOrderLineId == 0))
+            input.PurchaseOrderLineId = (await LineForCodeAsync(po, input.Code, cancellationToken)).Id;
         if (inputs.GroupBy(x => x.PurchaseOrderLineId).Any(g => g.Count() > 1))
             throw new BadRequestException("Mỗi dòng PO chỉ xuất hiện một lần trong phiếu nhập.");
 
@@ -105,6 +108,25 @@ public partial class PurchaseOrderService
         }
 
         return ToDto(receipt);
+    }
+
+    public async Task<PurchaseOrderLineDto> FindLineByCodeAsync(int id, string? code, CancellationToken cancellationToken = default)
+    {
+        var po = await LoadAsync(id, tracked: false, cancellationToken);
+        if (po.Status == PurchaseOrderStatus.Draft)
+            throw new NotFoundException("Không tìm thấy PO.");
+        await warehouseScope.EnsureAsync(po.WarehouseId, WarehouseAccess.View, cancellationToken);
+
+        var line = await LineForCodeAsync(po, code, cancellationToken);
+        return ToDto(po, includePrices: IsAdmin).Lines.Single(x => x.LineId == line.Id);
+    }
+
+    private async Task<PurchaseOrderLine> LineForCodeAsync(PurchaseOrder po, string? code, CancellationToken cancellationToken)
+    {
+        if (BarcodeRules.Normalize(code) == null)
+            throw new BadRequestException("Dòng phiếu nhập cần id dòng PO hoặc mã quét.");
+        var resolved = await variantLookup.ResolveAsync(code, cancellationToken);
+        return PurchaseOrderRules.LineForCode(po.Lines, code, resolved?.VariantId);
     }
 
     // Admin quyết định phần giao dư: duyệt ngoại lệ (vào kho, ghi người/lý do) hoặc từ chối (trả lại đối tác).

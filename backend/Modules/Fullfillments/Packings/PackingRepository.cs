@@ -131,6 +131,16 @@ public class PackingRepository : IPackingRepository
         _context.Set<Parcel>().Remove(parcel);
     }
 
+    public async Task<bool> TryAddScannedQuantityAsync(int parcelItemId, int quantity, CancellationToken cancellationToken) =>
+        await _context.Set<ParcelItem>()
+            .Where(x => x.Id == parcelItemId && x.ScannedQuantity + quantity <= x.Quantity)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.ScannedQuantity, x => x.ScannedQuantity + quantity), cancellationToken) == 1;
+
+    public async Task ResetScannedQuantityAsync(int parcelId, CancellationToken cancellationToken) =>
+        await _context.Set<ParcelItem>()
+            .Where(x => EF.Property<int?>(x, "ParcelId") == parcelId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.ScannedQuantity, 0), cancellationToken);
+
     public void RemoveParcelItem(ParcelItem parcelItem)
     {
         _context.Set<ParcelItem>().Remove(parcelItem);

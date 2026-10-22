@@ -37,6 +37,11 @@ public interface IPackingRepository
     // phải xóa tường minh
     void RemoveParcelItem(ParcelItem parcelItem);
 
+    // ⚙️ P4: cộng số đã quét có điều kiện (không vượt số trong kiện) bằng 1 UPDATE → 2 máy quét cùng lúc không đếm lố
+    Task<bool> TryAddScannedQuantityAsync(int parcelItemId, int quantity, CancellationToken cancellationToken);
+
+    Task ResetScannedQuantityAsync(int parcelId, CancellationToken cancellationToken);
+
     void RemoveParcelProvider(OrderWarehouseShipmentParcelProvider parcelProvider);
 
     Task<PagedResult<WarehouseOrderQueueItemDto>> QueryWarehouseOrdersAsync(

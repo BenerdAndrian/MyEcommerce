@@ -7,6 +7,10 @@ public class CreateProductVariantDto
     [StringLength(100, ErrorMessage = "SKU không được vượt quá 100 ký tự.")]
     public string? SKU { get; set; }
 
+    // Mã vạch EAN/UPC của hãng hoặc mã nội bộ; bỏ trống = chưa có
+    [StringLength(BarcodeRules.MaxLength)]
+    public string? Barcode { get; set; }
+
     [Required]
     [Range(typeof(decimal), "0", "9999999999999999.99",
         ErrorMessage = "Giá phải lớn hơn hoặc bằng 0.")]

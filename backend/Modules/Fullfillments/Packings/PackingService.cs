@@ -38,6 +38,8 @@ public partial class PackingService : IPackingService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IWarehouseScope _warehouseScope;
     private readonly ILogger<PackingService> _logger;
+    private readonly IBusinessSettingsService _businessSettings;
+    private readonly IVariantLookupService _variantLookup;
 
     public PackingService(
         IPackingRepository packingRepository,
@@ -57,8 +59,12 @@ public partial class PackingService : IPackingService
         IRedisService redisService,
         IUnitOfWork unitOfWork,
         IWarehouseScope warehouseScope,
-        ILogger<PackingService> logger)
+        ILogger<PackingService> logger,
+        IBusinessSettingsService businessSettings,
+        IVariantLookupService variantLookup)
     {
+        _variantLookup = variantLookup;
+        _businessSettings = businessSettings;
         _warehouseScope = warehouseScope;
         _logger = logger;
         _packingRepository = packingRepository;
@@ -494,6 +500,7 @@ public partial class PackingService : IPackingService
             IsManuallyAdjusted = parcel.IsManuallyAdjusted,
             IsOversized = parcel.IsOverSized,
             TotalItemQuantity = parcel.ParcelItems.Sum(x => x.Quantity),
+            ScanComplete = PackingScanRules.IsComplete(parcel),
             Warnings = warnings,
             Items = parcel.ParcelItems
                 .Select(MapParcelItemToDto)
@@ -513,6 +520,8 @@ public partial class PackingService : IPackingService
             OrderItemId = item.OrderItemId,
             ProductVariantId = item.ProductVariantId,
             Quantity = item.Quantity,
+            ScannedQuantity = PackingScanRules.Effective(item),
+            Barcode = variant?.Barcode,
             Sku = variant?.SKU,
             ProductName = variant?.Product?.ProductName
         };

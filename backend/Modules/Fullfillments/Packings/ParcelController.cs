@@ -338,6 +338,36 @@ public class WarehousePackingController : ControllerBase
         return Ok(result);
     }
 
+    // P4: quét mã (mã vạch hoặc SKU) của 1 sản phẩm bỏ vào kiện; sai hàng / quét dư → 400
+    [HttpPost("shipments/{shipmentId:int}/parcels/{parcelId:int}/scan")]
+    public async Task<IActionResult> ScanParcelItem(
+        int orderId,
+        int warehouseId,
+        int shipmentId,
+        int parcelId,
+        ScanParcelItemRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
+        return Ok(await _packingService.ScanParcelItemAsync(shipmentId, parcelId, request, cancellationToken));
+    }
+
+    [HttpDelete("shipments/{shipmentId:int}/parcels/{parcelId:int}/scan")]
+    public async Task<IActionResult> ResetParcelScans(
+        int orderId,
+        int warehouseId,
+        int shipmentId,
+        int parcelId,
+        CancellationToken cancellationToken)
+    {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
+        return Ok(await _packingService.ResetParcelScansAsync(shipmentId, parcelId, cancellationToken));
+    }
+
     [HttpPost("shipments/{shipmentId:int}/parcels/merge")]
     public async Task<IActionResult> MergeParcels(
         int orderId,

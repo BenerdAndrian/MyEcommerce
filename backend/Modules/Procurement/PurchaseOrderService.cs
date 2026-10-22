@@ -20,6 +20,8 @@ public interface IPurchaseOrderService
     Task<PagedResult<PurchaseOrderDto>> QueryForReceivingAsync(PurchaseOrderQueryDto query, CancellationToken cancellationToken = default);
     Task<PurchaseOrderDto> GetForReceivingAsync(int id, CancellationToken cancellationToken = default);
     Task<GoodsReceiptDto> CreateReceiptAsync(int id, CreateGoodsReceiptDto dto, CancellationToken cancellationToken = default);
+    // P4: quét mã khi nhận hàng → dòng PO tương ứng (không giá với Warehouse)
+    Task<PurchaseOrderLineDto> FindLineByCodeAsync(int id, string? code, CancellationToken cancellationToken = default);
     Task<PurchaseOrderDto> DecideExcessAsync(int receiptLineId, bool approve, string reason, CancellationToken cancellationToken = default);
     Task<List<IncomingStockDto>> GetIncomingAsync(int? productVariantId, CancellationToken cancellationToken = default);
 
@@ -36,7 +38,8 @@ public partial class PurchaseOrderService(
     IWarehouseScope warehouseScope,
     ICurrentUserService currentUser,
     IOptions<StoreCurrencyOptions> currency,
-    TimeProvider timeProvider) : IPurchaseOrderService
+    TimeProvider timeProvider,
+    IVariantLookupService variantLookup) : IPurchaseOrderService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
     private bool IsAdmin => currentUser.IsInRole("Admin");
@@ -302,6 +305,7 @@ public partial class PurchaseOrderService(
             LineId = x.Id,
             ProductVariantId = x.ProductVariantId,
             Sku = x.ProductVariant?.SKU ?? "",
+            Barcode = x.ProductVariant?.Barcode,
             ProductName = x.ProductVariant?.Product?.ProductName ?? "",
             SupplierSku = x.SupplierSku,
             Description = x.Description,
