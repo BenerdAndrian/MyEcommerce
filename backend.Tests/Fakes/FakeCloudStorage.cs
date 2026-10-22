@@ -17,8 +17,13 @@ public sealed class FakeCloudStorage : ICloudStorageService
         return Task.FromResult(new UploadImageToCloudDto { Url = url, PublicId = publicId });
     }
 
+    // Cloudinary lỗi khi xóa (test outbox retry)
+    public bool FailDelete { get; set; }
+
     public Task DeleteAsync(string publicId)
     {
+        if (FailDelete)
+            throw new HttpRequestException("cloudinary down (test)");
         Stored.Remove(publicId);
         Deleted.Add(publicId);
         return Task.CompletedTask;

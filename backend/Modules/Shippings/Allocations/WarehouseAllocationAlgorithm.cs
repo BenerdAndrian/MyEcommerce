@@ -172,35 +172,4 @@ public static class WarehouseAllocationAlgorithm
 
         return fulfillmentPlans;
     }
-
-    //old money function
-    // //get list of warehouse group that satisfy order item quantity
-    // public List<List<FullFillWarehouse>> partialStockWarehouseGroup(List<FullFillWarehouse> partialFullFillWarehouses, List<OrderItemDto> items)
-    // {
-    //     var fullfillGroup = new List<FullFillWarehouse>();
-    //     var fullfillGroupList = WarehouseGrouping(0, partialFullFillWarehouses, fullfillGroup);
-    //     var remaining = items;
-    //     var orderItemDictionary = items.ToDictionary(x => x.productVariantId, y => y.Quantity);
-    //     var productVariantIdList = items.Select(x => x.productVariantId).Distinct().ToList();
-    //     var PartialFullFillWarehouseList = new List<List<FullFillWarehouse>>();
-    //     foreach (var warehouseGroup in fullfillGroupList)
-    //     {
-    //         foreach (var warehouse in warehouseGroup)
-    //         {
-    //             var warehouseItemDict = warehouse.OrderItemAvailables.ToDictionary(x => x.productVariantId, y => y.AvailableQuantity);
-    //             var ware = warehouse.OrderItemAvailables;
-    //             remaining.ForEach(x =>
-    //             {
-    //                 x.Quantity = orderItemDictionary[x.productVariantId] - Math.Min(orderItemDictionary[x.productVariantId], warehouseItemDict[x.productVariantId]);
-    //             });
-    //             var end = remaining.Any(x => x.Quantity > 0);
-    //             if (!end)
-    //             {
-    //                 PartialFullFillWarehouseList.Add(warehouseGroup);
-    //                 break;
-    //             }
-    //         }
-    //     }
-    //     return PartialFullFillWarehouseList;
-    // }
 }

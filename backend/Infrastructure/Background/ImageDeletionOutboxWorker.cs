@@ -33,7 +33,8 @@ public class ImageDeletionOutboxWorker : BackgroundService
         }
     }
 
-    private async Task ProcessBatchAsync(CancellationToken stoppingToken)
+    // internal: test gọi 1 lượt trực tiếp (không chờ vòng lặp 30 s)
+    internal async Task ProcessBatchAsync(CancellationToken stoppingToken)
     {
         using var scope = _scopeFactory.CreateScope();
 

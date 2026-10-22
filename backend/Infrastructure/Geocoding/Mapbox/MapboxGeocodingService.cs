@@ -145,6 +145,8 @@ public class MapboxGeocodingService : IGeoCodingProvider
 
         return new GeoLocation
         {
+            // Trước đây bỏ trống → preview trả provider = 0 (không phải giá trị enum hợp lệ)
+            Provider = GeoCodingProvider.Mapbox,
             Longitude = longitude,
             Latitude = latitude,
             Confidence = confidence,
@@ -182,17 +184,6 @@ private static GeocodingAccuracy? ParseAccuracy(
     };
 }
 
-private static GeocodingRelevance? ParseRelevance(
-    string? value)
-{
-    return value?.ToLowerInvariant() switch
-    {
-        "high" => GeocodingRelevance.High,
-        "medium" => GeocodingRelevance.Medium,
-        "low" => GeocodingRelevance.Low,
-        _ => null
-    };
-}
   private static bool IsReliable(
     GeocodingConfidence? confidence,
     GeocodingAccuracy? accuracy)

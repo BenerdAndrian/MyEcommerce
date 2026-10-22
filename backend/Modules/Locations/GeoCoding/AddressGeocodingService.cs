@@ -11,6 +11,7 @@ public sealed class AddressGeocodingService : IAddressGeoCodingService
     private readonly IBaseRepository<Countries> _countryRepository;
     private readonly IProvinceRepository _provinceRepository;
     private readonly IWardRepository _wardRepository;
+    private readonly ILogger<AddressGeocodingService> _logger;
 
     public AddressGeocodingService(
         GeoCodingProviderFactory providerFactory,
@@ -18,8 +19,10 @@ public sealed class AddressGeocodingService : IAddressGeoCodingService
         IOptions<GeocodingOptions> options,
         IBaseRepository<Countries> countryRepository,
         IProvinceRepository provinceRepository,
-        IWardRepository wardRepository)
+        IWardRepository wardRepository,
+        ILogger<AddressGeocodingService> logger)
     {
+        _logger = logger;
         _providerFactory = providerFactory;
         _previewStore = previewStore;
         _options = options.Value;
@@ -36,12 +39,7 @@ public sealed class AddressGeocodingService : IAddressGeoCodingService
         address,
         cancellationToken);
 
-    var provider = _providerFactory.Get(
-        _options.DefaultProvider);
-
-    var location = await provider.GeocodeAsync(
-        geocodingAddress,
-        cancellationToken);
+    var location = await TryGeocodeAsync(geocodingAddress, cancellationToken);
 
     var token = await _previewStore.CreateAsync(
         location,
@@ -62,6 +60,22 @@ public sealed class AddressGeocodingService : IAddressGeoCodingService
         NeedsConfirmation = location == null || !location.IsReliable
     };
 }
+    // Geocoding chỉ là gợi ý: provider lỗi / quá hạn / chưa cấu hình → không chặn khách lưu địa chỉ (trước đây 500);
+    // trả "cần xác nhận" để khách tự chọn vị trí trên bản đồ (AddressInputService kiểm tọa độ khi lưu)
+    private async Task<GeoLocation?> TryGeocodeAsync(GeoCodingAddress address, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _providerFactory.Get(_options.DefaultProvider).GeocodeAsync(address, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
+                                   || ex is TaskCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Geocoding provider {Provider} không trả kết quả; khách xác nhận vị trí thủ công.", _options.DefaultProvider);
+            return null;
+        }
+    }
+
     public Task<GeocodingPreviewData?> GetAsync(
         Guid token,
         CancellationToken cancellationToken = default)
@@ -90,7 +104,7 @@ private async Task<GeoCodingAddress> MapToGeoCodingAddressAsync(
 
     if (country == null)
         throw new NotFoundException(
-            $"Country '{address.CountryId}' not found.");
+            $"Không tìm thấy quốc gia {address.CountryId}.");
 
     var province = address.ProvinceId.HasValue
         ? await _provinceRepository.GetByIdAsync(

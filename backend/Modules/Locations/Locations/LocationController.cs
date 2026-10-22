@@ -12,6 +12,8 @@ public class LocationController : ControllerBase
         _locationService = locationService;
     }
 
+    // Đọc dữ liệu nhưng lịch sử là POST (frontend đang dùng) → thêm GET, giữ POST để không vỡ client
+    [HttpGet("countries")]
     [HttpPost("countries")]
     public async Task<IActionResult> GetAllCountriesAsync()
     {
