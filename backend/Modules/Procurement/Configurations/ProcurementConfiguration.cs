@@ -75,3 +75,19 @@ public class PartnerPaymentConfiguration : IEntityTypeConfiguration<PartnerPayme
     }
 }
 
+
+public class PurchaseDocumentConfiguration : IEntityTypeConfiguration<PurchaseDocument>
+{
+    public void Configure(EntityTypeBuilder<PurchaseDocument> builder)
+    {
+        builder.ToTable("PurchaseDocuments");
+        builder.HasOne(x => x.Partner).WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.PurchaseOrder).WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(x => x.AmountBeforeTax).HasPrecision(18, 2);
+        builder.Property(x => x.TaxAmount).HasPrecision(18, 2);
+        builder.HasIndex(x => x.PurchaseOrderId);
+        // ⚙️ Một hóa đơn / chứng từ của đối tác chỉ ghi nhận 1 lần (bấm 2 lần, 2 người cùng nhập); chứng từ đã hủy không tính
+        builder.HasIndex(x => new { x.PartnerId, x.Kind, x.Series, x.Number }).IsUnique()
+            .HasFilter("[Number] IS NOT NULL AND [VoidedAt] IS NULL");
+    }
+}

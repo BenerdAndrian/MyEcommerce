@@ -161,6 +161,10 @@ public static class ApplicationServiceRegistration
         // Mua hàng / gia công (s15e P1, design/procurement.md)
         services.AddScoped<IPartnerService, PartnerService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        // Chứng từ mua hàng trên kho riêng tư (s15e P3b)
+        services.Configure<PurchaseDocumentOptions>(configuration.GetSection(PurchaseDocumentOptions.SectionName));
+        services.AddScoped<IPrivateDocumentStorage, CloudinaryPrivateDocumentStorage>();
+        services.AddScoped<IPurchaseDocumentService, PurchaseDocumentService>();
         // Giá vốn bình quân (s15e P2)
         services.AddScoped<IVariantCostRepository, VariantCostRepository>();
         // Tích điểm hạng thành viên (s15e): handler sự kiện tự đăng ký; worker xét hạng hết kỳ

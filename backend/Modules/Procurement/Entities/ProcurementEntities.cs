@@ -249,3 +249,67 @@ public class PartnerPayment : Entity
     public string? VoidReason { get; set; }
 }
 
+
+// ---------- P3b: chứng từ mua hàng (file riêng tư, chỉ Admin — quyết định user §12.6) ----------
+public enum PurchaseDocumentKind
+{
+    Contract = 0,
+    SupplierInvoice = 1,
+    DeliveryNote = 2,
+    QcReport = 3,
+    Other = 4
+}
+
+public class PurchaseDocument : Entity
+{
+    // Luôn gắn đối tác; PO tùy chọn (hợp đồng khung không thuộc PO nào)
+    public int PartnerId { get; set; }
+    public Partner Partner { get; set; } = null!;
+
+    public int? PurchaseOrderId { get; set; }
+    public PurchaseOrder? PurchaseOrder { get; set; }
+
+    public PurchaseDocumentKind Kind { get; set; }
+
+    // Ký hiệu hóa đơn ("" nếu không có) + số chứng từ: không ghi trùng cùng đối tác / loại (index lọc chứng từ chưa hủy)
+    [StringLength(20)]
+    public string Series { get; set; } = "";
+
+    [StringLength(50)]
+    public string? Number { get; set; }
+
+    public DateTime? IssuedAt { get; set; }
+
+    [StringLength(3)]
+    public string? Currency { get; set; }
+    public decimal? AmountBeforeTax { get; set; }
+    public decimal? TaxAmount { get; set; }
+
+    [StringLength(500)]
+    public string? Note { get; set; }
+
+    // File trên kho riêng tư (không lưu URL: link tải ký có hạn tạo lúc cần)
+    [Required, StringLength(255)]
+    public string FileName { get; set; } = null!;
+    [Required, StringLength(100)]
+    public string ContentType { get; set; } = null!;
+    public long SizeBytes { get; set; }
+    [Required, StringLength(255)]
+    public string StoragePublicId { get; set; } = null!;
+    [Required, StringLength(20)]
+    public string StorageResourceType { get; set; } = null!;
+    [Required, StringLength(20)]
+    public string StorageDeliveryType { get; set; } = null!;
+
+    public int UploadedByUserId { get; set; }
+    public DateTime CreatedAt { get; set; }
+
+    // Ghi nhầm → hủy có lý do (giữ dấu vết); file chỉ xóa khỏi kho sau khi đã hủy (vd. tải nhầm file nhạy cảm)
+    public DateTime? VoidedAt { get; set; }
+    public int? VoidedByUserId { get; set; }
+    [StringLength(500)]
+    public string? VoidReason { get; set; }
+
+    public DateTime? FileDeletedAt { get; set; }
+    public int? FileDeletedByUserId { get; set; }
+}

@@ -241,3 +241,68 @@ public class PartnerPayablesDto
     public List<PartnerPayableLineDto> PurchaseOrders { get; set; } = [];
 }
 
+
+// ---------- P3b: chứng từ mua hàng ----------
+// Thông tin chứng từ (dùng cho tải lên và sửa)
+public class PurchaseDocumentInfoDto
+{
+    // Bắt buộc khi không gắn PO; có PO thì lấy đối tác của PO (gửi kèm phải khớp)
+    public int? PartnerId { get; set; }
+    public int? PurchaseOrderId { get; set; }
+    public PurchaseDocumentKind Kind { get; set; }
+    [StringLength(20)] public string? Series { get; set; }
+    [StringLength(50)] public string? Number { get; set; }
+    public DateTime? IssuedAt { get; set; }
+    public decimal? AmountBeforeTax { get; set; }
+    public decimal? TaxAmount { get; set; }
+    [StringLength(500)] public string? Note { get; set; }
+}
+
+// multipart/form-data
+public class PurchaseDocumentUploadDto : PurchaseDocumentInfoDto
+{
+    public IFormFile? File { get; set; }
+}
+
+public class PurchaseDocumentQueryDto
+{
+    public int? PartnerId { get; set; }
+    public int? PurchaseOrderId { get; set; }
+    public PurchaseDocumentKind? Kind { get; set; }
+    // Mặc định ẩn chứng từ đã hủy
+    public bool IncludeVoided { get; set; }
+    public int CurrentPage { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+public class PurchaseDocumentDto
+{
+    public int DocumentId { get; set; }
+    public int PartnerId { get; set; }
+    public string PartnerName { get; set; } = "";
+    public int? PurchaseOrderId { get; set; }
+    public string? PurchaseOrderCode { get; set; }
+    public PurchaseDocumentKind Kind { get; set; }
+    public string Series { get; set; } = "";
+    public string? Number { get; set; }
+    public DateTime? IssuedAt { get; set; }
+    public string? Currency { get; set; }
+    public decimal? AmountBeforeTax { get; set; }
+    public decimal? TaxAmount { get; set; }
+    public string? Note { get; set; }
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public int UploadedByUserId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? VoidedAt { get; set; }
+    public string? VoidReason { get; set; }
+    // false sau khi file đã xóa khỏi kho (bản ghi vẫn giữ)
+    public bool FileAvailable { get; set; }
+}
+
+public class DocumentDownloadLinkDto
+{
+    public string Url { get; set; } = "";
+    public DateTime ExpiresAt { get; set; }
+}

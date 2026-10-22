@@ -26,6 +26,7 @@ public sealed class AppHarness : IAsyncDisposable
     public TestCurrentUser CurrentUser { get; } = new();
     public FailingSaveInterceptor SaveFailure { get; } = new();
     public FakeCloudStorage Storage { get; } = new();
+    public FakeDocumentStorage Documents { get; } = new();
     public RecordingPushChannel Pushes { get; } = new();
     public FakeTrackingSource Tracking { get; } = new();
     public RecordingEmailSender Emails { get; } = new();
@@ -64,6 +65,8 @@ public sealed class AppHarness : IAsyncDisposable
         // Cloudinary giả (không gọi mạng); hành vi upload/xóa thật kiểm bằng CloudStorageServiceTests + live run
         builder.Services.RemoveAll<ICloudStorageService>();
         builder.Services.AddSingleton<ICloudStorageService>(Storage);
+        builder.Services.RemoveAll<IPrivateDocumentStorage>();
+        builder.Services.AddSingleton<IPrivateDocumentStorage>(Documents);
         // Ghi lại thông báo realtime đã đẩy (SignalR thật vẫn chạy, không có client)
         builder.Services.AddSingleton<INotificationPushChannel>(Pushes);
         // Đối soát tracking: nguồn giả cho provider của FakeShippingProvider (GHN thật vẫn đăng ký, không cấu hình → null)

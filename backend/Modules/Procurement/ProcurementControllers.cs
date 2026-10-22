@@ -104,3 +104,33 @@ public class ReceivingController(IPurchaseOrderService orders) : ControllerBase
     [HttpPost("{id:int}/receipts")]
     public async Task<IActionResult> Receive(int id, CreateGoodsReceiptDto dto, CancellationToken ct) => Ok(await orders.CreateReceiptAsync(id, dto, ct));
 }
+
+// Chứng từ mua hàng (P3b) — chỉ Admin; file riêng tư, xem qua link tải có hạn
+[ApiController]
+[Route("api/admin/purchase-documents")]
+[Authorize(Roles = "Admin")]
+public class PurchaseDocumentsController(IPurchaseDocumentService documents) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Query([FromQuery] PurchaseDocumentQueryDto query, CancellationToken ct) => Ok(await documents.QueryAsync(query, ct));
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Get(int id, CancellationToken ct) => Ok(await documents.GetAsync(id, ct));
+
+    [HttpPost]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> Upload([FromForm] PurchaseDocumentUploadDto dto, CancellationToken ct) => Ok(await documents.UploadAsync(dto, ct));
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, PurchaseDocumentInfoDto dto, CancellationToken ct) => Ok(await documents.UpdateAsync(id, dto, ct));
+
+    [HttpGet("{id:int}/download-link")]
+    public async Task<IActionResult> DownloadLink(int id, CancellationToken ct) => Ok(await documents.CreateDownloadLinkAsync(id, ct));
+
+    [HttpPost("{id:int}/void")]
+    public async Task<IActionResult> Void(int id, ReasonDto dto, CancellationToken ct) => Ok(await documents.VoidAsync(id, dto.Reason, ct));
+
+    // Chỉ sau khi đã hủy
+    [HttpDelete("{id:int}/file")]
+    public async Task<IActionResult> DeleteFile(int id, CancellationToken ct) => Ok(await documents.DeleteFileAsync(id, ct));
+}
