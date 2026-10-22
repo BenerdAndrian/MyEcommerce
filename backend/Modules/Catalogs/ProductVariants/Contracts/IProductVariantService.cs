@@ -16,8 +16,5 @@ public interface IProductVariantService
 
     Task DeleteAsync(int id);
 
-    Task<List<CheckoutProductUpdate>> GetCheckoutProductUpdatesAsync(
-    List<int> productVariantIds);
-
     Task SetActiveAsync(int id, bool isActive);
 }

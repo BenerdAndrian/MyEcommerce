@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using es;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -90,11 +91,13 @@ public class CartController : ControllerBase
     //     → chỉ delete DB
     // ============================================================
 
+    // s15n: body không bắt buộc (DELETE thường không có body; trước đây thiếu body → 400)
     [HttpDelete("items/{cartItemId}")]
     public async Task<IActionResult> RemoveCartItemAsync(
         int cartItemId,
-        [FromBody] RemoveCartItemRequest request)
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RemoveCartItemRequest? request)
     {
+        request ??= new RemoveCartItemRequest();
         var result =
             await _cartService.RemoveCartItemAsync(
                 cartItemId,

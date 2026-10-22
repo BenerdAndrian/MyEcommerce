@@ -260,6 +260,7 @@ public class ProductVariantService : IProductVariantService
                 .ThenBy(x => x.SortOrder)
                 .Select(x => new OptionValueDto
             {
+                OptionId = x.ProductOptionID,   // s15n: trước đây không gán → luôn 0
                 OptionValueID = x.Id,
                 OptionName = productOptions
             .FirstOrDefault(u => u.Id == x.ProductOptionID)
@@ -340,36 +341,4 @@ public class ProductVariantService : IProductVariantService
 
         await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Biến thể đã có đơn hàng, tồn kho, giỏ hàng hoặc dữ liệu liên quan, không thể xóa. Hãy ngừng bán biến thể (IsActive = false) thay vì xóa.");
     }
-
-public async Task<List<CheckoutProductUpdate>>
-    GetCheckoutProductUpdatesAsync(
-        List<int> productVariantIds)
-{
-    var productVariants =
-        await _productVariantRepository
-            .GetAllProductVariantByIdsAsync(productVariantIds);
-
-    return productVariants
-        .Select(x => new CheckoutProductUpdate
-        {
-            ProductId = x.ProductID,
-            ProductVariantId = x.Id,
-            ProductName = x.Product.ProductName,
-            SKU = x.SKU,
-            UnitPrice = x.Price,
-            IsRequiredSeparateParcel =
-                x.IsRequiredSeparateParcel,
-            OptionValues = x.ProductVariantValues
-                .Select(v => new OptionValueDto
-                {
-                    OptionId = v.OptionValue.ProductOptions.Id,
-                    OptionValueID = v.OptionValueID,
-                    OptionName = v.OptionValue.ProductOptions.OptionName,
-                    OptionValueName = v.OptionValue.Value
-                })
-                .ToList()
-        })
-        .ToList();
-}
-
 }

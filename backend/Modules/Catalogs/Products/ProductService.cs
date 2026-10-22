@@ -160,6 +160,10 @@ public class ProductService : IProductService
 
         await EnsureBrandExistsAsync(updateProductDto.BrandId);
 
+        // s15n: đổi sang danh mục không tồn tại → 404 như lúc tạo (trước đây lỗi khóa ngoại → 409 chung chung)
+        if (updateProductDto.CategoryID != product.CategoryID)
+            await _templates.GetCategoryTemplatesAsync(updateProductDto.CategoryID);
+
         product.ProductName = updateProductDto.ProductName;
         product.Description = updateProductDto.Description;
         product.CategoryID = updateProductDto.CategoryID;

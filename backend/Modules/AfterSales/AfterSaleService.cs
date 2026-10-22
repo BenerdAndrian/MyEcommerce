@@ -33,7 +33,6 @@ public class AfterSalesService : IAfterSalesService
     private readonly ICurrentUserService _currentUserService;
     private readonly IWarehouseScope _warehouseScope;
     private readonly IMapper _mapper;
-    private readonly IImageService _imageService;
     private readonly IPackagingSpecService _packagingService;
     private readonly IWarehouseService _warehouseService;
     private readonly IParcelEstimationService _parcelEstimationService;
@@ -71,7 +70,6 @@ public class AfterSalesService : IAfterSalesService
         ICurrentUserService currentUserService,
         IWarehouseScope warehouseScope,
         IMapper mapper,
-        IImageService imageService,
         IPackagingSpecService packagingService,
         IWarehouseService warehouseService,
         IParcelEstimationService parcelEstimationService,
@@ -116,7 +114,6 @@ public class AfterSalesService : IAfterSalesService
         _currentUserService = currentUserService;
         _warehouseScope = warehouseScope;
         _mapper = mapper;
-        _imageService = imageService;
         _packagingService = packagingService;
         _warehouseService = warehouseService;
         _parcelEstimationService = parcelEstimationService;

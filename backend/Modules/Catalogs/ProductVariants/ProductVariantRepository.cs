@@ -13,25 +13,6 @@ public class ProductVariantRepository
     {
         _context = context;
     }
-    public async Task<List<PromotionProductVariantData>> GetPromotionDataByVariantIds(
-    List<int> variantIds)
-{
-    return await _dbSet
-        .AsNoTracking()
-        .Where(x => variantIds.Contains(x.Id))
-        .Select(x => new PromotionProductVariantData
-        {
-            ProductVariantId = x.Id,
-            ProductId = x.ProductID,
-            CategoryId = x.Product.CategoryID,
-            UnitPrice = x.Price,
-
-            TagIds = x.Product.ProductTags
-                .Select(pt => pt.TagId)
-                .ToList()
-        })
-        .ToListAsync();
-}
     public async Task<List<ProductVariants>> GetAllProductVariantByIdsAsync(List<int> ProductVariantIds)
     {
         // Checkout/đặt hàng/ước tính parcel đọc Product, ảnh, option value và packaging spec
@@ -103,19 +84,6 @@ public class ProductVariantRepository
             .Include(x=>x.ProductVariantValues)
             .ThenInclude(x=>x.OptionValue)
             .ToListAsync();
-    }
-
-    public async Task<List<int>> GetNotExistedProductAsync(List<int> ids)
-    {
-        var existingIds = _dbSet
-        .Where(x =>
-          ids.Contains(x.Id))
-         .Select(x => x.Id)
-         .ToList();
-
-
-        return ids.Except(existingIds).ToList();
-
     }
 
     public async Task<List<ProductVariants>>

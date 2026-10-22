@@ -47,29 +47,8 @@ public class UserRankRepository : BaseRepository<UserRank>, IUserRankRepository
             .ToListAsync();
     }
 
-    public async Task<UserRank?> GetUserRankByIdAsync(int id)
-    {
-        return await _dbSet
-            .Include(x => x.User)
-            .Include(x => x.Rank)
-            .FirstOrDefaultAsync(x => x.Id == id);
-    }
 
-    public async Task<bool> HasCurrentRankAsync(int userId)
-    {
-        return await _dbSet.AnyAsync(x =>
-            x.UserId == userId &&
-            x.ExpiredAt == null);
-    }
 
-    public async Task<bool> HasRankAsync(
-        int userId,
-        int rankId)
-    {
-        return await _dbSet.AnyAsync(x =>
-            x.UserId == userId &&
-            x.RankId == rankId);
-    }
 
     public Task<bool> AnyForRankAsync(int rankId) =>
         _dbSet.AnyAsync(x => x.RankId == rankId);

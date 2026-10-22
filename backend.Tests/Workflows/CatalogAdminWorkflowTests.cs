@@ -137,6 +137,8 @@ public class CatalogAdminWorkflowTests
         var detail = await Svc<IProductVariantService, GetProductVariantOptionValueResponseDto>(app, s => s.GetProductVariantDetailByProductId(c.VariantId));
         Assert.Equal("Trắng", Assert.Single(detail.OptionValues).OptionValueName);
         Assert.Equal("Màu", detail.OptionValues[0].OptionName);
+        await using (var db = app.CreateDbContext())   // s15n: optionId được điền (trước luôn 0)
+            Assert.Equal((await db.Set<OptionValue>().AsNoTracking().SingleAsync(x => x.Id == c.White)).ProductOptionID, detail.OptionValues[0].OptionId);
         Assert.Equal(0, detail.TotalAvailableQuantity);   // chưa nhập kho: 0, không phải 404
         Assert.Equal([c.White], Assert.Single(await Svc<IProductVariantService, List<GetProductVariantResponseDto>>(app, s => s.GetByProductIdAsync(c.ProductId))).OptionValues);
 

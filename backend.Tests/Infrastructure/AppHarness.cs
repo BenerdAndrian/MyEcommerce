@@ -1,9 +1,15 @@
 using backend.Tests.Fakes;
 using ef;
 using InteractHub.Api.Infrastructure.Redis;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using StackExchange.Redis;
 
@@ -30,10 +36,38 @@ public sealed class AppHarness : IAsyncDisposable
     public RecordingPushChannel Pushes { get; } = new();
     public FakeTrackingSource Tracking { get; } = new();
     public RecordingEmailSender Emails { get; } = new();
+    public ErrorLogCollector ServerErrors { get; } = new();
 
     // extraProviders: adapter giả thêm cho provider khác (vd. "GHN") bên cạnh FakeShippingProvider ("EasyPost")
     public AppHarness(IDictionary<string, string?>? configuration = null, params IShippingProvider[] extraProviders)
+        : this(configuration, http: false, extraProviders)
     {
+    }
+
+    // Chế độ HTTP (s15n): thêm pipeline thật (controller + RequestValidationFilter + ExceptionMiddleware + phân quyền) trên
+    // Kestrel 127.0.0.1 cổng ngẫu nhiên, không ra mạng ngoài. Người dùng của request = CurrentUser (ActAs) qua scheme test
+    // HarnessAuthHandler; service đọc user từ claim như CurrentUserService thật. JWT thật kiểm ở test Auth riêng.
+    public static async Task<AppHarness> StartHttpAsync(IDictionary<string, string?>? configuration = null)
+    {
+        var harness = new AppHarness(configuration, http: true, []);
+        await harness._app.StartAsync();
+        var address = harness._app.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
+        harness.Http = new HttpClient { BaseAddress = new Uri(address) };
+        return harness;
+    }
+
+    // Chỉ có ở chế độ HTTP
+    public HttpClient Http { get; private set; } = null!;
+
+    public IEnumerable<RouteEndpoint> ControllerEndpoints =>
+        _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(x => x.Metadata.GetMetadata<ControllerActionDescriptor>() != null);
+
+    private readonly bool _http;
+
+    private AppHarness(IDictionary<string, string?>? configuration, bool http, IShippingProvider[] extraProviders)
+    {
+        _http = http;
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
 
         var settings = new Dictionary<string, string?>
@@ -60,8 +94,12 @@ public sealed class AppHarness : IAsyncDisposable
         builder.Services.AddHttpClient<IVnPayQueryClient, VnPayQueryClient>()
             .ConfigurePrimaryHttpMessageHandler(() => VnPayApi)
             .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
-        builder.Services.RemoveAll<ICurrentUserService>();
-        builder.Services.AddSingleton<ICurrentUserService>(CurrentUser);
+        builder.Services.AddSingleton(CurrentUser);
+        if (!http)
+        {
+            builder.Services.RemoveAll<ICurrentUserService>();
+            builder.Services.AddSingleton<ICurrentUserService>(CurrentUser);
+        }
         // Cloudinary giả (không gọi mạng); hành vi upload/xóa thật kiểm bằng CloudStorageServiceTests + live run
         builder.Services.RemoveAll<ICloudStorageService>();
         builder.Services.AddSingleton<ICloudStorageService>(Storage);
@@ -75,7 +113,29 @@ public sealed class AppHarness : IAsyncDisposable
         builder.Services.RemoveAll<IEmailSender>();
         builder.Services.AddSingleton<IEmailSender>(Emails);
 
+        if (http)
+        {
+            builder.WebHost.UseSetting(WebHostDefaults.ServerUrlsKey, "http://127.0.0.1:0");
+            builder.Logging.ClearProviders();
+            builder.Logging.AddProvider(ServerErrors);
+            builder.Services.AddControllers(options => options.Filters.Add<RequestValidationFilter>())
+                .AddApplicationPart(typeof(ExceptionMiddleware).Assembly);
+            builder.Services.AddAuthentication(HarnessAuthHandler.Scheme)
+                .AddScheme<AuthenticationSchemeOptions, HarnessAuthHandler>(HarnessAuthHandler.Scheme, null);
+            builder.Services.AddAuthorization();
+            // Worker nền không chạy (giống chế độ thường): StartAsync sẽ khởi động chúng và tranh kết nối SQLite dùng chung
+            builder.Services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
+        }
+
         _app = builder.Build();
+
+        if (http)
+        {
+            _app.UseMiddleware<ExceptionMiddleware>();
+            _app.UseAuthentication();
+            _app.UseAuthorization();
+            _app.MapControllers();
+        }
     }
 
     public StoreDbContext CreateDbContext() => _db.CreateContext();
@@ -127,6 +187,12 @@ public sealed class AppHarness : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (_http)
+        {
+            Http?.Dispose();
+            await _app.StopAsync();
+        }
+
         await _app.DisposeAsync();
         _db.Dispose();
     }

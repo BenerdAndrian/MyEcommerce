@@ -29,27 +29,8 @@ public class UserRepository
             .ToDictionaryAsync(x => x.Id, x => x.RequiredPoints);
     }
 
-    public async Task<User?> GetByUsernameAsync(string username)
-    {
-        return await _dbSet
-            .FirstOrDefaultAsync(x => x.UserName == username);
-    }
 
-    public async Task<User?> GetByEmailAsync(string email)
-    {
-        return await _dbSet
-            .FirstOrDefaultAsync(x => x.Email == email);
-    }
 
-    public async Task<bool> ExistsByEmailAsync(
-        string email,
-        int? excludeUserId = null)
-    {
-        return await _dbSet.AnyAsync(x =>
-            x.Email == email &&
-            (!excludeUserId.HasValue ||
-             x.Id != excludeUserId.Value));
-    }
 
     // Admin: lọc + phân trang + chiếu thẳng sang DTO trong SQL (trước đọc cả bảng User)
     public async Task<PagedResult<UserResponseDto>> QueryUsersAsync(UserQueryDto request)
