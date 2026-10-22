@@ -106,4 +106,23 @@ public class ReportWorkflowTests
         await using var db = app.CreateDbContext();
         Assert.False(await db.Set<Report>().AnyAsync(x => x.Id == reportId));
     }
+
+    // s15i: mẫu lý do báo cáo lọc theo loại đối tượng (khách chọn lý do có sẵn)
+    [Fact]
+    public async Task Reason_templates_are_listed_per_target_type()
+    {
+        await using var app = new AppHarness();
+        await using (var db = app.CreateDbContext())
+        {
+            db.Set<ReportReasonTemplate>().AddRange(
+                new ReportReasonTemplate { ReportTargetId = (int)ReportTargetType.Product, ReportTitle = "Mô tả sai", Message = "m1" },
+                new ReportReasonTemplate { ReportTargetId = (int)ReportTargetType.Comment, ReportTitle = "Spam", Message = "m2" });
+            await db.SaveChangesAsync();
+        }
+
+        var product = await app.RunAsync(sp => Reports(sp).GetReasonTemplatesAsync((int)ReportTargetType.Product));
+        Assert.Equal("Mô tả sai", Assert.Single(product).ReportTitle);
+        Assert.Equal("Spam", Assert.Single(await app.RunAsync(sp => Reports(sp).GetReasonTemplatesAsync((int)ReportTargetType.Comment))).ReportTitle);
+        Assert.Empty(await app.RunAsync(sp => Reports(sp).GetReasonTemplatesAsync(999)));
+    }
 }

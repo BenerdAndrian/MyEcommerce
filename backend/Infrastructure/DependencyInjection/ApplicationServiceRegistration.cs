@@ -68,9 +68,10 @@ public static class ApplicationServiceRegistration
         services.AddGeocoding(
             configuration);
 
-        //dtoValidation
+        // Validator DTO (FluentValidation) của cả assembly; chạy bởi RequestValidationFilter (Program.cs).
+        // Thông báo mặc định tiếng Việt (bản dịch có sẵn của FluentValidation).
         services.AddValidatorsFromAssemblyContaining<CreateBrandValidator>();
-        services.AddValidatorsFromAssemblyContaining<UpdateBrandValidator>();
+        ValidatorOptions.Global.LanguageManager.Culture = new System.Globalization.CultureInfo("vi");
         //đăng ký DI cho jwtSetting và cloudinary(ko phải lấy data trong appsetting ra)
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
         services.Configure<CloudinarySettings>(configuration.GetSection("CloudinarySettings"));

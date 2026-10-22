@@ -72,7 +72,8 @@ builder.Services.AddDbContext<StoreDbContext>((sp, options) =>
     )
     // Thay đổi trạng thái entity → sự kiện trong outbox, cùng SaveChanges (Common/Events)
     .AddInterceptors(sp.GetRequiredService<DomainEventOutboxInterceptor>()));
-builder.Services.AddControllers();
+// RequestValidationFilter: chạy validator FluentValidation của tham số action (trước s15j không gì gọi)
+builder.Services.AddControllers(options => options.Filters.Add<RequestValidationFilter>());
 
 // Service/repository/worker của ứng dụng (Infrastructure/DependencyInjection)
 builder.Services.AddApplicationServices(builder.Configuration);
