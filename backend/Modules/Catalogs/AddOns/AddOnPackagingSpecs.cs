@@ -55,7 +55,8 @@ public class AddOnPackagingSpecs(StoreDbContext db) : IAddOnPackagingSpecs
                 a.PackagingWeight, a.PackagingLength, a.PackagingWidth, a.PackagingHeight,
                 // Bản ghi đè theo variant ưu tiên hơn theo sản phẩm
                 overrides.FirstOrDefault(o => o.AddOnId == a.Id && o.ProductVariantId == productVariantId)
-                    ?? overrides.FirstOrDefault(o => o.AddOnId == a.Id && o.ProductId == productId)))
+                    ?? overrides.FirstOrDefault(o => o.AddOnId == a.Id && o.ProductId == productId),
+                a.MaxUnitsPerParcel))
             .ToList());
     }
 }

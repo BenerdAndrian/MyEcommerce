@@ -22,6 +22,8 @@ public class ProductAddOnUpsertDto
     public decimal PackagingLength { get; set; }
     public decimal PackagingWidth { get; set; }
     public decimal PackagingHeight { get; set; }
+    // Chỉ add-on Thay thế: tối đa N cái mỗi kiện (null = không giới hạn riêng)
+    public int? MaxUnitsPerParcel { get; set; }
     public bool IsActive { get; set; } = true;
     public int? SortOrder { get; set; }
     // Sửa: lựa chọn có ChoiceId được cập nhật, không có ChoiceId được thêm; lựa chọn cũ không gửi lên bị tắt (không xóa)
@@ -59,6 +61,8 @@ public class ProductAddOnDto
     public decimal PackagingLength { get; set; }
     public decimal PackagingWidth { get; set; }
     public decimal PackagingHeight { get; set; }
+    // Chỉ add-on Thay thế: tối đa N cái mỗi kiện (null = không giới hạn riêng)
+    public int? MaxUnitsPerParcel { get; set; }
     public bool IsActive { get; set; }
     public int SortOrder { get; set; }
     public List<ProductAddOnChoiceDto> Choices { get; set; } = [];

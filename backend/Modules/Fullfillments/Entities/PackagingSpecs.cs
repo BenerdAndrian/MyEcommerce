@@ -24,4 +24,9 @@ public class PackagingSpec : Entity
     public string? ImageUrl{set;get;} 
     public string? PublicId{set;get;}
     public string? Description{set;get;}
+
+    // s15r: chỉ trong bộ nhớ (AddOnPackagingRules.Resolve gán từ add-on Thay thế): hàng đóng hộp đi kiện riêng,
+    // tối đa N cái mỗi kiện (ParcelSplitter). null = xếp chung như thường.
+    [NotMapped]
+    public int? MaxUnitsPerParcel{set;get;}
 }

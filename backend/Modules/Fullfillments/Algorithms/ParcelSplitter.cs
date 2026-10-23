@@ -32,8 +32,20 @@ public class ParcelSplitter : IParcelSplitter
         foreach (var itemGroup in sameShipmentMethodItems)
         {
             var shipmentMethod = itemGroup.Key;
+
+            // s15r: hàng đóng hộp theo add-on có giới hạn N cái / kiện → kiện riêng, đầy trước (10, 4 → 4 + 4 + 2);
+            // mỗi phần vẫn tách tiếp nếu vượt giới hạn kiện
+            var cappedItems = itemGroup
+                .Where(x => x.PackagingSpec?.MaxUnitsPerParcel is > 0)
+                .ToList();
+            foreach (var item in cappedItems)
+            {
+                foreach (var chunk in AddOnPackagingRules.ChunkQuantity(item.Quantity, item.PackagingSpec!.MaxUnitsPerParcel!.Value))
+                    result.AddRange(SplitUntilValid([CloneWithQuantity(item, chunk)], shipmentMethod, parcelSystemConfig));
+            }
+
             var separateItems = itemGroup
-           .Where(x => x.IsRequiredSeparateParcel)
+           .Where(x => x.IsRequiredSeparateParcel && !cappedItems.Contains(x))
            .ToList();
 
             foreach (var item in separateItems)
@@ -43,7 +55,7 @@ public class ParcelSplitter : IParcelSplitter
             }
 
             var normalItems = itemGroup
-                .Where(x => !x.IsRequiredSeparateParcel)
+                .Where(x => !x.IsRequiredSeparateParcel && !cappedItems.Contains(x))
                 .ToList();
 
             if (normalItems.Count > 0)

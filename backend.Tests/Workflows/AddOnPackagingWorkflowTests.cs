@@ -180,6 +180,38 @@ public class AddOnPackagingWorkflowTests
             new CheckoutItemDto { Quantity = 1, AddOns = [new() { AddOnId = p.BoxId }, new() { AddOnId = box2.AddOnId }] })));
     }
 
+    // s15r (user 2026-10-23): hộp premium tối đa 4 cái / kiện → 10 cái = kiện 4 + 4 + 2, chỉ chứa hàng đóng hộp
+    [Fact]
+    public async Task Boxed_units_go_in_parcels_of_at_most_the_addon_limit()
+    {
+        var p = await SetupAsync();
+        var app = p.S.App;
+        await using var _d = app;
+        await using (var db = app.CreateDbContext())
+        {
+            foreach (var stock in await db.Set<es.Stock>().Where(x => x.ProductVariantID == p.S.VariantId).ToListAsync())
+                (stock.OnHand, stock.ReservedQuantity) = (stock.WarehouseID == 1 ? 100 : 0, 0);
+            await db.SaveChangesAsync();
+        }
+
+        await app.ActAsAdminOperatorAsync(1);
+        var small = await app.RunAsync(sp => AddOns(sp).CreateAsync(new ProductAddOnUpsertDto
+        {
+            ProductId = p.S.ProductId, Name = "Hộp nhỏ", InputType = AddOnInputType.None, PricingBasis = AddOnPricingBasis.PerUnit,
+            PackagingEffect = AddOnPackagingEffect.Replace, PackagingWeight = 100m, PackagingLength = 20m, PackagingWidth = 15m,
+            PackagingHeight = 5m, MaxUnitsPerParcel = 4
+        }));
+        Assert.Equal(4, small.MaxUnitsPerParcel);
+
+        app.ActAs(3, "Customer");
+        await app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(p.S.VariantId,
+            new CheckoutItemDto { Quantity = 10, AddOns = [new() { AddOnId = small.AddOnId }] }));
+        var parcels = app.Carrier.RateRequests.Last().ParcelSpec;
+        var unitWeight = parcels.Max(x => x.TotalWeight) / 4;
+        Assert.Equal([4m, 4m, 2m], parcels.Select(x => x.TotalWeight / unitWeight).OrderByDescending(x => x).ToList());
+        Assert.All(parcels, x => Assert.Equal(20m, x.Length));
+    }
+
     [Fact]
     public void Resolve_rules()
     {
@@ -214,6 +246,15 @@ public class AddOnPackagingWorkflowTests
             new AddOnPackagingOverride { Weight = 1, Length = 1, Width = 1, Height = 1 })]));
 
         Assert.NotNull(AddOnPackagingRules.ValidateSelection([AddOnPackagingEffect.Replace, AddOnPackagingEffect.Replace]));
+
+        // Giới hạn cái / kiện: chỉ cho Thay thế, ≥ 1; spec đã tính mang theo giới hạn; chia đầy trước
+        Assert.Equal(4, AddOnPackagingRules.Resolve(normal, 10, [new(1, AddOnPackagingEffect.Replace, AddOnPricingBasis.PerUnit, 1, 2, 2, 2, null, 4)])!.MaxUnitsPerParcel);
+        Assert.Null(AddOnPackagingRules.ValidateDefinition(AddOnPackagingEffect.Replace, AddOnPricingBasis.PerUnit, 1, 2, 2, 2, 4));
+        Assert.NotNull(AddOnPackagingRules.ValidateDefinition(AddOnPackagingEffect.Replace, AddOnPricingBasis.PerUnit, 1, 2, 2, 2, 0));
+        Assert.NotNull(AddOnPackagingRules.ValidateDefinition(AddOnPackagingEffect.Add, AddOnPricingBasis.PerUnit, 1, 0, 0, 0, 4));
+        Assert.Equal([4, 4, 2], AddOnPackagingRules.ChunkQuantity(10, 4));
+        Assert.Equal([3], AddOnPackagingRules.ChunkQuantity(3, 4));
+        Assert.Empty(AddOnPackagingRules.ChunkQuantity(0, 4));
         Assert.Null(AddOnPackagingRules.ValidateSelection([AddOnPackagingEffect.Replace, AddOnPackagingEffect.Add, AddOnPackagingEffect.Add]));
     }
 

@@ -204,10 +204,10 @@ public class ProductAddOnService(StoreDbContext db) : IProductAddOnService
             dto.Name, dto.Description, dto.Price, dto.InputType, dto.MaxTextLength, dto.PricingBasis,
             dto.ProductId, dto.CategoryId, dto.MaterialVariantId, dto.MaterialQuantity,
             (dto.Choices ?? []).Select(c => (c.Label, c.Price, c.IsActive)).ToList()));
-        error ??= dto.PackagingEffect == AddOnPackagingEffect.None && Enum.IsDefined(dto.PackagingEffect)
+        error ??= dto.PackagingEffect == AddOnPackagingEffect.None && Enum.IsDefined(dto.PackagingEffect) && dto.MaxUnitsPerParcel == null
             ? null
             : AddOnPackagingRules.ValidateDefinition(dto.PackagingEffect, dto.PricingBasis,
-                dto.PackagingWeight, dto.PackagingLength, dto.PackagingWidth, dto.PackagingHeight);
+                dto.PackagingWeight, dto.PackagingLength, dto.PackagingWidth, dto.PackagingHeight, dto.MaxUnitsPerParcel);
         if (error != null)
             throw new BadRequestException(error);
 
@@ -239,6 +239,7 @@ public class ProductAddOnService(StoreDbContext db) : IProductAddOnService
         addOn.PackagingLength = packaging ? dto.PackagingLength : 0m;
         addOn.PackagingWidth = packaging ? dto.PackagingWidth : 0m;
         addOn.PackagingHeight = packaging ? dto.PackagingHeight : 0m;
+        addOn.MaxUnitsPerParcel = dto.PackagingEffect == AddOnPackagingEffect.Replace ? dto.MaxUnitsPerParcel : null;
         addOn.IsActive = dto.IsActive;
         addOn.UpdatedAt = now;
     }
@@ -311,6 +312,7 @@ public class ProductAddOnService(StoreDbContext db) : IProductAddOnService
             PackagingLength = x.PackagingLength,
             PackagingWidth = x.PackagingWidth,
             PackagingHeight = x.PackagingHeight,
+            MaxUnitsPerParcel = x.MaxUnitsPerParcel,
             IsActive = x.IsActive,
             SortOrder = x.SortOrder,
             Choices = x.Choices.OrderBy(c => c.SortOrder).ThenBy(c => c.Id)

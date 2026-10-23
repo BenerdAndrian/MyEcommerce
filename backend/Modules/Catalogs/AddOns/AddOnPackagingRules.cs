@@ -51,13 +51,18 @@ public static class AddOnPackagingRules
     public sealed record Selected(
         int AddOnId, AddOnPackagingEffect Effect, AddOnPricingBasis PricingBasis,
         decimal Weight, decimal Length, decimal Width, decimal Height,
-        AddOnPackagingOverride? Override);
+        AddOnPackagingOverride? Override,
+        int? MaxUnitsPerParcel = null);
 
     public static string? ValidateDefinition(AddOnPackagingEffect effect, AddOnPricingBasis basis,
-        decimal weight, decimal length, decimal width, decimal height)
+        decimal weight, decimal length, decimal width, decimal height, int? maxUnitsPerParcel = null)
     {
         if (!Enum.IsDefined(effect))
             return "Kiểu đóng gói của add-on không hợp lệ.";
+        if (maxUnitsPerParcel != null && effect != AddOnPackagingEffect.Replace)
+            return "Chỉ add-on thay quy cách đóng gói (hộp…) mới đặt số cái tối đa mỗi kiện.";
+        if (maxUnitsPerParcel is < 1)
+            return "Số cái tối đa mỗi kiện phải từ 1.";
         if (weight < 0 || length < 0 || width < 0 || height < 0)
             return "Cân nặng / kích thước đóng gói của add-on không được âm.";
 
@@ -80,6 +85,15 @@ public static class AddOnPackagingRules
         effects.Count(x => x == AddOnPackagingEffect.Replace) > 1
             ? "Mỗi dòng hàng chỉ chọn được một add-on thay quy cách đóng gói (hộp quà…)."
             : null;
+
+    // Chia số lượng thành các kiện tối đa `maxPerParcel` cái, đầy trước (10, 4 → 4, 4, 2)
+    public static List<int> ChunkQuantity(int quantity, int maxPerParcel)
+    {
+        var chunks = new List<int>();
+        for (var left = quantity; left > 0; left -= maxPerParcel)
+            chunks.Add(Math.Min(left, maxPerParcel));
+        return chunks;
+    }
 
     public static string? ValidateOverride(decimal weight, decimal length, decimal width, decimal height) =>
         weight <= 0 || length <= 0 || width <= 0 || height <= 0
@@ -133,6 +147,7 @@ public static class AddOnPackagingRules
         // Bản tính trong bộ nhớ (không lưu): giữ chủ / id của quy cách thường để truy vết
         return new PackagingSpec
         {
+            MaxUnitsPerParcel = replace?.MaxUnitsPerParcel,
             Id = normal?.Id ?? 0,
             ProductId = normal?.ProductId,
             ProductVariantId = normal?.ProductVariantId,

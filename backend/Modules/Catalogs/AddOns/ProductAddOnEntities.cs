@@ -54,6 +54,8 @@ public class ProductAddOn
     public decimal PackagingLength { get; set; }
     public decimal PackagingWidth { get; set; }
     public decimal PackagingHeight { get; set; }
+    // s15r (user 2026-10-23): chỉ add-on Thay thế — tối đa bao nhiêu cái (đã đóng hộp) mỗi kiện; null = không giới hạn riêng
+    public int? MaxUnitsPerParcel { get; set; }
 
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
