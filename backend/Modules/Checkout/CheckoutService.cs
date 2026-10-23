@@ -377,14 +377,17 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
     // ============================================================
 
     var orderItemCommands =
-        orderItems
+        checkoutItems
             .Select(x => new OrderItemCommand
             {
                 ProductVariantId =
                     x.ProductVariantId,
 
                 Quantity =
-                    x.Quantity
+                    x.Quantity,
+
+                PackagingAddOnIds =
+                    CheckoutPricing.PackagingAddOnIds(x.AddOns)
             })
             .ToList();
 
@@ -611,7 +614,10 @@ private async Task<CheckoutResultDto>
                     productVariant.Id,
 
                 Quantity =
-                    quantity
+                    quantity,
+
+                PackagingAddOnIds =
+                    CheckoutPricing.PackagingAddOnIds(addOns)
             }
         };
 
@@ -1014,7 +1020,8 @@ private async Task<CheckoutResultDto>
                     .Select(x => new OrderItemDto
                     {
                         ProductVariantId = x.ProductVariantId,
-                        Quantity = x.Quantity
+                        Quantity = x.Quantity,
+                        PackagingAddOnIds = x.PackagingAddOnIds
                     })
                     .ToList(),
                 userAddress);
@@ -1524,7 +1531,7 @@ private decimal CalculateSelectedShippingFee(
         return await SaveAndBuildResultAsync(session);
     }
 
-    // s15r: đổi add-on của 1 dòng trong phiên (thay cả bộ). Chỉ đổi tiền hàng → tính lại tổng + kẹp điểm, không báo giá ship lại.
+    // s15r: đổi add-on của 1 dòng trong phiên (thay cả bộ): tính lại tổng + kẹp điểm; add-on đóng gói đổi → báo giá ship lại.
     public async Task<CheckoutResultDto> SetItemAddOnsAsync(Guid checkoutSessionId, int productVariantId, List<AddOnSelectionInput> selections)
     {
         var session = await GetSessionOrThrowAsync(checkoutSessionId);
@@ -1532,8 +1539,14 @@ private decimal CalculateSelectedShippingFee(
         var item = session.CheckoutItems.FirstOrDefault(x => x.ProductVariantId == productVariantId)
             ?? throw new NotFoundException("Sản phẩm không có trong phiên checkout.");
 
+        var before = CheckoutPricing.PackagingAddOnIds(item.AddOns);
         item.AddOns = await _addOns.ResolveAsync(item.ProductId, item.Quantity, selections ?? []);
-        CheckoutCalculationService.RecalculateTotal(session);
+
+        // Add-on đổi quy cách đóng gói → báo giá ship lại (giữ method đã chọn); không đổi → chỉ tính lại tổng
+        if (!before.SequenceEqual(CheckoutPricing.PackagingAddOnIds(item.AddOns)))
+            session = await _checkoutCalculationService.ChangingShippingInsuranceCalculationAsync(session);
+        else
+            CheckoutCalculationService.RecalculateTotal(session);
 
         return await SaveAndBuildResultAsync(session);
     }

@@ -18,12 +18,12 @@ public class AddOnCheckoutWorkflowTests
     private static IProductAddOnService AddOns(IServiceProvider sp) => sp.GetRequiredService<IProductAddOnService>();
     private static ICartAddOnService CartAddOns(IServiceProvider sp) => sp.GetRequiredService<ICartAddOnService>();
 
-    private sealed record Setup(AppHarness App, int CartItemId, int VariantId, int ProductId, int Quantity,
+    internal sealed record Setup(AppHarness App, int CartItemId, int VariantId, int ProductId, int Quantity,
         int EngravingId, int WrapId, int RedChoiceId, int MaterialVariantId);
 
     // Admin tạo: khắc tên (chữ, theo đơn vị) cho sản phẩm của dòng giỏ 1; gói quà (lựa chọn, theo dòng, 1 vật tư/lần) cho danh mục.
     // Vật tư = variant không có trong giỏ, tồn ở kho 1 = materialStock.
-    private static async Task<Setup> SetupAsync(int materialStock = 5)
+    internal static async Task<Setup> SetupAsync(int materialStock = 5)
     {
         var app = new AppHarness();
         await using (var db = app.CreateDbContext())

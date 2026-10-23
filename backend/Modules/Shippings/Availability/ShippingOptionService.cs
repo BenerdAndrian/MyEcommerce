@@ -4,13 +4,16 @@ public class ShippingOptionService : IShippingOptionService
     private readonly IShippingMethodAvailabilityService _shippingMethodAvailabilityService;
     private readonly ISuperFastShippingService _superFastShippingService;
     private readonly IShippingCalculationService _shippingCalculationService;
+    private readonly IAddOnPackagingScope _packagingScope;
 
     public ShippingOptionService(
         IShippingAllocationService shippingAllocationService,
         IShippingMethodAvailabilityService shippingMethodAvailabilityService,
         ISuperFastShippingService superFastShippingService,
-        IShippingCalculationService shippingCalculationService)
+        IShippingCalculationService shippingCalculationService,
+        IAddOnPackagingScope packagingScope)
     {
+        _packagingScope = packagingScope;
         _shippingCalculationService = shippingCalculationService;
         _shippingAllocationService = shippingAllocationService;
         _shippingMethodAvailabilityService = shippingMethodAvailabilityService;
@@ -31,6 +34,9 @@ public class ShippingOptionService : IShippingOptionService
         IReadOnlyDictionary<int, decimal>? insuredUnitValues = null,
         StockCredit? stockCredit = null)
     {
+        // s15r: quy cách đơn vị của dòng có add-on đóng gói (hộp quà…) dùng cho cả phương án này
+        _packagingScope.Set(items);
+
         var optimizedShipments =
             await _shippingAllocationService
                 .CalculateShippingAllocationsAsync(

@@ -26,6 +26,8 @@ public class CheckoutItemAddOn
     public bool IsPersonalised { get; set; }
     public int? MaterialVariantId { get; set; }
     public int MaterialQuantity { get; set; }
+    // s15r: add-on đổi quy cách đóng gói → báo giá ship tính theo AddOnPackagingRules
+    public AddOnPackagingEffect PackagingEffect { get; set; }
 }
 
 // Một chỗ kiểm + tính add-on của một dòng cho giỏ, checkout và đặt hàng: add-on còn bật và áp cho sản phẩm (riêng sản phẩm,
@@ -88,9 +90,13 @@ public class AddOnSelectionResolver(StoreDbContext db) : IAddOnSelectionResolver
                 IsRefundable = addOn.IsRefundable,
                 IsPersonalised = addOn.IsPersonalised,
                 MaterialVariantId = addOn.MaterialVariantId,
-                MaterialQuantity = ProductAddOnRules.MaterialNeeded(addOn.MaterialVariantId, addOn.MaterialQuantity, addOn.PricingBasis, quantity)
+                MaterialQuantity = ProductAddOnRules.MaterialNeeded(addOn.MaterialVariantId, addOn.MaterialQuantity, addOn.PricingBasis, quantity),
+                PackagingEffect = addOn.PackagingEffect
             });
         }
+
+        if (AddOnPackagingRules.ValidateSelection(result.Select(x => x.PackagingEffect)) is { } packagingError)
+            throw new BadRequestException(packagingError);
 
         await EnsureMaterialStockAsync(result, ct);
         return result;

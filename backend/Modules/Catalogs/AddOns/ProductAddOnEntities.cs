@@ -47,6 +47,14 @@ public class ProductAddOn
     public int? MaterialVariantId { get; set; }
     public int MaterialQuantity { get; set; } = 1;
 
+    // s15r (user 2026-10-23, thay D10): ảnh hưởng tới quy cách đóng gói 1 đơn vị (AddOnPackagingRules); gram / cm.
+    // Cộng thêm: phần cộng vào; Thay thế: kích thước hộp + cân nặng hộp (cộng cân nặng hàng)
+    public AddOnPackagingEffect PackagingEffect { get; set; }
+    public decimal PackagingWeight { get; set; }
+    public decimal PackagingLength { get; set; }
+    public decimal PackagingWidth { get; set; }
+    public decimal PackagingHeight { get; set; }
+
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -85,6 +93,10 @@ public class ProductAddOnConfiguration :
         builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.Price).HasPrecision(18, 2);
+        builder.Property(x => x.PackagingWeight).HasPrecision(18, 2);
+        builder.Property(x => x.PackagingLength).HasPrecision(18, 2);
+        builder.Property(x => x.PackagingWidth).HasPrecision(18, 2);
+        builder.Property(x => x.PackagingHeight).HasPrecision(18, 2);
         builder.HasIndex(x => new { x.ProductId, x.SortOrder });
         builder.HasIndex(x => new { x.CategoryId, x.SortOrder });
         builder.HasOne<ef.Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);

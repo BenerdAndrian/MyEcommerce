@@ -185,6 +185,7 @@ public class ProductAddOnService(StoreDbContext db) : IProductAddOnService
                 PricingBasis = x.PricingBasis,
                 IsRefundable = x.IsRefundable,
                 IsPersonalised = x.IsPersonalised,
+                PackagingEffect = x.PackagingEffect,
                 Available = x.MaterialVariantId == null ||
                     materialStock.GetValueOrDefault(x.MaterialVariantId.Value) >=
                     ProductAddOnRules.MaterialNeeded(x.MaterialVariantId, x.MaterialQuantity, x.PricingBasis, quantity),
@@ -203,6 +204,10 @@ public class ProductAddOnService(StoreDbContext db) : IProductAddOnService
             dto.Name, dto.Description, dto.Price, dto.InputType, dto.MaxTextLength, dto.PricingBasis,
             dto.ProductId, dto.CategoryId, dto.MaterialVariantId, dto.MaterialQuantity,
             (dto.Choices ?? []).Select(c => (c.Label, c.Price, c.IsActive)).ToList()));
+        error ??= dto.PackagingEffect == AddOnPackagingEffect.None && Enum.IsDefined(dto.PackagingEffect)
+            ? null
+            : AddOnPackagingRules.ValidateDefinition(dto.PackagingEffect, dto.PricingBasis,
+                dto.PackagingWeight, dto.PackagingLength, dto.PackagingWidth, dto.PackagingHeight);
         if (error != null)
             throw new BadRequestException(error);
 
@@ -228,6 +233,12 @@ public class ProductAddOnService(StoreDbContext db) : IProductAddOnService
         addOn.IsPersonalised = dto.IsPersonalised;
         addOn.MaterialVariantId = dto.MaterialVariantId;
         addOn.MaterialQuantity = dto.MaterialVariantId == null ? 1 : dto.MaterialQuantity;
+        var packaging = dto.PackagingEffect != AddOnPackagingEffect.None;
+        addOn.PackagingEffect = dto.PackagingEffect;
+        addOn.PackagingWeight = packaging ? dto.PackagingWeight : 0m;
+        addOn.PackagingLength = packaging ? dto.PackagingLength : 0m;
+        addOn.PackagingWidth = packaging ? dto.PackagingWidth : 0m;
+        addOn.PackagingHeight = packaging ? dto.PackagingHeight : 0m;
         addOn.IsActive = dto.IsActive;
         addOn.UpdatedAt = now;
     }
@@ -295,6 +306,11 @@ public class ProductAddOnService(StoreDbContext db) : IProductAddOnService
             MaterialVariantId = x.MaterialVariantId,
             MaterialSku = x.MaterialVariantId is { } m ? skus.GetValueOrDefault(m) : null,
             MaterialQuantity = x.MaterialQuantity,
+            PackagingEffect = x.PackagingEffect,
+            PackagingWeight = x.PackagingWeight,
+            PackagingLength = x.PackagingLength,
+            PackagingWidth = x.PackagingWidth,
+            PackagingHeight = x.PackagingHeight,
             IsActive = x.IsActive,
             SortOrder = x.SortOrder,
             Choices = x.Choices.OrderBy(c => c.SortOrder).ThenBy(c => c.Id)

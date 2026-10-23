@@ -241,6 +241,10 @@ public static class CheckoutPricing
             currency);
     }
 
+    // s15r: id add-on đổi quy cách đóng gói của dòng (sắp xếp, để so sánh / gửi vào phương án ship)
+    public static List<int> PackagingAddOnIds(IEnumerable<CheckoutItemAddOn> addOns) =>
+        addOns.Where(x => x.PackagingEffect != AddOnPackagingEffect.None).Select(x => x.AddOnId).OrderBy(x => x).ToList();
+
     // s15r: tiền hàng khách trả trước điểm thưởng = hàng sau khuyến mại + add-on (giá đầy đủ, D5).
     // Cũng là cơ sở giới hạn dùng điểm (D6: add-on trả được bằng điểm).
     public static decimal GoodsAmount(decimal subtotal, decimal discountOnTotal, decimal addOnAmount) =>

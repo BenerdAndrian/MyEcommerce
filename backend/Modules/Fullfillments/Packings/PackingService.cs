@@ -343,6 +343,12 @@ public partial class PackingService : IPackingService
 
         foreach (var parcelItem in parcel.ParcelItems)
         {
+            var orderItem = parcelItem.OrderWarehouseItem?.OrderItem;
+
+            // s15r: vật tư add-on (giấy gói…) không tính riêng — cân nặng / kích thước nằm trong quy cách đóng gói của add-on
+            if (orderItem?.IsAddOnMaterial == true)
+                continue;
+
             var productId =
                 parcelItem.ProductVariant?.ProductID
                 ?? parcelItem.OrderWarehouseItem?.OrderItem?
@@ -353,7 +359,9 @@ public partial class PackingService : IPackingService
                 await _packagingSpecRepository
                     .GetByProductVariantOrProductId(
                         parcelItem.ProductVariantId,
-                        productId);
+                        productId,
+                        orderItem?.AddOns.Select(x => x.AddOnId).ToList() ?? [],
+                        orderItem?.Quantity ?? parcelItem.Quantity);
 
             items.Add(new ProductVariantInOrder
             {

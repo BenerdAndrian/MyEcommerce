@@ -5,9 +5,14 @@ public class PackagingSpecRepository
     : BaseRepository<PackagingSpec>,
       IPackagingSpecRepository
 {
-    public PackagingSpecRepository(StoreDbContext context)
+    private readonly IAddOnPackagingScope _packagingScope;
+    private readonly IAddOnPackagingSpecs _addOnPackaging;
+
+    public PackagingSpecRepository(StoreDbContext context, IAddOnPackagingScope packagingScope, IAddOnPackagingSpecs addOnPackaging)
         : base(context)
     {
+        _packagingScope = packagingScope;
+        _addOnPackaging = addOnPackaging;
     }
 
     public async Task<PackagingSpec?> GetByProductIdAsync(
@@ -33,9 +38,23 @@ public class PackagingSpecRepository
             .FirstOrDefaultAsync(x =>
                 x.ProductVariantId == productVariantId);
     }
+    // s15r: addOnIds/lineQuantity = add-on đóng gói của dòng (đóng gói đơn đã đặt); null = lấy theo phương án ship đang lập
     public async Task<PackagingSpec?> GetByProductVariantOrProductId(
         int productVariantId,
-        int productId)
+        int productId,
+        IReadOnlyCollection<int>? addOnIds = null,
+        int lineQuantity = 0)
+    {
+        var normal = await GetNormalUnitSpecAsync(productVariantId, productId);
+
+        var (scopeIds, scopeQuantity) = _packagingScope.For(productVariantId);
+        var ids = addOnIds ?? scopeIds;
+        return ids.Count == 0
+            ? normal
+            : await _addOnPackaging.ApplyAsync(productVariantId, productId, addOnIds != null ? lineQuantity : scopeQuantity, normal, ids);
+    }
+
+    private async Task<PackagingSpec?> GetNormalUnitSpecAsync(int productVariantId, int productId)
     {
         return await _dbSet
             .AsNoTracking()

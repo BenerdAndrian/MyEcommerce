@@ -182,7 +182,8 @@ public partial class OrderService : IOrderService
             .Select(x => new OrderItemDto
             {
                 ProductVariantId = x.ProductVariantId,
-                Quantity = x.Quantity
+                Quantity = x.Quantity,
+                PackagingAddOnIds = CheckoutPricing.PackagingAddOnIds(x.AddOns)
             })
             .ToList();
 
@@ -1743,7 +1744,12 @@ public partial class OrderService : IOrderService
                     .Select(x => new OrderItemDto
                     {
                         ProductVariantId = x.ProductVariantId,
-                        Quantity = x.Quantity
+                        Quantity = x.Quantity,
+                        // s15r: add-on đóng gói của dòng (ApplyAsync tự bỏ add-on không đổi quy cách)
+                        PackagingAddOnIds = order.OrderItems
+                            .Where(i => !i.IsFreeLine && i.ProductVariantID == x.ProductVariantId)
+                            .SelectMany(i => i.AddOns.Select(a => a.AddOnId))
+                            .ToList()
                     })
                     .ToList(),
                 address,

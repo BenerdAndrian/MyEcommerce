@@ -7,11 +7,15 @@ public class ProductVariantRepository
       IProductVariantRepository
 {
     private readonly StoreDbContext _context;
+    private readonly IAddOnPackagingScope _packagingScope;
+    private readonly IAddOnPackagingSpecs _addOnPackaging;
 
-    public ProductVariantRepository(StoreDbContext context)
+    public ProductVariantRepository(StoreDbContext context, IAddOnPackagingScope packagingScope, IAddOnPackagingSpecs addOnPackaging)
        : base(context)
     {
         _context = context;
+        _packagingScope = packagingScope;
+        _addOnPackaging = addOnPackaging;
     }
     public async Task<List<ProductVariants>> GetAllProductVariantByIdsAsync(List<int> ProductVariantIds)
     {
@@ -64,6 +68,11 @@ public class ProductVariantRepository
                     .Where(x => x.ProductVariantId == null && x.ProductId == variant.ProductID)
                     .OrderBy(x => x.Quantity)
                     .FirstOrDefault()!;
+
+            // s15r: dòng đang lập phương án ship có add-on đóng gói → quy cách đơn vị theo add-on (AddOnPackagingRules)
+            var (addOnIds, quantity) = _packagingScope.For(variant.Id);
+            if (addOnIds.Count > 0)
+                variant.PackagingSpec = (await _addOnPackaging.ApplyAsync(variant.Id, variant.ProductID, quantity, variant.PackagingSpec, addOnIds))!;
         }
     }
 

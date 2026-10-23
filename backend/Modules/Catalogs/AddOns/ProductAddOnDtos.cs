@@ -16,6 +16,12 @@ public class ProductAddOnUpsertDto
     public bool IsPersonalised { get; set; }
     public int? MaterialVariantId { get; set; }
     public int MaterialQuantity { get; set; } = 1;
+    // s15r: đóng gói (0 không ảnh hưởng, 1 cộng thêm, 2 thay thế); gram / cm
+    public AddOnPackagingEffect PackagingEffect { get; set; }
+    public decimal PackagingWeight { get; set; }
+    public decimal PackagingLength { get; set; }
+    public decimal PackagingWidth { get; set; }
+    public decimal PackagingHeight { get; set; }
     public bool IsActive { get; set; } = true;
     public int? SortOrder { get; set; }
     // Sửa: lựa chọn có ChoiceId được cập nhật, không có ChoiceId được thêm; lựa chọn cũ không gửi lên bị tắt (không xóa)
@@ -48,6 +54,11 @@ public class ProductAddOnDto
     public int? MaterialVariantId { get; set; }
     public string? MaterialSku { get; set; }
     public int MaterialQuantity { get; set; }
+    public AddOnPackagingEffect PackagingEffect { get; set; }
+    public decimal PackagingWeight { get; set; }
+    public decimal PackagingLength { get; set; }
+    public decimal PackagingWidth { get; set; }
+    public decimal PackagingHeight { get; set; }
     public bool IsActive { get; set; }
     public int SortOrder { get; set; }
     public List<ProductAddOnChoiceDto> Choices { get; set; } = [];
@@ -74,6 +85,8 @@ public class ProductAddOnOptionDto
     public AddOnPricingBasis PricingBasis { get; set; }
     public bool IsRefundable { get; set; }
     public bool IsPersonalised { get; set; }
+    // s15r: khách biết add-on đổi quy cách đóng gói (phí ship có thể đổi)
+    public AddOnPackagingEffect PackagingEffect { get; set; }
     // false = vật tư (giấy gói, ruy băng…) không đủ tồn cho số lượng hỏi → không chọn được
     public bool Available { get; set; }
     public List<ProductAddOnChoiceOptionDto> Choices { get; set; } = [];
@@ -91,4 +104,25 @@ public class ProductAddOnExclusionDto
 {
     public int AddOnId { get; set; }
     public string Name { get; set; } = "";
+}
+
+// PUT api/admin/addons/{id}/packaging-overrides/products/{productId} | variants/{variantId}: quy cách 1 đơn vị ĐẦY ĐỦ khi có add-on
+public class AddOnPackagingOverrideDto
+{
+    public int OverrideId { get; set; }
+    public int AddOnId { get; set; }
+    public int? ProductId { get; set; }
+    public int? ProductVariantId { get; set; }
+    public decimal Weight { get; set; }
+    public decimal Length { get; set; }
+    public decimal Width { get; set; }
+    public decimal Height { get; set; }
+}
+
+public class AddOnPackagingOverrideInput
+{
+    public decimal Weight { get; set; }
+    public decimal Length { get; set; }
+    public decimal Width { get; set; }
+    public decimal Height { get; set; }
 }

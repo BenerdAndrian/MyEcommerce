@@ -319,7 +319,8 @@ public class CheckoutCalculationService : ICheckoutCalculationService
             .Select(x => new OrderItemDto
             {
                 ProductVariantId = x.ProductVariantId,
-                Quantity = x.Quantity
+                Quantity = x.Quantity,
+                PackagingAddOnIds = CheckoutPricing.PackagingAddOnIds(x.AddOns)
             })
             .ToList();
     }
