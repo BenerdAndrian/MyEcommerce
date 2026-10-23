@@ -310,6 +310,7 @@ public class SalesInvoiceService(
         db.Set<es.Order>().AsNoTracking()
             .Include(x => x.user)
             .Include(x => x.OrderItems).ThenInclude(x => x.ProductVariants).ThenInclude(x => x.Product)
+            .Include(x => x.OrderItems).ThenInclude(x => x.AddOns)
             .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == orderId, cancellationToken);
 

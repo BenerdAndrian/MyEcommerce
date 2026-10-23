@@ -21,7 +21,7 @@ public class OrderRepository
             x.OrderFulfillmentStatus == OrderFulfillmentStatus.Completed &&
             x.OrderItems.Any(i =>
                 i.ProductVariants.ProductID == productId &&
-                !i.IsGift &&
+                !i.IsGift && !i.IsAddOnMaterial &&
                 i.ReturnedQuantity < i.Quantity));
     }
 
@@ -217,6 +217,7 @@ public class OrderRepository
     {
         return await _dbSet
             .Include(x => x.OrderItems)
+                .ThenInclude(x => x.AddOns)
             .Include(x => x.OrderWarehouses)
                 .ThenInclude(x => x.Items)
             .Include(x => x.OrderWarehouses)
@@ -285,7 +286,10 @@ internal static class OrderItemDetailQuery
                 .ThenInclude(x => x.ProductVariants)
                     .ThenInclude(x => x.ProductVariantValues)
                         .ThenInclude(x => x.OptionValue)
-                            .ThenInclude(x => x.ProductOptions);
+                            .ThenInclude(x => x.ProductOptions)
+            // s15r: add-on của dòng (bản chụp)
+            .Include(x => x.OrderItems)
+                .ThenInclude(x => x.AddOns);
 }
 
 // Trạng thái mới nhất của order sau khi đã khóa (LockOrderForUpdateAsync)

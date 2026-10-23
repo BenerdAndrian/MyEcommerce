@@ -25,8 +25,8 @@ public partial class OrderService
             var item = order.OrderItems.FirstOrDefault(x => x.Id == orderItemId)
                 ?? throw new BadRequestException($"Dòng hàng {orderItemId} không thuộc đơn này.");
 
-            if (item.IsGift)
-                throw new BadRequestException("Không thể ghi chú cho quà tặng.");
+            if (item.IsFreeLine)
+                throw new BadRequestException("Không thể ghi chú cho quà tặng / vật tư đi kèm.");
         }
 
         await _unitOfWork.BeginTransactionAsync();

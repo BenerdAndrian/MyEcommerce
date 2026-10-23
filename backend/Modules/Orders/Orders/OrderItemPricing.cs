@@ -6,7 +6,7 @@ using es;
 //  - Phí ship: ShippingFeeAmount (phí gốc của item, đã chia theo shipment) − ShippingDiscountAmount
 //    (reward ship cấp item) − OrderShippingDiscountAmount (freeship cấp đơn phân bổ).
 // Mọi phân bổ dùng largest remainder ở đơn vị nhỏ nhất của tiền tệ: tổng các item = đúng tổng của đơn.
-// Quà tặng: mọi khoản = 0 (không có giá trị hoàn).
+// Quà tặng / vật tư add-on (IsFreeLine): mọi khoản = 0 (không có giá trị hoàn).
 public static class OrderItemPricing
 {
     public static void ApplyProductDiscounts(
@@ -15,9 +15,9 @@ public static class OrderItemPricing
         decimal productDiscount,
         string currency)
     {
-        var lines = items.Where(x => !x.IsGift).OrderBy(x => x.ProductVariantID).ToList();
+        var lines = items.Where(x => !x.IsFreeLine).OrderBy(x => x.ProductVariantID).ToList();
 
-        foreach (var gift in items.Where(x => x.IsGift))
+        foreach (var gift in items.Where(x => x.IsFreeLine))
         {
             gift.ProductDiscountAmount = 0m;
             gift.OrderProductDiscountAmount = 0m;
@@ -71,7 +71,7 @@ public static class OrderItemPricing
     {
         foreach (var item in items)
         {
-            if (item.IsGift || !selectedByVariant.TryGetValue(item.ProductVariantID, out var selected))
+            if (item.IsFreeLine || !selectedByVariant.TryGetValue(item.ProductVariantID, out var selected))
             {
                 item.ShippingFeeAmount = 0m;
                 item.ShippingDiscountAmount = 0m;
@@ -89,24 +89,39 @@ public static class OrderItemPricing
 
     // s15q: giảm bằng điểm (cấp đơn) chia cho các dòng theo tiền hàng còn lại sau khuyến mại (largest remainder):
     // hoàn tiền / tích điểm / hóa đơn theo tiền khách thực trả, điểm không bao giờ đổi thành tiền mặt.
+    // s15r: add-on cũng trả được bằng điểm (D6) → mỗi dòng add-on nhận phần riêng theo tiền add-on (cần Include OrderItem.AddOns).
     public static void ApplyLoyaltyDiscount(IReadOnlyCollection<OrderItem> items, decimal amount, string currency)
     {
         foreach (var item in items)
+        {
             item.LoyaltyDiscountAmount = 0m;
+            foreach (var addOn in item.AddOns)
+                addOn.LoyaltyDiscountAmount = 0m;
+        }
 
-        var lines = items.Where(x => !x.IsGift).OrderBy(x => x.ProductVariantID).ToList();
+        var lines = items.Where(x => !x.IsFreeLine).OrderBy(x => x.ProductVariantID).ToList();
         if (lines.Count == 0 || amount <= 0)
             return;
 
+        // Khóa: dòng hàng = ProductVariantID (> 0), dòng add-on = số âm theo thứ tự (không trùng)
+        var addOns = lines.SelectMany(x => x.AddOns).ToList();
         var shares = AllocateCapped(amount, lines.Select(x =>
-        {
-            var remaining = Math.Max(0m, x.UnitPrice * x.Quantity - x.ProductDiscountAmount);
-            return (x.ProductVariantID, remaining, remaining);
-        }).ToList(), currency);
+            {
+                var remaining = Math.Max(0m, x.UnitPrice * x.Quantity - x.ProductDiscountAmount);
+                return (x.ProductVariantID, remaining, remaining);
+            })
+            .Concat(addOns.Select((a, i) => (-(i + 1), a.Amount, a.Amount)))
+            .ToList(), currency);
 
         foreach (var line in lines)
             line.LoyaltyDiscountAmount = shares[line.ProductVariantID];
+        for (var i = 0; i < addOns.Count; i++)
+            addOns[i].LoyaltyDiscountAmount = shares[-(i + 1)];
     }
+
+    // s15r: tiền khách thực trả cho một add-on (cơ sở hoàn tiền ở phase 3)
+    public static decimal PaidAddOnAmount(OrderItemAddOn addOn) =>
+        Math.Max(0m, addOn.Amount - addOn.LoyaltyDiscountAmount);
 
     public static decimal PaidProductAmount(OrderItem item) =>
         Math.Max(0m, item.UnitPrice * item.Quantity - item.ProductDiscountAmount - item.LoyaltyDiscountAmount);

@@ -37,6 +37,20 @@ namespace es
         public bool IsGift{set;get;}
         public int? GiftPromotionId{set;get;}
 
+        // s15r: vật tư add-on (giấy gói, ruy băng…) — dòng giá 0 lấy từ tồn kho thật của kho giao dòng cha,
+        // giữ/xuất/hủy như quà tặng; không hoàn tiền, không đổi trả riêng
+        public bool IsAddOnMaterial{set;get;}
+        public int? AddOnParentOrderItemId{set;get;}
+        public virtual OrderItem? AddOnParent{set;get;}
+
+        // Dòng không tự có giá trị (quà tặng, vật tư add-on): không giảm giá, không phí ship, không hoàn tiền,
+        // không đổi trả, không vào thống kê doanh thu. Một chỗ cho luật "dòng hàng khách trả tiền".
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+        public bool IsFreeLine => IsGift || IsAddOnMaterial;
+
+        // s15r: add-on của dòng (bản chụp lúc đặt)
+        public virtual ICollection<OrderItemAddOn> AddOns{set;get;} = new List<OrderItemAddOn>();
+
         // Vòng đời nhận hàng / after-sale của item (decision 8)
         public OrderItemReceiptStatus ReceiptStatus{set;get;} = OrderItemReceiptStatus.AwaitingDelivery;
         public DateTime? DeliveredAt{set;get;}

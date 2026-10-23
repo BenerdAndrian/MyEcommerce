@@ -265,7 +265,7 @@ public class PaymentRefundService : IPaymentRefundService
         if (existing.Count > 0)
             return null;
 
-        if (orderItem.IsGift || quantity <= 0)
+        if (orderItem.IsFreeLine || quantity <= 0)
             return null;
 
         var payment = await _paymentRepository.GetPaymentByOrderId(orderItem.OrderID);

@@ -48,6 +48,10 @@ public static class ProductAddOnRules
     public static int ChargeQuantity(AddOnPricingBasis basis, int quantity) =>
         basis == AddOnPricingBasis.PerLine ? 1 : Math.Max(0, quantity);
 
+    // Tiền add-on của dòng: giá đầy đủ (không khuyến mại — D5) × số lần tính phí
+    public static decimal Amount(decimal unitPrice, AddOnPricingBasis basis, int quantity) =>
+        unitPrice * ChargeQuantity(basis, quantity);
+
     // Vật tư cần cho dòng (0 nếu add-on không dùng vật tư)
     public static int MaterialNeeded(int? materialVariantId, int materialQuantity, AddOnPricingBasis basis, int quantity) =>
         materialVariantId == null ? 0 : materialQuantity * ChargeQuantity(basis, quantity);

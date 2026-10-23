@@ -112,7 +112,7 @@ public class StatisticsService(
 
         var paidOrderIds = OrderPaymentsIn(period).Select(x => x.OrderId);
         var items = await db.Set<OrderItem>().AsNoTracking()
-            .Where(x => !x.IsGift && paidOrderIds.Contains(x.OrderID))
+            .Where(x => !x.IsGift && !x.IsAddOnMaterial && paidOrderIds.Contains(x.OrderID))
             .Select(x => new
             {
                 x.ProductVariantID,

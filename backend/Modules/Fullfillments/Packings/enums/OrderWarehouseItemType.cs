@@ -1,5 +1,7 @@
 public enum OrderWarehouseItemType
 {
     Product,
-    Gift
+    Gift,
+    // s15r: vật tư add-on (giấy gói, ruy băng…) của một dòng hàng
+    AddOnMaterial
 }

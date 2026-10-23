@@ -15,7 +15,7 @@ public static class ShippingInsurance
     public static IReadOnlyDictionary<int, decimal>? UnitValues(bool selected, IEnumerable<OrderItem> items) =>
         selected
             ? items
-                .Where(x => !x.IsGift)
+                .Where(x => !x.IsFreeLine)
                 .GroupBy(x => x.ProductVariantID)
                 .ToDictionary(g => g.Key, g => g.First().UnitPrice)
             : null;

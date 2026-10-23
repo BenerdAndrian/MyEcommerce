@@ -24,10 +24,11 @@ public static class SalesInvoiceRules
         return new SalesInvoiceAmounts(total, beforeTax, total - beforeTax);
     }
 
-    // Dòng hóa đơn = hàng khách thực trả (cùng công thức với hoàn tiền / tích điểm: OrderItemPricing) + 1 dòng phí giao hàng
+    // Dòng hóa đơn = hàng khách thực trả (cùng công thức với hoàn tiền / tích điểm: OrderItemPricing) + add-on (dòng riêng, D9)
+    // + 1 dòng phí giao hàng. Vật tư add-on (giấy gói…) không thành dòng riêng: đã nằm trong tiền add-on. Cần Include OrderItem.AddOns.
     public static List<SalesInvoiceLine> Lines(IEnumerable<es.OrderItem> items)
     {
-        var list = items.ToList();
+        var list = items.Where(x => !x.IsAddOnMaterial).ToList();
         var lines = list.Select(x => new SalesInvoiceLine(
                 x.ProductNameSnapshot ?? x.ProductVariants?.Product?.ProductName ?? $"Sản phẩm #{x.ProductVariantID}",
                 x.SkuSnapshot ?? x.ProductVariants?.SKU,
@@ -35,6 +36,8 @@ public static class SalesInvoiceRules
                 OrderItemPricing.PaidProductAmount(x),
                 x.IsGift))
             .ToList();
+        lines.AddRange(list.SelectMany(x => x.AddOns).Select(a => new SalesInvoiceLine(
+            a.ChoiceLabel == null ? a.Name : $"{a.Name} ({a.ChoiceLabel})", null, a.ChargeQuantity, OrderItemPricing.PaidAddOnAmount(a), false)));
         var shipping = list.Sum(OrderItemPricing.PaidShippingAmount);
         if (shipping > 0)
             lines.Add(new SalesInvoiceLine("Phí giao hàng", null, 1, shipping, false));

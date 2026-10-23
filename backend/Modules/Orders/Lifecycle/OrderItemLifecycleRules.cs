@@ -35,6 +35,9 @@ public static class OrderItemLifecycleRules
     {
         if (item.IsGift)
             throw new BadRequestException("Quà tặng không áp dụng trả/đổi hàng.");
+        // s15r: vật tư đã dùng cho add-on (giấy gói…) đi theo dòng cha, không trả/đổi riêng
+        if (item.IsAddOnMaterial)
+            throw new BadRequestException("Vật tư đi kèm add-on không áp dụng trả/đổi riêng.");
 
         switch (item.ReceiptStatus)
         {

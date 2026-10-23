@@ -28,6 +28,8 @@ namespace es
         public int LoyaltyPointsUsed { get; set; }
         public int LoyaltyPointValue { get; set; }
         public decimal LoyaltyDiscountAmount { get; set; }
+        // s15r: tổng add-on (giá đầy đủ, ngoài khuyến mại; đã cộng trong TotalAmount, CheckoutPricing.CalculateOrderTotal)
+        public decimal AddOnAmount { get; set; }
         // ISO 4217 của mọi số tiền trong order (StoreCurrencyOptions.BaseCurrency lúc đặt)
         public string Currency { get; set; } = "VND";
 

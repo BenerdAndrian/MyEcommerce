@@ -60,6 +60,9 @@ public class CheckoutSession
   // s15r: ghi chú cả đơn của khách (OrderNoteRules); ghi chú từng dòng ở CheckoutItem.CustomerNote
   public string? CustomerNote { get; set; }
 
+  // s15r: tổng add-on của các dòng (CheckoutItem.AddOns)
+  public decimal AddOnAmount => CheckoutItems.Sum(x => x.AddOnAmount);
+
   public CheckoutSessionStatus CheckoutSessionStatus { get; set; }
 
   public DateTime CreatedAt { get; set; }

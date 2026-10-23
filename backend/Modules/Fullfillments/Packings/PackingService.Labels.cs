@@ -629,7 +629,7 @@ public partial class PackingService
             .ToDictionary(x => x.Id);
 
         return parcel.ParcelItems.Sum(x =>
-            orderItems.TryGetValue(x.OrderItemId, out var item) && !item.IsGift
+            orderItems.TryGetValue(x.OrderItemId, out var item) && !item.IsFreeLine
                 ? item.UnitPrice * x.Quantity
                 : 0m);
     }

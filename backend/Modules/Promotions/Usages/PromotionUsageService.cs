@@ -49,7 +49,7 @@ public class PromotionUsageService : IPromotionUsageService
         EnsureTransaction();
 
         var now = Now();
-        var paidItems = order.OrderItems.Where(x => !x.IsGift).ToList();
+        var paidItems = order.OrderItems.Where(x => !x.IsFreeLine).ToList();
 
         // promotionId -> các order item nó áp lên
         var coverage = new Dictionary<int, HashSet<int>>();

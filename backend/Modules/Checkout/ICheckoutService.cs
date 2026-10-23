@@ -19,6 +19,9 @@ public interface ICheckoutService
     Task<CheckoutResultDto> SetCustomerNoteAsync(Guid checkoutSessionId, string? note);
     Task<CheckoutResultDto> SetItemNoteAsync(Guid checkoutSessionId, int productVariantId, string? note);
 
+    // s15r: add-on của 1 dòng (thay cả bộ, rỗng = bỏ hết)
+    Task<CheckoutResultDto> SetItemAddOnsAsync(Guid checkoutSessionId, int productVariantId, List<AddOnSelectionInput> selections);
+
     Task<CheckoutResultDto> ChangeShippingMethodAsync(
         Guid checkoutSessionId,
         ChangeCheckoutShippingMethodRequest request);

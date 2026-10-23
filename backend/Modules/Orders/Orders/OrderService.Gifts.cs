@@ -56,7 +56,8 @@ public partial class OrderService
     // đơn vẫn đặt được; không bao giờ tạo quà "ảo" không trừ tồn kho.
     private async Task<GiftAllocationResult> AllocateGiftsAsync(
         List<GiftRequest> gifts,
-        FulfillmentDraft draft)
+        FulfillmentDraft draft,
+        List<MaterialAllocation>? materials = null)
     {
         if (gifts.Count == 0)
             return new GiftAllocationResult([], []);
@@ -64,51 +65,25 @@ public partial class OrderService
         var stocks = await _stockRepository.GetAllProductVariantStocks(
             gifts.Select(x => x.ProductVariantId).Distinct().ToList());
 
-        return AllocateGifts(gifts, draft, stocks);
+        return AllocateGifts(gifts, draft, stocks,
+            materials?.Select(x => (x.WarehouseId, x.Request.MaterialVariantId, x.Request.Quantity)));
     }
 
+    // `alreadyAllocated`: hàng thêm đã chiếm tồn trước quà (vật tư add-on — bắt buộc nên phân bổ trước, s15r)
     internal static GiftAllocationResult AllocateGifts(
         List<GiftRequest> gifts,
         FulfillmentDraft draft,
-        List<Stock> stocks)
+        List<Stock> stocks,
+        IEnumerable<(int WarehouseId, int ProductVariantId, int Quantity)>? alreadyAllocated = null)
     {
-        // Lượng đã dùng trong đơn này theo (kho, variant)
-        var used = draft.Warehouses.Values
-            .SelectMany(w => w.Items.Select(i => (w.WarehouseId, i.ProductVariantId, i.Quantity)))
-            .GroupBy(x => (x.WarehouseId, x.ProductVariantId))
-            .ToDictionary(x => x.Key, x => x.Sum(i => i.Quantity));
+        var used = UsedStock(draft, alreadyAllocated);
 
         var result = new List<GiftAllocation>();
         var dropped = new List<GiftRequest>();
 
         foreach (var gift in gifts)
         {
-            var preferred =
-                gift.SourceVariantId.HasValue &&
-                draft.PrimaryWarehouseByVariant.TryGetValue(gift.SourceVariantId.Value, out var source)
-                    ? source
-                    : (int?)null;
-
-            var candidates = draft.Warehouses.Keys
-                .OrderByDescending(x => x == preferred)
-                .ThenBy(x => x);
-
-            int? chosen = null;
-
-            foreach (var warehouseId in candidates)
-            {
-                var stock = stocks.FirstOrDefault(x =>
-                    x.WarehouseID == warehouseId &&
-                    x.ProductVariantID == gift.ProductVariantId);
-
-                var alreadyUsed = used.GetValueOrDefault((warehouseId, gift.ProductVariantId));
-
-                if (stock != null && stock.Available - alreadyUsed >= gift.Quantity)
-                {
-                    chosen = warehouseId;
-                    break;
-                }
-            }
+            var chosen = PickWarehouse(gift.ProductVariantId, gift.Quantity, gift.SourceVariantId, draft, stocks, used);
 
             if (chosen == null)
             {
@@ -116,13 +91,52 @@ public partial class OrderService
                 continue;
             }
 
-            used[(chosen.Value, gift.ProductVariantId)] =
-                used.GetValueOrDefault((chosen.Value, gift.ProductVariantId)) + gift.Quantity;
-
             result.Add(new GiftAllocation(gift, chosen.Value));
         }
 
         return new GiftAllocationResult(result, dropped);
+    }
+
+    // Lượng đã dùng trong đơn này theo (kho, variant): dòng hàng của phương án + hàng thêm đã phân bổ
+    internal static Dictionary<(int WarehouseId, int ProductVariantId), int> UsedStock(
+        FulfillmentDraft draft,
+        IEnumerable<(int WarehouseId, int ProductVariantId, int Quantity)>? alreadyAllocated = null) =>
+        draft.Warehouses.Values
+            .SelectMany(w => w.Items.Select(i => (w.WarehouseId, i.ProductVariantId, i.Quantity)))
+            .Concat(alreadyAllocated ?? [])
+            .GroupBy(x => (x.WarehouseId, x.ProductVariantId))
+            .ToDictionary(x => x.Key, x => x.Sum(i => i.Quantity));
+
+    // Chọn kho cho hàng thêm (quà / vật tư) trong các kho đã giao đơn này, ưu tiên kho giao dòng nguồn, còn đủ tồn sau khi
+    // trừ phần đơn đã dùng; chọn được thì cộng vào `used`. null = không kho nào đủ.
+    internal static int? PickWarehouse(
+        int productVariantId,
+        int quantity,
+        int? sourceVariantId,
+        FulfillmentDraft draft,
+        List<Stock> stocks,
+        Dictionary<(int WarehouseId, int ProductVariantId), int> used)
+    {
+        var preferred =
+            sourceVariantId.HasValue &&
+            draft.PrimaryWarehouseByVariant.TryGetValue(sourceVariantId.Value, out var source)
+                ? source
+                : (int?)null;
+
+        foreach (var warehouseId in draft.Warehouses.Keys.OrderByDescending(x => x == preferred).ThenBy(x => x))
+        {
+            var stock = stocks.FirstOrDefault(x =>
+                x.WarehouseID == warehouseId &&
+                x.ProductVariantID == productVariantId);
+
+            if (stock != null && stock.Available - used.GetValueOrDefault((warehouseId, productVariantId)) >= quantity)
+            {
+                used[(warehouseId, productVariantId)] = used.GetValueOrDefault((warehouseId, productVariantId)) + quantity;
+                return warehouseId;
+            }
+        }
+
+        return null;
     }
 
     // Đổi địa chỉ: kho giao mới không còn quà → bỏ dòng quà khỏi đơn (orphan của Order → EF xóa khi SaveChanges)
@@ -159,45 +173,56 @@ public partial class OrderService
                 x.ProductVariantID == request.ProductVariantId &&
                 x.GiftPromotionId == request.PromotionId);
 
-            giftItem.WarehouseId = allocation.WarehouseId;
-
-            var orderWarehouse = order.OrderWarehouses.First(x => x.WarehouseId == allocation.WarehouseId);
-
-            var shipment = orderWarehouse.Shipments
-                .Where(x => x.ShippingType == ShippingType.DeliveryShipment)
-                .OrderBy(x => x.ShipmentNumber)
-                .First();
-
-            var parcel = shipment.Parcels.First();
-
-            var warehouseItem = new OrderWarehouseItem
-            {
-                ProductVariantId = request.ProductVariantId,
-                OrderItemId = giftItem.Id,
-                Quantity = request.Quantity,
-                Type = OrderWarehouseItemType.Gift,
-                CheckoutShippingType = shipment.CheckoutShippingMethod ?? ShippingMethodType.Economy,
-                CheckoutShippingRatePerUnit = 0m,
-                CheckoutShippingData = new CheckoutShippingData
-                {
-                    ShippingMethod = shipment.CheckoutShippingMethodName ?? string.Empty,
-                    ShippingCarrier = shipment.CheckoutCarrier ?? string.Empty,
-                    DeliveryDays = shipment.CheckoutDeliveryDays ?? 0
-                }
-            };
-
-            orderWarehouse.Items.Add(warehouseItem);
-            orderWarehouse.TotalQuantity += request.Quantity;
-
-            parcel.ParcelItems.Add(new ParcelItem
-            {
-                ProductVariantId = request.ProductVariantId,
-                OrderItemId = giftItem.Id,
-                OrderWarehouseItem = warehouseItem,
-                Quantity = request.Quantity
-            });
-
-            shipment.IsManuallyAdjusted = true;
+            AttachExtraLine(order, giftItem, allocation.WarehouseId, request.Quantity, OrderWarehouseItemType.Gift);
         }
+    }
+
+    // Hàng thêm giá 0 (quà / vật tư add-on) vào shipment giao hàng đầu tiên của kho đã chọn
+    internal static void AttachExtraLine(
+        Order order,
+        OrderItem item,
+        int warehouseId,
+        int quantity,
+        OrderWarehouseItemType type)
+    {
+        item.WarehouseId = warehouseId;
+
+        var orderWarehouse = order.OrderWarehouses.First(x => x.WarehouseId == warehouseId);
+
+        var shipment = orderWarehouse.Shipments
+            .Where(x => x.ShippingType == ShippingType.DeliveryShipment)
+            .OrderBy(x => x.ShipmentNumber)
+            .First();
+
+        var parcel = shipment.Parcels.First();
+
+        var warehouseItem = new OrderWarehouseItem
+        {
+            ProductVariantId = item.ProductVariantID,
+            OrderItemId = item.Id,
+            Quantity = quantity,
+            Type = type,
+            CheckoutShippingType = shipment.CheckoutShippingMethod ?? ShippingMethodType.Economy,
+            CheckoutShippingRatePerUnit = 0m,
+            CheckoutShippingData = new CheckoutShippingData
+            {
+                ShippingMethod = shipment.CheckoutShippingMethodName ?? string.Empty,
+                ShippingCarrier = shipment.CheckoutCarrier ?? string.Empty,
+                DeliveryDays = shipment.CheckoutDeliveryDays ?? 0
+            }
+        };
+
+        orderWarehouse.Items.Add(warehouseItem);
+        orderWarehouse.TotalQuantity += quantity;
+
+        parcel.ParcelItems.Add(new ParcelItem
+        {
+            ProductVariantId = item.ProductVariantID,
+            OrderItemId = item.Id,
+            OrderWarehouseItem = warehouseItem,
+            Quantity = quantity
+        });
+
+        shipment.IsManuallyAdjusted = true;
     }
 }

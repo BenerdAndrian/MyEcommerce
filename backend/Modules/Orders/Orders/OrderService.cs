@@ -38,6 +38,7 @@ public partial class OrderService : IOrderService
     private readonly UnpaidOrderOptions _unpaidOrderOptions;
     private readonly IBusinessSettingsService _businessSettings;
     private readonly ILoyaltyService _loyalty;
+    private readonly IAddOnSelectionResolver _addOnResolver;
     private readonly TimeProvider _timeProvider;
     private readonly ICurrentUserService _currentUserService;
     private readonly IDomainEventOutbox _domainEvents;
@@ -75,6 +76,7 @@ public partial class OrderService : IOrderService
         IOptions<UnpaidOrderOptions> unpaidOrderOptions,
         IBusinessSettingsService businessSettings,
         ILoyaltyService loyalty,
+        IAddOnSelectionResolver addOnResolver,
         TimeProvider timeProvider,
         ICurrentUserService currentUserService,
         IDomainEventOutbox domainEvents,
@@ -112,6 +114,7 @@ public partial class OrderService : IOrderService
         _unpaidOrderOptions = unpaidOrderOptions.Value;
         _businessSettings = businessSettings;
         _loyalty = loyalty;
+        _addOnResolver = addOnResolver;
         _timeProvider = timeProvider;
         _currentUserService = currentUserService;
         _domainEvents = domainEvents;
@@ -186,6 +189,10 @@ public partial class OrderService : IOrderService
         // 1. Sản phẩm + giá
         var variants = await ValidateProductsAsync(session);
 
+        // s15r: add-on kiểm + tính lại theo DB (tiền từng dòng phải khớp phiên)
+        var addOnsByVariant = await ResolveSessionAddOnsAsync(session);
+        var addOnAmount = addOnsByVariant.Values.SelectMany(x => x).Sum(x => x.Amount);
+
         // 2. Promotion (auto + voucher/coupon) qua PromotionEngine
         var promotionResult =
             await _promotionEngine.RecalculatePromotionsAsync(
@@ -224,12 +231,14 @@ public partial class OrderService : IOrderService
                 .First(i => i.ProductVariantId == x.Id).Quantity);
 
         // s15q: điểm thưởng — điều kiện Admin phải còn như lúc khách chọn; số dư kiểm lại khi trừ điểm trong transaction
-        var loyaltyDiscount = await ValidateLoyaltyRedemptionAsync(session, Math.Max(0m, subtotal - discountOnTotal));
+        var loyaltyDiscount = await ValidateLoyaltyRedemptionAsync(
+            session, CheckoutPricing.GoodsAmount(subtotal, discountOnTotal, addOnAmount));
 
         var total =
             CheckoutPricing.CalculateOrderTotal(
                 subtotal,
                 discountOnTotal,
+                addOnAmount,
                 loyaltyDiscount,
                 shippingFee,
                 shippingDiscount,
@@ -259,11 +268,15 @@ public partial class OrderService : IOrderService
                 plan,
                 selectedMethods);
 
+        // s15r: vật tư add-on (bắt buộc, phân bổ trước quà): thiếu → 400
+        var materials = await AllocateMaterialsAsync(CollectMaterialRequests(addOnsByVariant), fulfillment);
+
         // Quà tặng: hàng thật từ kho đang giao đơn (decision 10); quà hết hàng bị bỏ, đơn vẫn đặt (user s15)
         var gifts =
             await AllocateGiftsAsync(
                 CollectGiftRequests(evaluation),
-                fulfillment);
+                fulfillment,
+                materials);
         var giftAllocations = gifts.Allocated;
 
         await _unitOfWork.BeginTransactionAsync();
@@ -283,7 +296,9 @@ public partial class OrderService : IOrderService
                     shippingFee,
                     discountOnTotal + shippingDiscount,
                     total,
-                    giftAllocations);
+                    giftAllocations,
+                    addOnsByVariant,
+                    materials);
 
             order.PromotionEvaluationJson = JsonSerializer.Serialize(evaluation);
 
@@ -324,9 +339,10 @@ public partial class OrderService : IOrderService
                 await _loyalty.RedeemForOrderAsync(userId, order.Id, order.LoyaltyPointsUsed, order.LoyaltyDiscountAmount);
 
             AttachFulfillment(order, fulfillment);
+            AttachMaterials(order, materials);
             AttachGifts(order, giftAllocations);
 
-            // Giữ tồn kho theo từng warehouse đã phân bổ (kể cả quà tặng)
+            // Giữ tồn kho theo từng warehouse đã phân bổ (kể cả quà tặng, vật tư add-on)
             foreach (var orderWarehouse in order.OrderWarehouses)
             {
                 foreach (var item in orderWarehouse.Items)
@@ -801,7 +817,7 @@ public partial class OrderService : IOrderService
         IEnumerable<ItemShippingOptionDto> itemOptions)
     {
         var items = order.OrderItems.ToList();
-        var lineVariants = items.Where(x => !x.IsGift).Select(x => x.ProductVariantID).ToHashSet();
+        var lineVariants = items.Where(x => !x.IsFreeLine).Select(x => x.ProductVariantID).ToHashSet();
 
         OrderItemPricing.ApplyProductDiscounts(items, evaluation, productDiscount, order.Currency);
         OrderItemPricing.ApplyLoyaltyDiscount(items, order.LoyaltyDiscountAmount, order.Currency);
@@ -912,7 +928,7 @@ public partial class OrderService : IOrderService
         FulfillmentDraft draft)
     {
         var orderItems = order.OrderItems
-            .Where(x => !x.IsGift)
+            .Where(x => !x.IsFreeLine)
             .ToDictionary(x => x.ProductVariantID);
 
         foreach (var (parcelItem, productVariantId) in draft.ParcelItems)
@@ -941,9 +957,23 @@ public partial class OrderService : IOrderService
         decimal shippingFee,
         decimal discountAmount,
         decimal total,
-        List<GiftAllocation> giftAllocations)
+        List<GiftAllocation> giftAllocations,
+        Dictionary<int, List<CheckoutItemAddOn>> addOnsByVariant,
+        List<MaterialAllocation> materials)
     {
         var address = session.UserAddress!;
+
+        var lines = session.CheckoutItems
+            .Select(x => new OrderItem
+            {
+                ProductVariantID = x.ProductVariantId,
+                Quantity = x.Quantity,
+                UnitPrice = variants[x.ProductVariantId].Price,
+                WarehouseId = fulfillment.PrimaryWarehouseByVariant[x.ProductVariantId],
+                CustomerNote = x.CustomerNote,
+                AddOns = addOnsByVariant.GetValueOrDefault(x.ProductVariantId, []).Select(ToOrderItemAddOn).ToList()
+            })
+            .ToList();
 
         // Order chỉ lưu 1 ShippingMethodId: method được nhiều item chọn nhất
         var mainMethodType = selectedMethods.Values
@@ -978,15 +1008,11 @@ public partial class OrderService : IOrderService
             CreatedAt = now,
             UpdatedAt = now,
 
-            OrderItems = session.CheckoutItems
-                .Select(x => new OrderItem
-                {
-                    ProductVariantID = x.ProductVariantId,
-                    Quantity = x.Quantity,
-                    UnitPrice = variants[x.ProductVariantId].Price,
-                    WarehouseId = fulfillment.PrimaryWarehouseByVariant[x.ProductVariantId],
-                    CustomerNote = x.CustomerNote
-                })
+            AddOnAmount = addOnsByVariant.Values.SelectMany(x => x).Sum(x => x.Amount),
+
+            OrderItems = lines
+                // s15r: vật tư add-on (giá 0, gắn dòng cha)
+                .Concat(BuildMaterialItems(materials, lines))
                 // Quà tặng: giá 0, không có giá trị hoàn tiền
                 .Concat(giftAllocations.Select(x => new OrderItem
                 {
@@ -1680,7 +1706,7 @@ public partial class OrderService : IOrderService
         _codAvailabilityPolicy.EnsureAllowed(paymentMethod, address.Country?.CountryCode);
 
         var lines = order.OrderItems
-            .Where(x => !x.IsGift)
+            .Where(x => !x.IsFreeLine)
             .Select(x => new FulfillmentLine(x.ProductVariantID, x.Quantity, $"#{x.ProductVariantID}"))
             .ToList();
 
@@ -1806,6 +1832,7 @@ public partial class OrderService : IOrderService
                 CheckoutPricing.CalculateOrderTotal(
                     order.SubTotal,
                     productDiscount,
+                    order.AddOnAmount,
                     order.LoyaltyDiscountAmount,
                     shippingFee,
                     shippingDiscount,
@@ -1824,12 +1851,16 @@ public partial class OrderService : IOrderService
                     plan,
                     selectedMethods);
 
-            var gifts = await AllocateGiftsAsync(giftRequests, fulfillment);
+            // s15r: vật tư add-on phân bổ lại theo kho mới (bắt buộc: thiếu → 400, rollback)
+            var materials = await AllocateMaterialsAsync(MaterialRequestsOf(order), fulfillment);
+
+            var gifts = await AllocateGiftsAsync(giftRequests, fulfillment, materials);
             var giftAllocations = gifts.Allocated;
             droppedGiftNotes = DroppedGiftNotes(gifts);
             RemoveDroppedGiftItems(order, gifts.Dropped);
 
             AttachFulfillment(order, fulfillment);
+            AttachMaterials(order, materials);
             AttachGifts(order, giftAllocations);
 
             foreach (var orderWarehouse in order.OrderWarehouses)
@@ -1845,7 +1876,7 @@ public partial class OrderService : IOrderService
                 }
             }
 
-            foreach (var orderItem in order.OrderItems.Where(x => !x.IsGift))
+            foreach (var orderItem in order.OrderItems.Where(x => !x.IsFreeLine))
             {
                 orderItem.WarehouseId = fulfillment.PrimaryWarehouseByVariant[orderItem.ProductVariantID];
             }

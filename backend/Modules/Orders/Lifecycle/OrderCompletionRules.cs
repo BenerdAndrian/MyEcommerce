@@ -72,7 +72,7 @@ public static class OrderCompletionRules
         if (!CanComplete(order.OrderFulfillmentStatus))
             return false;
 
-        var items = order.OrderItems.Where(x => !x.IsGift).ToList();
+        var items = order.OrderItems.Where(x => !x.IsFreeLine).ToList();
 
         if (items.Count == 0 ||
             items.Any(x => !OrderItemLifecycleRules.IsFinal(
@@ -90,6 +90,6 @@ public static class OrderCompletionRules
     // Đánh giá/bình luận sản phẩm: chỉ khi đơn Completed và item chưa bị trả hết
     public static bool CanReview(Order order, OrderItem item) =>
         order.OrderFulfillmentStatus == OrderFulfillmentStatus.Completed &&
-        !item.IsGift &&
+        !item.IsFreeLine &&
         item.ReturnedQuantity < item.Quantity;
 }

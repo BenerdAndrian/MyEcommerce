@@ -65,6 +65,11 @@ namespace es.Controllers
         public async Task<IActionResult> SetItemNoteAsync(Guid checkoutSessionId, int productVariantId, CustomerNoteRequest request) =>
             Ok(await _CheckoutService.SetItemNoteAsync(checkoutSessionId, productVariantId, request.Note));
 
+        // s15r: add-on của 1 dòng, thay cả bộ: [{ addOnId, choiceId?, text? }] (rỗng = bỏ hết)
+        [HttpPut("{checkoutSessionId:guid}/items/{productVariantId:int}/addons")]
+        public async Task<IActionResult> SetItemAddOnsAsync(Guid checkoutSessionId, int productVariantId, [FromBody] List<AddOnSelectionInput> selections) =>
+            Ok(await _CheckoutService.SetItemAddOnsAsync(checkoutSessionId, productVariantId, selections));
+
         // s15q: điểm thưởng — xem lựa chọn / dùng N điểm (0 = bỏ dùng)
         [HttpGet("{checkoutSessionId:guid}/loyalty-points")]
         public async Task<IActionResult> GetLoyaltyOptionsAsync(Guid checkoutSessionId) =>

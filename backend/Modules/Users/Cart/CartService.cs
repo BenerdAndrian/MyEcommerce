@@ -19,9 +19,11 @@ public class CartService : ICartService
     private readonly IMapper _mapper;
 
     private readonly ICouponCodeResolver _couponCodes;
+    private readonly ICartAddOnService _addOns;
 
-    public CartService(IInventoryService inventoryService,IStockRepository stockRepository,ICartRepository cartRepository, ICartItemRepository cartItemRepository, IMapper mapper, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IProductVariantRepository productVariantRepository, IPromotionEngine promotionEngine, IRedisService redisService, ICouponCodeResolver couponCodes)
+    public CartService(ICartAddOnService addOns, IInventoryService inventoryService,IStockRepository stockRepository,ICartRepository cartRepository, ICartItemRepository cartItemRepository, IMapper mapper, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IProductVariantRepository productVariantRepository, IPromotionEngine promotionEngine, IRedisService redisService, ICouponCodeResolver couponCodes)
     {
+        _addOns = addOns;
         _couponCodes = couponCodes;
         _promotionEngine = promotionEngine;
         _redisService = redisService;
@@ -41,7 +43,9 @@ public class CartService : ICartService
         var cart = await _cartRepository.GetByUserIdAsync(userId);
         if (cart == null) return [];
         var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.Id);
-        return _mapper.Map<List<CartItemResponseDto>>(cartItems);
+        var result = _mapper.Map<List<CartItemResponseDto>>(cartItems);
+        await _addOns.FillAsync(result);
+        return result;
 
     }
 

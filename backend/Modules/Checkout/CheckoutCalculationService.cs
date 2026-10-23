@@ -290,7 +290,7 @@ public class CheckoutCalculationService : ICheckoutCalculationService
         if (session.LoyaltyTerms is { } terms)
         {
             session.LoyaltyPoints = LoyaltyRedeemRules.Clamp(
-                session.LoyaltyPoints, Math.Max(0m, session.TotalOrderSubtotal - session.DiscountOnTotal), terms);
+                session.LoyaltyPoints, CheckoutPricing.GoodsAmount(session.TotalOrderSubtotal, session.DiscountOnTotal, session.AddOnAmount), terms);
             session.LoyaltyDiscountAmount = CurrencyPrecision.Round(LoyaltyRedeemRules.Discount(session.LoyaltyPoints, terms), session.Currency);
             if (session.LoyaltyPoints == 0)
                 session.LoyaltyTerms = null;
@@ -305,6 +305,7 @@ public class CheckoutCalculationService : ICheckoutCalculationService
             CheckoutPricing.CalculateOrderTotal(
                 session.TotalOrderSubtotal,
                 session.DiscountOnTotal,
+                session.AddOnAmount,
                 session.LoyaltyDiscountAmount,
                 session.TotalShippingFee,
                 session.DiscountShippingFee,

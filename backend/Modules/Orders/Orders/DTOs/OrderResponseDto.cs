@@ -18,6 +18,8 @@ public class OrderResponseDto
     // s15q: điểm thưởng đã dùng và số tiền được giảm (đã trừ trong TotalAmount)
     public int LoyaltyPointsUsed { get; set; }
     public decimal LoyaltyDiscountAmount { get; set; }
+    // s15r: tổng add-on (đã cộng trong TotalAmount)
+    public decimal AddOnAmount { get; set; }
 
     // Snapshot thông tin giao hàng
     public string ReceiverName { get; set; } = null!;
@@ -64,9 +66,26 @@ public class OrderItemResponseDto
     public bool IsGift { get; set; }
     // s15r: ghi chú của khách cho dòng này
     public string? CustomerNote { get; set; }
+    // s15r: add-on của dòng (bản chụp lúc đặt); dòng vật tư add-on (giấy gói…) có IsAddOnMaterial + dòng cha
+    public List<OrderItemAddOnResponseDto> AddOns { get; set; } = new();
+    public bool IsAddOnMaterial { get; set; }
+    public int? AddOnParentOrderItemId { get; set; }
     // Vòng đời nhận hàng của item: FE dùng để hiện nút "xác nhận đã nhận" / "đổi trả" (còn hạn AfterSalesDeadline)
     public OrderItemReceiptStatus ReceiptStatus { get; set; }
     public DateTime? DeliveredAt { get; set; }
     public DateTime? AfterSalesDeadline { get; set; }
     public int ReturnedQuantity { get; set; }
+}
+
+public class OrderItemAddOnResponseDto
+{
+    public int AddOnId { get; set; }
+    public string Name { get; set; } = "";
+    public string? ChoiceLabel { get; set; }
+    public string? Text { get; set; }
+    public decimal UnitPrice { get; set; }
+    public int ChargeQuantity { get; set; }
+    public decimal Amount { get; set; }
+    public bool IsRefundable { get; set; }
+    public bool IsPersonalised { get; set; }
 }

@@ -46,6 +46,9 @@ public class CheckoutResultDto
 
     // s15r: ghi chú cả đơn (tối đa 500); ghi chú từng dòng ở CheckoutItems[].CustomerNote (tối đa 200)
     public string? CustomerNote { get; set; }
+
+    // s15r: tổng add-on (đã cộng trong TotalPromotionAppliedOrderPrice)
+    public decimal AddOnAmount { get; set; }
 }
 
 public class CheckoutItem
@@ -71,6 +74,9 @@ public class CheckoutItem
     public List<GiftedItem>? CheckoutItemGifted { set; get; }
     // s15r: ghi chú của khách cho dòng này; item chỉ tạo 1 lần lúc mở session nên tính lại không làm mất
     public string? CustomerNote { set; get; }
+    // s15r: add-on đã kiểm + tính tiền của dòng (giá đầy đủ, ngoài khuyến mại); đặt hàng kiểm lại theo DB
+    public List<CheckoutItemAddOn> AddOns { set; get; } = [];
+    public decimal AddOnAmount => AddOns.Sum(x => x.Amount);
 
 }
 

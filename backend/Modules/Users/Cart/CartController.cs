@@ -9,11 +9,18 @@ using Microsoft.AspNetCore.Mvc;
 public class CartController : ControllerBase
 {
     private readonly ICartService _cartService;
+    private readonly ICartAddOnService _cartAddOns;
 
-    public CartController(ICartService cartService)
+    public CartController(ICartService cartService, ICartAddOnService cartAddOns)
     {
         _cartService = cartService;
+        _cartAddOns = cartAddOns;
     }
+
+    // s15r: chọn add-on cho 1 dòng giỏ, thay cả bộ: [{ addOnId, choiceId?, text? }] (rỗng = bỏ hết)
+    [HttpPut("items/{cartItemId:int}/addons")]
+    public async Task<IActionResult> SetCartItemAddOnsAsync(int cartItemId, [FromBody] List<AddOnSelectionInput> selections) =>
+        Ok(await _cartAddOns.SetAsync(cartItemId, selections));
 
     // ============================================================
     // GET: api/cart

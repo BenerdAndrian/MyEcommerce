@@ -20,6 +20,10 @@ public class CartProfile : Profile
                         OptionName = v.OptionValue.ProductOptions.OptionName,
                         OptionValue = v.OptionValue.Value
                     })))
-            .ForMember(x => x.Subtotal, opt => opt.MapFrom(x => x.ProductVariants.Price * x.Quantity));
+            .ForMember(x => x.Subtotal, opt => opt.MapFrom(x => x.ProductVariants.Price * x.Quantity))
+            // s15r: add-on điền bởi CartAddOnService.FillAsync (giá hiện tại qua resolver)
+            .ForMember(x => x.AddOns, opt => opt.Ignore())
+            .ForMember(x => x.AddOnAmount, opt => opt.Ignore())
+            .ForMember(x => x.AddOnWarning, opt => opt.Ignore());
     }
 }

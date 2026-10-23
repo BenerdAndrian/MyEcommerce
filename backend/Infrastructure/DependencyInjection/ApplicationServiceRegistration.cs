@@ -175,6 +175,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IOptionTemplateService, OptionTemplateService>();
         // s15r: add-on theo sản phẩm / danh mục (design/product-addons.md)
         services.AddScoped<IProductAddOnService, ProductAddOnService>();
+        services.AddScoped<IAddOnSelectionResolver, AddOnSelectionResolver>();
+        services.AddScoped<ICartAddOnService, CartAddOnService>();
         // Sinh variant theo tổ hợp (O3)
         services.AddScoped<IVariantGeneratorService, VariantGeneratorService>();
         // Tra variant theo mã quét (P4)

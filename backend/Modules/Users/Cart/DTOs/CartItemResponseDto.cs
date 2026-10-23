@@ -14,6 +14,11 @@ public class CartItemResponseDto
     public List<CartItemOptionDto> Options { get; set; } = new();
 
     public decimal Subtotal { get; set; }
+
+    // s15r: add-on của dòng (giá hiện tại) + tổng tiền add-on; AddOnWarning khi lựa chọn đã lưu không còn hợp lệ
+    public List<CheckoutItemAddOn> AddOns { get; set; } = [];
+    public decimal AddOnAmount { get; set; }
+    public string? AddOnWarning { get; set; }
 }
 
 public class CartItemOptionDto

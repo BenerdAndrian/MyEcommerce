@@ -16,6 +16,9 @@ namespace es
         [ForeignKey("ProductVariantID")]
         public virtual ProductVariants ProductVariants{set;get;}
         public int Quantity{set;get;}
-       
+
+        // s15r: add-on khách chọn cho dòng này (một bộ cho cả dòng — v1)
+        public virtual ICollection<CartItemAddOn> AddOns{set;get;} = new List<CartItemAddOn>();
+
     }
 }

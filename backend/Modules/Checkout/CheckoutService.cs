@@ -34,6 +34,8 @@ namespace Checkout
 
         private readonly ICouponCodeResolver _couponCodes;
         private readonly ILoyaltyService _loyalty;
+        private readonly IAddOnSelectionResolver _addOns;
+        private readonly ICartAddOnService _cartAddOns;
 
         public CheckoutService(
             IUnitOfWork unitOfWork,
@@ -57,9 +59,13 @@ namespace Checkout
             ICodAvailabilityPolicy codAvailabilityPolicy,
             IGiftAvailability giftAvailability,
             ICouponCodeResolver couponCodes,
-            ILoyaltyService loyalty)
+            ILoyaltyService loyalty,
+            IAddOnSelectionResolver addOns,
+            ICartAddOnService cartAddOns)
         {
             _loyalty = loyalty;
+            _addOns = addOns;
+            _cartAddOns = cartAddOns;
             _couponCodes = couponCodes;
             _giftAvailability = giftAvailability;
             _codAvailabilityPolicy = codAvailabilityPolicy;
@@ -358,6 +364,14 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
             })
             .ToList();
 
+    // s15r: add-on đã chọn ở giỏ (kiểm + tính lại theo giá hiện tại; không hợp lệ → 400, khách sửa ở giỏ)
+    var cartAddOns = await _cartAddOns.GetSelectionsByVariantAsync(userId);
+    foreach (var checkoutItem in checkoutItems)
+    {
+        if (cartAddOns.TryGetValue(checkoutItem.ProductVariantId, out var selections))
+            checkoutItem.AddOns = await _addOns.ResolveAsync(checkoutItem.ProductId, checkoutItem.Quantity, selections);
+    }
+
     // ============================================================
     // 7. OrderItemCommand
     // ============================================================
@@ -520,6 +534,9 @@ public async Task<CheckoutResultDto> CheckoutItemAsync(
     if (!ProductAvailability.IsSellable(productVariant))
         throw new BadRequestException(ProductAvailability.NotSellableMessage);
 
+    // s15r: add-on chọn khi mua ngay — kiểm trước khi gọi khuyến mại / carrier
+    var addOns = await _addOns.ResolveAsync(productVariant.ProductID, dto.Quantity, dto.AddOns ?? []);
+
     var userId =
         _userCurrentService.UserId;
 
@@ -553,6 +570,7 @@ public async Task<CheckoutResultDto> CheckoutItemAsync(
         userId,
         productVariant,
         dto.Quantity,
+        addOns,
         promotionResult.Evaluation,
         promotionResult.AutoPromotions);
 }
@@ -562,6 +580,7 @@ private async Task<CheckoutResultDto>
         int userId,
         ProductVariants productVariant,
         int quantity,
+        List<CheckoutItemAddOn> addOns,
         PromotionEvaluationResultDto promotion,
         List<AlignedPromotion> autoPromotions)
 {
@@ -730,7 +749,10 @@ private async Task<CheckoutResultDto>
 
             PromotionTotalUnitPrice =
                 productVariant.Price * quantity
-                - discountAmount
+                - discountAmount,
+
+            AddOns =
+                addOns
         };
 
     // ============================================================
@@ -814,6 +836,7 @@ private async Task<CheckoutResultDto>
         CheckoutPricing.CalculateOrderTotal(
             totalOrderSubtotal,
             discountOnTotal,
+            checkoutItems.Sum(x => x.AddOnAmount),
             0m,   // phiên mới chưa dùng điểm
             shippingFee,
             shippingDiscount,
@@ -969,7 +992,10 @@ private async Task<CheckoutResultDto>
             session.TotalPromotionAppliedOrderPrice,
 
         CustomerNote =
-            session.CustomerNote
+            session.CustomerNote,
+
+        AddOnAmount =
+            session.AddOnAmount
     };
 }
         //Orchestrator function
@@ -1479,7 +1505,8 @@ private decimal CalculateSelectedShippingFee(
             LoyaltyPointsUsed = session.LoyaltyPoints,
             LoyaltyDiscountAmount = session.LoyaltyDiscountAmount,
             Loyalty = await BuildLoyaltyOptionsAsync(session),
-            CustomerNote = session.CustomerNote
+            CustomerNote = session.CustomerNote,
+            AddOnAmount = session.AddOnAmount
         };
     }
 
@@ -1493,6 +1520,20 @@ private decimal CalculateSelectedShippingFee(
         var session = await GetSessionOrThrowAsync(checkoutSessionId);
 
         session.CustomerNote = normalized;
+
+        return await SaveAndBuildResultAsync(session);
+    }
+
+    // s15r: đổi add-on của 1 dòng trong phiên (thay cả bộ). Chỉ đổi tiền hàng → tính lại tổng + kẹp điểm, không báo giá ship lại.
+    public async Task<CheckoutResultDto> SetItemAddOnsAsync(Guid checkoutSessionId, int productVariantId, List<AddOnSelectionInput> selections)
+    {
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        var item = session.CheckoutItems.FirstOrDefault(x => x.ProductVariantId == productVariantId)
+            ?? throw new NotFoundException("Sản phẩm không có trong phiên checkout.");
+
+        item.AddOns = await _addOns.ResolveAsync(item.ProductId, item.Quantity, selections ?? []);
+        CheckoutCalculationService.RecalculateTotal(session);
 
         return await SaveAndBuildResultAsync(session);
     }
@@ -1527,7 +1568,7 @@ private decimal CalculateSelectedShippingFee(
             throw new BadRequestException("Chương trình dùng điểm giảm giá đang tạm tắt.");
 
         var error = LoyaltyRedeemRules.Validate(
-            points, options.SpendablePoints, Math.Max(0m, session.TotalOrderSubtotal - session.DiscountOnTotal), options.Terms);
+            points, options.SpendablePoints, CheckoutPricing.GoodsAmount(session.TotalOrderSubtotal, session.DiscountOnTotal, session.AddOnAmount), options.Terms);
         if (error != null)
             throw new BadRequestException(error);
 
@@ -1542,7 +1583,7 @@ private decimal CalculateSelectedShippingFee(
     {
         var options = await _loyalty.GetRedeemOptionsAsync(session.UserId);
         var maxForOrder = LoyaltyRedeemRules.MaxPointsForOrder(
-            Math.Max(0m, session.TotalOrderSubtotal - session.DiscountOnTotal), options.Terms);
+            CheckoutPricing.GoodsAmount(session.TotalOrderSubtotal, session.DiscountOnTotal, session.AddOnAmount), options.Terms);
 
         return new CheckoutLoyaltyOptionsDto
         {

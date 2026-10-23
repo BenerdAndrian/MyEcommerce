@@ -110,11 +110,13 @@ public class ProductAddOnService(StoreDbContext db) : IProductAddOnService
         return await GetAsync(id, ct);
     }
 
-    // Phase 1: chưa giỏ/đơn nào tham chiếu add-on nên xóa hẳn (lựa chọn + loại trừ xóa theo cascade).
-    // Phase 2 (giỏ / đơn có add-on) thêm chặn: đã dùng → 409, Admin tắt thay vì xóa.
+    // Xóa hẳn (lựa chọn + loại trừ xóa theo cascade) chỉ khi chưa giỏ / đơn nào dùng; đã dùng → 409, Admin tắt thay vì xóa
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var addOn = await LoadAsync(id, ct);
+        if (await db.Set<CartItemAddOn>().AnyAsync(x => x.AddOnId == id, ct) ||
+            await db.Set<OrderItemAddOn>().AnyAsync(x => x.AddOnId == id, ct))
+            throw new ConflictException("Add-on đã được khách chọn trong giỏ hoặc đơn hàng, hãy tắt thay vì xóa.");
         db.Set<ProductAddOn>().Remove(addOn);
         await db.SaveChangesAsync(ct);
     }

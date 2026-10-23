@@ -229,16 +229,22 @@ public static class CheckoutPricing
     public static decimal CalculateOrderTotal(
         decimal subtotal,
         decimal discountOnTotal,
+        decimal addOnAmount,
         decimal loyaltyDiscount,
         decimal shippingFee,
         decimal shippingDiscount,
         string currency)
     {
         return CurrencyPrecision.Round(
-            Math.Max(0m, subtotal - discountOnTotal - loyaltyDiscount)
+            Math.Max(0m, GoodsAmount(subtotal, discountOnTotal, addOnAmount) - loyaltyDiscount)
                 + Math.Max(0m, shippingFee - shippingDiscount),
             currency);
     }
+
+    // s15r: tiền hàng khách trả trước điểm thưởng = hàng sau khuyến mại + add-on (giá đầy đủ, D5).
+    // Cũng là cơ sở giới hạn dùng điểm (D6: add-on trả được bằng điểm).
+    public static decimal GoodsAmount(decimal subtotal, decimal discountOnTotal, decimal addOnAmount) =>
+        Math.Max(0m, subtotal - discountOnTotal) + Math.Max(0m, addOnAmount);
 
     // COD mặc định khi thị trường/provider hỗ trợ (ICodAvailabilityPolicy), còn lại online
     public static int GetDefaultPaymentMethodId(

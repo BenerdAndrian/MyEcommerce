@@ -51,6 +51,9 @@ public class OrderProfile : Profile
         opt => opt.MapFrom(src => ProductImageRules.PrimaryUrlForVariant(src.ProductVariants))
     );
 
+        // s15r: add-on của dòng (cùng tên trường)
+        CreateMap<OrderItemAddOn, OrderItemAddOnResponseDto>();
+
         // Chi tiết đơn của khách: thêm phương thức thanh toán + shipment giao hàng (gán ở OrderService)
         CreateMap<Order, OrderDetailDto>()
             .IncludeBase<Order, OrderResponseDto>()
