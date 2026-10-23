@@ -173,6 +173,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<ILoyaltyService, LoyaltyService>();
         // Mẫu option / thông số theo danh mục (O2)
         services.AddScoped<IOptionTemplateService, OptionTemplateService>();
+        // s15r: add-on theo sản phẩm / danh mục (design/product-addons.md)
+        services.AddScoped<IProductAddOnService, ProductAddOnService>();
         // Sinh variant theo tổ hợp (O3)
         services.AddScoped<IVariantGeneratorService, VariantGeneratorService>();
         // Tra variant theo mã quét (P4)
