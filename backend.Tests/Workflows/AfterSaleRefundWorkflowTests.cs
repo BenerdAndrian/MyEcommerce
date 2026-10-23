@@ -13,13 +13,20 @@ public class AfterSaleRefundWorkflowTests
     private const int AdminId = 1;
     private const int WarehouseId = 1;
 
-    internal static async Task<(AppHarness App, int OrderId)> DeliveredVnPayOrderAsync(IDictionary<string, string?>? configuration = null)
+    // beforeCheckout: chuẩn bị thêm trước khi khách checkout giỏ (vd chọn add-on, s15r); hook phải trả lại vai khách
+    internal static async Task<(AppHarness App, int OrderId)> DeliveredVnPayOrderAsync(IDictionary<string, string?>? configuration = null,
+        Func<AppHarness, Task>? beforeCheckout = null)
     {
         var app = new AppHarness(configuration);
         await using (var db = app.CreateDbContext())
             await TestFixtures.AddShippingConfigAsync(db);
 
         app.ActAs(CustomerId, "Customer");
+        if (beforeCheckout != null)
+        {
+            await beforeCheckout(app);
+            app.ActAs(CustomerId, "Customer");
+        }
         await app.RunAsync(sp => sp.GetRequiredService<ICartService>().SelectCartItemsAsync([1, 2], []));
         var checkout = await app.RunAsync(sp => sp.GetRequiredService<ICheckoutService>().CheckoutMyCartAsync());
         var placed = await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().PlaceOrderAsync(checkout.CheckoutSessionId.ToString()));

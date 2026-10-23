@@ -28,9 +28,35 @@ public class PackingItemDto
     // s15r: ghi chú của khách cho dòng hàng (thay ItemMessage cũ không ai gán)
     public string? CustomerNote { get; set; }
 
+    // s15r phase 3: add-on kho phải làm cho dòng này (khắc, gói quà…) + chữ khách nhập
+    public List<PackingAddOnDto> AddOns { get; set; } = [];
+
     public List<PromotionSnapshotDto> AutoPromotions { get; set; } = [];
 
     public List<PromotionSnapshotDto> UserAppliedPromotions { get; set; } = [];
 
     public List<GiftSnapshotDto> Gifts { get; set; } = [];
+}
+
+// s15r phase 3: add-on của dòng trên phiếu đóng gói (từ bản chụp OrderItemAddOn)
+public class PackingAddOnDto
+{
+    public string Name { get; set; } = "";
+    public string? ChoiceLabel { get; set; }
+    public string? Text { get; set; }
+    public int ChargeQuantity { get; set; }
+    public bool IsPersonalised { get; set; }
+
+    public static List<PackingAddOnDto> From(es.OrderItem? item) =>
+        item?.AddOns
+            .OrderBy(x => x.Id)
+            .Select(x => new PackingAddOnDto
+            {
+                Name = x.Name,
+                ChoiceLabel = x.ChoiceLabel,
+                Text = x.Text,
+                ChargeQuantity = x.ChargeQuantity,
+                IsPersonalised = x.IsPersonalised
+            })
+            .ToList() ?? [];
 }

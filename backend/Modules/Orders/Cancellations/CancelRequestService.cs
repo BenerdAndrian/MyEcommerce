@@ -336,7 +336,7 @@ public class CancelRequestService : ICancelRequestService
                 order.Currency,
                 PaymentRefundReason.OrderCancelled,
                 $"cancel:payment:{payment.Id}",
-                productAmount: order.OrderItems.Sum(OrderItemPricing.PaidProductAmount),
+                productAmount: order.OrderItems.Sum(x => OrderItemPricing.PaidProductAmount(x) + OrderItemPricing.PaidAddOnsAmount(x)),
                 shippingAmount: order.OrderItems.Sum(OrderItemPricing.PaidShippingAmount));
         }
     }

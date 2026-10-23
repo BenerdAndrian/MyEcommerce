@@ -288,8 +288,11 @@ public class PaymentRefundService : IPaymentRefundService
 
         var refundedUnits = previous.Sum(x => x.RefundedQuantity ?? 0);
 
+        // s15r: add-on hoàn được đi cùng hàng, chia theo đơn vị như tiền hàng (cần orderItem.AddOns)
         var product = OrderItemPricing.ShareForUnits(
-            OrderItemPricing.PaidProductAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);
+                OrderItemPricing.PaidProductAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency)
+            + OrderItemPricing.ShareForUnits(
+                OrderItemPricing.RefundableAddOnsAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);
 
         var shipping = OrderItemPricing.ShareForUnits(
             OrderItemPricing.PaidShippingAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);

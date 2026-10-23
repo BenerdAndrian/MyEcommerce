@@ -76,7 +76,7 @@ public class LoyaltyService(
 
     public async Task AwardForOrderAsync(int orderId, CancellationToken cancellationToken = default)
     {
-        var order = await db.Set<Order>().AsNoTracking().Include(x => x.OrderItems)
+        var order = await db.Set<Order>().AsNoTracking().Include(x => x.OrderItems).ThenInclude(x => x.AddOns)
             .FirstOrDefaultAsync(x => x.Id == orderId, cancellationToken);
         if (order == null || order.OrderFulfillmentStatus != OrderFulfillmentStatus.Completed)
             return;
@@ -124,7 +124,7 @@ public class LoyaltyService(
         if (earn == null || entries.Any(x => x.PaymentRefundId == refundId))
             return;
 
-        var order = await db.Set<Order>().AsNoTracking().Include(x => x.OrderItems).SingleAsync(x => x.Id == refund.OrderId, cancellationToken);
+        var order = await db.Set<Order>().AsNoTracking().Include(x => x.OrderItems).ThenInclude(x => x.AddOns).SingleAsync(x => x.Id == refund.OrderId, cancellationToken);
         var target = LoyaltyRules.PointsFor(await NetProductAmountAsync(order, cancellationToken), earn.MoneyPerPoint);
         var delta = target - entries.Sum(x => x.Points);
         if (delta >= 0)
@@ -552,10 +552,10 @@ public class LoyaltyService(
         account.UpdatedAt = Now;
     }
 
-    // Tiền hàng khách đã trả (không phí ship) − phần hàng đã hoàn xong (sổ hoàn tiền)
+    // Tiền hàng khách đã trả (gồm add-on — D6; không phí ship) − phần hàng đã hoàn xong (sổ hoàn tiền)
     private async Task<decimal> NetProductAmountAsync(Order order, CancellationToken cancellationToken)
     {
-        var paid = order.OrderItems.Sum(OrderItemPricing.PaidProductAmount);
+        var paid = order.OrderItems.Sum(x => OrderItemPricing.PaidProductAmount(x) + OrderItemPricing.PaidAddOnsAmount(x));
         var refunded = (await db.Set<PaymentRefund>().AsNoTracking()
             .Where(x => x.OrderId == order.Id && x.Status == PaymentRefundStatus.Completed)
             .Select(x => x.ProductAmount).ToListAsync(cancellationToken)).Sum();

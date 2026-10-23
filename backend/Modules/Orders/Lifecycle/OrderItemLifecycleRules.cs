@@ -30,6 +30,14 @@ public static class OrderItemLifecycleRules
         item.AfterSalesDeadline = now.AddDays(eligibilityDays);
     }
 
+    // s15r (D8): dòng có add-on cá nhân hóa không nhận đổi vì đổi ý (cần Include OrderItem.AddOns)
+    public static void EnsureChangeOfMindAllowed(OrderItem item)
+    {
+        if (item.AddOns.Any(x => x.IsPersonalised))
+            throw new BadRequestException(
+                "Sản phẩm đã cá nhân hóa (khắc tên…) không đổi được vì đổi ý; hàng lỗi hoặc giao nhầm vẫn được hỗ trợ.");
+    }
+
     // Khách chỉ được yêu cầu trả/đổi khi item đã giao, chưa xác nhận và còn trong hạn
     public static void EnsureAfterSalesAllowed(OrderItem item, DateTime now)
     {

@@ -615,6 +615,10 @@ public class AfterSalesService : IAfterSalesService
 
         _orderItemLifecycleService.EnsureAfterSalesAllowed(orderItem);
 
+        // s15r (D8): hàng có add-on cá nhân hóa (khắc tên…) không đổi vì đổi ý; lỗi / giao nhầm vẫn nhận
+        if (request.Reason == ExchangeReason.MindChange)
+            OrderItemLifecycleRules.EnsureChangeOfMindAllowed(orderItem);
+
 
         // ============================================================
         // 11. VALIDATE ORIGINAL QUANTITY
@@ -1264,7 +1268,7 @@ public class AfterSalesService : IAfterSalesService
     private async Task AddReturnRefundObligationAsync(AfterSales afterSale)
     {
         var orderItem =
-            await _orderItemRepository.GetByIdAsync(afterSale.Item.OrderItemId)
+            await _orderItemRepository.GetByIdAsync(afterSale.Item.OrderItemId, q => q.Include(x => x.AddOns))
             ?? throw new NotFoundException("Không tìm thấy sản phẩm của yêu cầu trả hàng.");
 
         await _paymentRefundService.AddAfterSaleReturnAsync(

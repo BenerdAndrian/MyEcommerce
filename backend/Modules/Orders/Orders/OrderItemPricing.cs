@@ -119,9 +119,17 @@ public static class OrderItemPricing
             addOns[i].LoyaltyDiscountAmount = shares[-(i + 1)];
     }
 
-    // s15r: tiền khách thực trả cho một add-on (cơ sở hoàn tiền ở phase 3)
+    // s15r: tiền khách thực trả cho một add-on
     public static decimal PaidAddOnAmount(OrderItemAddOn addOn) =>
         Math.Max(0m, addOn.Amount - addOn.LoyaltyDiscountAmount);
+
+    // s15r phase 3: tiền add-on thực trả của dòng (tích điểm, hủy cả đơn) và phần hoàn được khi trả hàng (D7: trừ add-on
+    // Admin đánh dấu không hoàn, vd đã khắc). Cần Include OrderItem.AddOns.
+    public static decimal PaidAddOnsAmount(OrderItem item) =>
+        item.AddOns.Sum(PaidAddOnAmount);
+
+    public static decimal RefundableAddOnsAmount(OrderItem item) =>
+        item.AddOns.Where(x => x.IsRefundable).Sum(PaidAddOnAmount);
 
     public static decimal PaidProductAmount(OrderItem item) =>
         Math.Max(0m, item.UnitPrice * item.Quantity - item.ProductDiscountAmount - item.LoyaltyDiscountAmount);

@@ -18,6 +18,10 @@ public class OrderItemRepository : BaseRepository<OrderItem>,IOrderItemRepositor
 
     public async Task<OrderItem?> GetByOrderIdAndProductVariantIdAsync(int OrderId, int ProductVariantId,CancellationToken token)
     {
-        return await _dbSet.FirstOrDefaultAsync(x=>x.OrderID == OrderId && x.ProductVariantID == ProductVariantId);
+        // s15r: dòng khách trả tiền (không lấy nhầm quà / vật tư add-on cùng variant), kèm add-on của dòng
+        return await _dbSet
+            .Include(x => x.AddOns)
+            .FirstOrDefaultAsync(x => x.OrderID == OrderId && x.ProductVariantID == ProductVariantId &&
+                                      !x.IsGift && !x.IsAddOnMaterial, token);
     }
 }
