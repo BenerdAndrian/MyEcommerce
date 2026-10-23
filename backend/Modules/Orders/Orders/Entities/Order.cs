@@ -52,6 +52,10 @@ namespace es
         public string? ShippingWardName { get; set; }
         public string ShippingAddressDetail { get; set; } = null!;
 
+        // s15r: ghi chú của khách cho cả đơn (OrderNoteRules); kho xem ở packing, không in lên hóa đơn
+        [StringLength(OrderNoteRules.OrderNoteMaxLength)]
+        public string? CustomerNote { get; set; }
+
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
 

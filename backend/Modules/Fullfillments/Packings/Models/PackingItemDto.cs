@@ -25,7 +25,8 @@ public class PackingItemDto
 
     public string ShippingPreference { get; set; } = null!;
 
-    public string? ItemMessage { get; set; }
+    // s15r: ghi chú của khách cho dòng hàng (thay ItemMessage cũ không ai gán)
+    public string? CustomerNote { get; set; }
 
     public List<PromotionSnapshotDto> AutoPromotions { get; set; } = [];
 

@@ -90,6 +90,15 @@ public class OrderController : ControllerBase
         return Ok(await _OrderService.GetMyOrderDetailAsync(orderId));
     }
 
+    // s15r: khách sửa ghi chú khi đơn còn chờ xác nhận: { note, items: [{ orderItemId, note }] }
+    // note thay ghi chú cả đơn (null/rỗng = xóa); items chỉ đổi các dòng được gửi. Đơn của người khác 404.
+    [Authorize(Roles = "Customer")]
+    [HttpPut("me/{orderId:int}/notes")]
+    public async Task<IActionResult> UpdateMyOrderNotesAsync(int orderId, UpdateOrderNotesRequest request)
+    {
+        return Ok(await _OrderService.UpdateMyOrderNotesAsync(orderId, request));
+    }
+
     [Authorize(Roles = "Admin")]
     [HttpGet("{userId}")]
     public async Task<IActionResult> GetOrdersByUserIdAsync(int userId)

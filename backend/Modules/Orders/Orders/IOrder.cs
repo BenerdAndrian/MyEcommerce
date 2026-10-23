@@ -12,6 +12,9 @@ public interface IOrderService
 
     Task UpdateOrderByIdAsync(int orderId, UpdateOrderDto dto);
 
+    // s15r: khách sửa ghi chú đơn / dòng hàng khi đơn còn chờ xác nhận (OrderNoteRules)
+    Task<OrderDetailDto> UpdateMyOrderNotesAsync(int orderId, UpdateOrderNotesRequest request);
+
     // Khách đổi địa chỉ giao (địa chỉ đã lưu của mình) khi admin chưa xác nhận đơn:
     // phân bổ kho, shipment, phí ship và tổng tiền được tính lại phía server
     Task<PlaceOrderResultDto> ChangeShippingAddressAsync(int orderId, int userAddressId);

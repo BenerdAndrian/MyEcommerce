@@ -19,7 +19,11 @@ public class PackingDetailDto
 
     public int ParcelCount { get; set; }
 
+    // Ghi chú nội bộ của kho (OrderWarehouse.Note)
     public string? Note { get; set; }
+
+    // s15r: ghi chú của khách cho cả đơn (Order.CustomerNote); ghi chú từng dòng ở các item
+    public string? CustomerNote { get; set; }
 
     public OrderWarehouseStatus Status{set;get;}
     public List<OrderWarehouseItemDto> AllocatedItems { get; set; } = [];

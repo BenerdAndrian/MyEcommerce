@@ -973,6 +973,7 @@ public partial class OrderService : IOrderService
             Currency = _orderCurrency,
 
             ShippingMethodId = mainMethod.Id,
+            CustomerNote = session.CustomerNote,
 
             CreatedAt = now,
             UpdatedAt = now,
@@ -983,7 +984,8 @@ public partial class OrderService : IOrderService
                     ProductVariantID = x.ProductVariantId,
                     Quantity = x.Quantity,
                     UnitPrice = variants[x.ProductVariantId].Price,
-                    WarehouseId = fulfillment.PrimaryWarehouseByVariant[x.ProductVariantId]
+                    WarehouseId = fulfillment.PrimaryWarehouseByVariant[x.ProductVariantId],
+                    CustomerNote = x.CustomerNote
                 })
                 // Quà tặng: giá 0, không có giá trị hoàn tiền
                 .Concat(giftAllocations.Select(x => new OrderItem

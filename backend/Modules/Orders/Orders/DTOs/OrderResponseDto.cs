@@ -24,6 +24,9 @@ public class OrderResponseDto
     public string ReceiverPhone { get; set; } = null!;
     public string ShippingAddress { get; set; } = null!;
 
+    // s15r: ghi chú của khách cho cả đơn (sửa được khi còn chờ xác nhận)
+    public string? CustomerNote { get; set; }
+
     public List<OrderItemResponseDto> OrderItems{set;get;} = new();
 
     // Tiền tệ + mốc thời gian để hiển thị danh sách/chi tiết (s15)
@@ -59,6 +62,8 @@ public class OrderItemResponseDto
     // Ảnh của variant (ProductImageRules: ảnh riêng variant → ảnh chung sản phẩm)
     public string? ImageUrl { get; set; }
     public bool IsGift { get; set; }
+    // s15r: ghi chú của khách cho dòng này
+    public string? CustomerNote { get; set; }
     // Vòng đời nhận hàng của item: FE dùng để hiện nút "xác nhận đã nhận" / "đổi trả" (còn hạn AfterSalesDeadline)
     public OrderItemReceiptStatus ReceiptStatus { get; set; }
     public DateTime? DeliveredAt { get; set; }

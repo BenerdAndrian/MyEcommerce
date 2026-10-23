@@ -52,5 +52,9 @@ namespace es
         public string? SkuSnapshot{set;get;}
         public string? OptionsSnapshotJson{set;get;}
 
+        // s15r: ghi chú của khách cho dòng hàng (OrderNoteRules); quà tặng không có
+        [System.ComponentModel.DataAnnotations.StringLength(OrderNoteRules.ItemNoteMaxLength)]
+        public string? CustomerNote{set;get;}
+
     }
 }

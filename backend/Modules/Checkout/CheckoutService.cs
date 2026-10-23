@@ -966,7 +966,10 @@ private async Task<CheckoutResultDto>
             session.TotalOrderSubtotal,
 
         TotalPromotionAppliedOrderPrice =
-            session.TotalPromotionAppliedOrderPrice
+            session.TotalPromotionAppliedOrderPrice,
+
+        CustomerNote =
+            session.CustomerNote
     };
 }
         //Orchestrator function
@@ -1475,8 +1478,36 @@ private decimal CalculateSelectedShippingFee(
             TotalPromotionAppliedOrderPrice = session.TotalPromotionAppliedOrderPrice,
             LoyaltyPointsUsed = session.LoyaltyPoints,
             LoyaltyDiscountAmount = session.LoyaltyDiscountAmount,
-            Loyalty = await BuildLoyaltyOptionsAsync(session)
+            Loyalty = await BuildLoyaltyOptionsAsync(session),
+            CustomerNote = session.CustomerNote
         };
+    }
+
+    // =========================================================
+    // s15r: GHI CHÚ CỦA KHÁCH (OrderNoteRules) — không ảnh hưởng giá/ship nên không tính lại
+    // =========================================================
+
+    public async Task<CheckoutResultDto> SetCustomerNoteAsync(Guid checkoutSessionId, string? note)
+    {
+        var normalized = OrderNoteRules.NormalizeOrderNote(note);
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        session.CustomerNote = normalized;
+
+        return await SaveAndBuildResultAsync(session);
+    }
+
+    public async Task<CheckoutResultDto> SetItemNoteAsync(Guid checkoutSessionId, int productVariantId, string? note)
+    {
+        var normalized = OrderNoteRules.NormalizeItemNote(note);
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        var item = session.CheckoutItems.FirstOrDefault(x => x.ProductVariantId == productVariantId)
+            ?? throw new NotFoundException("Sản phẩm không có trong phiên checkout.");
+
+        item.CustomerNote = normalized;
+
+        return await SaveAndBuildResultAsync(session);
     }
 
     // =========================================================

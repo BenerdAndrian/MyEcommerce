@@ -57,6 +57,9 @@ public class CheckoutSession
   public decimal LoyaltyDiscountAmount { get; set; }
   public LoyaltyRedeemRules.Terms? LoyaltyTerms { get; set; }
 
+  // s15r: ghi chú cả đơn của khách (OrderNoteRules); ghi chú từng dòng ở CheckoutItem.CustomerNote
+  public string? CustomerNote { get; set; }
+
   public CheckoutSessionStatus CheckoutSessionStatus { get; set; }
 
   public DateTime CreatedAt { get; set; }

@@ -56,7 +56,15 @@ namespace es.Controllers
             return Ok(await _CheckoutService.ChangeShippingMethodAsync(checkoutSessionId, request));
         }
 
-        // Checkbox "mua bảo hiểm vận chuyển": { "enabled": true|false }; phí ship được báo giá lại
+        // s15r: ghi chú của khách { "note": "..." } (null/rỗng = xóa); cả đơn tối đa 500, mỗi dòng tối đa 200
+        [HttpPut("{checkoutSessionId:guid}/note")]
+        public async Task<IActionResult> SetCustomerNoteAsync(Guid checkoutSessionId, CustomerNoteRequest request) =>
+            Ok(await _CheckoutService.SetCustomerNoteAsync(checkoutSessionId, request.Note));
+
+        [HttpPut("{checkoutSessionId:guid}/items/{productVariantId:int}/note")]
+        public async Task<IActionResult> SetItemNoteAsync(Guid checkoutSessionId, int productVariantId, CustomerNoteRequest request) =>
+            Ok(await _CheckoutService.SetItemNoteAsync(checkoutSessionId, productVariantId, request.Note));
+
         // s15q: điểm thưởng — xem lựa chọn / dùng N điểm (0 = bỏ dùng)
         [HttpGet("{checkoutSessionId:guid}/loyalty-points")]
         public async Task<IActionResult> GetLoyaltyOptionsAsync(Guid checkoutSessionId) =>
@@ -66,6 +74,7 @@ namespace es.Controllers
         public async Task<IActionResult> ApplyLoyaltyPointsAsync(Guid checkoutSessionId, ApplyLoyaltyPointsRequest request) =>
             Ok(await _CheckoutService.ApplyLoyaltyPointsAsync(checkoutSessionId, request.Points));
 
+        // Checkbox "mua bảo hiểm vận chuyển": { "enabled": true|false }; phí ship được báo giá lại
         [HttpPut("{checkoutSessionId:guid}/shipping-insurance")]
         public async Task<IActionResult> ChangeShippingInsuranceAsync(
             Guid checkoutSessionId,

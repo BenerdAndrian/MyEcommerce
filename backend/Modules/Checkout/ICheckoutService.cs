@@ -15,6 +15,10 @@ public interface ICheckoutService
     Task<CheckoutLoyaltyOptionsDto> GetLoyaltyOptionsAsync(Guid checkoutSessionId);
     Task<CheckoutResultDto> ApplyLoyaltyPointsAsync(Guid checkoutSessionId, int points);
 
+    // s15r: ghi chú của khách cho cả đơn / 1 dòng hàng (null hoặc rỗng = xóa)
+    Task<CheckoutResultDto> SetCustomerNoteAsync(Guid checkoutSessionId, string? note);
+    Task<CheckoutResultDto> SetItemNoteAsync(Guid checkoutSessionId, int productVariantId, string? note);
+
     Task<CheckoutResultDto> ChangeShippingMethodAsync(
         Guid checkoutSessionId,
         ChangeCheckoutShippingMethodRequest request);

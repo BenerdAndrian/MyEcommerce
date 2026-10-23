@@ -6,4 +6,6 @@ public class OrderWarehouseItemDto
     public int Quantity { get; set; }
     public OrderWarehouseItemType Type { get; set; }
     public int? ParentOrderWarehouseItemId { get; set; }
+    // s15r: ghi chú của khách cho dòng hàng (OrderItem.CustomerNote)
+    public string? CustomerNote { get; set; }
 }

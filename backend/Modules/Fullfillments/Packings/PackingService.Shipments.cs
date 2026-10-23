@@ -47,7 +47,8 @@ public partial class PackingService
                     AllocatedQuantity = x.Quantity,
                     PackedQuantity = packed,
                     RemainingQuantity = x.Quantity - packed,
-                    ShippingPreference = x.CheckoutShippingType.ToString()
+                    ShippingPreference = x.CheckoutShippingType.ToString(),
+                    CustomerNote = x.OrderItem?.CustomerNote
                 };
             })
             .Where(x => x.PackedQuantity > 0)
@@ -73,6 +74,7 @@ public partial class PackingService
             ShipmentCount = orderWarehouse.Shipments.Count,
             ParcelCount = orderWarehouse.Shipments.Sum(x => x.Parcels.Count),
             Note = orderWarehouse.Note,
+            CustomerNote = orderWarehouse.Order?.CustomerNote,
             AllocatedItems = allocatedItems,
             PackedItems = packedItems,
             RemainingItems = remainingItems,
@@ -457,7 +459,8 @@ public partial class PackingService
             ProductVariantId = item.ProductVariantId,
             Quantity = quantity,
             Type = item.Type,
-            ParentOrderWarehouseItemId = item.ParentOrderWarehouseItemId
+            ParentOrderWarehouseItemId = item.ParentOrderWarehouseItemId,
+            CustomerNote = item.OrderItem?.CustomerNote
         };
     }
 }

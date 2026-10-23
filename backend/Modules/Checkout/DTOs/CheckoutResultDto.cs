@@ -43,6 +43,9 @@ public class CheckoutResultDto
     public int LoyaltyPointsUsed { get; set; }
     public decimal LoyaltyDiscountAmount { get; set; }
     public CheckoutLoyaltyOptionsDto? Loyalty { get; set; }
+
+    // s15r: ghi chú cả đơn (tối đa 500); ghi chú từng dòng ở CheckoutItems[].CustomerNote (tối đa 200)
+    public string? CustomerNote { get; set; }
 }
 
 public class CheckoutItem
@@ -66,6 +69,8 @@ public class CheckoutItem
     public PackagingSnapshot? PackagingSpec{set;get;}
     public decimal? PromotionTotalUnitPrice { set; get; }
     public List<GiftedItem>? CheckoutItemGifted { set; get; }
+    // s15r: ghi chú của khách cho dòng này; item chỉ tạo 1 lần lúc mở session nên tính lại không làm mất
+    public string? CustomerNote { set; get; }
 
 }
 
