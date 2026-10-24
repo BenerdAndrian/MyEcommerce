@@ -89,6 +89,10 @@ public static class BusinessSettingKeys
     public const string LoyaltyRedeemOrder = "Loyalty.RedeemOrder";
     public const string LoyaltyPointExpiryReminderDays = "Loyalty.PointExpiryReminderDays";
 
+    // s15u (user 2026-10-24: "làm nếu thấy hợp lý"): khách yêu cầu xóa tài khoản → chờ N ngày rồi mới đóng (snapshot
+    // lúc yêu cầu); đăng nhập lại trong thời gian chờ = hủy yêu cầu. 0 = đóng ngay (như trước s15u)
+    public const string AccountDeletionGraceDays = "Accounts.DeletionGraceDays";
+
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
         new[]
         {
@@ -118,6 +122,8 @@ public static class BusinessSettingKeys
                 "Nhắc khách trước khi hết kỳ hạng thành viên (khi sẽ xuống / mất hạng); 0 = không nhắc"),
             new BusinessSettingDefinition(InvoiceVatRatePercent, 10, 0, 20, "percent",
                 "Thuế suất VAT áp khi lập hóa đơn điện tử (giá bán đã gồm thuế); cần kế toán xác nhận"),
+            new BusinessSettingDefinition(AccountDeletionGraceDays, 30, 0, 90, "days",
+                "Thời gian chờ trước khi xóa tài khoản theo yêu cầu của khách (đăng nhập lại để hủy); 0 = xóa ngay"),
             new BusinessSettingDefinition(PackingRequireScanBeforeConfirm, 0, 0, 1, "flag",
                 "1 = kho phải quét mã đủ mọi sản phẩm trong kiện trước khi xác nhận đóng gói"),
         }.ToDictionary(x => x.Key, StringComparer.Ordinal);

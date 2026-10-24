@@ -151,6 +151,9 @@ public static class ApplicationServiceRegistration
         }
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IAccountStatusService, AccountStatusService>();
+        // s15u: yêu cầu xóa tài khoản + thời gian chờ
+        services.AddScoped<IAccountDeletionService, AccountDeletionService>();
+        if (workersEnabled) services.AddHostedService<AccountDeletionWorker>();
         // Kiểm địa chỉ + xác nhận tọa độ dùng chung cho địa chỉ khách và kho (s15c)
         services.AddScoped<IAddressInputService, AddressInputService>();
         // Khách áp coupon bằng mã (s15c)

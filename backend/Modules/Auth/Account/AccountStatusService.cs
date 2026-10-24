@@ -12,9 +12,17 @@ public interface IAccountStatusService
 {
     Task LockAsync(int userId, ReasonInput? reason, CancellationToken cancellationToken = default);
     Task UnlockAsync(int userId, CancellationToken cancellationToken = default);
-    Task CloseOwnAccountAsync(string currentPassword, CancellationToken cancellationToken = default);
     Task CloseAccountAsync(int userId, CancellationToken cancellationToken = default);
+
+    // s15u: việc dở đang chặn đóng tài khoản (rỗng = đóng được) — yêu cầu xóa của khách báo trước cho khách
+    Task<IReadOnlyList<string>> GetClosureBlockersAsync(int userId, CancellationToken cancellationToken = default);
+
+    // s15u: đóng tài khoản có yêu cầu xóa đã hết thời gian chờ. Giành quyền bằng cập nhật có điều kiện (yêu cầu còn và
+    // đến hạn) trong transaction → không đóng nếu khách vừa đăng nhập hủy yêu cầu. Còn việc dở → không đóng, trả lý do.
+    Task<AccountClosureOutcome> CloseScheduledAsync(int userId, DateTime now, CancellationToken cancellationToken = default);
 }
+
+public sealed record AccountClosureOutcome(bool Closed, IReadOnlyList<string> Blockers);
 
 public class AccountStatusService(
     StoreDbContext db,
@@ -68,19 +76,30 @@ public class AccountStatusService(
             cancellationToken);
     }
 
-    public async Task CloseOwnAccountAsync(string currentPassword, CancellationToken cancellationToken = default)
+    public async Task CloseAccountAsync(int userId, CancellationToken cancellationToken = default)
     {
-        var user = await FindAsync(currentUser.UserId, cancellationToken);
-        // Phiên bị chiếm không đủ để xóa tài khoản: cần mật khẩu hiện tại
-        if (!PasswordHashing.Verify(currentPassword, user.HashedPassword))
-            throw new BadRequestException("Mật khẩu hiện tại không đúng.");
-        await CloseAsync(user, cancellationToken);
+        var user = await FindAsync(userId, cancellationToken);
+        var blockers = await BlockersAsync(user, cancellationToken);
+        if (blockers.Count > 0)
+            throw new ConflictException(AccountStatusRules.ClosureBlockedMessage(blockers));
+        await CloseAsync(user, claimScheduledBefore: null, cancellationToken);
     }
 
-    public async Task CloseAccountAsync(int userId, CancellationToken cancellationToken = default) =>
-        await CloseAsync(await FindAsync(userId, cancellationToken), cancellationToken);
+    public async Task<IReadOnlyList<string>> GetClosureBlockersAsync(int userId, CancellationToken cancellationToken = default) =>
+        await BlockersAsync(await FindAsync(userId, cancellationToken), cancellationToken);
 
-    private async Task CloseAsync(User user, CancellationToken cancellationToken)
+    public async Task<AccountClosureOutcome> CloseScheduledAsync(int userId, DateTime now, CancellationToken cancellationToken = default)
+    {
+        var user = await db.Set<User>().SingleOrDefaultAsync(x => x.Id == userId, cancellationToken);
+        if (user == null || !AccountDeletionRules.IsDue(user, now))
+            return new AccountClosureOutcome(false, []);
+        var blockers = await BlockersAsync(user, cancellationToken);
+        if (blockers.Count > 0)
+            return new AccountClosureOutcome(false, blockers);
+        return new AccountClosureOutcome(await CloseAsync(user, claimScheduledBefore: now, cancellationToken), []);
+    }
+
+    private async Task<IReadOnlyList<string>> BlockersAsync(User user, CancellationToken cancellationToken)
     {
         // Mảng cục bộ: EF dịch thành tham số IN (...)
         var finished = AccountStatusRules.FinishedOrderStatuses.ToArray();
@@ -96,15 +115,25 @@ public class AccountStatusService(
                 db.Set<Order>().Any(o => o.Id == x.OrderId && o.UserID == user.Id), cancellationToken),
             await IsLastActiveAdminAsync(user, cancellationToken));
 
-        var blockers = AccountStatusRules.ClosureBlockers(facts);
-        if (blockers.Count > 0)
-            throw new ConflictException(AccountStatusRules.ClosureBlockedMessage(blockers));
+        return AccountStatusRules.ClosureBlockers(facts);
+    }
 
+    // claimScheduledBefore != null: đóng theo yêu cầu xóa đến hạn — chỉ khi yêu cầu vẫn còn (khách chưa đăng nhập hủy)
+    private async Task<bool> CloseAsync(User user, DateTime? claimScheduledBefore, CancellationToken cancellationToken)
+    {
         var originalEmail = user.Email;
         var originalName = user.UserName;
 
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
+            // ⚙️ Giành quyền: cập nhật có điều kiện giữ khóa dòng tới hết transaction; đăng nhập hủy yêu cầu chạy sau
+            // sẽ không thấy yêu cầu nữa, chạy trước thì ở đây 0 dòng → không đóng
+            if (claimScheduledBefore is DateTime due &&
+                await db.Set<User>()
+                    .Where(x => x.Id == user.Id && x.DeletedAt == null && x.DeletionScheduledAt != null && x.DeletionScheduledAt <= due)
+                    .ExecuteUpdateAsync(x => x.SetProperty(u => u.DeletionScheduledAt, (DateTime?)null), cancellationToken) == 0)
+                return false;
+
             // Dữ liệu cá nhân gắn với tài khoản: xóa. Đơn hàng giữ snapshot người nhận (chứng từ giao hàng / kế toán).
             await db.Set<UserAddress>().Where(x => x.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
             var cartIds = db.Set<Cart>().Where(x => x.UserID == user.Id).Select(x => x.Id);
@@ -127,6 +156,11 @@ public class AccountStatusService(
             user.LockReason = null;
             user.LockedByUserId = null;
             user.DeletedAt = Now;
+            // Yêu cầu xóa đã xong: bỏ cả lý do (chữ khách tự nhập có thể chứa thông tin cá nhân)
+            user.DeletionRequestedAt = null;
+            user.DeletionReason = null;
+            user.DeletionScheduledAt = null;
+            user.DeletionBlockedNotifiedAt = null;
             user.SecurityStamp = Guid.NewGuid().ToString("N");
             user.UpdatedAt = Now;
             await db.SaveChangesAsync(cancellationToken);
@@ -137,6 +171,7 @@ public class AccountStatusService(
         await emailSender.SendSafelyAsync(logger, originalEmail, "Tài khoản đã được xóa",
             $"<p>Tài khoản <b>{WebUtility.HtmlEncode(originalName)}</b> đã được xóa. Lịch sử đơn hàng được cửa hàng lưu theo quy định kế toán, thông tin cá nhân trên tài khoản đã được xóa.</p>",
             cancellationToken);
+        return true;
     }
 
     private async Task<User> FindAsync(int userId, CancellationToken cancellationToken)
@@ -170,8 +205,4 @@ public class LockAccountDto
     public string? Reason { get; set; }
 }
 
-public class CloseAccountDto
-{
-    [Required]
-    public string CurrentPassword { get; set; } = null!;
-}
+

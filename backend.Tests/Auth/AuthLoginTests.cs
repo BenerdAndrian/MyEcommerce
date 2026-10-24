@@ -26,7 +26,17 @@ public class AuthLoginTests
             new AccountService(context, new backend.Tests.Fakes.TestCurrentUser { UserId = 1, Role = "Admin" },
                 new RecordingEmailSender(), Options.Create(new EmailOptions()),
                 new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
-                TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<AccountService>.Instance));
+                TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<AccountService>.Instance),
+            new NoDeletionRequests());
+
+    // Đăng nhập ở đây không thử luồng yêu cầu xóa tài khoản (AccountDeletionTests)
+    private sealed class NoDeletionRequests : IAccountDeletionService
+    {
+        public Task<AccountDeletionStatusDto> RequestAsync(AccountDeletionRequestDto request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<List<AccountDeletionReasonDto>> GetReasonsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<bool> CancelOnLoginAsync(es.User user, CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<int> ProcessDueAsync(DateTime? now = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
 
     [Theory]
     [InlineData("123456")]

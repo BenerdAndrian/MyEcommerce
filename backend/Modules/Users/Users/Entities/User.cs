@@ -37,6 +37,15 @@ namespace es
         public int? LockedByUserId{set;get;}
         // Đóng tài khoản (s15c): dữ liệu cá nhân đã ẩn danh, đơn/thanh toán giữ lại cho kế toán; không bao giờ mở lại
         public DateTime? DeletedAt{set;get;}
+
+        // Yêu cầu xóa tài khoản của khách (s15u): đóng tự động khi tới DeletionScheduledAt (snapshot thời gian chờ lúc
+        // yêu cầu) nếu không còn việc dở; đăng nhập lại = hủy yêu cầu (AccountDeletionService)
+        public DateTime? DeletionRequestedAt{set;get;}
+        public DateTime? DeletionScheduledAt{set;get;}
+        [StringLength(AccountDeletionRules.MaxReasonLength)]
+        public string? DeletionReason{set;get;}
+        // Đã báo khách "chưa xóa được vì còn việc dở" (báo một lần cho mỗi yêu cầu)
+        public DateTime? DeletionBlockedNotifiedAt{set;get;}
        
         public virtual ICollection<UserAddress> UserAddresses{set;get;} = new List<UserAddress>();
     }

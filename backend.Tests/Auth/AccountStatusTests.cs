@@ -86,9 +86,13 @@ public class AccountStatusTests
             await db.SaveChangesAsync();
         }
 
+        // s15u: thời gian chờ 0 → yêu cầu xóa của khách đóng ngay (luồng cũ); có thời gian chờ: AccountDeletionTests
+        app.ActAs(AdminId, "Admin");
+        await app.RunAsync(sp => sp.GetRequiredService<IBusinessSettingsService>().UpdateAsync(BusinessSettingKeys.AccountDeletionGraceDays, 0, "test"));
         app.ActAs(userId, "Customer");
-        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Status(sp).CloseOwnAccountAsync("wrong-Pass-1!")));
-        await app.RunAsync(sp => Status(sp).CloseOwnAccountAsync(Password));
+        IAccountDeletionService Deletions(IServiceProvider sp) => sp.GetRequiredService<IAccountDeletionService>();
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Deletions(sp).RequestAsync(new AccountDeletionRequestDto { CurrentPassword = "wrong-Pass-1!" })));
+        Assert.True((await app.RunAsync(sp => Deletions(sp).RequestAsync(new AccountDeletionRequestDto { CurrentPassword = Password }))).Closed);
 
         await using (var db = app.CreateDbContext())
         {

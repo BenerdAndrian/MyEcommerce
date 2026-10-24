@@ -126,6 +126,9 @@ namespace ef
                                        .IsUnique();
             modelBuilder.Entity<User>().HasIndex(u => u.UserName)
                                        .IsUnique();
+            // s15u: worker xóa tài khoản tìm yêu cầu đến hạn
+            modelBuilder.Entity<User>().HasIndex(u => u.DeletionScheduledAt)
+                                       .HasFilter("[DeletionScheduledAt] IS NOT NULL");
 
             modelBuilder.Entity<Province>()
                 .HasMany(x => x.Wards)

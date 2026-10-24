@@ -10,24 +10,23 @@ public class AuthController : ControllerBase
 
     private readonly IAuthService _authService;
     private readonly IAccountService _accountService;
-    private readonly IAccountStatusService _accountStatusService;
-    public AuthController(IAuthService authService, IAccountService accountService, IAccountStatusService accountStatusService)
+    private readonly IAccountDeletionService _accountDeletionService;
+    public AuthController(IAuthService authService, IAccountService accountService, IAccountDeletionService accountDeletionService)
     {
         _authService = authService;
         _accountService = accountService;
-        _accountStatusService = accountStatusService;
+        _accountDeletionService = accountDeletionService;
     }
 
-    // Xóa (đóng) tài khoản của chính mình (s15c): cần mật khẩu; chỉ khi không còn đơn / đổi trả / hoàn tiền dở (409 kèm lý do).
-    // Dữ liệu cá nhân bị xóa, đơn hàng giữ lại; mọi phiên đăng xuất ngay.
+    // Yêu cầu xóa tài khoản của chính mình (s15u): cần mật khẩu, lý do không bắt buộc (mẫu: GET api/Auth/deletion-reasons).
+    // Mọi phiên đăng xuất ngay; tài khoản bị xóa sau thời gian chờ (Accounts.DeletionGraceDays) nếu không còn việc dở;
+    // đăng nhập lại trước đó = hủy. Thời gian chờ 0 → xóa ngay (409 kèm lý do khi còn việc dở). Dữ liệu cá nhân bị xóa,
+    // đơn hàng giữ lại.
     [Authorize]
     [HttpPost("delete-account")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
-    public async Task<IActionResult> DeleteAccount(CloseAccountDto dto, CancellationToken cancellationToken)
-    {
-        await _accountStatusService.CloseOwnAccountAsync(dto.CurrentPassword, cancellationToken);
-        return NoContent();
-    }
+    public async Task<IActionResult> DeleteAccount(AccountDeletionRequestDto dto, CancellationToken cancellationToken) =>
+        Ok(await _accountDeletionService.RequestAsync(dto, cancellationToken));
 
     // ===== Tự phục vụ tài khoản (s15) =====
 

@@ -24,5 +24,9 @@ public class UserResponseDto
         public DateTime? LockedAt{set;get;}
         public string? LockReason{set;get;}
         public DateTime? DeletedAt{set;get;}
+        // s15u: khách đã yêu cầu xóa tài khoản (null = không có yêu cầu đang chờ)
+        public DateTime? DeletionRequestedAt{set;get;}
+        public DateTime? DeletionScheduledAt{set;get;}
+        public string? DeletionReason{set;get;}
 
 }

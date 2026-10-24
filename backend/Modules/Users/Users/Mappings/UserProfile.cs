@@ -21,7 +21,12 @@ public class UserProfile : Profile
             .ForMember(x => x.LockedAt, opt => opt.Ignore())
             .ForMember(x => x.LockReason, opt => opt.Ignore())
             .ForMember(x => x.LockedByUserId, opt => opt.Ignore())
-            .ForMember(x => x.DeletedAt, opt => opt.Ignore());
+            .ForMember(x => x.DeletedAt, opt => opt.Ignore())
+            // Yêu cầu xóa chỉ qua AccountDeletionService (s15u)
+            .ForMember(x => x.DeletionRequestedAt, opt => opt.Ignore())
+            .ForMember(x => x.DeletionScheduledAt, opt => opt.Ignore())
+            .ForMember(x => x.DeletionReason, opt => opt.Ignore())
+            .ForMember(x => x.DeletionBlockedNotifiedAt, opt => opt.Ignore());
         CreateMap<UpdateUserDto, User>()
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.PendingEmail, opt => opt.Ignore())
@@ -39,6 +44,11 @@ public class UserProfile : Profile
             .ForMember(x => x.LockReason, opt => opt.Ignore())
             .ForMember(x => x.LockedByUserId, opt => opt.Ignore())
             .ForMember(x => x.DeletedAt, opt => opt.Ignore())
+            // Yêu cầu xóa chỉ qua AccountDeletionService (s15u)
+            .ForMember(x => x.DeletionRequestedAt, opt => opt.Ignore())
+            .ForMember(x => x.DeletionScheduledAt, opt => opt.Ignore())
+            .ForMember(x => x.DeletionReason, opt => opt.Ignore())
+            .ForMember(x => x.DeletionBlockedNotifiedAt, opt => opt.Ignore())
             .ForMember(x => x.RoleID, opt => opt.Ignore());
         CreateMap<User, UserResponseDto>()
             .ForMember(x => x.UserID, opt => opt.MapFrom(x => x.Id))

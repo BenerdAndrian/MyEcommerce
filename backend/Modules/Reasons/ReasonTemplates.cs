@@ -17,7 +17,8 @@ public enum ReasonPurpose
     InventoryAdjust = 5,       // Điều chỉnh tồn kho
     ReceiptLineReject = 6,     // Kho từ chối nhận một phần hàng của PO
     LoyaltyAdjust = 7,         // s15q: Admin điều chỉnh điểm thành viên (khách thấy)
-    AddOnRefund = 8            // s15t: Admin hoàn phí add-on khi đổi / trả (ghi trên nghĩa vụ hoàn)
+    AddOnRefund = 8,           // s15t: Admin hoàn phí add-on khi đổi / trả (ghi trên nghĩa vụ hoàn)
+    AccountDeletion = 9        // s15u: khách chọn lý do khi yêu cầu xóa tài khoản (mẫu khách thấy, không bắt buộc)
 }
 
 // Độ dài tối đa chữ lý do của từng nơi dùng (= cột / DTO của bản ghi nghiệp vụ)
@@ -41,6 +42,7 @@ public static class ReasonPurposes
         ReasonPurpose.ReceiptLineReject => "Từ chối nhận hàng",
         ReasonPurpose.LoyaltyAdjust => "Điều chỉnh điểm thành viên",
         ReasonPurpose.AddOnRefund => "Hoàn phí add-on",
+        ReasonPurpose.AccountDeletion => "Yêu cầu xóa tài khoản",
         _ => purpose.ToString()
     };
 

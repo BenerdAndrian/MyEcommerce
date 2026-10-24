@@ -48,6 +48,11 @@ public static class DefaultReasonTemplates
         (ReasonPurpose.AddOnRefund, "Hàng lỗi", "Hoàn phí add-on vì sản phẩm bị lỗi."),
         (ReasonPurpose.AddOnRefund, "Shop giao sai", "Hoàn phí add-on vì shop giao sai sản phẩm."),
         (ReasonPurpose.AddOnRefund, "Vật tư chưa dùng, đã thu hồi", "Vật tư add-on chưa sử dụng và đã thu hồi được."),
+        (ReasonPurpose.AccountDeletion, "Không còn nhu cầu mua sắm", "Tôi không còn nhu cầu mua sắm tại cửa hàng."),
+        (ReasonPurpose.AccountDeletion, "Lo ngại về dữ liệu cá nhân", "Tôi muốn xóa dữ liệu cá nhân của mình."),
+        (ReasonPurpose.AccountDeletion, "Nhận quá nhiều thông báo", "Tôi nhận quá nhiều email / thông báo."),
+        (ReasonPurpose.AccountDeletion, "Đã có tài khoản khác", "Tôi đã có tài khoản khác."),
+        (ReasonPurpose.AccountDeletion, "Trải nghiệm chưa tốt", "Trải nghiệm mua sắm chưa như mong đợi."),
     ];
 
     private static readonly (ReportTargetType Target, string Title, string Message)[] Reports =

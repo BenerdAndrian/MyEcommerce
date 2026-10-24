@@ -45,9 +45,11 @@ public class UserRepository
         {
             "locked" => query.Where(x => x.DeletedAt == null && x.LockedAt != null),
             "deleted" => query.Where(x => x.DeletedAt != null),
+            // s15u: yêu cầu xóa đang chờ hết thời gian
+            "pendingdeletion" => query.Where(x => x.DeletedAt == null && x.DeletionScheduledAt != null),
             "all" => query,
             null or "" or "active" => query.Where(x => x.DeletedAt == null && x.LockedAt == null),
-            _ => throw new BadRequestException("Status không hợp lệ (active | locked | deleted | all).")
+            _ => throw new BadRequestException("Status không hợp lệ (active | locked | deleted | pendingDeletion | all).")
         };
 
         var role = request.Role?.Trim();
@@ -81,7 +83,10 @@ public class UserRepository
                 EmailConfirmedAt = x.EmailConfirmedAt,
                 LockedAt = x.LockedAt,
                 LockReason = x.LockReason,
-                DeletedAt = x.DeletedAt
+                DeletedAt = x.DeletedAt,
+                DeletionRequestedAt = x.DeletionRequestedAt,
+                DeletionScheduledAt = x.DeletionScheduledAt,
+                DeletionReason = x.DeletionReason
             })
             .ToPagedResultAsync(request.CurrentPage, request.PageSize);
 

@@ -9,6 +9,7 @@ using es;
 public static class AccountStatusRules
 {
     public const int MaxLockReasonLength = 500;
+    public const string LastActiveAdminBlocker = "đây là Admin còn hoạt động cuối cùng";
 
     // Đơn đã kết thúc (không còn tiền / hàng / giao vận đang chạy)
     public static readonly IReadOnlySet<OrderFulfillmentStatus> FinishedOrderStatuses = new HashSet<OrderFulfillmentStatus>
@@ -72,7 +73,7 @@ public static class AccountStatusRules
         if (facts.OpenRefunds > 0)
             blockers.Add($"còn {facts.OpenRefunds} khoản hoàn tiền chưa hoàn tất");
         if (facts.IsLastActiveAdmin)
-            blockers.Add("đây là Admin còn hoạt động cuối cùng");
+            blockers.Add(LastActiveAdminBlocker);
         return blockers;
     }
 

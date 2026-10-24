@@ -15,10 +15,13 @@ public class AuthService : IAuthService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IUserRoleService _userRoleService;
     private readonly IAccountService _accountService;
+    private readonly IAccountDeletionService _accountDeletionService;
 
     public AuthService(IRoleRepository roleRepository, IAuthRepository authRepository, IUserRepository userRepository,
-        IOptions<JwtSettings> jwtOptions, IUnitOfWork unitOfWork, IUserRoleService userRoleService, IAccountService accountService)
+        IOptions<JwtSettings> jwtOptions, IUnitOfWork unitOfWork, IUserRoleService userRoleService, IAccountService accountService,
+        IAccountDeletionService accountDeletionService)
     {
+        _accountDeletionService = accountDeletionService;
         _accountService = accountService;
         _userRoleService = userRoleService;
         _userRepository = userRepository;
@@ -84,6 +87,8 @@ public class AuthService : IAuthService
         // Khóa (s15c): báo lý do sau khi mật khẩu đúng (người không biết mật khẩu không dò được tài khoản bị khóa)
         if (AccountStatusRules.IsLocked(user))
             throw new ForbiddenException(AccountStatusRules.LockedMessage(user.LockReason));
+        // s15u: đăng nhập trong thời gian chờ xóa = khách quay lại → hủy yêu cầu xóa tài khoản
+        var deletionCancelled = await _accountDeletionService.CancelOnLoginAsync(user);
         // Một claim cho mỗi role hiệu lực (vai trò chính + UserRoles), vd. Admin + Warehouse
         var roleNames = await _userRoleService.GetRoleNamesAsync(user.Id);
         if (roleNames.Count == 0) throw new NotFoundException("không tìm thấy role của user");
@@ -120,7 +125,8 @@ public class AuthService : IAuthService
         return new LoginResponseDto
         {
             AccessToken =accessToken,
-            ExpiresAt = expires
+            ExpiresAt = expires,
+            DeletionRequestCancelled = deletionCancelled
         };
     }
 }
