@@ -3,7 +3,8 @@ using es;
 public interface IPaymentService
 {
     Task<Payment> CreateAsync(CreatePaymentRequest payment);
-    Task<List<PaymentResultDto>> GetPaymentsAsync();
+    Task<PagedResult<PaymentResultDto>> GetPaymentsAsync(PaymentQueryDto request);
+    Task<List<PaymentMethodAdminDto>> GetPaymentMethodsAsync();
 
     Task SwitchPaymentMethodStatusActive(int paymentMethodId);
     Task SwitchPaymentMethodStatusDeActive(int paymentMethodId);

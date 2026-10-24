@@ -93,6 +93,16 @@ public interface IPaymentRefundService
     // Chạy trong transaction của caller. null = đã ghi trước đó hoặc đơn chưa thu tiền.
     Task<PaymentRefund?> AddAfterSaleExchangeGapAsync(int afterSaleId, int orderId, decimal amount);
 
+    // s15t: Admin hoàn phí một add-on cho after-sale (số tiền đã kiểm theo AddOnRefundRules). Idempotent theo
+    // (after-sale, add-on); không vượt tiền còn hoàn được của payment. Chạy trong transaction của caller.
+    Task<PaymentRefund?> AddAfterSaleAddOnAsync(int afterSaleId, OrderItem orderItem, OrderItemAddOn addOn, decimal amount, string reason);
+
+    // s15t: tổng đã ghi hoàn (trừ đã hủy) cho từng add-on của dòng hàng
+    Task<Dictionary<int, decimal>> GetAddOnRefundedAsync(int orderItemId);
+
+    // s15t: add-on đã có nghĩa vụ hoàn cho after-sale này (mọi trạng thái, khớp khóa idempotency → không ghi lần 2)
+    Task<HashSet<int>> GetAddOnIdsRecordedForAfterSaleAsync(int afterSaleId);
+
     Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take);
     Task<List<PaymentRefundEventDto>> GetEventsAsync(int refundId);
 
@@ -257,6 +267,68 @@ public class PaymentRefundService : IPaymentRefundService
         return refund;
     }
 
+    public async Task<PaymentRefund?> AddAfterSaleAddOnAsync(int afterSaleId, OrderItem orderItem, OrderItemAddOn addOn, decimal amount, string reason)
+    {
+        var idempotencyKey = $"aftersale:{afterSaleId}:addon:{addOn.Id}";
+        if ((await _refundRepository.GetAllAsync(q => q.Where(x => x.IdempotencyKey == idempotencyKey))).Count > 0)
+            throw new ConflictException($"Add-on \"{addOn.Name}\" đã được ghi hoàn cho yêu cầu này.");
+
+        if (amount <= 0m)
+            return null;
+
+        var payment = await _paymentRepository.GetPaymentByOrderId(orderItem.OrderID);
+        if (payment == null || payment.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.PartiallyRefunded))
+            throw new BadRequestException("Đơn hàng chưa được thanh toán nên không có tiền add-on để hoàn.");
+
+        var order = await _orderRepository.GetByIdAsync(orderItem.OrderID)
+            ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
+
+        var alreadyCommitted = (await _refundRepository.GetAllAsync(q => q.Where(x =>
+                x.PaymentId == payment.Id &&
+                x.PaymentTransactionId == null &&
+                x.Status != PaymentRefundStatus.Cancelled)))
+            .Sum(x => x.Amount);
+        var available = Math.Max(0m, payment.Amount - alreadyCommitted);
+        var refundable = Math.Min(amount, available);
+        if (refundable <= 0m)
+            return null;
+
+        var refund = new PaymentRefund
+        {
+            Payment = payment,
+            OrderId = order.Id,
+            AfterSaleId = afterSaleId,
+            OrderItemId = orderItem.Id,
+            OrderItemAddOnId = addOn.Id,
+            Amount = refundable,
+            ProductAmount = refundable,
+            ShippingAmount = 0m,
+            OtherAmount = 0m,
+            Currency = order.Currency,
+            Reason = PaymentRefundReason.AfterSaleAddOn,
+            IdempotencyKey = idempotencyKey,
+            Note = refundable < amount
+                ? $"{reason} (giới hạn theo số tiền còn có thể hoàn của payment: {available})"
+                : reason
+        };
+
+        await AddRefundAsync(refund);
+        return refund;
+    }
+
+    public async Task<Dictionary<int, decimal>> GetAddOnRefundedAsync(int orderItemId) =>
+        (await _refundRepository.GetAllAsync(q => q.Where(x =>
+            x.OrderItemId == orderItemId &&
+            x.OrderItemAddOnId != null &&
+            x.Status != PaymentRefundStatus.Cancelled)))
+        .GroupBy(x => x.OrderItemAddOnId!.Value)
+        .ToDictionary(g => g.Key, g => g.Sum(x => x.Amount));
+
+    public async Task<HashSet<int>> GetAddOnIdsRecordedForAfterSaleAsync(int afterSaleId) =>
+        (await _refundRepository.GetAllAsync(q => q.Where(x => x.AfterSaleId == afterSaleId && x.OrderItemAddOnId != null)))
+        .Select(x => x.OrderItemAddOnId!.Value)
+        .ToHashSet();
+
     public async Task<PaymentRefund?> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity)
     {
         var idempotencyKey = $"aftersale:{afterSaleId}:return";
@@ -288,11 +360,9 @@ public class PaymentRefundService : IPaymentRefundService
 
         var refundedUnits = previous.Sum(x => x.RefundedQuantity ?? 0);
 
-        // s15r: add-on hoàn được đi cùng hàng, chia theo đơn vị như tiền hàng (cần orderItem.AddOns)
+        // s15t (user 2026-10-23): add-on KHÔNG tự hoàn theo hàng trả — Admin quyết định từng add-on (api/after-sales/{id}/addon-refunds)
         var product = OrderItemPricing.ShareForUnits(
-                OrderItemPricing.PaidProductAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency)
-            + OrderItemPricing.ShareForUnits(
-                OrderItemPricing.RefundableAddOnsAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);
+            OrderItemPricing.PaidProductAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);
 
         var shipping = OrderItemPricing.ShareForUnits(
             OrderItemPricing.PaidShippingAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);

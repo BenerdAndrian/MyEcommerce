@@ -15,12 +15,32 @@ public class PaymentRepository
         return await _dbSet.FirstOrDefaultAsync(x=>x.OrderId == orderId && x.AfterSaleId == null);
     }
 
-    public async Task<List<Payment>> GetAllWithMethodAsync()
+    // s15t: trước trả mọi payment trong một response
+    public async Task<PagedResult<Payment>> QueryAsync(PaymentQueryDto request)
     {
-        return await _dbSet.AsNoTracking()
+        var query = _dbSet.AsNoTracking()
             .Include(x => x.PaymentMethods)
-            .OrderByDescending(x => x.Id)
-            .ToListAsync();
+            .ApplyFilter(request.Status != null, x => x.PaymentStatus == request.Status)
+            .ApplyFilter(request.PaymentMethodId != null, x => x.PaymentMethodId == request.PaymentMethodId)
+            .ApplyFilter(request.OrderId != null, x => x.OrderId == request.OrderId)
+            .ApplyFilter(request.From != null, x => x.CreatedAt >= request.From)
+            .ApplyFilter(request.To != null, x => x.CreatedAt <= request.To);
+
+        if (int.TryParse(request.Search?.Trim(), out var id))
+            query = query.Where(x => x.Id == id || x.OrderId == id);
+
+        query = query.ApplySort(
+            request.Descending,
+            request.SortBy,
+            new Dictionary<string, System.Linq.Expressions.Expression<Func<Payment, object>>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["CreatedAt"] = x => x.CreatedAt,
+                ["Amount"] = x => x.Amount,
+                ["PaidAt"] = x => x.PaidAt!
+            },
+            x => x.Id);
+
+        return await query.ToPagedResultAsync(request.CurrentPage, request.PageSize);
     }
 
     // Chỉ đọc, kèm phương thức thanh toán (màn chi tiết đơn)

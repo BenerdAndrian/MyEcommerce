@@ -180,6 +180,7 @@ public class AfterSalesRepository
             .Include(x => x.Order)
             .Include(x => x.Item)
             .Include(x => x.ExchangeItem)
+                .ThenInclude(x => x!.AddOns)
             .Include(x => x.AfterSalePickUpAddressSnapshot)
             .Include(x => x.AfterSaleDeliveryAddressSnapshot)
             .Include(x => x.Warehouse);

@@ -88,6 +88,19 @@ public class UserAddressWorkflowTests
 
         var token = await PreviewAsync(app);
         var first = await app.RunAsync(sp => Addresses(sp).CreateAsync(Dto(l, token, isDefault: true)));
+        // s15t: địa chỉ lưu + trả id tỉnh / phường (form sửa chọn sẵn, không tra theo tên)
+        Assert.Equal((l.CountryId, l.ProvinceId, l.WardId), (first.CountryId, first.ProvinceId, first.WardId));
+        await using (var db = app.CreateDbContext())
+        {
+            var saved = await db.Set<UserAddress>().AsNoTracking().SingleAsync(x => x.Id == first.AddressID);
+            Assert.Equal((l.ProvinceId, l.WardId), (saved.ProvinceId, saved.WardId));
+        }
+        // s15t: danh sách của khách có tên quốc gia (trước thiếu Include → rỗng) + id
+        string countryName;
+        await using (var db = app.CreateDbContext())
+            countryName = (await db.Set<es.Countries>().AsNoTracking().SingleAsync(x => x.Id == l.CountryId)).CountryName;
+        var listed = Assert.Single(await app.RunAsync(sp => Addresses(sp).GetMyAddresses()), x => x.AddressID == first.AddressID);
+        Assert.Equal((countryName, l.ProvinceId, l.WardId), (listed.CountryName, listed.ProvinceId, listed.WardId));
         // Preview chỉ dùng 1 lần
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Addresses(sp).CreateAsync(Dto(l, token))));
         var second = await app.RunAsync(async sp => await Addresses(sp).CreateAsync(Dto(l, await PreviewAsync(app), isDefault: true)));

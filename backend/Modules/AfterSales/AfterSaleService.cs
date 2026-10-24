@@ -47,6 +47,7 @@ public class AfterSalesService : IAfterSalesService
     private readonly TimeProvider _timeProvider;
     private readonly IDomainEventOutbox _domainEvents;
     private readonly IReasonTemplateService _reasons;
+    private readonly IAddOnSelectionResolver _addOns;
 
     // ============================================================
     // CONSTRUCTOR
@@ -84,8 +85,10 @@ public class AfterSalesService : IAfterSalesService
         ILogger<AfterSalesService> logger,
         TimeProvider timeProvider,
         IDomainEventOutbox domainEvents,
-        IReasonTemplateService reasons)
+        IReasonTemplateService reasons,
+        IAddOnSelectionResolver addOns)
     {
+        _addOns = addOns;
         _reasons = reasons;
         _domainEvents = domainEvents;
         _orderItemLifecycleService = orderItemLifecycleService;
@@ -680,6 +683,13 @@ public class AfterSalesService : IAfterSalesService
             throw new NotFoundException(
                 "Replacement product variant not found.");
 
+        // s15t (business rule 37): add-on cũ không tự chuyển; add-on mới cho món thay thế kiểm + tính như lúc mua
+        var replacementAddOns = await _addOns.ResolveAsync(
+            replacementProductVariant.ProductID,
+            request.ProductExchangeTo.Quantity,
+            request.ProductExchangeTo.AddOns ?? [],
+            cancellationToken);
+
 
         // ============================================================
         // 15. CREATE PICKUP ADDRESS SNAPSHOT
@@ -777,7 +787,10 @@ public class AfterSalesService : IAfterSalesService
 
                 // Giá hàng đổi chốt lúc tạo yêu cầu (chênh lệch tính theo giá này, policy 22)
                 UnitPriceSnapshot =
-                    replacementProductVariant.Price
+                    replacementProductVariant.Price,
+
+                AddOns =
+                    replacementAddOns.Select(AfterSaleExchangeAddOn.From).ToList()
             },
 
             AfterSalePickUpAddressSnapshot =
@@ -1268,7 +1281,7 @@ public class AfterSalesService : IAfterSalesService
     private async Task AddReturnRefundObligationAsync(AfterSales afterSale)
     {
         var orderItem =
-            await _orderItemRepository.GetByIdAsync(afterSale.Item.OrderItemId, q => q.Include(x => x.AddOns))
+            await _orderItemRepository.GetByIdAsync(afterSale.Item.OrderItemId)
             ?? throw new NotFoundException("Không tìm thấy sản phẩm của yêu cầu trả hàng.");
 
         await _paymentRefundService.AddAfterSaleReturnAsync(

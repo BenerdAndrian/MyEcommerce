@@ -45,13 +45,14 @@ public class AfterSaleLogisticsWorkflowTests
         return request.AfterSaleId;
     }
 
-    internal static async Task<int> CreateExchangeAsync(AppHarness app, int orderId, int toVariant, int quantity = 1, int toQuantity = 1, ExchangeReason reason = ExchangeReason.MindChange)
+    internal static async Task<int> CreateExchangeAsync(AppHarness app, int orderId, int toVariant, int quantity = 1, int toQuantity = 1,
+        ExchangeReason reason = ExchangeReason.MindChange, List<AddOnSelectionInput>? toAddOns = null)
     {
         app.ActAs(CustomerId, "Customer");
         var request = await app.RunAsync(sp => AfterSales(sp).CreateExchangeRequestAsync(new ExchangeRequestModel
         {
             ProductExchangeFrom = new ProductExchangeFrom { OrderId = orderId, ProductVariantId = 1, Quantity = quantity },
-            ProductExchangeTo = new ProductExchangeTo { ProductVariantId = toVariant, Quantity = toQuantity },
+            ProductExchangeTo = new ProductExchangeTo { ProductVariantId = toVariant, Quantity = toQuantity, AddOns = toAddOns ?? [] },
             Reason = reason,
             PickUpAddressId = 1,
             DeliveryAddressId = 2,

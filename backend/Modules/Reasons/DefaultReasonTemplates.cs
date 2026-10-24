@@ -45,6 +45,9 @@ public static class DefaultReasonTemplates
         (ReasonPurpose.LoyaltyAdjust, "Tri ân khách hàng", "Tặng điểm tri ân khách hàng."),
         (ReasonPurpose.LoyaltyAdjust, "Bồi thường sự cố", "Tặng điểm bồi thường sự cố đơn hàng."),
         (ReasonPurpose.LoyaltyAdjust, "Thu hồi điểm cộng nhầm", "Thu hồi điểm đã cộng nhầm."),
+        (ReasonPurpose.AddOnRefund, "Hàng lỗi", "Hoàn phí add-on vì sản phẩm bị lỗi."),
+        (ReasonPurpose.AddOnRefund, "Shop giao sai", "Hoàn phí add-on vì shop giao sai sản phẩm."),
+        (ReasonPurpose.AddOnRefund, "Vật tư chưa dùng, đã thu hồi", "Vật tư add-on chưa sử dụng và đã thu hồi được."),
     ];
 
     private static readonly (ReportTargetType Target, string Title, string Message)[] Reports =

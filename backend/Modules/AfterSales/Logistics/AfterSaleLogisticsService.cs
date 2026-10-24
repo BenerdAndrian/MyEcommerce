@@ -69,6 +69,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         IStockRepository stockRepository,
         IInventoryService inventoryService,
         IParcelEstimationService parcelEstimationService,
+        IAddOnPackagingScope packagingScope,
         IShippingProviderAvailability providerAvailability,
         IShippingRateService shippingRateService,
         ICurrencyConverter currencyConverter,
@@ -93,6 +94,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         _stockRepository = stockRepository;
         _inventoryService = inventoryService;
         _parcelEstimationService = parcelEstimationService;
+        _packagingScope = packagingScope;
         _providerAvailability = providerAvailability;
         _shippingRateService = shippingRateService;
         _currencyConverter = currencyConverter;
@@ -106,6 +108,8 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         _timeProvider = timeProvider;
         _logger = logger;
     }
+
+    private readonly IAddOnPackagingScope _packagingScope;
 
     private DateTime Now() => _timeProvider.GetUtcNow().UtcDateTime;
 
@@ -270,7 +274,9 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             ?? afterSale.ExchangeItem.ProductVariant?.Price
             ?? 0m;
 
-        var replacementValue = CurrencyPrecision.Round(unitPrice * afterSale.ExchangeItem.Quantity, currency);
+        // s15t: add-on mới của món thay thế (giá đầy đủ) cộng vào giá trị hàng đổi
+        var replacementValue = CurrencyPrecision.Round(
+            unitPrice * afterSale.ExchangeItem.Quantity + afterSale.ExchangeItem.AddOns.Sum(x => x.Amount), currency);
         var gap = CurrencyPrecision.Round(replacementValue - returnedPaid, currency);
 
         afterSale.PriceGapAmount = gap;
@@ -432,6 +438,23 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         if (remaining > 0)
             throw new BadRequestException("Không đủ tồn kho để gửi hàng đổi, vui lòng thử lại khi có hàng.");
 
+        // s15t: vật tư add-on của món thay thế đi cùng phần hàng đầu tiên, giữ tồn ở đúng kho đó; thiếu → 400
+        var addOns = afterSale.ExchangeItem.AddOns.ToList();
+        var materials = addOns.Where(x => x.MaterialVariantId != null && x.MaterialQuantity > 0)
+            .GroupBy(x => x.MaterialVariantId!.Value)
+            .Select(g => (VariantId: g.Key, Quantity: g.Sum(x => x.MaterialQuantity)))
+            .ToList();
+        var materialWarehouse = allocations[0].Warehouse;
+        foreach (var (materialId, materialQuantity) in materials)
+        {
+            var stock = await _stockRepository.GetStockAsync(materialId, materialWarehouse.Id);
+            if ((stock?.Available ?? 0) < materialQuantity)
+                throw new BadRequestException(OrderService.MaterialOutOfStockMessage);
+        }
+
+        // Quy cách đóng gói theo add-on (hộp quà…) cho phần ước lượng kiện bên dưới
+        var packagingAddOnIds = addOns.Where(x => x.PackagingEffect != AddOnPackagingEffect.None).Select(x => x.AddOnId).ToList();
+
         await _unitOfWork.BeginTransactionAsync();
 
         try
@@ -445,7 +468,31 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
                     ReservedProductQuantity = quantity
                 });
 
+                _packagingScope.Set([new OrderItemDto { ProductVariantId = variantId, Quantity = quantity, PackagingAddOnIds = packagingAddOnIds }]);
                 var parcels = await EstimateParcelsAsync(variantId, quantity, afterSale.Item.OrderItemId);
+
+                if (warehouse.Id == materialWarehouse.Id && materials.Count > 0)
+                {
+                    // Vật tư: giữ tồn + dòng trong kiện đầu (bán khi kiện rời kho, như hàng thay thế)
+                    foreach (var (materialId, materialQuantity) in materials)
+                    {
+                        await _inventoryService.ReserveStockAsync(new ReserveInventoryDto
+                        {
+                            ProductVariantID = materialId,
+                            WarehouseID = warehouse.Id,
+                            ReservedProductQuantity = materialQuantity
+                        });
+
+                        var first = parcels[0].ParcelItems.First();
+                        parcels[0].ParcelItems.Add(new ParcelItem
+                        {
+                            ProductVariantId = materialId,
+                            Quantity = materialQuantity,
+                            OrderItemId = first.OrderItemId,
+                            OrderWarehouseItemId = first.OrderWarehouseItemId
+                        });
+                    }
+                }
 
                 await AddShipmentAsync(
                     afterSale,

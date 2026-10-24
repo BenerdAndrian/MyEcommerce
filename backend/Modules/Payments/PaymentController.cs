@@ -18,12 +18,20 @@ public class PaymentController : ControllerBase
         _PaymentService = PaymentService;
     }
 
+    // Phân trang (s15t): { items, totalItems, currentPage, pageSize, totalPages }; lọc status / paymentMethodId / orderId / from / to
     [Authorize(Roles = "Admin")]
     [HttpGet]
-    public async Task<IActionResult> GetPaymentsAsync()
+    public async Task<IActionResult> GetPaymentsAsync([FromQuery] PaymentQueryDto request)
     {
-        var payments = await _PaymentService.GetPaymentsAsync();
-        return Ok(payments);
+        return Ok(await _PaymentService.GetPaymentsAsync(request));
+    }
+
+    // s15t: mọi phương thức thanh toán kể cả đang tắt (bật / tắt bằng PATCH {id}/active | deactive)
+    [Authorize(Roles = "Admin")]
+    [HttpGet("methods")]
+    public async Task<IActionResult> GetPaymentMethodsAsync()
+    {
+        return Ok(await _PaymentService.GetPaymentMethodsAsync());
     }
     [Authorize(Roles = "Admin")]
     [HttpPatch("{paymentMethodId}/active")]

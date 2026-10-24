@@ -30,7 +30,7 @@ public class PaymentAdminTests
         await using var _d = app;
         var payment = await OrderPaymentAsync(app, orderId);
 
-        var row = Assert.Single(await app.RunAsync(sp => Payments(sp).GetPaymentsAsync()), x => x.PaymentId == payment.Id);
+        var row = Assert.Single((await app.RunAsync(sp => Payments(sp).GetPaymentsAsync(new PaymentQueryDto()))).Items, x => x.PaymentId == payment.Id);
         Assert.Equal(orderId, row.OrderId);
         Assert.Equal(payment.PaymentMethods.PaymentName, row.PaymentMethodName);
         Assert.Equal(PaymentStatus.Paid, row.PaymentStatus);
@@ -45,6 +45,40 @@ public class PaymentAdminTests
         Assert.Equal(PaymentStatus.Paid, transaction.PaymentStatus);
 
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Payments(sp).GetAllPaymentTransactionByPaymentId(999999)));
+    }
+
+    // s15t: lọc + phân trang danh sách payment; danh sách phương thức cho Admin gồm cả phương thức đang tắt
+    [Fact]
+    public async Task Payment_list_filters_pages_and_admin_sees_inactive_methods()
+    {
+        var (app, orderId, _) = await LabelPurchaseIdempotencyTests.ReadyForPackingAsync();
+        await using var _d = app;
+        var payment = await OrderPaymentAsync(app, orderId);
+        Task<PagedResult<PaymentResultDto>> Query(PaymentQueryDto q) => app.RunAsync(sp => Payments(sp).GetPaymentsAsync(q));
+
+        Assert.Equal([payment.Id], (await Query(new() { OrderId = orderId })).Items.Select(x => x.PaymentId));
+        Assert.Contains((await Query(new() { Search = orderId.ToString() })).Items, x => x.PaymentId == payment.Id);
+        Assert.Contains((await Query(new() { Search = payment.Id.ToString() })).Items, x => x.PaymentId == payment.Id);
+        Assert.All((await Query(new() { Status = PaymentStatus.Paid })).Items, x => Assert.Equal(PaymentStatus.Paid, x.PaymentStatus));
+        Assert.DoesNotContain((await Query(new() { Status = PaymentStatus.Failed })).Items, x => x.PaymentId == payment.Id);
+        Assert.Empty((await Query(new() { PaymentMethodId = payment.PaymentMethodId + 1000 })).Items);
+        Assert.DoesNotContain((await Query(new() { From = payment.CreatedAt.AddMinutes(1) })).Items, x => x.PaymentId == payment.Id);
+        Assert.Contains((await Query(new() { To = payment.CreatedAt.AddMinutes(1) })).Items, x => x.PaymentId == payment.Id);
+
+        var page = await Query(new() { PageSize = 1 });
+        Assert.Single(page.Items);
+        Assert.True(page.TotalItems >= 1);
+        Assert.Equal(page.TotalItems, page.TotalPages);
+        var newest = (await Query(new())).Items.Select(x => x.PaymentId).ToList();
+        Assert.Equal(newest.OrderByDescending(x => x), newest);
+        var byAmount = (await Query(new() { SortBy = "amount" })).Items.Select(x => x.Amount).ToList();
+        Assert.Equal(byAmount.Order(), byAmount);
+
+        await app.RunAsync(sp => Payments(sp).SwitchPaymentMethodStatusDeActive(payment.PaymentMethodId));
+        var methods = await app.RunAsync(sp => Payments(sp).GetPaymentMethodsAsync());
+        var method = Assert.Single(methods, x => x.PaymentMethodId == payment.PaymentMethodId);
+        Assert.Equal((payment.PaymentMethods.PaymentName, false), (method.Name, method.IsActive));
+        Assert.Equal(methods.Select(x => x.PaymentMethodId).Order(), methods.Select(x => x.PaymentMethodId));
     }
 
     [Fact]

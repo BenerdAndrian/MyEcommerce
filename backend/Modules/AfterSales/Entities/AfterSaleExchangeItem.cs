@@ -14,4 +14,7 @@ public class AfterSalesExchangeItem : Entity
     public decimal? UnitPriceSnapshot { get; set; }
 
     public virtual AfterSales AfterSales { get; set; } = null!;
+
+    // s15t: add-on khách chọn cho món thay thế (không tự chuyển add-on của món cũ — business rule 37)
+    public virtual ICollection<AfterSaleExchangeAddOn> AddOns { get; set; } = new List<AfterSaleExchangeAddOn>();
 }

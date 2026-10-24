@@ -24,6 +24,9 @@ public class AfterSalesProfile : Profile
         CreateMap<AfterSalesExchangeItem, AfterSaleExchangeItemDto>()
             .ForMember(x => x.ExchangeQuantity, opt => opt.MapFrom(x => x.Quantity));
 
+        // s15t: add-on của món thay thế (cùng hình dạng add-on dòng đơn)
+        CreateMap<AfterSaleExchangeAddOn, OrderItemAddOnResponseDto>();
+
         CreateMap<AfterSaleAddressSnapshot, AfterSaleAddressSnapshotDto>();
     }
 }

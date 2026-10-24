@@ -38,11 +38,26 @@ public class PaymentService : IPaymentService
     }
 
     // s15m: kèm phương thức thanh toán (trước đây không Include → paymentMethodName luôn null)
-    public async Task<List<PaymentResultDto>> GetPaymentsAsync()
+    // s15t: lọc + phân trang (PaymentQueryDto)
+    public async Task<PagedResult<PaymentResultDto>> GetPaymentsAsync(PaymentQueryDto request)
     {
-        var payments = await _paymentRepository.GetAllWithMethodAsync();
-        return _mapper.Map<List<PaymentResultDto>>(payments);
+        var payments = await _paymentRepository.QueryAsync(request ?? new PaymentQueryDto());
+        return _mapper.Map<PagedResult<PaymentResultDto>>(payments);
     }
+
+    // s15t: Admin xem mọi phương thức (kể cả đang tắt) để bật / tắt
+    public async Task<List<PaymentMethodAdminDto>> GetPaymentMethodsAsync() =>
+        (await _paymentMethodRepository.GetAllAsync())
+            .OrderBy(x => x.Id)
+            .Select(x => new PaymentMethodAdminDto
+            {
+                PaymentMethodId = x.Id,
+                Name = x.PaymentName,
+                Code = x.PaymentCode,
+                Type = x.PaymentMethodType,
+                IsActive = x.isActive
+            })
+            .ToList();
 
     // s15m: lưu thật (trước đây chỉ đổi cờ trên entity, không SaveChanges → endpoint không có tác dụng)
     public async Task SwitchPaymentMethodStatusActive(int paymentMethodId)

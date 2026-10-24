@@ -16,7 +16,8 @@ public enum ReasonPurpose
     InvoiceCancel = 4,         // Kế toán hủy hóa đơn điện tử
     InventoryAdjust = 5,       // Điều chỉnh tồn kho
     ReceiptLineReject = 6,     // Kho từ chối nhận một phần hàng của PO
-    LoyaltyAdjust = 7          // s15q: Admin điều chỉnh điểm thành viên (khách thấy)
+    LoyaltyAdjust = 7,         // s15q: Admin điều chỉnh điểm thành viên (khách thấy)
+    AddOnRefund = 8            // s15t: Admin hoàn phí add-on khi đổi / trả (ghi trên nghĩa vụ hoàn)
 }
 
 // Độ dài tối đa chữ lý do của từng nơi dùng (= cột / DTO của bản ghi nghiệp vụ)
@@ -26,6 +27,7 @@ public static class ReasonPurposes
     {
         ReasonPurpose.InventoryAdjust => 100,
         ReasonPurpose.ReceiptLineReject => 300,
+        ReasonPurpose.AddOnRefund => 400,      // PaymentRefund.Note (500) còn chỗ cho ghi chú giới hạn tiền của payment
         _ => 500
     };
 
@@ -38,6 +40,7 @@ public static class ReasonPurposes
         ReasonPurpose.InventoryAdjust => "Điều chỉnh tồn kho",
         ReasonPurpose.ReceiptLineReject => "Từ chối nhận hàng",
         ReasonPurpose.LoyaltyAdjust => "Điều chỉnh điểm thành viên",
+        ReasonPurpose.AddOnRefund => "Hoàn phí add-on",
         _ => purpose.ToString()
     };
 

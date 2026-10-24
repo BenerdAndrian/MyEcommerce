@@ -39,4 +39,6 @@ public class AfterSaleExchangeItemDto
 {
     public int ProductVariantId{set;get;}
     public int ExchangeQuantity{set;get;}
+    // s15t: add-on của món thay thế (tính vào chênh lệch giá)
+    public List<OrderItemAddOnResponseDto> AddOns{set;get;} = [];
 }

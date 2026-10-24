@@ -23,6 +23,8 @@ public class PaymentRefund : Entity
     // After-sale + dòng hàng được hoàn (trả hàng); RefundedQuantity = số đơn vị lần hoàn này
     public int? AfterSaleId { get; set; }
     public int? OrderItemId { get; set; }
+    // s15t: add-on được hoàn (lý do AfterSaleAddOn); giới hạn tổng hoàn theo từng add-on
+    public int? OrderItemAddOnId { get; set; }
     public int? RefundedQuantity { get; set; }
 
     // Amount = ProductAmount + ShippingAmount + OtherAmount. Tách riêng tiền hàng thực trả, phí ship
@@ -87,6 +89,8 @@ public enum PaymentRefundReason
     AfterSaleReturn,
     // Hàng đổi rẻ hơn giá đã trả của hàng trả: hoàn chênh lệch (policy 22)
     AfterSaleExchangeGap,
+    // s15t (user duyệt 2026-10-23): Admin quyết định hoàn phí một add-on của dòng đổi / trả (AddOnRefundRules)
+    AfterSaleAddOn,
 }
 
 // Giá trị int giữ nguyên với dữ liệu cũ: 0 = Pending (yêu cầu đã tạo), 1 = Completed (đã hoàn thành công)

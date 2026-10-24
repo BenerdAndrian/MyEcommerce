@@ -72,6 +72,8 @@ public async Task<UserAddressResponseDto> CreateAsync(
     // Entity lưu tên tỉnh/phường (snapshot) thay vì Id
     userAddress.ProvinceName = validated.Province?.FullName!;
     userAddress.WardName = validated.Ward?.FullName!;
+    userAddress.ProvinceId = validated.Province?.Id;
+    userAddress.WardId = validated.Ward?.Id;
     ApplyLocation(userAddress, location);
 
     await _userAddressRepository.AddAsync(userAddress);
@@ -178,6 +180,8 @@ private static void ApplyLocation(UserAddress address, ConfirmedLocation locatio
     address.CountryId = dto.CountryId;
     address.ProvinceName = provinceName!;
     address.WardName = wardName!;
+    address.ProvinceId = validated.Province?.Id;
+    address.WardId = validated.Ward?.Id;
     address.PostalCode = dto.PostalCode;
     address.City = dto.City;
     address.AddressDetail = dto.AddressDetail;

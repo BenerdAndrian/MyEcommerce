@@ -27,6 +27,10 @@ public class UserAddress : Entity
     public string? PostalCode { get; set; }
     public string ProvinceName{set;get;}
     public string WardName{set;get;}
+    // s15t (user duyệt 2026-10-23): id tỉnh/phường đã chọn (VN) để form sửa không phải tra theo tên; tên vẫn là snapshot.
+    // Không FK: danh mục địa giới do seeder quản lý. null = địa chỉ quốc tế hoặc địa chỉ cũ không khớp được tên.
+    public int? ProvinceId{set;get;}
+    public int? WardId{set;get;}
     [Required]
     [StringLength(255)]
     public string AddressDetail { get; set; } = null!;

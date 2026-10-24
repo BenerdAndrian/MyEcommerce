@@ -179,6 +179,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IAddOnPackagingScope, AddOnPackagingScope>();
         services.AddScoped<IAddOnPackagingSpecs, AddOnPackagingSpecs>();
         services.AddScoped<IAddOnPackagingOverrideService, AddOnPackagingOverrideService>();
+        services.AddScoped<IAfterSaleAddOnService, AfterSaleAddOnService>();
         services.AddScoped<ICartAddOnService, CartAddOnService>();
         // Sinh variant theo tổ hợp (O3)
         services.AddScoped<IVariantGeneratorService, VariantGeneratorService>();

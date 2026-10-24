@@ -7,7 +7,9 @@ public class UserAddressRepository : BaseRepository<UserAddress>, IUserAddressRe
 
     public async Task<List<UserAddress>> GetUserAddressesByUserIdAsync(int userId)
     {
+        // s15t: Include Country — trước đây thiếu nên danh sách trả countryName rỗng
         return await _dbSet
+            .Include(x => x.Country)
             .Where(x => x.UserId == userId)
             .OrderByDescending(x => x.IsDefault)
             .ThenBy(x => x.Id)
