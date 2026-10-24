@@ -1228,8 +1228,9 @@ public class PromotionEngine : IPromotionEngine
     {
         // Voucher/coupon user vừa áp dụng phải hợp lệ với user này. null = không có mã mới
         // (checkout giỏ không áp mã): trước đây NullReferenceException → checkout 500
-        if (newImplementation != null)
-            await EnsureUserImplementationValidAsync(newImplementation, userId);
+        var newPromotionId = newImplementation != null
+            ? await EnsureUserImplementationValidAsync(newImplementation, userId)
+            : null;
 
         // Build context
 
@@ -1273,7 +1274,11 @@ public class PromotionEngine : IPromotionEngine
             Evaluation = evaluationResult,
             AutoPromotions = autoPromotions,
             RemovedPromotions = userAppliedResult.RemovedPromotions,
-            ActiveUserPromotions = userAppliedResult.ActiveUserPromotions
+            ActiveUserPromotions = userAppliedResult.ActiveUserPromotions,
+            NewImplementationNotAppliedReason = PromotionApplyRules.NotAppliedReason(
+                newPromotionId,
+                userAppliedResult.ActiveUserPromotions.Select(x => x.Evaluation.Promotion.Id),
+                userAppliedResult.RemovedPromotions)
         };
     }
 
@@ -1560,6 +1565,8 @@ public class PromotionEngine : IPromotionEngine
                 return new PromotionEvaluationResult
                 {
                     Promotion = promotion,
+                    // s15s: trước không gán → mọi kết quả xung đột báo PromotionId 0
+                    PromotionId = promotion.Id,
                     IsSatisfied = true,
                     RuleResults = [],
                     TargetResults = []
@@ -1582,6 +1589,8 @@ public class PromotionEngine : IPromotionEngine
             return new PromotionEvaluationResult
             {
                 Promotion = promotion,
+                // s15s: trước không gán → mọi kết quả xung đột báo PromotionId 0
+                PromotionId = promotion.Id,
                 IsSatisfied = isSatisfied,
                 RuleResults = ruleResults,
                 TargetResults = []
@@ -1605,6 +1614,8 @@ public class PromotionEngine : IPromotionEngine
         return new PromotionEvaluationResult
         {
             Promotion = promotion,
+            // s15s: trước không gán → mọi kết quả xung đột báo PromotionId 0
+            PromotionId = promotion.Id,
             IsSatisfied = isPromotionSatisfied,
             TargetResults = targetResults,
             RuleResults = []
@@ -1846,11 +1857,13 @@ public class PromotionEngine : IPromotionEngine
     // user áp dụng mà không hợp lệ -> báo lỗi; cái đã áp dụng trước đó mà nay
     // hết hợp lệ -> bị bỏ khi evaluate lại.
 
-    private async Task EnsureUserImplementationValidAsync(
+    // Trả PromotionId của voucher / coupon (s15s: để báo vì sao mã vừa áp không có hiệu lực)
+    private async Task<int?> EnsureUserImplementationValidAsync(
         PromotionImplementation implementation,
         int userId)
     {
         var now = DateTime.UtcNow;
+        int? promotionId = null;
 
         if (implementation.VoucherId.HasValue)
         {
@@ -1864,6 +1877,8 @@ public class PromotionEngine : IPromotionEngine
 
             if (reason != null)
                 throw new BadRequestException(reason);
+
+            promotionId = voucher.PromotionId;
         }
 
         if (implementation.CouponId.HasValue)
@@ -1878,7 +1893,11 @@ public class PromotionEngine : IPromotionEngine
 
             if (reason != null)
                 throw new BadRequestException(reason);
+
+            promotionId = coupon.PromotionId;
         }
+
+        return promotionId;
     }
 
     private async Task<string?> GetVoucherInvalidReasonAsync(

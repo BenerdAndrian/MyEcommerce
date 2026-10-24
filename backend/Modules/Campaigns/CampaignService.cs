@@ -46,7 +46,17 @@ public class CampaignService : ICampaignService
         // s15c: trước đây campaign không tồn tại trả 200 với body rỗng
         var campaign = await _campaignRepository.GetCampaignByIdAsync(id)
             ?? throw new NotFoundException("không tìm thấy campaign.");
-        return _mapper.Map<CampaignDetailResponseDto>(campaign);
+        var detail = _mapper.Map<CampaignDetailResponseDto>(campaign);
+
+        // s15s: trước đây ảnh đã upload không bao giờ được trả (ImageUrls luôn null)
+        var images = (await _campaignImageRepository.GetByCampaignIdAsync(id))
+            .OrderBy(x => x.UploadedAt).ThenBy(x => x.Id)
+            .ToList();
+        detail.Images = images
+            .Select(x => new CampaignImageDto { ImageId = x.Id, ImageUrl = x.ImageUrl, Title = x.Title, Description = x.Description, UploadedAt = x.UploadedAt })
+            .ToList();
+        detail.ImageUrls = images.Select(x => x.ImageUrl).ToList();
+        return detail;
     }
 
     // Tiêu đề / tóm tắt bắt buộc, kết thúc sau bắt đầu (s15c: trước đây nhận campaign rỗng hoặc kết thúc trước khi bắt đầu)

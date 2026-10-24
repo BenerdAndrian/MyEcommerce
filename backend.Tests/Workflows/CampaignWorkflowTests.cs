@@ -126,6 +126,12 @@ public class CampaignWorkflowTests
         var uploaded = await app.RunAsync(sp => Campaigns(sp).AddCampaignImage(a, new AddCampaignImageDto { Image = Image("a.jpg") }));
         var imageId = Assert.Single(uploaded.Uploaded).CommentImageId;
 
+        // s15s: chi tiết chiến dịch trả id + ảnh (trước: ImageUrls luôn null, không có id)
+        var detail = await app.RunAsync(sp => Campaigns(sp).GetCampaignById(a));
+        Assert.Equal(a, detail.CampaignId);
+        Assert.Equal(imageId, Assert.Single(detail.Images).ImageId);
+        Assert.Equal(detail.Images[0].ImageUrl, Assert.Single(detail.ImageUrls!));
+
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Campaigns(sp).DeleteCampaignImage(b, imageId)));
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Campaigns(sp).DeleteCampaignImage(a, 999_999)));
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Campaigns(sp).DeleteCampaignImage(999_999, imageId)));

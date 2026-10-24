@@ -15,9 +15,5 @@ public class ItemShipmentDto
     public int Quantity { get; set; }
 
     public ShippingRateResponse ShippingResponse { get; set; } = new();
-
-    public List<ShippingMethodReconcileInput> ShippingMethods { get; set; } = [];
-
-    public List<ShippingRateReconcileInput> ShippingRates { get; set; } = [];
 }
 

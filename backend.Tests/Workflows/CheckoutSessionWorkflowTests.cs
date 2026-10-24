@@ -142,6 +142,75 @@ public class CheckoutSessionWorkflowTests
         Assert.Equal(checkout.TotalPromotionAppliedOrderPrice, removed.TotalPromotionAppliedOrderPrice);
     }
 
+    // s15s: mã hợp lệ nhưng đơn chưa đủ điều kiện (đơn từ 1 tỷ) → 400 kèm lý do, không lưu vào phiên (trước: 200, không giảm gì)
+    [Fact]
+    public async Task Coupon_whose_conditions_the_order_does_not_meet_is_refused_with_a_reason()
+    {
+        var (app, checkout) = await CartCheckoutAsync();
+        await using var _ = app;
+
+        app.ActAs(1, "Admin");
+        var start = DateTime.UtcNow.AddDays(-1);
+        var end = DateTime.UtcNow.AddDays(3);
+        var promotion = await app.RunAsync(sp => sp.GetRequiredService<IPromotionService>().CreatePromotion(new CreatePromotionDto
+        {
+            PromotionCode = "BIG1B", PromotionName = "Giảm 50k đơn từ 1 tỷ", IsUserAppliedPromotion = true, IsActive = true, Priority = 1,
+            StartedAt = start, EndedAt = end, UsageLimit = 10,
+            PromotionRules = [new() { PromotionRuleType = PromotionRuleType.OrderSubTotal, PromotionOperator = PromotionOperator.GreaterThanOrEqual, Value = 1_000_000_000m }],
+            PromotionRewards = [new() { PromotionRewardTypes = PromotionRewardTypes.DiscountFixedPrice, RewardApplicationScope = RewardApplicationScope.Total, Value = 50000 }]
+        }));
+        await app.RunAsync(sp => sp.GetRequiredService<ICouponService>().CreateCoupon(new CreateCouponDto
+            { PromotionId = promotion.PromotionId, Code = "BIG1B", UsageLimit = 10, StartedAt = start, EndedAt = end }));
+        app.ActAs(CustomerId, "Customer");
+
+        var error = await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp =>
+            Checkout(sp).ApplyPromotionAsync(checkout.CheckoutSessionId, new PromotionImplementation { CouponCode = "BIG1B" })));
+        Assert.Equal(PromotionApplyRules.NotEligibleMessage, error.Message);
+        var session = await app.RunAsync(sp => Checkout(sp).GetCheckoutAsync(checkout.CheckoutSessionId));
+        Assert.Equal(checkout.TotalPromotionAppliedOrderPrice, session.TotalPromotionAppliedOrderPrice);
+    }
+
+    // s15s: 2 mã không cộng dồn cùng nhắm 1 sản phẩm → mã thứ 2 bị từ chối với lý do xung đột của engine
+    // (trước: PromotionId của kết quả xung đột luôn 0 → không ai biết mã nào bị loại)
+    [Fact]
+    public async Task Second_non_stackable_coupon_on_the_same_item_is_refused_with_the_conflict_reason()
+    {
+        var (app, checkout) = await CartCheckoutAsync();
+        await using var _ = app;
+        var variantId = checkout.CheckoutItems.First().ProductVariantId;
+
+        app.ActAs(1, "Admin");
+        var start = DateTime.UtcNow.AddDays(-1);
+        var end = DateTime.UtcNow.AddDays(3);
+        foreach (var (code, priority) in new[] { ("ONLYA", 2), ("ONLYB", 1) })
+        {
+            var promotion = await app.RunAsync(sp => sp.GetRequiredService<IPromotionService>().CreatePromotion(new CreatePromotionDto
+            {
+                PromotionCode = code, PromotionName = $"Giảm {code}", IsUserAppliedPromotion = true, IsActive = true, IsStackable = false,
+                Priority = priority, StartedAt = start, EndedAt = end, UsageLimit = 10,
+                PromotionTargets = [new() { ProductVariantId = variantId }],
+                PromotionRewards = [new() { PromotionRewardTypes = PromotionRewardTypes.DiscountFixedPrice, RewardApplicationScope = RewardApplicationScope.Total, Value = 1000 }]
+            }));
+            await app.RunAsync(sp => sp.GetRequiredService<ICouponService>().CreateCoupon(new CreateCouponDto
+                { PromotionId = promotion.PromotionId, Code = code, UsageLimit = 10, StartedAt = start, EndedAt = end }));
+        }
+        app.ActAs(CustomerId, "Customer");
+
+        await app.RunAsync(sp => Checkout(sp).ApplyPromotionAsync(checkout.CheckoutSessionId, new PromotionImplementation { CouponCode = "ONLYA" }));
+        var error = await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp =>
+            Checkout(sp).ApplyPromotionAsync(checkout.CheckoutSessionId, new PromotionImplementation { CouponCode = "ONLYB" })));
+        Assert.NotEqual(PromotionApplyRules.NotEligibleMessage, error.Message);
+    }
+
+    [Fact]
+    public void Not_applied_reason_rule()
+    {
+        Assert.Null(PromotionApplyRules.NotAppliedReason(null, [], []));
+        Assert.Null(PromotionApplyRules.NotAppliedReason(5, [5], []));
+        Assert.Equal(PromotionApplyRules.NotEligibleMessage, PromotionApplyRules.NotAppliedReason(5, [1], []));
+        Assert.Equal("Xung đột", PromotionApplyRules.NotAppliedReason(5, [1], [new PromotionConflictResult { PromotionId = 5, Reason = "Xung đột" }]));
+    }
+
     [Fact]
     public async Task Buy_now_validates_the_item_and_sessions_are_private_per_customer()
     {

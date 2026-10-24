@@ -14,8 +14,10 @@ public class CampaignProfile : Profile
         CreateMap<Campaign, CampaignResponseDto>()
             .ForMember(x => x.CampaignId, opt => opt.MapFrom(x => x.Id));
 
-        // Campaign chưa có navigation ảnh -> ImageUrls chưa map được
+        // Campaign không có navigation ảnh: ảnh gán ở CampaignService.GetCampaignById (s15s)
         CreateMap<Campaign, CampaignDetailResponseDto>()
+            .ForMember(x => x.CampaignId, opt => opt.MapFrom(x => x.Id))
+            .ForMember(x => x.Images, opt => opt.Ignore())
             .ForMember(x => x.Promotions, opt => opt.MapFrom(x =>
                 x.CampaignPromotions
                     .Where(p => p.Promotion != null)

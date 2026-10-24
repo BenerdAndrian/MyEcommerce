@@ -1388,7 +1388,7 @@ private decimal CalculateSelectedShippingFee(
             throw new BadRequestException("Voucher/coupon này đã được áp dụng.");
         }
 
-        await _promotionEngine.ApplyUserPromotionAsync(
+        var check = await _promotionEngine.ApplyUserPromotionAsync(
             session.CheckoutItems
                 .Select(x => new OrderItemDto
                 {
@@ -1400,6 +1400,10 @@ private decimal CalculateSelectedShippingFee(
             session.UserAppliedImplementations,
             implementation,
             session.UserId);
+
+        // s15s: hàng trong phiên checkout cố định → mã không có hiệu lực thì báo lý do (trước: 200 mà không giảm gì)
+        if (check.NewImplementationNotAppliedReason is { } notApplied)
+            throw new BadRequestException(notApplied);
 
         session.UserAppliedImplementations.Add(implementation);
 
