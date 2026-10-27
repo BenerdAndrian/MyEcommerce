@@ -407,7 +407,7 @@ public static class ApplicationServiceRegistration
         services.AddReportTargetHandlers();
         // Module tùy chọn (POS, design/pos.md)
         services.AddStoresModule();
-        services.AddPosModule();
+        services.AddPosModule(workersEnabled);
         services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPurchaseVerifier, PurchaseVerifier>();

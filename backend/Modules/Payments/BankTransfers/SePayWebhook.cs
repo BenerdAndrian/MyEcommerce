@@ -24,6 +24,15 @@ public class SePayOptions
     // Lệch giờ tối đa của X-SePay-Timestamp (tài liệu: 300 s)
     public int HmacToleranceSeconds { get; set; } = 300;
 
+    // P2 bước 2: mã thanh toán trong nội dung chuyển khoản = tiền tố + 8 chữ số (cấu hình cùng "cấu trúc mã thanh toán" ở SePay)
+    public string PaymentCodePrefix { get; set; } = "POS";
+    // Tài khoản nhận tiền hiện trên QR tại quầy
+    public string? BankCode { get; set; }
+    public string? BankAccountNumber { get; set; }
+    public string? BankAccountName { get; set; }
+    // QR ảnh: {bank} {account} {name} {amount} {code} được thay (mặc định dạng qr.sepay.vn — kiểm lại với tài liệu SePay)
+    public string QrImageUrlTemplate { get; set; } = "https://qr.sepay.vn/img?acc={account}&bank={bank}&amount={amount}&des={code}";
+
     public bool IsConfigured => WebhookAuth.Equals("Hmac", StringComparison.OrdinalIgnoreCase)
         ? !string.IsNullOrWhiteSpace(WebhookSecret)
         : !string.IsNullOrWhiteSpace(WebhookApiKey);
@@ -124,15 +133,29 @@ public static class SePayWebhookRules
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(actual), Encoding.UTF8.GetBytes(expected));
 }
 
+// Có tiền vào tài khoản ngân hàng (ghi cùng transaction với bản ghi): module khác (POS) khớp mã thanh toán của mình
+public sealed record BankTransferReceived(string Provider, long ProviderTransactionId) : DomainEvent;
+
 public interface IBankTransferNotificationService
 {
+    Task<BankTransferNotification?> FindAsync(string provider, long providerTransactionId, CancellationToken ct = default);
+    // Giao dịch đã khớp một đơn (một lần): false = đã khớp trước đó
+    Task<bool> MarkMatchedAsync(int notificationId, int orderId, CancellationToken ct = default);
     // false = đã nhận trước đó (gửi lại)
     Task<bool> RecordAsync(SePayWebhookPayload payload, string rawJson, CancellationToken ct = default);
     Task<List<BankTransferNotification>> GetAsync(BankTransferStatus? status, int take, CancellationToken ct = default);
 }
 
-public class BankTransferNotificationService(StoreDbContext db, TimeProvider timeProvider) : IBankTransferNotificationService
+public class BankTransferNotificationService(StoreDbContext db, IDomainEventOutbox outbox, TimeProvider timeProvider) : IBankTransferNotificationService
 {
+    public Task<BankTransferNotification?> FindAsync(string provider, long providerTransactionId, CancellationToken ct = default) =>
+        db.Set<BankTransferNotification>().AsNoTracking().FirstOrDefaultAsync(x => x.Provider == provider && x.ProviderTransactionId == providerTransactionId, ct);
+
+    // ⚙️ Có điều kiện: hai lần khớp song song → một bên thắng
+    public async Task<bool> MarkMatchedAsync(int notificationId, int orderId, CancellationToken ct = default) =>
+        await db.Set<BankTransferNotification>().Where(x => x.Id == notificationId && x.Status == BankTransferStatus.Received)
+            .ExecuteUpdateAsync(x => x.SetProperty(n => n.Status, BankTransferStatus.Matched).SetProperty(n => n.MatchedOrderId, orderId), ct) == 1;
+
     public async Task<bool> RecordAsync(SePayWebhookPayload payload, string rawJson, CancellationToken ct = default)
     {
         if (await db.Set<BankTransferNotification>().AnyAsync(x => x.Provider == "SEPAY" && x.ProviderTransactionId == payload.Id, ct))
@@ -154,6 +177,8 @@ public class BankTransferNotificationService(StoreDbContext db, TimeProvider tim
             RawJson = rawJson,
             ReceivedAt = timeProvider.GetUtcNow().UtcDateTime
         });
+        if (incoming)
+            outbox.Add(new BankTransferReceived("SEPAY", payload.Id));
         try
         {
             await db.SaveChangesAsync(ct);
