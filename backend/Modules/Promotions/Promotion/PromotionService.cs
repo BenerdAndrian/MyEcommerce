@@ -5,6 +5,7 @@ using es;
 public class PromotionService : IPromotionService
 {
     private readonly IPromotionRepository _promotionRepository;
+    private readonly PromotionChannelContext _channel;
     private readonly IOrderRepository _orderRepository;
     private readonly IUserRepository _userRepository;
     private readonly IProductVariantRepository _productVariantRepository;
@@ -24,6 +25,7 @@ public class PromotionService : IPromotionService
         };
 
     public PromotionService(
+        PromotionChannelContext channel,
         IPromotionRepository promotionRepository,
         IOrderRepository orderRepository,
         IVoucherRepository voucherRepository,
@@ -36,6 +38,7 @@ public class PromotionService : IPromotionService
         _userRepository = userRepository;
         _productVariantRepository = productVariantRepository;
         _promotionRepository = promotionRepository;
+        _channel = channel;
         _orderRepository = orderRepository;
         _voucherRepository = voucherRepository;
         _couponRepository = couponRepository;
@@ -1008,7 +1011,7 @@ public List<PromotionCandidate> GetUserAppliedPromotionCandidates(
 {
     var promotions =
         await _promotionRepository
-            .GetCandidatePromotions(items);
+            .GetCandidatePromotions(items, _channel.Channel);
 
     return promotions
         .Select(promotion =>

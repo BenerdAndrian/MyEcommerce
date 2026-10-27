@@ -79,7 +79,7 @@ public class PromotionUsageService : IPromotionUsageService
             var reservation = new PromotionUsageReservation
             {
                 OrderId = order.Id,
-                UserId = OrderCustomer.RequireUserId(order),
+                UserId = order.UserID,
                 PromotionId = promotionId,
                 Kind = voucher != null
                     ? PromotionUsageKind.Voucher

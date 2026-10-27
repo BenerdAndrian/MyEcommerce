@@ -25,7 +25,8 @@ public class PromotionUsageReservation : Entity
     public int OrderId { get; set; }
     public virtual Order Order { get; set; } = null!;
 
-    public int UserId { get; set; }
+    // null = khách vãng lai tại quầy (chỉ khuyến mại tự động; voucher / coupon luôn cần tài khoản)
+    public int? UserId { get; set; }
 
     public int PromotionId { get; set; }
 

@@ -14,14 +14,17 @@ public class PromotionEngine : IPromotionEngine
     private readonly IPromotionVoucherRepository _promotionVoucherRepository;
     private readonly IPromotionCouponRepository _promotionCouponRepository;
     private readonly IUserVoucherRepository _userVoucherRepository;
+    private readonly PromotionChannelContext _channel;
 
     public PromotionEngine(
         IPromotionService promotionService,
         IProductVariantRepository productVariantRepository,
         IPromotionVoucherRepository promotionVoucherRepository,
         IPromotionCouponRepository promotionCouponRepository,
-        IUserVoucherRepository userVoucherRepository)
+        IUserVoucherRepository userVoucherRepository,
+        PromotionChannelContext channel)
     {
+        _channel = channel;
         _userVoucherRepository = userVoucherRepository;
         _promotionService = promotionService;
         _productVariantRepository = productVariantRepository;
@@ -1908,7 +1911,7 @@ public class PromotionEngine : IPromotionEngine
         var userVoucher =
             await _userVoucherRepository.GetByUserIdAndVoucherIdAsync(userId, voucher.Id);
 
-        return VoucherUsabilityRules.GetUnusableReason(voucher, userVoucher, now);
+        return VoucherUsabilityRules.GetUnusableReason(voucher, userVoucher, now, _channel.Channel);
     }
 
     private async Task<string?> GetCouponInvalidReasonAsync(
@@ -1922,9 +1925,9 @@ public class PromotionEngine : IPromotionEngine
         if (coupon.Promotion == null || !coupon.Promotion.IsActive)
             return "Chương trình khuyến mãi của coupon đã bị vô hiệu hóa.";
 
-        // C2: engine hiện chỉ chạy cho checkout online
-        if (!PromotionChannelRules.AppliesTo(coupon.Promotion.Channels, SalesChannel.Online))
-            return PromotionChannelRules.NotForChannelMessage(SalesChannel.Online);
+        // C2 / C4: kênh của lần tính hiện tại (checkout online / quầy)
+        if (!PromotionChannelRules.AppliesTo(coupon.Promotion.Channels, _channel.Channel))
+            return PromotionChannelRules.NotForChannelMessage(_channel.Channel);
 
         if (coupon.StartedAt > now)
             return "Coupon chưa có hiệu lực.";

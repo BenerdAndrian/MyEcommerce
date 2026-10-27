@@ -27,3 +27,11 @@ public static class PromotionChannelRules
     public static string NotForChannelMessage(SalesChannel channel) =>
         channel == SalesChannel.Store ? "Mã này chỉ dùng khi mua online." : "Mã này chỉ dùng khi mua tại cửa hàng.";
 }
+
+// C4: kênh bán của lần tính khuyến mại hiện tại (scoped theo request). Checkout online giữ mặc định Online; quầy POS đặt
+// Store trước khi gọi PromotionEngine → lọc khuyến mại tự động, voucher, coupon theo kênh ở đúng các điểm của C2.
+public sealed class PromotionChannelContext
+{
+    public SalesChannel Channel { get; set; } = SalesChannel.Online;
+}
+

@@ -26,8 +26,6 @@ public partial class OrderService : IOrderService
     private readonly IShippingOptionService _shippingOptionService;
     private readonly IVoucherService _voucherService;
     private readonly ICouponService _couponService;
-    private readonly IPromotionVoucherRepository _promotionVoucherRepository;
-    private readonly IPromotionCouponRepository _promotionCouponRepository;
     private readonly IPromotionUsageService _promotionUsageService;
     private readonly IUserAddressRepository _userAddressRepository;
     private readonly IPaymentTransactionRepository _paymentTransactionRepository;
@@ -38,6 +36,7 @@ public partial class OrderService : IOrderService
     private readonly UnpaidOrderOptions _unpaidOrderOptions;
     private readonly IBusinessSettingsService _businessSettings;
     private readonly ILoyaltyService _loyalty;
+    private readonly IOrderPromotionRecorder _promotionRecorder;
     private readonly IAddOnSelectionResolver _addOnResolver;
     private readonly TimeProvider _timeProvider;
     private readonly ICurrentUserService _currentUserService;
@@ -64,8 +63,6 @@ public partial class OrderService : IOrderService
         IShippingOptionService shippingOptionService,
         IVoucherService voucherService,
         ICouponService couponService,
-        IPromotionVoucherRepository promotionVoucherRepository,
-        IPromotionCouponRepository promotionCouponRepository,
         IPromotionUsageService promotionUsageService,
         IUserAddressRepository userAddressRepository,
         IPaymentTransactionRepository paymentTransactionRepository,
@@ -76,6 +73,7 @@ public partial class OrderService : IOrderService
         IOptions<UnpaidOrderOptions> unpaidOrderOptions,
         IBusinessSettingsService businessSettings,
         ILoyaltyService loyalty,
+        IOrderPromotionRecorder promotionRecorder,
         IAddOnSelectionResolver addOnResolver,
         TimeProvider timeProvider,
         ICurrentUserService currentUserService,
@@ -102,8 +100,6 @@ public partial class OrderService : IOrderService
         _shippingOptionService = shippingOptionService;
         _voucherService = voucherService;
         _couponService = couponService;
-        _promotionVoucherRepository = promotionVoucherRepository;
-        _promotionCouponRepository = promotionCouponRepository;
         _promotionUsageService = promotionUsageService;
         _userAddressRepository = userAddressRepository;
         _paymentTransactionRepository = paymentTransactionRepository;
@@ -114,6 +110,7 @@ public partial class OrderService : IOrderService
         _unpaidOrderOptions = unpaidOrderOptions.Value;
         _businessSettings = businessSettings;
         _loyalty = loyalty;
+        _promotionRecorder = promotionRecorder;
         _addOnResolver = addOnResolver;
         _timeProvider = timeProvider;
         _currentUserService = currentUserService;
@@ -1059,69 +1056,9 @@ public partial class OrderService : IOrderService
         order.ShippingAddressDetail = address.AddressDetail;
     }
 
-    // Giữ chỗ lượt dùng mọi promotion đã áp dụng (tự động/voucher/coupon, decision 8:
-    // chỉ chốt khi item đã chốt), ghi OrderPromotion cho mọi promotion đã áp dụng.
-    private async Task ReservePromotionsAsync(
-        Order order,
-        CheckoutSession session,
-        PromotionEvaluationResultDto evaluation)
-    {
-        var voucherIds = session.UserAppliedImplementations
-            .Where(x => x.VoucherId.HasValue)
-            .Select(x => x.VoucherId!.Value)
-            .Distinct()
-            .ToList();
-
-        var couponIds = session.UserAppliedImplementations
-            .Where(x => x.CouponId.HasValue)
-            .Select(x => x.CouponId!.Value)
-            .Distinct()
-            .ToList();
-
-        var vouchers = voucherIds.Count == 0
-            ? []
-            : await _promotionVoucherRepository.GetByVoucherIdsAsync(voucherIds);
-
-        var coupons = couponIds.Count == 0
-            ? []
-            : await _promotionCouponRepository.GetByCouponIdsAsync(couponIds);
-
-        var appliedPromotionIds = evaluation.Items
-            .SelectMany(x => x.Promotions)
-            .Concat(evaluation.Order?.Promotions ?? [])
-            .Select(x => x.PromotionId)
-            .Distinct()
-            .ToList();
-
-        // Chỉ giữ chỗ voucher/coupon mà promotion của nó thực sự được áp dụng
-        var usedVouchers = vouchers
-            .Where(x => appliedPromotionIds.Contains(x.PromotionId))
-            .ToList();
-
-        var usedCoupons = coupons
-            .Where(x => appliedPromotionIds.Contains(x.PromotionId))
-            .ToList();
-
-        await _promotionUsageService.ReserveForOrderAsync(
-            order,
-            evaluation,
-            usedVouchers,
-            usedCoupons);
-
-        foreach (var promotionId in appliedPromotionIds)
-        {
-            await _orderRepository.AddOrderPromotionAsync(new OrderPromotion
-            {
-                OrderId = order.Id,
-                PromotionId = promotionId,
-                PromotionVoucherId = usedVouchers
-                    .FirstOrDefault(x => x.PromotionId == promotionId)?.Id,
-                PromotionCouponId = usedCoupons
-                    .FirstOrDefault(x => x.PromotionId == promotionId)?.Id,
-                AppliedAt = DateTime.UtcNow
-            });
-        }
-    }
+    // Giữ chỗ lượt dùng + ghi OrderPromotion: một chỗ chung với quầy POS (OrderPromotionRecorder)
+    private Task ReservePromotionsAsync(Order order, CheckoutSession session, PromotionEvaluationResultDto evaluation) =>
+        _promotionRecorder.RecordAsync(order, session.UserAppliedImplementations, evaluation);
 
     private async Task RemovePurchasedCartItemsAsync(
         int userId,
