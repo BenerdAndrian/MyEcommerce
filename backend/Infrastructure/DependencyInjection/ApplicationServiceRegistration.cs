@@ -196,6 +196,9 @@ public static class ApplicationServiceRegistration
         services.Configure<EInvoiceOptions>(configuration.GetSection(EInvoiceOptions.SectionName));
         services.AddScoped<ISalesInvoiceService, SalesInvoiceService>();
         services.AddScoped<EInvoiceProviderSelector>();
+        // P2: webhook SePay (biến động số dư ngân hàng)
+        services.Configure<SePayOptions>(configuration.GetSection(SePayOptions.SectionName));
+        services.AddScoped<IBankTransferNotificationService, BankTransferNotificationService>();
         // E5: hóa đơn điều chỉnh / thay thế
         services.AddScoped<ISalesInvoiceAdjustmentService, SalesInvoiceAdjustmentService>();
         services.AddScoped<IInvoiceBuyerService, InvoiceBuyerService>();
