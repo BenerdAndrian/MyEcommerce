@@ -32,7 +32,9 @@ public sealed class SalesInvoiceNotificationRule(INotificationPublisher publishe
 
     public async Task HandleAsync(SalesInvoiceAdjustmentRequired e, CancellationToken cancellationToken) =>
         await publisher.PublishAsync(new NotificationRequest(
-            OrderNotification.Key(e, Rule, "shop"), NotificationTypes.SalesInvoiceAdjustmentRequired, "Hóa đơn cần điều chỉnh",
-            $"Đơn hàng #{e.OrderId} đã hoàn tiền (khoản #{e.RefundId}) sau khi phát hành hóa đơn: lập hóa đơn điều chỉnh.",
+            OrderNotification.Key(e, Rule, "shop"), NotificationTypes.SalesInvoiceAdjustmentRequired,
+            e.ReminderCount > 0 ? $"Nhắc lần {e.ReminderCount}: hóa đơn điều chỉnh chưa xử lý" : "Hóa đơn điều chỉnh cần làm tay",
+            $"Đơn hàng #{e.OrderId}: chưa lập được hóa đơn điều chỉnh / thay thế #{e.AdjustmentId} qua nhà cung cấp ({e.Reason}). " +
+            "Lập trên cổng nhà cung cấp rồi ghi số hóa đơn vào hệ thống.",
             await recipients.AdminsAsync(cancellationToken), AdminData(e.OrderId, e.InvoiceId)), cancellationToken);
 }

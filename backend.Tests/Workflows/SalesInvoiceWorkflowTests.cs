@@ -80,12 +80,8 @@ public class SalesInvoiceWorkflowTests
         await using (var db = app.CreateDbContext())
             Assert.True(await db.Set<Notification>().AnyAsync(x => x.NotificationType == NotificationTypes.SalesInvoiceIssued));
 
-        // Hoàn tiền sau khi phát hành → cờ điều chỉnh + Admin thấy trong danh sách cần xử lý
-        await new SalesInvoiceRefundCompletedHandler(app.CreateScope().ServiceProvider.GetRequiredService<ISalesInvoiceService>())
-            .HandleAsync(new RefundStatusChanged(77, orderId, PaymentRefundStatus.Approved, PaymentRefundStatus.Completed, 1000, "VND"), default);
+        // Hoàn tiền sau khi phát hành → hóa đơn điều chỉnh: SalesInvoiceAdjustmentTests (E5)
         app.ActAs(1, "Admin");
-        var attention = await app.RunAsync(sp => Invoices(sp).QueryAsync(new SalesInvoiceQueryDto { NeedsAttention = true }));
-        Assert.NotNull(Assert.Single(attention.Items).AdjustmentRequiredAt);
 
         // Hủy: cần lý do, hủy trên nhà cung cấp
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Invoices(sp).CancelAsync(issued.Id, " ")));

@@ -17,6 +17,8 @@ public sealed record SalesInvoiceAmounts(decimal Total, decimal BeforeTax, decim
 
 public static class SalesInvoiceRules
 {
+    public const string ShippingLineName = "Phí giao hàng";
+
     // Giá bán đã gồm VAT (giá niêm yết): trước thuế = tổng / (1 + thuế suất), thuế = tổng − trước thuế (cộng lại đúng tổng)
     public static SalesInvoiceAmounts SplitVat(decimal total, decimal vatRatePercent, int decimals)
     {
@@ -43,7 +45,7 @@ public static class SalesInvoiceRules
             a.ChoiceLabel == null ? a.Name : $"{a.Name} ({a.ChoiceLabel})", null, a.ChargeQuantity, OrderItemPricing.PaidAddOnAmount(a), false, fallback, decimals)));
         var shipping = list.Sum(OrderItemPricing.PaidShippingAmount);
         if (shipping > 0)
-            lines.Add(Line("Phí giao hàng", null, 1, shipping, false, fallback, decimals));
+            lines.Add(Line(ShippingLineName, null, 1, shipping, false, fallback, decimals));
         return lines;
     }
 

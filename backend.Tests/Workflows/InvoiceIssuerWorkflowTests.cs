@@ -189,7 +189,7 @@ public class InvoiceIssuerWorkflowTests
         Assert.Equal("0101234567", real.LastRequest!.SellerTaxCode);
     }
 
-    private sealed class NamedProvider(string code) : IEInvoiceProvider
+    internal sealed class NamedProvider(string code) : IEInvoiceProvider
     {
         public string Code => code;
         public int Calls { get; private set; }
@@ -206,7 +206,7 @@ public class InvoiceIssuerWorkflowTests
         public Task CancelAsync(string invoiceNo, string reason, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private static async Task<(int ShiftId, int StoreId, int Cashier)> CounterAsync(AppHarness app)
+    internal static async Task<(int ShiftId, int StoreId, int Cashier)> CounterAsync(AppHarness app)
     {
         app.ActAs(AdminId, "Admin");
         var store = await app.RunAsync(sp => sp.GetRequiredService<IStoreService>().CreateAsync(new StoreUpsertDto { Code = "HN", Name = "HN", WarehouseId = 1 }));

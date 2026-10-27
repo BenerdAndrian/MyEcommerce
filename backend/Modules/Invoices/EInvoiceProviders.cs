@@ -13,7 +13,39 @@ public interface IEInvoiceProvider
     Task<EInvoiceIssueResult?> FindByReferenceAsync(string reference, CancellationToken cancellationToken);
 
     Task CancelAsync(string invoiceNo, string reason, CancellationToken cancellationToken);
+
+    // E5: hóa đơn điều chỉnh / thay thế qua API. Adapter chưa hỗ trợ → mặc định false → hệ thống chuyển kế toán làm tay
+    bool SupportsAdjustments => false;
+
+    // Idempotent theo request.Reference (như phát hành)
+    Task<EInvoiceIssueResult> AdjustAsync(EInvoiceAdjustRequest request, CancellationToken cancellationToken) =>
+        throw new NotSupportedException($"Nhà cung cấp {Code} chưa hỗ trợ hóa đơn điều chỉnh qua API.");
+
+    Task<EInvoiceIssueResult?> FindAdjustmentByReferenceAsync(string reference, CancellationToken cancellationToken) =>
+        Task.FromResult<EInvoiceIssueResult?>(null);
 }
+
+// E5: điều chỉnh (tiền có dấu, âm = giảm) hoặc thay thế (dòng đầy đủ của hóa đơn mới) cho một hóa đơn gốc đã phát hành
+public sealed record EInvoiceAdjustRequest(
+    string Reference,
+    SalesInvoiceAdjustmentKind Kind,
+    string OriginalInvoiceNo,
+    string? OriginalSeries,
+    DateTime? OriginalIssuedAt,
+    string Reason,
+    string Currency,
+    decimal TotalAmount,
+    decimal AmountBeforeTax,
+    decimal TaxAmount,
+    InvoiceBuyerType BuyerType,
+    string BuyerName,
+    string? BuyerEmail,
+    string? BuyerAddress,
+    string? BuyerTaxCode,
+    IReadOnlyList<SalesInvoiceLine> Lines,
+    string? SellerName,
+    string? SellerTaxCode,
+    string? SellerAddress);
 
 public sealed record EInvoiceIssueRequest(
     string Reference,
@@ -40,6 +72,19 @@ public sealed record EInvoiceIssueResult(string InvoiceNo, string Series, string
 
 // Lỗi do dữ liệu (MST sai, thiếu thông tin…): thử lại vô ích → cần kế toán; lỗi khác (mạng, 5xx) → thử lại có backoff
 public sealed class EInvoiceRejectedException(string message) : Exception(message);
+
+// Chọn adapter: mã trong hồ sơ phát hành, không ghi thì EInvoice:Provider (một chỗ cho hóa đơn gốc và điều chỉnh)
+public sealed class EInvoiceProviderSelector(IEnumerable<IEInvoiceProvider> providers, Microsoft.Extensions.Options.IOptions<EInvoiceOptions> options)
+{
+    public IEInvoiceProvider? Default => For(null);
+
+    public IEInvoiceProvider? For(string? profileProvider)
+    {
+        var code = string.IsNullOrWhiteSpace(profileProvider) ? options.Value.Provider : profileProvider;
+        return string.IsNullOrWhiteSpace(code) ? null
+            : providers.FirstOrDefault(x => string.Equals(x.Code, code, StringComparison.OrdinalIgnoreCase));
+    }
+}
 
 public class EInvoiceOptions
 {
@@ -98,4 +143,25 @@ public sealed class FakeEInvoiceProvider : IEInvoiceProvider
             Cancelled.Add(invoiceNo);
         return Task.CompletedTask;
     }
+
+    // E5 giả: idempotent theo Reference; test bật lỗi dữ liệu ở lần điều chỉnh kế tiếp
+    public bool SupportsAdjustments => true;
+    public bool RejectNextAdjustment { get; set; }
+    public List<EInvoiceAdjustRequest> Adjustments { get; } = [];
+
+    public Task<EInvoiceIssueResult> AdjustAsync(EInvoiceAdjustRequest request, CancellationToken cancellationToken)
+    {
+        if (RejectNextAdjustment)
+        {
+            RejectNextAdjustment = false;
+            throw new EInvoiceRejectedException("Hóa đơn gốc không cho điều chỉnh (fake)");
+        }
+        lock (Adjustments)
+            Adjustments.Add(request);
+        return Task.FromResult(_issued.GetOrAdd(request.Reference, _ =>
+            new EInvoiceIssueResult(Interlocked.Increment(ref _sequence).ToString("D7"), "1C26TFK", $"FAKE-{request.Reference}", DateTime.UtcNow)));
+    }
+
+    public Task<EInvoiceIssueResult?> FindAdjustmentByReferenceAsync(string reference, CancellationToken cancellationToken) =>
+        Task.FromResult(_issued.TryGetValue(reference, out var result) ? result : null);
 }

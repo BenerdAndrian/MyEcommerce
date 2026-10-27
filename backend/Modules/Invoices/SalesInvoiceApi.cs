@@ -82,11 +82,12 @@ public sealed class SalesInvoiceCounterSaleHandler(ISalesInvoiceService invoices
         invoices.EnsureForOrderAsync(domainEvent.OrderId, InvoiceTrigger.CounterSaleCompleted, cancellationToken);
 }
 
-public sealed class SalesInvoiceRefundCompletedHandler(ISalesInvoiceService invoices) : IDomainEventHandler<RefundStatusChanged>
+// E5: hoàn tiền xong → hóa đơn điều chỉnh (tự động qua adapter, lỗi thì làm tay có theo dõi)
+public sealed class SalesInvoiceRefundCompletedHandler(ISalesInvoiceAdjustmentService adjustments) : IDomainEventHandler<RefundStatusChanged>
 {
     public Task HandleAsync(RefundStatusChanged domainEvent, CancellationToken cancellationToken) =>
         domainEvent.To == PaymentRefundStatus.Completed
-            ? invoices.MarkAdjustmentRequiredAsync(domainEvent.OrderId, domainEvent.RefundId, cancellationToken)
+            ? adjustments.RecordRefundAsync(domainEvent.RefundId, cancellationToken)
             : Task.CompletedTask;
 }
 
@@ -103,8 +104,9 @@ public sealed class SalesInvoiceWorker(IServiceScopeFactory scopeFactory, Micros
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var issued = await scope.ServiceProvider.GetRequiredService<ISalesInvoiceService>().ProcessDueAsync(stoppingToken);
-                if (issued > 0)
-                    logger.LogInformation("Sales invoice worker issued {Count} invoice(s).", issued);
+                var adjusted = await scope.ServiceProvider.GetRequiredService<ISalesInvoiceAdjustmentService>().ProcessDueAsync(stoppingToken);
+                if (issued > 0 || adjusted > 0)
+                    logger.LogInformation("Sales invoice worker issued {Count} invoice(s), {Adjusted} adjustment(s).", issued, adjusted);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -118,7 +120,7 @@ public sealed class SalesInvoiceWorker(IServiceScopeFactory scopeFactory, Micros
 [ApiController]
 [Route("api/admin/sales-invoices")]
 [Authorize(Roles = "Admin")]
-public class SalesInvoicesController(ISalesInvoiceService invoices) : ControllerBase
+public class SalesInvoicesController(ISalesInvoiceService invoices, ISalesInvoiceAdjustmentService adjustments) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Query([FromQuery] SalesInvoiceQueryDto query, CancellationToken ct) => Ok(await invoices.QueryAsync(query, ct));
@@ -141,7 +143,11 @@ public class SalesInvoicesController(ISalesInvoiceService invoices) : Controller
 
     // Chạy ngay việc của worker (khi BackgroundWorkers:Enabled = false)
     [HttpPost("process")]
-    public async Task<IActionResult> Process(CancellationToken ct) => Ok(new { issued = await invoices.ProcessDueAsync(ct) });
+    public async Task<IActionResult> Process(CancellationToken ct)
+    {
+        var issued = await invoices.ProcessDueAsync(ct);
+        return Ok(new { issued, adjusted = await adjustments.ProcessDueAsync(ct) });
+    }
 }
 
 [ApiController]

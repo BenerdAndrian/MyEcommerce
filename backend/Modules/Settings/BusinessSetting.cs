@@ -75,6 +75,8 @@ public static class BusinessSettingKeys
 
     // P6: thuế suất VAT (%) tách từ giá bán đã gồm thuế khi lập hóa đơn (snapshot trên hóa đơn) — CHỜ kế toán xác nhận
     public const string InvoiceVatRatePercent = "Invoices.VatRatePercent";
+    // E5: nhắc lại hóa đơn điều chỉnh phải làm tay mỗi N giờ
+    public const string InvoiceManualAdjustmentReminderHours = "Invoices.ManualAdjustmentReminderHours";
 
     // s15q: nhắc khách trước khi hết kỳ hạng thành viên N ngày (khi sẽ xuống / mất hạng); 0 = không nhắc
     public const string LoyaltyRankExpiryReminderDays = "Loyalty.RankExpiryReminderDays";
@@ -129,6 +131,8 @@ public static class BusinessSettingKeys
                 "Nhắc khách trước khi hết kỳ hạng thành viên (khi sẽ xuống / mất hạng); 0 = không nhắc"),
             new BusinessSettingDefinition(InvoiceVatRatePercent, 10, 0, 20, "percent",
                 "Thuế suất VAT áp khi lập hóa đơn điện tử (giá bán đã gồm thuế); cần kế toán xác nhận"),
+            new BusinessSettingDefinition(InvoiceManualAdjustmentReminderHours, 24, 0, 168, "hours",
+                "Nhắc lại kế toán mỗi bao nhiêu giờ khi hóa đơn điều chỉnh / thay thế phải làm tay chưa xong; 0 = không nhắc"),
             new BusinessSettingDefinition(AccountDeletionGraceDays, 30, 0, 90, "days",
                 "Thời gian chờ trước khi xóa tài khoản theo yêu cầu của khách (đăng nhập lại để hủy); 0 = xóa ngay"),
             new BusinessSettingDefinition(PosShiftCashVarianceLimit, 50_000, 0, 10_000_000, "currency",

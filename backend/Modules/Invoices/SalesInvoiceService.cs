@@ -5,7 +5,8 @@ using Microsoft.Extensions.Options;
 
 public sealed record SalesInvoiceIssued(int InvoiceId, int OrderId, string InvoiceNo, string LookupCode) : DomainEvent;
 public sealed record SalesInvoiceReviewRequired(int InvoiceId, int OrderId, string Reason) : DomainEvent;
-public sealed record SalesInvoiceAdjustmentRequired(int InvoiceId, int OrderId, int RefundId) : DomainEvent;
+// E5: điều chỉnh / thay thế cần kế toán làm tay (API thất bại / không hỗ trợ); ReminderCount > 0 = lần nhắc lại
+public sealed record SalesInvoiceAdjustmentRequired(int InvoiceId, int OrderId, int AdjustmentId, string Reason, int ReminderCount) : DomainEvent;
 
 // P6: một nơi tạo + phát hành hóa đơn bán hàng. Tự động: đơn tới thời điểm lập (SalesInvoiceTimingRules) → tạo Pending
 // (handler sự kiện) → worker phát hành qua IEInvoiceProvider (retry + backoff, đối soát theo mã tham chiếu).
@@ -15,7 +16,6 @@ public interface ISalesInvoiceService
     // trigger: sự kiện gây ra lần gọi; hồ sơ phát hành của đơn quyết định có lập ở sự kiện này không (InvoiceIssuePolicy)
     Task EnsureForOrderAsync(int orderId, InvoiceTrigger trigger, CancellationToken cancellationToken = default);
     Task<int> ProcessDueAsync(CancellationToken cancellationToken = default);
-    Task MarkAdjustmentRequiredAsync(int orderId, int refundId, CancellationToken cancellationToken = default);
 
     Task<PagedResult<SalesInvoiceDto>> QueryAsync(SalesInvoiceQueryDto query, CancellationToken cancellationToken = default);
     Task<SalesInvoiceDto> GetAsync(int id, CancellationToken cancellationToken = default);
@@ -29,7 +29,7 @@ public interface ISalesInvoiceService
 
 public class SalesInvoiceService(
     StoreDbContext db,
-    IEnumerable<IEInvoiceProvider> providers,
+    EInvoiceProviderSelector providers,
     IOptions<EInvoiceOptions> options,
     IBusinessSettingsService settings,
     IDomainEventOutbox outbox,
@@ -41,15 +41,7 @@ public class SalesInvoiceService(
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
-    private IEInvoiceProvider? Provider => ProviderFor(null);
-
-    // Nhà cung cấp của hồ sơ phát hành; hồ sơ không ghi → EInvoice:Provider
-    private IEInvoiceProvider? ProviderFor(string? profileProvider)
-    {
-        var code = string.IsNullOrWhiteSpace(profileProvider) ? options.Value.Provider : profileProvider;
-        return string.IsNullOrWhiteSpace(code) ? null
-            : providers.FirstOrDefault(x => string.Equals(x.Code, code, StringComparison.OrdinalIgnoreCase));
-    }
+    private IEInvoiceProvider? Provider => providers.Default;
 
     public async Task EnsureForOrderAsync(int orderId, InvoiceTrigger trigger, CancellationToken cancellationToken = default)
     {
@@ -95,17 +87,6 @@ public class SalesInvoiceService(
             if (await TryIssueAsync(id, cancellationToken))
                 processed++;
         return processed;
-    }
-
-    public async Task MarkAdjustmentRequiredAsync(int orderId, int refundId, CancellationToken cancellationToken = default)
-    {
-        var invoice = await db.Set<SalesInvoice>().FirstOrDefaultAsync(x => x.OrderId == orderId, cancellationToken);
-        if (invoice is not { Status: SalesInvoiceStatus.Issued })
-            return;   // chưa phát hành: hóa đơn gốc sẽ phát hành theo số đã chốt; kế toán thấy hoàn tiền trên đơn
-        invoice.AdjustmentRequiredAt ??= Now;
-        Touch(invoice);
-        outbox.Add(new SalesInvoiceAdjustmentRequired(invoice.Id, orderId, refundId));
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<PagedResult<SalesInvoiceDto>> QueryAsync(SalesInvoiceQueryDto query, CancellationToken cancellationToken = default)
@@ -176,8 +157,8 @@ public class SalesInvoiceService(
                 throw new ConflictException("Hóa đơn đang được phát hành, thử lại sau.");
             case SalesInvoiceStatus.Issued:
                 // Hủy trên nhà cung cấp trước; lỗi → bản ghi chưa đổi, kế toán thử lại
-                var provider = Provider is { } p && string.Equals(p.Code, invoice.ProviderCode, StringComparison.OrdinalIgnoreCase) ? p
-                    : throw new BadRequestException($"Nhà cung cấp {invoice.ProviderCode} của hóa đơn không còn được cấu hình.");
+                var provider = providers.For(invoice.ProviderCode)
+                    ?? throw new BadRequestException($"Nhà cung cấp {invoice.ProviderCode} của hóa đơn không còn được cấu hình.");
                 await provider.CancelAsync(invoice.InvoiceNo!, reasonText, cancellationToken);
                 break;
         }
@@ -229,7 +210,7 @@ public class SalesInvoiceService(
         var target = await db.Set<SalesInvoice>().AsNoTracking().Where(x => x.Id == id).Select(x => new { x.IssuerProfileId, x.OrderId }).FirstAsync(cancellationToken);
         var issuer = await issuers.ResolveAsync(
             await db.Set<es.Order>().Where(x => x.Id == target.OrderId).Select(x => x.StoreId).FirstAsync(cancellationToken), cancellationToken);
-        var provider = ProviderFor(issuer.ProviderCode);
+        var provider = providers.For(issuer.ProviderCode);
         if (provider == null)
             return false;
         // ⚙️ Fail closed (E2): nhà cung cấp thật chỉ phát hành khi kế toán đã xác nhận diện pháp lý của hồ sơ

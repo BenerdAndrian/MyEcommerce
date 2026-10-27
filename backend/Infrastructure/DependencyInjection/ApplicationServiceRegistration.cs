@@ -195,6 +195,9 @@ public static class ApplicationServiceRegistration
         // Hóa đơn điện tử (P6): nhà cung cấp theo EInvoice:Provider; "Fake" chỉ ở Development (fail closed)
         services.Configure<EInvoiceOptions>(configuration.GetSection(EInvoiceOptions.SectionName));
         services.AddScoped<ISalesInvoiceService, SalesInvoiceService>();
+        services.AddScoped<EInvoiceProviderSelector>();
+        // E5: hóa đơn điều chỉnh / thay thế
+        services.AddScoped<ISalesInvoiceAdjustmentService, SalesInvoiceAdjustmentService>();
         services.AddScoped<IInvoiceBuyerService, InvoiceBuyerService>();
         // I2: hồ sơ phát hành + diện pháp lý; E4: nhóm thuế
         services.AddScoped<IInvoiceIssuerProfileService, InvoiceIssuerProfileService>();
