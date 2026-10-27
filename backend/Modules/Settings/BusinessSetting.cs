@@ -98,6 +98,8 @@ public static class BusinessSettingKeys
     public const string AccountDeletionGraceDays = "Accounts.DeletionGraceDays";
     // POS H3: chênh lệch tiền mặt cuối ca tối đa không cần duyệt (tiền tệ gốc)
     public const string PosShiftCashVarianceLimit = "Pos.ShiftCashVarianceLimit";
+    // C3: thu ngân tự giảm giá tay tối đa bao nhiêu % tiền hàng sau khuyến mại (vượt → StoreManager); 0 = chỉ StoreManager
+    public const string PosCashierManualDiscountMaxPercent = "Pos.CashierManualDiscountMaxPercent";
     public const string AccountDeletionReminderDays = "Accounts.DeletionReminderDays";
 
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
@@ -135,6 +137,8 @@ public static class BusinessSettingKeys
                 "Nhắc lại kế toán mỗi bao nhiêu giờ khi hóa đơn điều chỉnh / thay thế phải làm tay chưa xong; 0 = không nhắc"),
             new BusinessSettingDefinition(AccountDeletionGraceDays, 30, 0, 90, "days",
                 "Thời gian chờ trước khi xóa tài khoản theo yêu cầu của khách (đăng nhập lại để hủy); 0 = xóa ngay"),
+            new BusinessSettingDefinition(PosCashierManualDiscountMaxPercent, 0, 0, 100, "percent",
+                "Thu ngân tự giảm giá tay tối đa bao nhiêu % tiền hàng (sau khuyến mại); vượt mức cần quản lý cửa hàng; 0 = chỉ quản lý"),
             new BusinessSettingDefinition(PosShiftCashVarianceLimit, 50_000, 0, 10_000_000, "currency",
                 "Chênh lệch tiền mặt cuối ca (thừa hoặc thiếu) tối đa không cần quản lý cửa hàng duyệt"),
             new BusinessSettingDefinition(AccountDeletionReminderDays, 3, 0, 30, "days",

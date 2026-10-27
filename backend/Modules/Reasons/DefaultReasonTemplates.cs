@@ -53,6 +53,10 @@ public static class DefaultReasonTemplates
         (ReasonPurpose.AccountDeletion, "Nhận quá nhiều thông báo", "Tôi nhận quá nhiều email / thông báo."),
         (ReasonPurpose.AccountDeletion, "Đã có tài khoản khác", "Tôi đã có tài khoản khác."),
         (ReasonPurpose.AccountDeletion, "Trải nghiệm chưa tốt", "Trải nghiệm mua sắm chưa như mong đợi."),
+        (ReasonPurpose.PosManualDiscount, "Hàng trưng bày", "Giảm giá hàng trưng bày / mẫu."),
+        (ReasonPurpose.PosManualDiscount, "Lỗi nhẹ", "Hàng có lỗi nhẹ, khách đồng ý mua."),
+        (ReasonPurpose.PosManualDiscount, "Khách thân thiết", "Ưu đãi khách thân thiết theo quyết định của quản lý."),
+        (ReasonPurpose.PosManualDiscount, "Bù chênh giá", "Bù chênh lệch giá niêm yết / giá hệ thống."),
     ];
 
     private static readonly (ReportTargetType Target, string Title, string Message)[] Reports =
