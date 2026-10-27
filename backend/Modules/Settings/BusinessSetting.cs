@@ -94,6 +94,8 @@ public static class BusinessSettingKeys
     // s15u (user 2026-10-24: "làm nếu thấy hợp lý"): khách yêu cầu xóa tài khoản → chờ N ngày rồi mới đóng (snapshot
     // lúc yêu cầu); đăng nhập lại trong thời gian chờ = hủy yêu cầu. 0 = đóng ngay (như trước s15u)
     public const string AccountDeletionGraceDays = "Accounts.DeletionGraceDays";
+    // POS H3: chênh lệch tiền mặt cuối ca tối đa không cần duyệt (tiền tệ gốc)
+    public const string PosShiftCashVarianceLimit = "Pos.ShiftCashVarianceLimit";
     public const string AccountDeletionReminderDays = "Accounts.DeletionReminderDays";
 
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
@@ -129,6 +131,8 @@ public static class BusinessSettingKeys
                 "Thuế suất VAT áp khi lập hóa đơn điện tử (giá bán đã gồm thuế); cần kế toán xác nhận"),
             new BusinessSettingDefinition(AccountDeletionGraceDays, 30, 0, 90, "days",
                 "Thời gian chờ trước khi xóa tài khoản theo yêu cầu của khách (đăng nhập lại để hủy); 0 = xóa ngay"),
+            new BusinessSettingDefinition(PosShiftCashVarianceLimit, 50_000, 0, 10_000_000, "currency",
+                "Chênh lệch tiền mặt cuối ca (thừa hoặc thiếu) tối đa không cần quản lý cửa hàng duyệt"),
             new BusinessSettingDefinition(AccountDeletionReminderDays, 3, 0, 30, "days",
                 "Nhắc khách bao nhiêu ngày trước khi xóa tài khoản theo yêu cầu (đăng nhập để hủy); 0 = không nhắc"),
             new BusinessSettingDefinition(PackingRequireScanBeforeConfirm, 0, 0, 1, "flag",
