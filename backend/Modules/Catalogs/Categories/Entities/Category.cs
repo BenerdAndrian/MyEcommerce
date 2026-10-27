@@ -7,6 +7,8 @@ namespace es
     [Table("Category")]
     public class Category : BaseEntity
     {
+        // E4: nhóm thuế của danh mục (null = mặc định Invoices.VatRatePercent; TaxRateRules)
+        public int? TaxCategoryId { get; set; }
         
         [Required]
         [StringLength(100)]

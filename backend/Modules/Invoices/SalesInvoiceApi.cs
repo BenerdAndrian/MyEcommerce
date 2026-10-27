@@ -27,7 +27,9 @@ public class SalesInvoiceDto
     public decimal TotalAmount { get; set; }
     public decimal AmountBeforeTax { get; set; }
     public decimal TaxAmount { get; set; }
-    public decimal VatRatePercent { get; set; }
+    public decimal? VatRatePercent { get; set; }
+    public InvoiceKind Kind { get; set; }
+    public int? IssuerProfileId { get; set; }
     public InvoiceBuyerType BuyerType { get; set; }
     public string BuyerName { get; set; } = "";
     public string? BuyerTaxCode { get; set; }
@@ -70,7 +72,14 @@ public class CancelSalesInvoiceDto
 public sealed class SalesInvoiceOrderDeliveredHandler(ISalesInvoiceService invoices) : IDomainEventHandler<OrderStatusChanged>
 {
     public Task HandleAsync(OrderStatusChanged domainEvent, CancellationToken cancellationToken) =>
-        SalesInvoiceTimingRules.IsDue(domainEvent.To) ? invoices.EnsureForOrderAsync(domainEvent.OrderId, cancellationToken) : Task.CompletedTask;
+        SalesInvoiceTimingRules.IsDue(domainEvent.To) ? invoices.EnsureForOrderAsync(domainEvent.OrderId, InvoiceTrigger.OrderDelivered, cancellationToken) : Task.CompletedTask;
+}
+
+// Đơn tại quầy: lập theo cách lập của hồ sơ cửa hàng (InvoiceIssuePolicy)
+public sealed class SalesInvoiceCounterSaleHandler(ISalesInvoiceService invoices) : IDomainEventHandler<CounterSaleCompleted>
+{
+    public Task HandleAsync(CounterSaleCompleted domainEvent, CancellationToken cancellationToken) =>
+        invoices.EnsureForOrderAsync(domainEvent.OrderId, InvoiceTrigger.CounterSaleCompleted, cancellationToken);
 }
 
 public sealed class SalesInvoiceRefundCompletedHandler(ISalesInvoiceService invoices) : IDomainEventHandler<RefundStatusChanged>

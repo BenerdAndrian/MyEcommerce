@@ -91,6 +91,10 @@ public static partial class InvoiceBuyerRules
     [GeneratedRegex(@"^(\d{10}|\d{12})$")]
     private static partial Regex PersonalTaxCode();
 
+    // Một luật MST cho người mua và người bán (hồ sơ phát hành, I2)
+    public static bool IsCompanyTaxCode(string taxCode) => CompanyTaxCode().IsMatch(taxCode);
+    public static bool IsPersonalTaxCode(string taxCode) => PersonalTaxCode().IsMatch(taxCode);
+
     public static InvoiceBuyerDto Normalize(InvoiceBuyerDto dto)
     {
         if (!Enum.IsDefined(dto.BuyerType))

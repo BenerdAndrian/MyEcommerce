@@ -17,6 +17,8 @@ namespace ef
         [StringLength(200)]
         public string Description { get; set; } = string.Empty;
         public int CategoryID { get; set; }
+        // E4: nhóm thuế riêng của sản phẩm (null = theo danh mục / mặc định; TaxRateRules)
+        public int? TaxCategoryId { get; set; }
         [Required]
         [ForeignKey(nameof(CategoryID))]
         public virtual Category Category { get; set; } = null!;

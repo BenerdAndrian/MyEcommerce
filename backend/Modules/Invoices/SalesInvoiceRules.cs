@@ -9,7 +9,9 @@ public static class SalesInvoiceTimingRules
         status is OrderFulfillmentStatus.Delivered or OrderFulfillmentStatus.CustomerReceived or OrderFulfillmentStatus.Completed;
 }
 
-public sealed record SalesInvoiceLine(string Name, string? Sku, int Quantity, decimal Amount, bool IsGift);
+// E4: mỗi dòng mang thuế suất của nó (nhóm hàng) + tiền trước thuế / tiền thuế đã tách. Dòng cũ (trước E4) đọc ra = 0.
+public sealed record SalesInvoiceLine(string Name, string? Sku, int Quantity, decimal Amount, bool IsGift,
+    decimal VatRatePercent = 0, bool NotSubjectToVat = false, decimal AmountBeforeTax = 0, decimal TaxAmount = 0, string? TaxCode = null);
 
 public sealed record SalesInvoiceAmounts(decimal Total, decimal BeforeTax, decimal Tax);
 
@@ -26,22 +28,37 @@ public static class SalesInvoiceRules
 
     // Dòng hóa đơn = hàng khách thực trả (cùng công thức với hoàn tiền / tích điểm: OrderItemPricing) + add-on (dòng riêng, D9)
     // + 1 dòng phí giao hàng. Vật tư add-on (giấy gói…) không thành dòng riêng: đã nằm trong tiền add-on. Cần Include OrderItem.AddOns.
-    public static List<SalesInvoiceLine> Lines(IEnumerable<es.OrderItem> items)
+    // E4: hàng theo nhóm thuế của sản phẩm / danh mục (rateOf), add-on và phí giao hàng theo thuế mặc định.
+    public static List<SalesInvoiceLine> Lines(IEnumerable<es.OrderItem> items, Func<es.OrderItem, TaxRate> rateOf, TaxRate fallback, int decimals)
     {
         var list = items.Where(x => !x.IsAddOnMaterial).ToList();
-        var lines = list.Select(x => new SalesInvoiceLine(
+        var lines = list.Select(x => Line(
                 x.ProductNameSnapshot ?? x.ProductVariants?.Product?.ProductName ?? $"Sản phẩm #{x.ProductVariantID}",
                 x.SkuSnapshot ?? x.ProductVariants?.SKU,
                 x.Quantity,
                 OrderItemPricing.PaidProductAmount(x),
-                x.IsGift))
+                x.IsGift, rateOf(x), decimals))
             .ToList();
-        lines.AddRange(list.SelectMany(x => x.AddOns).Select(a => new SalesInvoiceLine(
-            a.ChoiceLabel == null ? a.Name : $"{a.Name} ({a.ChoiceLabel})", null, a.ChargeQuantity, OrderItemPricing.PaidAddOnAmount(a), false)));
+        lines.AddRange(list.SelectMany(x => x.AddOns).Select(a => Line(
+            a.ChoiceLabel == null ? a.Name : $"{a.Name} ({a.ChoiceLabel})", null, a.ChargeQuantity, OrderItemPricing.PaidAddOnAmount(a), false, fallback, decimals)));
         var shipping = list.Sum(OrderItemPricing.PaidShippingAmount);
         if (shipping > 0)
-            lines.Add(new SalesInvoiceLine("Phí giao hàng", null, 1, shipping, false));
+            lines.Add(Line("Phí giao hàng", null, 1, shipping, false, fallback, decimals));
         return lines;
+    }
+
+    // Tổng hóa đơn = cộng các dòng (mỗi dòng đã tách thuế theo thuế suất của nó)
+    public static SalesInvoiceAmounts Totals(IReadOnlyCollection<SalesInvoiceLine> lines) =>
+        new(lines.Sum(x => x.Amount), lines.Sum(x => x.AmountBeforeTax), lines.Sum(x => x.TaxAmount));
+
+    // Một thuế suất chung khi mọi dòng cùng thuế (hiển thị); khác nhau → null (xem từng dòng)
+    public static decimal? UniformRate(IReadOnlyCollection<SalesInvoiceLine> lines) =>
+        lines.Select(x => x.VatRatePercent).Distinct().Count() == 1 ? lines.First().VatRatePercent : null;
+
+    private static SalesInvoiceLine Line(string name, string? sku, int quantity, decimal amount, bool isGift, TaxRate rate, int decimals)
+    {
+        var split = SplitVat(amount, rate.RatePercent, decimals);
+        return new SalesInvoiceLine(name, sku, quantity, amount, isGift, rate.RatePercent, rate.NotSubjectToVat, split.BeforeTax, split.Tax, rate.Code);
     }
 
     // Lùi dần 1, 2, 4… phút, tối đa 60 phút

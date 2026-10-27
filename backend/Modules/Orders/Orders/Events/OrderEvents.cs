@@ -6,6 +6,9 @@ public sealed record OrderStatusChanged(int OrderId, int? UserId, OrderFulfillme
 
 public sealed record OrderPaymentStatusChanged(int OrderId, int? UserId, PaymentStatus From, PaymentStatus To) : DomainEvent;
 
+// POS: đơn tại quầy vừa thanh toán xong (được tạo thẳng ở Delivered nên không có OrderStatusChanged) — hóa đơn, ... nghe sự kiện này
+public sealed record CounterSaleCompleted(int OrderId, int StoreId) : DomainEvent;
+
 // Mọi đường đổi trạng thái đơn (xác nhận, hủy, hết hạn, IPN, webhook vận chuyển, nhận hàng...) → sự kiện
 public sealed class OrderChangeEventSource : IEntityChangeEventSource
 {

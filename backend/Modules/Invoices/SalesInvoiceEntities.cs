@@ -43,7 +43,13 @@ public class SalesInvoice : Entity
     public decimal TotalAmount { get; set; }
     public decimal AmountBeforeTax { get; set; }
     public decimal TaxAmount { get; set; }
-    public decimal VatRatePercent { get; set; }
+    // E4: thuế suất chung khi mọi dòng cùng thuế; null = nhiều thuế suất (xem từng dòng)
+    public decimal? VatRatePercent { get; set; }
+    // I2: hồ sơ phát hành đã áp (mặc định / cửa hàng), loại hóa đơn, phiên bản bảng luật diện pháp lý
+    public int? IssuerProfileId { get; set; }
+    public InvoiceKind Kind { get; set; }
+    [StringLength(20)]
+    public string? RegimeRuleVersion { get; set; }
 
     // P6b: cá nhân / công ty (công ty: tên đơn vị + MST + địa chỉ bắt buộc — InvoiceBuyerRules)
     public InvoiceBuyerType BuyerType { get; set; }

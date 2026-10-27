@@ -196,6 +196,9 @@ public static class ApplicationServiceRegistration
         services.Configure<EInvoiceOptions>(configuration.GetSection(EInvoiceOptions.SectionName));
         services.AddScoped<ISalesInvoiceService, SalesInvoiceService>();
         services.AddScoped<IInvoiceBuyerService, InvoiceBuyerService>();
+        // I2: hồ sơ phát hành + diện pháp lý; E4: nhóm thuế
+        services.AddScoped<IInvoiceIssuerProfileService, InvoiceIssuerProfileService>();
+        services.AddScoped<ITaxCategoryService, TaxCategoryService>();
         var eInvoiceProvider = configuration[$"{EInvoiceOptions.SectionName}:Provider"];
         if (string.Equals(eInvoiceProvider, "Fake", StringComparison.OrdinalIgnoreCase))
         {

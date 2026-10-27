@@ -44,6 +44,10 @@ public sealed class AppHarness : IAsyncDisposable
     {
     }
 
+    // Thêm / thay service sau khi DI thật đã đăng ký (vd. adapter giả mang mã nhà cung cấp thật)
+    public static AppHarness WithServices(IDictionary<string, string?>? configuration, Action<IServiceCollection> services) =>
+        new(configuration, http: false, [], services);
+
     // Chế độ HTTP (s15n): thêm pipeline thật (controller + RequestValidationFilter + ExceptionMiddleware + phân quyền) trên
     // Kestrel 127.0.0.1 cổng ngẫu nhiên, không ra mạng ngoài. Người dùng của request = CurrentUser (ActAs) qua scheme test
     // HarnessAuthHandler; service đọc user từ claim như CurrentUserService thật. JWT thật kiểm ở test Auth riêng.
@@ -65,7 +69,7 @@ public sealed class AppHarness : IAsyncDisposable
 
     private readonly bool _http;
 
-    private AppHarness(IDictionary<string, string?>? configuration, bool http, IShippingProvider[] extraProviders)
+    private AppHarness(IDictionary<string, string?>? configuration, bool http, IShippingProvider[] extraProviders, Action<IServiceCollection>? extraServices = null)
     {
         _http = http;
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
@@ -95,6 +99,7 @@ public sealed class AppHarness : IAsyncDisposable
             .ConfigurePrimaryHttpMessageHandler(() => VnPayApi)
             .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         builder.Services.AddSingleton(CurrentUser);
+        extraServices?.Invoke(builder.Services);
         if (!http)
         {
             builder.Services.RemoveAll<ICurrentUserService>();

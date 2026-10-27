@@ -49,10 +49,10 @@ public class SalesInvoiceWorkflowTests
         var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync(FakeProvider);
         await using var _ = app;
         await DispatchEventsAsync(app);
-        await app.RunAsync(sp => Invoices(sp).EnsureForOrderAsync(orderId));   // sự kiện tới lần 2
+        await app.RunAsync(sp => Invoices(sp).EnsureForOrderAsync(orderId, InvoiceTrigger.OrderDelivered));   // sự kiện tới lần 2
 
         var pending = await InvoiceAsync(app, orderId);
-        Assert.Equal((SalesInvoiceStatus.Pending, $"ORDER-{orderId}", 10m), (pending.Status, pending.Reference, pending.VatRatePercent));
+        Assert.Equal((SalesInvoiceStatus.Pending, $"ORDER-{orderId}", 10m), (pending.Status, pending.Reference, pending.VatRatePercent!.Value));
         decimal orderTotal;
         int customerId;
         await using (var db = app.CreateDbContext())

@@ -12,7 +12,8 @@ public sealed record SalesInvoiceAdjustmentRequired(int InvoiceId, int OrderId, 
 // Ngoại lệ cho kế toán (Admin): phát hành lại ngay, tạo tay, hủy; danh sách lỗi / cần xem / cần điều chỉnh.
 public interface ISalesInvoiceService
 {
-    Task EnsureForOrderAsync(int orderId, CancellationToken cancellationToken = default);
+    // trigger: sự kiện gây ra lần gọi; hồ sơ phát hành của đơn quyết định có lập ở sự kiện này không (InvoiceIssuePolicy)
+    Task EnsureForOrderAsync(int orderId, InvoiceTrigger trigger, CancellationToken cancellationToken = default);
     Task<int> ProcessDueAsync(CancellationToken cancellationToken = default);
     Task MarkAdjustmentRequiredAsync(int orderId, int refundId, CancellationToken cancellationToken = default);
 
@@ -35,23 +36,33 @@ public class SalesInvoiceService(
     ICurrentUserService currentUser,
     TimeProvider timeProvider,
     ILogger<SalesInvoiceService> logger,
-    IReasonTemplateService reasons) : ISalesInvoiceService
+    IReasonTemplateService reasons,
+    IInvoiceIssuerProfileService issuers) : ISalesInvoiceService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
-    private IEInvoiceProvider? Provider =>
-        string.IsNullOrWhiteSpace(options.Value.Provider) ? null
-            : providers.FirstOrDefault(x => string.Equals(x.Code, options.Value.Provider, StringComparison.OrdinalIgnoreCase));
+    private IEInvoiceProvider? Provider => ProviderFor(null);
 
-    public async Task EnsureForOrderAsync(int orderId, CancellationToken cancellationToken = default)
+    // Nhà cung cấp của hồ sơ phát hành; hồ sơ không ghi → EInvoice:Provider
+    private IEInvoiceProvider? ProviderFor(string? profileProvider)
+    {
+        var code = string.IsNullOrWhiteSpace(profileProvider) ? options.Value.Provider : profileProvider;
+        return string.IsNullOrWhiteSpace(code) ? null
+            : providers.FirstOrDefault(x => string.Equals(x.Code, code, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public async Task EnsureForOrderAsync(int orderId, InvoiceTrigger trigger, CancellationToken cancellationToken = default)
     {
         if (await db.Set<SalesInvoice>().AnyAsync(x => x.OrderId == orderId, cancellationToken))
             return;
         var order = await LoadOrderAsync(orderId, cancellationToken);
         if (order == null || !SalesInvoiceTimingRules.IsDue(order.OrderFulfillmentStatus))
             return;
+        var issuer = await issuers.ResolveAsync(order.StoreId, cancellationToken);
+        if (!InvoiceIssuePolicy.CreatesOn(trigger, issuer.Timing))
+            return;
 
-        db.Set<SalesInvoice>().Add(await BuildAsync(order, cancellationToken));
+        db.Set<SalesInvoice>().Add(await BuildAsync(order, issuer, cancellationToken));
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -123,7 +134,12 @@ public class SalesInvoiceService(
         var order = await LoadOrderAsync(orderId, cancellationToken) ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
         if (!SalesInvoiceTimingRules.IsDue(order.OrderFulfillmentStatus))
             throw new BadRequestException("Đơn chưa giao thành công: chưa tới thời điểm lập hóa đơn.");
-        await EnsureForOrderAsync(orderId, cancellationToken);
+        // Kế toán tạo tay: không chờ sự kiện — lập ngay nếu đơn đã tới thời điểm (giao / bán tại quầy)
+        if (!await db.Set<SalesInvoice>().AnyAsync(x => x.OrderId == orderId, cancellationToken))
+        {
+            db.Set<SalesInvoice>().Add(await BuildAsync(order, await issuers.ResolveAsync(order.StoreId, cancellationToken), cancellationToken));
+            await db.SaveChangesAsync(cancellationToken);
+        }
         var invoice = await db.Set<SalesInvoice>().AsNoTracking().FirstAsync(x => x.OrderId == orderId, cancellationToken);
         if (invoice.Status is SalesInvoiceStatus.Pending or SalesInvoiceStatus.Failed && Provider != null)
             await TryIssueAsync(invoice.Id, cancellationToken);
@@ -210,9 +226,18 @@ public class SalesInvoiceService(
     // ⚙️ Claim bằng UPDATE có điều kiện (chỉ 1 worker / 1 request giữ hóa đơn); dòng Issuing quá hạn khóa được nhặt lại
     private async Task<bool> TryIssueAsync(int id, CancellationToken cancellationToken)
     {
-        var provider = Provider;
+        var target = await db.Set<SalesInvoice>().AsNoTracking().Where(x => x.Id == id).Select(x => new { x.IssuerProfileId, x.OrderId }).FirstAsync(cancellationToken);
+        var issuer = await issuers.ResolveAsync(
+            await db.Set<es.Order>().Where(x => x.Id == target.OrderId).Select(x => x.StoreId).FirstAsync(cancellationToken), cancellationToken);
+        var provider = ProviderFor(issuer.ProviderCode);
         if (provider == null)
             return false;
+        // ⚙️ Fail closed (E2): nhà cung cấp thật chỉ phát hành khi kế toán đã xác nhận diện pháp lý của hồ sơ
+        if (!issuer.RegimeConfirmed && provider is not FakeEInvoiceProvider)
+        {
+            await MarkReviewAsync(id, target.OrderId, "Hồ sơ phát hành / diện pháp lý chưa được kế toán xác nhận.", cancellationToken);
+            return false;
+        }
 
         var now = Now;
         var lockUntil = now.AddMinutes(Math.Clamp(options.Value.LockMinutes, 1, 60));
@@ -234,7 +259,7 @@ public class SalesInvoiceService(
         {
             // Lần thử thứ 2 trở đi: có thể lần trước đã phát hành rồi mới lỗi mạng → tra theo mã tham chiếu trước
             var result = invoice.Attempts > 1 ? await provider.FindByReferenceAsync(invoice.Reference, cancellationToken) : null;
-            result ??= await provider.IssueAsync(ToRequest(invoice), cancellationToken);
+            result ??= await provider.IssueAsync(ToRequest(invoice, issuer), cancellationToken);
 
             invoice.Status = SalesInvoiceStatus.Issued;
             invoice.ProviderCode = provider.Code;
@@ -267,17 +292,30 @@ public class SalesInvoiceService(
         return invoice.Status == SalesInvoiceStatus.Issued;
     }
 
-    private async Task<SalesInvoice> BuildAsync(es.Order order, CancellationToken cancellationToken)
+    private async Task MarkReviewAsync(int id, int orderId, string reason, CancellationToken cancellationToken)
+    {
+        var invoice = await db.Set<SalesInvoice>().FirstAsync(x => x.Id == id, cancellationToken);
+        if (invoice.ReviewRequiredAt != null)
+            return;
+        invoice.ReviewRequiredAt = Now;
+        invoice.LastError = reason;
+        Touch(invoice);
+        outbox.Add(new SalesInvoiceReviewRequired(id, orderId, reason));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<SalesInvoice> BuildAsync(es.Order order, ResolvedIssuer issuer, CancellationToken cancellationToken)
     {
         var currency = CurrencyPrecision.Normalize(order.Currency);
-        var lines = SalesInvoiceRules.Lines(order.OrderItems);
-        var vat = await settings.GetIntAsync(BusinessSettingKeys.InvoiceVatRatePercent, cancellationToken);
+        var fallback = TaxRate.Default(await settings.GetIntAsync(BusinessSettingKeys.InvoiceVatRatePercent, cancellationToken));
+        var rateOf = await TaxRatesAsync(order, fallback, cancellationToken);
+        var lines = SalesInvoiceRules.Lines(order.OrderItems, rateOf, fallback, CurrencyPrecision.GetDecimals(currency));
         // Người mua: khai cho đơn > mặc định của khách > người nhận hàng (cá nhân)
         var buyer = InvoiceBuyerRules.Resolve(
             await db.Set<OrderInvoiceInfo>().AsNoTracking().FirstOrDefaultAsync(x => x.OrderId == order.Id, cancellationToken),
             await db.Set<CustomerInvoiceProfile>().AsNoTracking().FirstOrDefaultAsync(x => x.UserId == order.UserID, cancellationToken),
             order.ReceiverName, order.user?.Email, order.ShippingAddress);
-        var amounts = SalesInvoiceRules.SplitVat(lines.Sum(x => x.Amount), vat, CurrencyPrecision.GetDecimals(currency));
+        var amounts = SalesInvoiceRules.Totals(lines);
         var now = Now;
         var invoice = new SalesInvoice
         {
@@ -288,7 +326,10 @@ public class SalesInvoiceService(
             TotalAmount = amounts.Total,
             AmountBeforeTax = amounts.BeforeTax,
             TaxAmount = amounts.Tax,
-            VatRatePercent = vat,
+            VatRatePercent = SalesInvoiceRules.UniformRate(lines),
+            IssuerProfileId = issuer.ProfileId,
+            Kind = issuer.Kind,
+            RegimeRuleVersion = string.IsNullOrEmpty(issuer.RegimeRuleVersion) ? null : issuer.RegimeRuleVersion,
             LinesJson = JsonSerializer.Serialize(lines),
             CreatedAt = now,
             UpdatedAt = now
@@ -306,6 +347,25 @@ public class SalesInvoiceService(
         invoice.BuyerEmail = buyer.Email;
     }
 
+    // E4: thuế của từng dòng = nhóm thuế sản phẩm > danh mục > mặc định (TaxRateRules)
+    private async Task<Func<es.OrderItem, TaxRate>> TaxRatesAsync(es.Order order, TaxRate fallback, CancellationToken cancellationToken)
+    {
+        var productIds = order.OrderItems.Select(x => x.ProductVariants?.ProductID).OfType<int>().Distinct().ToList();
+        var products = await db.Set<ef.Product>().AsNoTracking().Where(x => productIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.TaxCategoryId, CategoryTax = x.Category.TaxCategoryId }).ToDictionaryAsync(x => x.Id, cancellationToken);
+        var taxIds = products.Values.SelectMany(x => new[] { x.TaxCategoryId, x.CategoryTax }).OfType<int>().Distinct().ToList();
+        var taxes = await db.Set<TaxCategory>().AsNoTracking().Where(x => taxIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, cancellationToken);
+        return item =>
+        {
+            if (item.ProductVariants?.ProductID is not { } productId || !products.TryGetValue(productId, out var p))
+                return fallback;
+            return TaxRateRules.Resolve(
+                p.TaxCategoryId is { } own ? taxes.GetValueOrDefault(own) : null,
+                p.CategoryTax is { } cat ? taxes.GetValueOrDefault(cat) : null,
+                fallback);
+        };
+    }
+
     private Task<es.Order?> LoadOrderAsync(int orderId, CancellationToken cancellationToken) =>
         db.Set<es.Order>().AsNoTracking()
             .Include(x => x.user)
@@ -314,10 +374,11 @@ public class SalesInvoiceService(
             .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == orderId, cancellationToken);
 
-    private static EInvoiceIssueRequest ToRequest(SalesInvoice x) => new(
+    private static EInvoiceIssueRequest ToRequest(SalesInvoice x, ResolvedIssuer issuer) => new(
         x.Reference, x.Currency, x.TotalAmount, x.AmountBeforeTax, x.TaxAmount, x.VatRatePercent,
         x.BuyerType, x.BuyerName, x.BuyerEmail, x.BuyerAddress, x.BuyerTaxCode,
-        JsonSerializer.Deserialize<List<SalesInvoiceLine>>(x.LinesJson) ?? []);
+        JsonSerializer.Deserialize<List<SalesInvoiceLine>>(x.LinesJson) ?? [],
+        issuer.SellerName, issuer.SellerTaxCode, issuer.SellerAddress, issuer.TemplateCode, issuer.Series, x.Kind);
 
     private void Touch(SalesInvoice invoice)
     {
@@ -343,6 +404,8 @@ public class SalesInvoiceService(
         AmountBeforeTax = x.AmountBeforeTax,
         TaxAmount = x.TaxAmount,
         VatRatePercent = x.VatRatePercent,
+        Kind = x.Kind,
+        IssuerProfileId = x.IssuerProfileId,
         BuyerType = x.BuyerType,
         BuyerName = x.BuyerName,
         BuyerTaxCode = x.BuyerTaxCode,

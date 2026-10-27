@@ -21,13 +21,20 @@ public sealed record EInvoiceIssueRequest(
     decimal TotalAmount,
     decimal AmountBeforeTax,
     decimal TaxAmount,
-    decimal VatRatePercent,
+    decimal? VatRatePercent,
     InvoiceBuyerType BuyerType,
     string BuyerName,
     string? BuyerEmail,
     string? BuyerAddress,
     string? BuyerTaxCode,
-    IReadOnlyList<SalesInvoiceLine> Lines);
+    IReadOnlyList<SalesInvoiceLine> Lines,
+    // I2: người bán + mẫu số / ký hiệu / loại hóa đơn từ hồ sơ phát hành
+    string? SellerName = null,
+    string? SellerTaxCode = null,
+    string? SellerAddress = null,
+    string? TemplateCode = null,
+    string? Series = null,
+    InvoiceKind Kind = InvoiceKind.Standard);
 
 public sealed record EInvoiceIssueResult(string InvoiceNo, string Series, string LookupCode, DateTime IssuedAt);
 
