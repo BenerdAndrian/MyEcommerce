@@ -122,8 +122,13 @@ namespace ef
                 country.HasIndex(x => x.CountryCode).IsUnique();
             });
             // tạo chỉ mục để select query nhanh hơn và set unique để tránh race condition
+            // Email / SĐT duy nhất khi có (tài khoản tạo tại quầy không có email; tài khoản online chưa có SĐT)
             modelBuilder.Entity<User>().HasIndex(u => u.Email)
-                                       .IsUnique();
+                                       .IsUnique()
+                                       .HasFilter("[Email] IS NOT NULL");
+            modelBuilder.Entity<User>().HasIndex(u => u.PhoneNumber)
+                                       .IsUnique()
+                                       .HasFilter("[PhoneNumber] IS NOT NULL");
             modelBuilder.Entity<User>().HasIndex(u => u.UserName)
                                        .IsUnique();
             // s15u: worker xóa tài khoản tìm yêu cầu đến hạn

@@ -76,6 +76,8 @@ public class UserRepository
                 UserID = x.Id,
                 UserName = x.UserName,
                 Email = x.Email,
+                PhoneNumber = x.PhoneNumber,
+                FullName = x.FullName,
                 RoleID = x.RoleID,
                 RoleName = x.Role.RoleName,
                 AvatarUrl = x.AvatarUrl,

@@ -27,7 +27,10 @@ public class UserProfile : Profile
             .ForMember(x => x.DeletionScheduledAt, opt => opt.Ignore())
             .ForMember(x => x.DeletionReason, opt => opt.Ignore())
             .ForMember(x => x.DeletionBlockedNotifiedAt, opt => opt.Ignore())
-            .ForMember(x => x.DeletionReminderSentAt, opt => opt.Ignore());
+            .ForMember(x => x.DeletionReminderSentAt, opt => opt.Ignore())
+            // T1: SĐT / tên khách chỉ qua luồng tài khoản tại quầy (PosCustomerService)
+            .ForMember(x => x.PhoneNumber, opt => opt.Ignore())
+            .ForMember(x => x.FullName, opt => opt.Ignore());
         CreateMap<UpdateUserDto, User>()
             .ForMember(x => x.Id, opt => opt.Ignore())
             .ForMember(x => x.PendingEmail, opt => opt.Ignore())
@@ -51,6 +54,9 @@ public class UserProfile : Profile
             .ForMember(x => x.DeletionReason, opt => opt.Ignore())
             .ForMember(x => x.DeletionBlockedNotifiedAt, opt => opt.Ignore())
             .ForMember(x => x.DeletionReminderSentAt, opt => opt.Ignore())
+            // T1: SĐT / tên khách chỉ qua luồng tài khoản tại quầy (PosCustomerService)
+            .ForMember(x => x.PhoneNumber, opt => opt.Ignore())
+            .ForMember(x => x.FullName, opt => opt.Ignore())
             .ForMember(x => x.RoleID, opt => opt.Ignore());
         CreateMap<User, UserResponseDto>()
             .ForMember(x => x.UserID, opt => opt.MapFrom(x => x.Id))

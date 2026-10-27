@@ -36,6 +36,8 @@ public class UserService : IUserService
             UserID = user.Id,
             UserName = user.UserName,
             Email = user.Email,
+            PhoneNumber = user.PhoneNumber,
+            FullName = user.FullName,
             RoleID = user.RoleID,
             LockedAt = user.LockedAt,
             LockReason = user.LockReason,
@@ -93,6 +95,8 @@ public class UserService : IUserService
             UserID = user.Id,
             UserName = user.UserName,
             Email = user.Email,
+            PhoneNumber = user.PhoneNumber,
+            FullName = user.FullName,
             RoleID = user.RoleID
         };
     }

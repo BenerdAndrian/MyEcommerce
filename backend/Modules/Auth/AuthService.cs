@@ -96,7 +96,7 @@ public class AuthService : IAuthService
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.UserName),
-            new Claim(ClaimTypes.Email,user.Email),
+            new Claim(ClaimTypes.Email, user.Email ?? ""),
             // Đổi mật khẩu → stamp đổi → token này bị từ chối (SecurityStampValidator)
             new Claim(SecurityStampValidator.ClaimType, user.SecurityStamp ?? "")
         };

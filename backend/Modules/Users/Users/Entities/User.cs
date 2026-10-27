@@ -10,8 +10,14 @@ namespace es
        
         [StringLength(100)]
         public string UserName{set;get;}= null!;
+        // null = tài khoản khách tạo tại quầy chỉ bằng SĐT (T1, POS); mọi email gửi đi bỏ qua tài khoản không có email
         [StringLength(100)]
-        public string Email{set;get;}= null!;
+        public string? Email{set;get;}
+        // T1 (POS): SĐT khách, dạng chuẩn PhoneNumberRules (duy nhất); tên hiển thị không bắt buộc
+        [StringLength(PhoneNumberRules.MaxLength)]
+        public string? PhoneNumber{set;get;}
+        [StringLength(100)]
+        public string? FullName{set;get;}
 
         public string HashedPassword{set;get;}= null!;
         // Chưa có ảnh đại diện lúc đăng ký

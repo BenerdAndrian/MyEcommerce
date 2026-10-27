@@ -261,7 +261,7 @@ public class AccountService(
     }
 
     // Token đã lưu trước khi gửi; lỗi gửi chỉ log (EmailSenderExtensions.SendSafelyAsync)
-    private Task SendSafelyAsync(string to, string subject, string body, CancellationToken cancellationToken) =>
+    private Task SendSafelyAsync(string? to, string subject, string body, CancellationToken cancellationToken) =>
         emailSender.SendSafelyAsync(logger, to, subject, body, cancellationToken);
 }
 

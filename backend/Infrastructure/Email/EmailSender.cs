@@ -14,8 +14,11 @@ public static class EmailSenderExtensions
 {
     // Email giao dịch gửi SAU khi dữ liệu đã lưu: lỗi gửi chỉ log (không log nội dung — có thể chứa token), luồng
     // nghiệp vụ không hỏng; khách yêu cầu gửi lại được. Hủy request (OperationCanceledException) vẫn ném ra.
-    public static async Task SendSafelyAsync(this IEmailSender sender, ILogger logger, string to, string subject, string htmlBody, CancellationToken cancellationToken = default)
+    // Tài khoản không có email (tạo tại quầy bằng SĐT, T1) → không gửi, không lỗi
+    public static async Task SendSafelyAsync(this IEmailSender sender, ILogger logger, string? to, string subject, string htmlBody, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(to))
+            return;
         try
         {
             await sender.SendAsync(to, subject, htmlBody, cancellationToken);

@@ -12,6 +12,8 @@ public interface ILoyaltyService
     Task EvaluateAsync(int userId, CancellationToken cancellationToken = default);
     Task<int> ProcessDueAsync(int batchSize = 200, CancellationToken cancellationToken = default);
     Task<LoyaltyStatusDto> GetStatusAsync(int userId, CancellationToken cancellationToken = default);
+    // T5 (POS): thu ngân chỉ thấy hạng + điểm dùng được của khách vừa tra SĐT; caller (quầy) tự kiểm quyền nhân viên
+    Task<LoyaltyCounterSummary> GetCounterSummaryAsync(int userId, CancellationToken cancellationToken = default);
     Task<LoyaltyStatusDto> AdjustAsync(int userId, LoyaltyAdjustmentRequest request, CancellationToken cancellationToken = default);
 
     // s15q (loyalty-extras A): cài đặt dùng điểm hiện tại + số điểm khách dùng được
@@ -33,6 +35,8 @@ public class LoyaltyAdjustmentRequest
     public int? ReasonTemplateId { get; set; }
     public string? Reason { get; set; }
 }
+
+public sealed record LoyaltyCounterSummary(string? RankName, int SpendablePoints);
 
 public class LoyaltyStatusDto
 {
@@ -303,6 +307,18 @@ public class LoyaltyService(
     {
         if (userId != currentUser.UserId && !currentUser.IsInRole("Admin"))
             throw new NotFoundException("Không tìm thấy user.");
+        return await BuildStatusAsync(userId, cancellationToken);
+    }
+
+    public async Task<LoyaltyCounterSummary> GetCounterSummaryAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        var status = await BuildStatusAsync(userId, cancellationToken);
+        return new LoyaltyCounterSummary(status.RankName, status.SpendablePoints);
+    }
+
+    // Một chỗ tính trạng thái hạng / điểm (chủ tài khoản, Admin, quầy)
+    private async Task<LoyaltyStatusDto> BuildStatusAsync(int userId, CancellationToken cancellationToken)
+    {
         if (!await db.Set<User>().AnyAsync(x => x.Id == userId, cancellationToken))
             throw new NotFoundException("Không tìm thấy user.");
 
