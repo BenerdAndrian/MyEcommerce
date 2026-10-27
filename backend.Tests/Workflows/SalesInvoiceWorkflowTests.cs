@@ -58,7 +58,7 @@ public class SalesInvoiceWorkflowTests
         await using (var db = app.CreateDbContext())
         {
             var order = await db.Set<es.Order>().SingleAsync(x => x.Id == orderId);
-            (orderTotal, customerId) = (order.TotalAmount, order.UserID);
+            (orderTotal, customerId) = (order.TotalAmount, order.UserID!.Value);
         }
         Assert.Equal(orderTotal, pending.TotalAmount);
         Assert.Equal(pending.TotalAmount, pending.AmountBeforeTax + pending.TaxAmount);

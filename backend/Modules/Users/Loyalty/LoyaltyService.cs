@@ -78,7 +78,8 @@ public class LoyaltyService(
     {
         var order = await db.Set<Order>().AsNoTracking().Include(x => x.OrderItems).ThenInclude(x => x.AddOns)
             .FirstOrDefaultAsync(x => x.Id == orderId, cancellationToken);
-        if (order == null || order.OrderFulfillmentStatus != OrderFulfillmentStatus.Completed)
+        // Khách vãng lai (POS, UserID null) không có tài khoản để tích điểm
+        if (order?.UserID is not int userId || order.OrderFulfillmentStatus != OrderFulfillmentStatus.Completed)
             return;
 
         if (!await db.Set<LoyaltyPointEntry>().AnyAsync(x => x.OrderId == orderId && x.Kind == LoyaltyEntryKind.Earn, cancellationToken))
@@ -89,7 +90,7 @@ public class LoyaltyService(
             var occurredAt = order.CompletedAt ?? Now;
             db.Set<LoyaltyPointEntry>().Add(new LoyaltyPointEntry
             {
-                UserId = order.UserID,
+                UserId = userId,
                 Kind = LoyaltyEntryKind.Earn,
                 OrderId = order.Id,
                 Points = LoyaltyRules.PointsFor(net, rate),
@@ -105,7 +106,7 @@ public class LoyaltyService(
                 return;   // lần xử lý song song khác đã cộng
         }
 
-        await EvaluateAsync(order.UserID, cancellationToken);
+        await EvaluateAsync(userId, cancellationToken);
     }
 
     // Hoàn tiền xong sau khi đơn đã được cộng điểm: điểm của đơn = floor(tiền hàng còn lại / tỷ lệ lúc cộng).
@@ -125,6 +126,9 @@ public class LoyaltyService(
             return;
 
         var order = await db.Set<Order>().AsNoTracking().Include(x => x.OrderItems).ThenInclude(x => x.AddOns).SingleAsync(x => x.Id == refund.OrderId, cancellationToken);
+        // Có dòng Earn thì đơn có khách; vẫn kiểm cho chắc (đơn vãng lai không tích điểm)
+        if (order.UserID is not int userId)
+            return;
         var target = LoyaltyRules.PointsFor(await NetProductAmountAsync(order, cancellationToken), earn.MoneyPerPoint);
         var delta = target - entries.Sum(x => x.Points);
         if (delta >= 0)
@@ -132,7 +136,7 @@ public class LoyaltyService(
 
         db.Set<LoyaltyPointEntry>().Add(new LoyaltyPointEntry
         {
-            UserId = order.UserID,
+            UserId = userId,
             Kind = LoyaltyEntryKind.RefundDeduct,
             OrderId = order.Id,
             PaymentRefundId = refund.Id,
@@ -144,12 +148,12 @@ public class LoyaltyService(
         });
 
         // Điểm tiêu được cũng giảm tương ứng, nhưng chỉ tới 0 (khách đã tiêu thì không ghi nợ)
-        await TouchAccountAsync(order.UserID, cancellationToken);
-        var lots = await LoadLotsAsync(order.UserID, cancellationToken);
+        await TouchAccountAsync(userId, cancellationToken);
+        var lots = await LoadLotsAsync(userId, cancellationToken);
         ApplyTakes(lots, LoyaltyWalletRules.TakeUpTo(lots.Select(ToLot), -delta, Now));
 
         if (await TrySaveAsync(cancellationToken))
-            await EvaluateAsync(order.UserID, cancellationToken);
+            await EvaluateAsync(userId, cancellationToken);
     }
 
     public async Task EvaluateAsync(int userId, CancellationToken cancellationToken = default)

@@ -7,9 +7,10 @@ namespace es
     public class Order : BaseEntity
     {
 
-        public int UserID { set; get; }
+        // null = khách vãng lai mua tại cửa hàng (POS O4, user 2026-10-27); đơn online luôn có khách
+        public int? UserID { set; get; }
         [ForeignKey("UserID")]
-        public virtual User user { set; get; }
+        public virtual User? user { set; get; }
 
         public OrderFulfillmentStatus OrderFulfillmentStatus { set; get; }
         public PaymentStatus PaymentStatus { set; get; }

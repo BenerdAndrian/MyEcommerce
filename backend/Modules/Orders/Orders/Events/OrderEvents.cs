@@ -2,9 +2,9 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 public sealed record OrderPlaced(int OrderId, int UserId) : DomainEvent;
 
-public sealed record OrderStatusChanged(int OrderId, int UserId, OrderFulfillmentStatus From, OrderFulfillmentStatus To) : DomainEvent;
+public sealed record OrderStatusChanged(int OrderId, int? UserId, OrderFulfillmentStatus From, OrderFulfillmentStatus To) : DomainEvent;
 
-public sealed record OrderPaymentStatusChanged(int OrderId, int UserId, PaymentStatus From, PaymentStatus To) : DomainEvent;
+public sealed record OrderPaymentStatusChanged(int OrderId, int? UserId, PaymentStatus From, PaymentStatus To) : DomainEvent;
 
 // Mọi đường đổi trạng thái đơn (xác nhận, hủy, hết hạn, IPN, webhook vận chuyển, nhận hàng...) → sự kiện
 public sealed class OrderChangeEventSource : IEntityChangeEventSource

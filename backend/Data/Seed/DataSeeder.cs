@@ -694,6 +694,23 @@ public static class SeedData
                 PaymentMethodType = PaymentMethodType.Online,
                 // Chưa có tích hợp MoMo: bật lại khi có provider
                 isActive = false
+            },
+            // POS (bán tại cửa hàng): chỉ dùng ở quầy (PaymentMethodRules.IsForChannel)
+            new PaymentMethods
+            {
+                Id = 4,
+                PaymentName = "Tiền mặt tại quầy",
+                PaymentCode = "CASH",
+                PaymentMethodType = PaymentMethodType.Cash,
+                isActive = true
+            },
+            new PaymentMethods
+            {
+                Id = 5,
+                PaymentName = "Chuyển khoản tại quầy",
+                PaymentCode = "BANK_TRANSFER",
+                PaymentMethodType = PaymentMethodType.BankTransfer,
+                isActive = true
             }
         );
 

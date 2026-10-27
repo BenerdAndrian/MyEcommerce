@@ -1543,7 +1543,7 @@ public partial class OrderService : IOrderService
                     .Where(x => x.PromotionVoucherId.HasValue)
                     .Select(x => x.PromotionVoucherId!.Value)
                     .ToList(),
-                order.UserID);
+                OrderCustomer.RequireUserId(order));
 
             await _couponService.ReleaseCouponsAsync(
                 orderPromotions

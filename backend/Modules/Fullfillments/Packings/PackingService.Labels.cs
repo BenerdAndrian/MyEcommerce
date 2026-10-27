@@ -924,7 +924,7 @@ public partial class PackingService
 
         return new UserAddress
         {
-            UserId = order.UserID,
+            UserId = OrderCustomer.RequireUserId(order),
             ReceiverName = order.ReceiverName,
             ReceiverPhone = order.ReceiverPhone,
             CountryId = country.Id,

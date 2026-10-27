@@ -16,10 +16,12 @@ public sealed class SalesInvoiceNotificationRule(INotificationPublisher publishe
     public async Task HandleAsync(SalesInvoiceIssued e, CancellationToken cancellationToken)
     {
         var userId = await db.Set<es.Order>().Where(x => x.Id == e.OrderId).Select(x => x.UserID).FirstOrDefaultAsync(cancellationToken);
+        if (userId is not int customerId)
+            return;   // khách vãng lai (POS): không có tài khoản để báo
         await publisher.PublishAsync(new NotificationRequest(
             OrderNotification.Key(e, Rule, "customer"), NotificationTypes.SalesInvoiceIssued, "Hóa đơn điện tử đã phát hành",
             $"Hóa đơn số {e.InvoiceNo} cho đơn hàng #{e.OrderId} đã phát hành. Mã tra cứu: {e.LookupCode}.",
-            [userId], OrderNotification.Data(e.OrderId)), cancellationToken);
+            [customerId], OrderNotification.Data(e.OrderId)), cancellationToken);
     }
 
     public async Task HandleAsync(SalesInvoiceReviewRequired e, CancellationToken cancellationToken) =>

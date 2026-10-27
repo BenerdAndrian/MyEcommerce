@@ -33,10 +33,11 @@ public sealed class OrderPaymentNotificationRule(INotificationPublisher publishe
         switch (e.To)
         {
             case PaymentStatus.Paid:
-                await publisher.PublishAsync(new NotificationRequest(
-                    OrderNotification.Key(e, rule, "customer"), NotificationTypes.OrderPaid,
-                    "Thanh toán thành công", $"Đơn hàng #{e.OrderId} đã được thanh toán và đang chờ xác nhận.",
-                    [e.UserId], OrderNotification.Data(e.OrderId)), cancellationToken);
+                if (e.UserId is int customerId)
+                    await publisher.PublishAsync(new NotificationRequest(
+                        OrderNotification.Key(e, rule, "customer"), NotificationTypes.OrderPaid,
+                        "Thanh toán thành công", $"Đơn hàng #{e.OrderId} đã được thanh toán và đang chờ xác nhận.",
+                        [customerId], OrderNotification.Data(e.OrderId)), cancellationToken);
                 await publisher.PublishAsync(new NotificationRequest(
                     OrderNotification.Key(e, rule, "shop"), NotificationTypes.OrderNeedsConfirmation,
                     "Đơn hàng mới cần xác nhận", $"Đơn hàng #{e.OrderId} đã thanh toán, cần xác nhận.",
@@ -63,12 +64,13 @@ public sealed class OrderStatusNotificationRule(INotificationPublisher publisher
     {
         var rule = nameof(OrderStatusNotificationRule);
 
-        if (CustomerTexts.TryGetValue(e.To, out var text))
+        // Khách vãng lai (POS, UserId null): không có tài khoản để báo
+        if (e.UserId is int customerId && CustomerTexts.TryGetValue(e.To, out var text))
         {
             await publisher.PublishAsync(new NotificationRequest(
                 OrderNotification.Key(e, rule, "customer"), text.Type, text.Title,
                 string.Format(System.Globalization.CultureInfo.InvariantCulture, text.Message, e.OrderId),
-                [e.UserId], OrderNotification.Data(e.OrderId)), cancellationToken);
+                [customerId], OrderNotification.Data(e.OrderId)), cancellationToken);
         }
 
         if (e.To == OrderFulfillmentStatus.Confirmed)

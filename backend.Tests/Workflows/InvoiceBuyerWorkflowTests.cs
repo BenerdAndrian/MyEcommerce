@@ -53,7 +53,7 @@ public class InvoiceBuyerWorkflowTests
         await using var _ = app;
         int customerId;
         await using (var db = app.CreateDbContext())
-            customerId = await db.Set<es.Order>().Where(x => x.Id == orderId).Select(x => x.UserID).SingleAsync();
+            customerId = (await db.Set<es.Order>().Where(x => x.Id == orderId).Select(x => x.UserID).SingleAsync())!.Value;
 
         // Khách khai sau khi đặt (trước khi hóa đơn được lập); đơn người khác 404
         app.ActAs(customerId, "Customer");
@@ -91,7 +91,7 @@ public class InvoiceBuyerWorkflowTests
         int customerId;
         await using (var db = app.CreateDbContext())
         {
-            customerId = await db.Set<es.Order>().Where(x => x.Id == orderId).Select(x => x.UserID).SingleAsync();
+            customerId = (await db.Set<es.Order>().Where(x => x.Id == orderId).Select(x => x.UserID).SingleAsync())!.Value;
             // Sự kiện "đã giao" chưa dispatch → hóa đơn chưa lập, khách còn kịp lưu thông tin mặc định
             Assert.False(await db.Set<SalesInvoice>().AnyAsync());
         }

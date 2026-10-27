@@ -1045,8 +1045,11 @@ private async Task<CheckoutResultDto>
     // 2. PAYMENT METHODS
     // ==========================================
 
+    // Phương thức của quầy POS (tiền mặt / chuyển khoản tại quầy) không hiện ở checkout online
     var paymentMethods =
-        await _paymentMethodRepository.GetAllAsync();
+        (await _paymentMethodRepository.GetAllAsync())
+            .Where(x => PaymentMethodRules.IsForChannel(x, SalesChannel.Online))
+            .ToList();
 
     if (paymentMethods == null ||
         !paymentMethods.Any())
@@ -1316,7 +1319,7 @@ private decimal CalculateSelectedShippingFee(
             await _paymentMethodRepository.GetByIdAsync(paymentMethodId)
             ?? throw new NotFoundException("Phương thức thanh toán không tồn tại.");
 
-        if (!paymentMethod.isActive)
+        if (!paymentMethod.isActive || !PaymentMethodRules.IsForChannel(paymentMethod, SalesChannel.Online))
         {
             throw new BadRequestException(
                 "Phương thức thanh toán hiện không khả dụng.");
@@ -1478,7 +1481,9 @@ private decimal CalculateSelectedShippingFee(
     // Kết quả cho session đã có: danh sách phương thức thanh toán đánh dấu cái đang chọn
     private async Task<CheckoutResultDto> BuildSessionResultAsync(CheckoutSession session)
     {
-        var paymentMethods = await _paymentMethodRepository.GetAllAsync();
+        var paymentMethods = (await _paymentMethodRepository.GetAllAsync())
+            .Where(x => PaymentMethodRules.IsForChannel(x, SalesChannel.Online))
+            .ToList();
 
         return new CheckoutResultDto
         {

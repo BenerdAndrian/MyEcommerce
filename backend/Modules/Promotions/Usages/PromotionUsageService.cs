@@ -79,7 +79,7 @@ public class PromotionUsageService : IPromotionUsageService
             var reservation = new PromotionUsageReservation
             {
                 OrderId = order.Id,
-                UserId = order.UserID,
+                UserId = OrderCustomer.RequireUserId(order),
                 PromotionId = promotionId,
                 Kind = voucher != null
                     ? PromotionUsageKind.Voucher
@@ -112,7 +112,7 @@ public class PromotionUsageService : IPromotionUsageService
                 }
 
                 var userVoucher =
-                    await _userVoucherRepository.GetByUserIdAndVoucherIdAsync(order.UserID, voucher.Id)
+                    await _userVoucherRepository.GetByUserIdAndVoucherIdAsync(OrderCustomer.RequireUserId(order), voucher.Id)
                     ?? throw new BadRequestException("Bạn không sở hữu voucher này.");
 
                 // Cùng 1 voucher của user không được dùng cho 2 order đặt song song

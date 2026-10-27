@@ -68,7 +68,8 @@ public class StatisticsService(
             ShippingFeesCollected = paid.Sum(x => x.ShippingFee),
             DiscountsGiven = paid.Sum(x => x.DiscountAmount),
             NewCustomers = newCustomers,
-            BuyingCustomers = paid.Select(x => x.UserID).Distinct().Count()
+            // Khách vãng lai (POS) không có tài khoản: không tính là khách mua
+            BuyingCustomers = paid.Where(x => x.UserID != null).Select(x => x.UserID).Distinct().Count()
         };
     }
 

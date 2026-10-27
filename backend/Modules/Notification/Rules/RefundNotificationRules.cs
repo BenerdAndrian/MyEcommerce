@@ -80,10 +80,12 @@ public sealed class RefundStatusNotificationRule(INotificationPublisher publishe
     private async Task ToCustomer(DomainEvent e, int orderId, NotificationTypes type, string title, string message, CancellationToken cancellationToken)
     {
         var userId = await db.Set<es.Order>().Where(x => x.Id == orderId).Select(x => x.UserID).FirstOrDefaultAsync(cancellationToken);
+        if (userId is not int customerId)
+            return;   // khách vãng lai (POS): không có tài khoản để báo
 
         await publisher.PublishAsync(new NotificationRequest(
             OrderNotification.Key(e, Rule, "customer"), type, title, message,
-            [userId], RefundNotification.CustomerData(orderId)), cancellationToken);
+            [customerId], RefundNotification.CustomerData(orderId)), cancellationToken);
     }
 
     private async Task ToAdmins(DomainEvent e, NotificationTypes type, string title, string message, object data, CancellationToken cancellationToken) =>
