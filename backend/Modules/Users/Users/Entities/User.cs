@@ -46,6 +46,8 @@ namespace es
         public string? DeletionReason{set;get;}
         // Đã báo khách "chưa xóa được vì còn việc dở" (báo một lần cho mỗi yêu cầu)
         public DateTime? DeletionBlockedNotifiedAt{set;get;}
+        // Đã gửi email nhắc "sắp xóa" (s15v, một lần cho mỗi yêu cầu)
+        public DateTime? DeletionReminderSentAt{set;get;}
        
         public virtual ICollection<UserAddress> UserAddresses{set;get;} = new List<UserAddress>();
     }

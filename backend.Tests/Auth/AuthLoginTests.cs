@@ -36,6 +36,7 @@ public class AuthLoginTests
         public Task<List<AccountDeletionReasonDto>> GetReasonsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<bool> CancelOnLoginAsync(es.User user, CancellationToken cancellationToken = default) => Task.FromResult(false);
         public Task<int> ProcessDueAsync(DateTime? now = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<int> SendRemindersAsync(DateTime? now = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     [Theory]

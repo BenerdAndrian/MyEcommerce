@@ -161,6 +161,7 @@ public class AccountStatusService(
             user.DeletionReason = null;
             user.DeletionScheduledAt = null;
             user.DeletionBlockedNotifiedAt = null;
+            user.DeletionReminderSentAt = null;
             user.SecurityStamp = Guid.NewGuid().ToString("N");
             user.UpdatedAt = Now;
             await db.SaveChangesAsync(cancellationToken);

@@ -27,6 +27,17 @@ public static class SeedData
             {
                 Id = 4,
                 RoleName = "Warehouse"
+            },
+            // Nhân viên cửa hàng (POS, design/pos.md H4): chỉ bán / quản lý ở cửa hàng được phân công (UserStores)
+            new Role
+            {
+                Id = 5,
+                RoleName = "Cashier"
+            },
+            new Role
+            {
+                Id = 6,
+                RoleName = "StoreManager"
             }
         );
 

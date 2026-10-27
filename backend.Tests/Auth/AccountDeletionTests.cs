@@ -156,6 +156,51 @@ public class AccountDeletionTests
     }
 
     [Fact]
+    public async Task A_reminder_is_sent_once_a_few_days_before_deletion_and_resets_with_a_new_request()
+    {
+        await using var app = new AppHarness();
+        var userId = await AddCustomerAsync(app, "remind_me");
+        await RequestAsync(app, userId);
+        var scheduled = (await UserAsync(app, userId)).DeletionScheduledAt!.Value;
+        Task<int> RemindAsync(DateTime now) => app.RunAsync(sp => Deletions(sp).SendRemindersAsync(now));
+        int Reminders() => app.Emails.Sent.Count(x => x.To == "remind_me@example.com" && x.Subject == "Tài khoản sắp bị xóa");
+
+        // Mặc định 3 ngày trước hạn: sớm hơn → không nhắc; trong cửa sổ → nhắc 1 lần; chạy lại không gửi trùng
+        Assert.Equal(0, await RemindAsync(scheduled.AddDays(-4)));
+        Assert.Equal(1, await RemindAsync(scheduled.AddDays(-2)));
+        Assert.Equal(0, await RemindAsync(scheduled.AddDays(-1)));
+        Assert.Equal(1, Reminders());
+        Assert.Equal(scheduled.AddDays(-2), (await UserAsync(app, userId)).DeletionReminderSentAt);
+
+        // Đăng nhập hủy → yêu cầu mới được nhắc lại
+        await LoginAsync(app, "remind_me");
+        Assert.Null((await UserAsync(app, userId)).DeletionReminderSentAt);
+        await RequestAsync(app, userId);
+        var next = (await UserAsync(app, userId)).DeletionScheduledAt!.Value;
+        Assert.Equal(1, await RemindAsync(next.AddDays(-1)));
+        Assert.Equal(2, Reminders());
+
+        // Admin tắt nhắc (0) → không gửi
+        await using (var db = app.CreateDbContext())
+            await db.Users.Where(x => x.Id == userId).ExecuteUpdateAsync(x => x.SetProperty(u => u.DeletionReminderSentAt, (DateTime?)null));
+        await app.RunAsync(sp => sp.GetRequiredService<IBusinessSettingsService>().UpdateAsync(BusinessSettingKeys.AccountDeletionReminderDays, 0, "test"));
+        Assert.Equal(0, await RemindAsync(next.AddDays(-1)));
+    }
+
+    [Theory]
+    [InlineData(30, 3, -2, true)]    // trong cửa sổ nhắc
+    [InlineData(30, 3, -4, false)]   // chưa tới cửa sổ
+    [InlineData(30, 3, 1, false)]    // đã quá hạn: worker đóng, không nhắc
+    [InlineData(2, 3, -1, false)]    // thời gian chờ ngắn hơn số ngày nhắc: email yêu cầu đã báo ngày xóa
+    [InlineData(30, 0, -1, false)]   // tắt nhắc
+    public void Reminder_window_rules(int graceDays, int reminderDays, int daysFromSchedule, bool expected)
+    {
+        var requested = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);
+        var user = new es.User { DeletionRequestedAt = requested, DeletionScheduledAt = AccountDeletionRules.ScheduledAt(requested, graceDays) };
+        Assert.Equal(expected, AccountDeletionRules.IsReminderDue(user, user.DeletionScheduledAt!.Value.AddDays(daysFromSchedule), reminderDays));
+    }
+
+    [Fact]
     public async Task The_last_active_admin_cannot_request_deletion()
     {
         await using var app = new AppHarness();

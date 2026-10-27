@@ -394,6 +394,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IUserReportRepository, UserReportRepository>();
         services.AddScoped<IReportService, ReportService>();
         services.AddReportTargetHandlers();
+        // Module tùy chọn (POS, design/pos.md)
+        services.AddStoresModule();
         services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPurchaseVerifier, PurchaseVerifier>();

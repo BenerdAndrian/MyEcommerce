@@ -235,12 +235,12 @@ public class UserRolesController : ControllerBase
     public async Task<IActionResult> Remove(int userId, string roleName) => Ok(await _service.RemoveAsync(userId, roleName));
 }
 
-// Quy tắc C (user duyệt s15): role vận hành (Admin, Warehouse) chỉ gán cho tài khoản đã xác thực email —
+// Quy tắc C (user duyệt s15): role vận hành (Admin, Warehouse; + Cashier / StoreManager vì giữ tiền, POS 2026-10-27) chỉ gán cho tài khoản đã xác thực email —
 // tài khoản này nhận thông báo vận hành / khôi phục mật khẩu qua email, email sai = mất kiểm soát tài khoản quyền cao.
 // Áp khi gán role bổ sung (UserRoleService.AddAsync) và khi đổi role chính (UserService.UpdateUserById).
 public static class PrivilegedRoles
 {
-    public static readonly IReadOnlySet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Admin", "Warehouse" };
+    public static readonly IReadOnlySet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Admin", "Warehouse", StoreRules.CashierRole, StoreRules.StoreManagerRole };
 
     public static void EnsureCanHold(User user, string roleName)
     {

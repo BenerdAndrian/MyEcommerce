@@ -13,6 +13,7 @@ using Microsoft.Extensions.Caching.Memory;
 // - Đăng nhập lại trong thời gian chờ = hủy yêu cầu (email báo). Hết hạn → worker đóng tài khoản bằng luồng đóng sẵn có
 //   (ẩn danh, giữ đơn). Còn việc dở lúc yêu cầu → 409 kèm danh sách (user 2026-10-24); việc dở phát sinh trong thời
 //   gian chờ (hiếm: khách đã bị đăng xuất) → chờ tới khi xong, báo khách một lần.
+// - s15v: email nhắc Accounts.DeletionReminderDays ngày trước hạn (mặc định 3, 0 = tắt), một lần cho mỗi yêu cầu.
 // - Admin cuối cùng không gửi yêu cầu được (409). Admin vẫn có thể đóng tài khoản ngay (DELETE api/User/{id}).
 
 // Luật thuần
@@ -25,6 +26,16 @@ public static class AccountDeletionRules
     public static bool IsDue(User user, DateTime now) => HasPendingRequest(user) && user.DeletionScheduledAt <= now;
 
     public static DateTime ScheduledAt(DateTime requestedAt, int graceDays) => requestedAt.AddDays(Math.Max(0, graceDays));
+
+    // s15v: tới lúc nhắc khi còn chưa tới hạn nhưng đã vào cửa sổ nhắc; bỏ qua nếu ngay lúc yêu cầu đã ở trong cửa sổ
+    // (thời gian chờ ngắn hơn số ngày nhắc: email xác nhận yêu cầu đã báo ngày xóa)
+    public static bool IsReminderDue(User user, DateTime now, int reminderDays)
+    {
+        if (reminderDays <= 0 || !HasPendingRequest(user) || user.DeletionReminderSentAt != null || user.DeletionScheduledAt <= now)
+            return false;
+        var remindFrom = user.DeletionScheduledAt!.Value.AddDays(-reminderDays);
+        return remindFrom <= now && (user.DeletionRequestedAt == null || user.DeletionRequestedAt < remindFrom);
+    }
 
     public static string? NormalizeReason(string? reason)
     {
@@ -73,6 +84,8 @@ public interface IAccountDeletionService
     Task<bool> CancelOnLoginAsync(User user, CancellationToken cancellationToken = default);
     // Đóng các tài khoản có yêu cầu đến hạn; trả số tài khoản đã đóng
     Task<int> ProcessDueAsync(DateTime? now = null, CancellationToken cancellationToken = default);
+    // s15v: gửi email nhắc cho các yêu cầu sắp tới hạn; trả số email đã gửi
+    Task<int> SendRemindersAsync(DateTime? now = null, CancellationToken cancellationToken = default);
 }
 
 public class AccountDeletionService(
@@ -121,6 +134,7 @@ public class AccountDeletionService(
             user.DeletionScheduledAt = AccountDeletionRules.ScheduledAt(Now, graceDays);
             user.DeletionReason = reason;
             user.DeletionBlockedNotifiedAt = null;
+            user.DeletionReminderSentAt = null;
             // Đăng xuất mọi phiên: lần đăng nhập kế tiếp mới là "quay lại" (hủy yêu cầu)
             user.SecurityStamp = Guid.NewGuid().ToString("N");
             user.UpdatedAt = Now;
@@ -161,6 +175,7 @@ public class AccountDeletionService(
                 .SetProperty(u => u.DeletionScheduledAt, (DateTime?)null)
                 .SetProperty(u => u.DeletionReason, (string?)null)
                 .SetProperty(u => u.DeletionBlockedNotifiedAt, (DateTime?)null)
+                .SetProperty(u => u.DeletionReminderSentAt, (DateTime?)null)
                 .SetProperty(u => u.UpdatedAt, Now), cancellationToken) == 1;
 
         if (cancelled)
@@ -214,6 +229,42 @@ public class AccountDeletionService(
         }
         return closed;
     }
+
+    public async Task<int> SendRemindersAsync(DateTime? now = null, CancellationToken cancellationToken = default)
+    {
+        var at = now ?? Now;
+        var days = await settings.GetIntAsync(BusinessSettingKeys.AccountDeletionReminderDays, cancellationToken);
+        if (days <= 0)
+            return 0;
+
+        var windowEnd = at.AddDays(days);
+        var candidates = await db.Set<User>().AsNoTracking()
+            .Where(x => x.DeletedAt == null && x.DeletionReminderSentAt == null &&
+                        x.DeletionScheduledAt != null && x.DeletionScheduledAt > at && x.DeletionScheduledAt <= windowEnd)
+            .OrderBy(x => x.DeletionScheduledAt)
+            .Take(BatchSize)
+            .ToListAsync(cancellationToken);
+
+        var sent = 0;
+        foreach (var user in candidates.Where(x => AccountDeletionRules.IsReminderDue(x, at, days)))
+        {
+            // ⚙️ Giành quyền nhắc bằng cập nhật có điều kiện (cùng mốc ScheduledAt): 2 lần chạy song song / đăng nhập hủy
+            // giữa chừng → chỉ một bên thấy 1 dòng, không gửi trùng hay gửi cho yêu cầu đã hủy
+            var claimed = await db.Set<User>()
+                .Where(x => x.Id == user.Id && x.DeletedAt == null && x.DeletionReminderSentAt == null &&
+                            x.DeletionScheduledAt == user.DeletionScheduledAt)
+                .ExecuteUpdateAsync(x => x.SetProperty(u => u.DeletionReminderSentAt, at), cancellationToken);
+            if (claimed != 1)
+                continue;
+
+            await emailSender.SendSafelyAsync(logger, user.Email, "Tài khoản sắp bị xóa",
+                $"<p>Tài khoản <b>{WebUtility.HtmlEncode(user.UserName)}</b> sẽ được xóa vào {user.DeletionScheduledAt:dd/MM/yyyy HH:mm} (UTC) theo yêu cầu của bạn.</p>" +
+                "<p>Nếu đổi ý, hãy đăng nhập lại trước thời điểm đó, yêu cầu sẽ được hủy.</p>",
+                cancellationToken);
+            sent++;
+        }
+        return sent;
+    }
 }
 
 // Định kỳ đóng các tài khoản có yêu cầu xóa đến hạn
@@ -227,9 +278,11 @@ public sealed class AccountDeletionWorker(IServiceScopeFactory scopeFactory, ICo
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                var closed = await scope.ServiceProvider.GetRequiredService<IAccountDeletionService>().ProcessDueAsync(cancellationToken: stoppingToken);
-                if (closed > 0)
-                    logger.LogInformation("Account deletion worker closed {Count} account(s).", closed);
+                var deletions = scope.ServiceProvider.GetRequiredService<IAccountDeletionService>();
+                var closed = await deletions.ProcessDueAsync(cancellationToken: stoppingToken);
+                var reminded = await deletions.SendRemindersAsync(cancellationToken: stoppingToken);
+                if (closed > 0 || reminded > 0)
+                    logger.LogInformation("Account deletion worker closed {Closed} account(s), sent {Reminded} reminder(s).", closed, reminded);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -248,8 +301,12 @@ public class AccountDeletionController(IAccountDeletionService deletions) : Cont
     [HttpGet("api/Auth/deletion-reasons")]
     public async Task<IActionResult> Reasons(CancellationToken ct) => Ok(await deletions.GetReasonsAsync(ct));
 
-    // Admin chạy ngay việc của AccountDeletionWorker (khi worker nền tắt); idempotent
+    // Admin chạy ngay việc của AccountDeletionWorker (khi worker nền tắt): đóng tài khoản đến hạn + gửi email nhắc; idempotent
     [Authorize(Roles = "Admin")]
     [HttpPost("api/admin/accounts/deletions/process")]
-    public async Task<IActionResult> Process(CancellationToken ct) => Ok(new { closed = await deletions.ProcessDueAsync(cancellationToken: ct) });
+    public async Task<IActionResult> Process(CancellationToken ct)
+    {
+        var closed = await deletions.ProcessDueAsync(cancellationToken: ct);
+        return Ok(new { closed, reminded = await deletions.SendRemindersAsync(cancellationToken: ct) });
+    }
 }
