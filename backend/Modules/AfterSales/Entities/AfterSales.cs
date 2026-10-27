@@ -4,8 +4,10 @@ using es;
 [Table("AfterSales")]
 public class AfterSales : Entity
 {
-    public int UserId{set;get;}
-    public virtual User User{set;get;} = null!;
+    // s15v: null = đơn khách vãng lai trả tại quầy (Order.UserID null)
+    public int? UserId{set;get;}
+
+    public virtual User? User{set;get;}
     public int OrderId { get; set; }
     public virtual Order Order{set;get;}=null!;
     

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 // Vòng đời đổi/trả: khách biết từng bước, admin biết việc cần duyệt/xử lý, kho biết hàng sắp về / cần gửi.
 // Sự kiện chỉ mang Id; người nhận đọc từ DB lúc gửi (request không đổi chủ / đơn).
-internal sealed record AfterSaleInfo(int Id, int OrderId, int UserId, AfterSaleType Type, int? WarehouseId, int? HandoverDays, string? Note);
+internal sealed record AfterSaleInfo(int Id, int OrderId, int? UserId, AfterSaleType Type, int? WarehouseId, int? HandoverDays, string? Note);
 
 internal static class AfterSaleNotification
 {
@@ -27,6 +27,9 @@ internal static class AfterSaleNotification
 
     public static object Data(AfterSaleInfo info, string link) =>
         new { entityType = "afterSale", entityId = info.Id, orderId = info.OrderId, link };
+
+    // s15v: trả tại quầy của khách vãng lai không có tài khoản → không gửi
+    public static List<int> Customer(AfterSaleInfo info) => info.UserId is { } userId ? [userId] : [];
 
     public static object CustomerData(AfterSaleInfo info) => Data(info, $"/after-sales/{info.Id}");
 
@@ -55,7 +58,7 @@ public sealed class AfterSaleRequestedNotificationRule(INotificationPublisher pu
         await publisher.PublishAsync(new NotificationRequest(
             OrderNotification.Key(e, rule, "customer"), NotificationTypes.AfterSaleRequested,
             $"Đã gửi yêu cầu {type}", $"Yêu cầu {type} #{info.Id} cho đơn hàng #{info.OrderId} đã được gửi, shop sẽ xem xét sớm.",
-            [info.UserId], AfterSaleNotification.CustomerData(info)), cancellationToken);
+            AfterSaleNotification.Customer(info), AfterSaleNotification.CustomerData(info)), cancellationToken);
 
         await publisher.PublishAsync(new NotificationRequest(
             OrderNotification.Key(e, rule, "shop"), NotificationTypes.AfterSaleRequested,
@@ -120,7 +123,7 @@ public sealed class AfterSaleStatusNotificationRule(INotificationPublisher publi
         Task Customer(NotificationTypes notificationType, string title, string message) =>
             publisher.PublishAsync(new NotificationRequest(
                 OrderNotification.Key(e, rule, "customer"), notificationType, title, message,
-                [info.UserId], AfterSaleNotification.CustomerData(info)), cancellationToken);
+                AfterSaleNotification.Customer(info), AfterSaleNotification.CustomerData(info)), cancellationToken);
     }
 }
 
@@ -206,5 +209,5 @@ public sealed class AfterSaleProgressNotificationRule(INotificationPublisher pub
     private Task ToCustomer(DomainEvent e, AfterSaleInfo info, NotificationTypes type, string title, string message, CancellationToken cancellationToken) =>
         publisher.PublishAsync(new NotificationRequest(
             OrderNotification.Key(e, Rule, "customer"), type, title, message,
-            [info.UserId], AfterSaleNotification.CustomerData(info)), cancellationToken);
+            AfterSaleNotification.Customer(info), AfterSaleNotification.CustomerData(info)), cancellationToken);
 }

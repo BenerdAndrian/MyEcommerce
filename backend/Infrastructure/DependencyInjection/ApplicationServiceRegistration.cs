@@ -386,6 +386,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IAfterSaleImageRepository, AfterSaleImageRepository>();
         services.AddScoped<IAftersaleImageService, AfterSaleImageService>();
         services.AddScoped<IAfterSalesService, AfterSalesService>();
+        services.AddScoped<IInPersonReturnService, InPersonReturnService>();
         services.AddScoped<IAfterSaleLogisticsService, AfterSaleLogisticsService>();
 
         // Reviews / social

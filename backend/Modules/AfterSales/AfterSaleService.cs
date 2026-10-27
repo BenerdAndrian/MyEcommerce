@@ -139,7 +139,7 @@ public class AfterSalesService : IAfterSalesService
             await _afterSalesRepository.AddAsync(afterSale, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            _domainEvents.Add(new AfterSaleRequested(afterSale.Id, afterSale.OrderId, afterSale.UserId, afterSale.AfterSaleType));
+            _domainEvents.Add(new AfterSaleRequested(afterSale.Id, afterSale.OrderId, afterSale.UserId!.Value, afterSale.AfterSaleType));
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             if (ownsTransaction)

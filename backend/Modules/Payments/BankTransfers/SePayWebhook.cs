@@ -33,6 +33,9 @@ public class SePayOptions
     // QR ảnh: {bank} {account} {name} {amount} {code} được thay (mặc định dạng qr.sepay.vn — kiểm lại với tài liệu SePay)
     public string QrImageUrlTemplate { get; set; } = "https://qr.sepay.vn/img?acc={account}&bank={bank}&amount={amount}&des={code}";
 
+    // Có tài khoản nhận để khách chuyển tới (QR / số tài khoản tại quầy)
+    public bool HasReceivingAccount => !string.IsNullOrWhiteSpace(BankCode) && !string.IsNullOrWhiteSpace(BankAccountNumber);
+
     public bool IsConfigured => WebhookAuth.Equals("Hmac", StringComparison.OrdinalIgnoreCase)
         ? !string.IsNullOrWhiteSpace(WebhookSecret)
         : !string.IsNullOrWhiteSpace(WebhookApiKey);

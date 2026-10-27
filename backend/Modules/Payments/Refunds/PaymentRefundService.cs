@@ -85,9 +85,10 @@ public interface IPaymentRefundService
         decimal? shippingAmount = null);
 
     // Trả hàng đạt kiểm định: hoàn tiền hàng thực trả + phí ship thực trả đã phân bổ của số lượng trả
-    // (policy 6). Chạy trong transaction của caller (caller SaveChanges). null = không có gì để hoàn
-    // (chưa thanh toán, quà tặng, giá 0) hoặc đã ghi trước đó.
-    Task<PaymentRefund?> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity);
+    // (policy 6). Chạy trong transaction của caller (caller SaveChanges). Rỗng = không có gì để hoàn
+    // (chưa thanh toán, quà tặng, giá 0) hoặc đã ghi trước đó. ✏️ s15v: đơn nhiều phần thanh toán (tại quầy) → một
+    // khoản / phần, tiền mặt trước (RefundAllocationRules); đơn một payment như cũ.
+    Task<List<PaymentRefund>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity);
 
     // Đổi hàng rẻ hơn giá đã trả (policy 22): hoàn phần chênh lệch (tiền hàng). Idempotent theo after-sale.
     // Chạy trong transaction của caller. null = đã ghi trước đó hoặc đơn chưa thu tiền.
@@ -329,25 +330,27 @@ public class PaymentRefundService : IPaymentRefundService
         .Select(x => x.OrderItemAddOnId!.Value)
         .ToHashSet();
 
-    public async Task<PaymentRefund?> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity)
+    public async Task<List<PaymentRefund>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity)
     {
         var idempotencyKey = $"aftersale:{afterSaleId}:return";
 
-        var existing = await _refundRepository.GetAllAsync(q => q.Where(x => x.IdempotencyKey == idempotencyKey));
+        var existing = await _refundRepository.GetAllAsync(q => q.Where(x =>
+            x.IdempotencyKey == idempotencyKey || x.IdempotencyKey.StartsWith(idempotencyKey + ":")));
         if (existing.Count > 0)
-            return null;
+            return [];
 
         if (orderItem.IsFreeLine || quantity <= 0)
-            return null;
-
-        var payment = await _paymentRepository.GetPaymentByOrderId(orderItem.OrderID);
+            return [];
 
         // Chưa thu tiền (COD chưa đối soát, online chưa trả) thì không có gì để hoàn bằng tiền
-        if (payment == null ||
-            payment.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.PartiallyRefunded))
-        {
-            return null;
-        }
+        // Tracking: khoản hoàn gắn vào entity payment (không gắn bản detached → EF thêm lại phương thức thanh toán)
+        var payments = await _paymentRepository.GetAllAsync(q => q
+            .AsTracking()
+            .Include(x => x.PaymentMethods)
+            .Where(x => x.OrderId == orderItem.OrderID && x.AfterSaleId == null &&
+                (x.PaymentStatus == PaymentStatus.Paid || x.PaymentStatus == PaymentStatus.PartiallyRefunded)));
+        if (payments.Count == 0)
+            return [];
 
         var order = await _orderRepository.GetByIdAsync(orderItem.OrderID)
             ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
@@ -367,45 +370,53 @@ public class PaymentRefundService : IPaymentRefundService
         var shipping = OrderItemPricing.ShareForUnits(
             OrderItemPricing.PaidShippingAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);
 
-        // Không hoàn vượt số tiền đã thu của payment
-        var alreadyCommitted = (await _refundRepository.GetAllAsync(q => q.Where(x =>
-                x.PaymentId == payment.Id &&
+        // Không hoàn vượt số tiền đã thu của từng payment
+        var paymentIds = payments.Select(x => x.Id).ToList();
+        var committed = (await _refundRepository.GetAllAsync(q => q.Where(x =>
+                paymentIds.Contains(x.PaymentId) &&
                 x.PaymentTransactionId == null &&
                 x.Status != PaymentRefundStatus.Cancelled)))
-            .Sum(x => x.Amount);
+            .GroupBy(x => x.PaymentId)
+            .ToDictionary(x => x.Key, x => x.Sum(r => r.Amount));
+        var parts = payments.Select(x => new RefundAllocationRules.Part(
+            x.Id, x.PaymentMethods?.PaymentMethodType == PaymentMethodType.Cash,
+            Math.Max(0m, x.Amount - committed.GetValueOrDefault(x.Id)))).ToList();
 
-        var available = Math.Max(0m, payment.Amount - alreadyCommitted);
-        string? note = null;
+        var wanted = product + shipping;
+        var allocation = RefundAllocationRules.Allocate(wanted, parts);
+        var allocated = allocation.Sum(x => x.Amount);
+        string? note = allocated < wanted
+            ? $"Giới hạn theo số tiền còn có thể hoàn của payment ({parts.Sum(x => x.Available)})."
+            : null;
 
-        if (product + shipping > available)
+        var created = new List<PaymentRefund>();
+        var productLeft = Math.Min(product, allocated);
+        foreach (var (paymentId, amount) in allocation)
         {
-            note = $"Giới hạn theo số tiền còn có thể hoàn của payment ({available}).";
-            product = Math.Min(product, available);
-            shipping = Math.Min(shipping, available - product);
+            // Tiền hàng trước, phần còn lại là phí ship (đơn tại quầy không có ship)
+            var productPart = Math.Min(productLeft, amount);
+            productLeft -= productPart;
+            var refund = new PaymentRefund
+            {
+                Payment = payments.Single(x => x.Id == paymentId),
+                OrderId = order.Id,
+                AfterSaleId = afterSaleId,
+                OrderItemId = orderItem.Id,
+                // Số đơn vị ghi ở phần đầu (đếm lũy kế đơn vị đã hoàn theo dòng hàng), các phần sau 0
+                RefundedQuantity = created.Count == 0 ? quantity : 0,
+                Amount = amount,
+                ProductAmount = productPart,
+                ShippingAmount = amount - productPart,
+                OtherAmount = 0m,
+                Currency = order.Currency,
+                Reason = PaymentRefundReason.AfterSaleReturn,
+                IdempotencyKey = created.Count == 0 ? idempotencyKey : $"{idempotencyKey}:p{paymentId}",
+                Note = note
+            };
+            await AddRefundAsync(refund);
+            created.Add(refund);
         }
-
-        if (product + shipping <= 0m)
-            return null;
-
-        var refund = new PaymentRefund
-        {
-            Payment = payment,
-            OrderId = order.Id,
-            AfterSaleId = afterSaleId,
-            OrderItemId = orderItem.Id,
-            RefundedQuantity = quantity,
-            Amount = product + shipping,
-            ProductAmount = product,
-            ShippingAmount = shipping,
-            OtherAmount = 0m,
-            Currency = order.Currency,
-            Reason = PaymentRefundReason.AfterSaleReturn,
-            IdempotencyKey = idempotencyKey,
-            Note = note
-        };
-
-        await AddRefundAsync(refund);
-        return refund;
+        return created;
     }
 
     public async Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take)
