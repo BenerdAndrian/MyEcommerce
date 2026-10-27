@@ -24,6 +24,8 @@ public class CreatePromotionDto
     public int Priority { get; set; }
 
     public bool IsStackable { get; set; }
+    // C2: 1 Online, 2 Cửa hàng, 3 cả hai (bỏ trống = cả hai)
+    public PromotionChannels? Channels { get; set; }
 
     public bool IsActive { get; set; }
 

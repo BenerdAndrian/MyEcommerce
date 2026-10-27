@@ -30,6 +30,8 @@ namespace es
 
         public bool IsStackable { get; set; }
 
+        // C2: kênh áp dụng (Online / Store / cả hai); PromotionChannelRules
+        public PromotionChannels Channels { get; set; } = PromotionChannels.All;
         public bool IsActive { get; set; }
 
         public DateTime StartedAt { get; set; }

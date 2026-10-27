@@ -8,6 +8,7 @@ public class PromotionDetailResponseDto
     public RuleLogicalOperator? LogicalOperator { set; get; }
     public int Priority { set; get; }
     public bool IsStackable { set; get; }
+    public PromotionChannels Channels { set; get; }
     public bool IsActive { set; get; }
     public int VoucherCount{set;get;}
     public int VoucherUsedCount{set;get;}

@@ -71,6 +71,24 @@ public class VoucherCouponRulesTests
         await db.SaveChangesAsync();
     }
 
+    // C2: voucher / coupon của khuyến mại chỉ dành cho cửa hàng bị từ chối ở checkout online, kèm lý do
+    [Fact]
+    public async Task Store_only_codes_are_refused_online_with_a_clear_reason()
+    {
+        var (app, couponId, voucherId) = await SetupAsync();
+        await using var _ = app;
+        await using (var db = app.CreateDbContext())
+        {
+            (await db.Set<es.Promotion>().SingleAsync()).Channels = PromotionChannels.Store;
+            await db.SaveChangesAsync();
+        }
+
+        var voucher = await Assert.ThrowsAsync<BadRequestException>(() => ApplyAsync(app, new PromotionImplementation { VoucherId = voucherId }));
+        var coupon = await Assert.ThrowsAsync<BadRequestException>(() => ApplyAsync(app, new PromotionImplementation { CouponId = couponId }));
+        Assert.Equal(PromotionChannelRules.NotForChannelMessage(SalesChannel.Online), voucher.Message);
+        Assert.Equal(voucher.Message, coupon.Message);
+    }
+
     [Fact]
     public async Task Valid_coupon_and_owned_voucher_apply_their_promotion_and_auto_evaluation_ignores_them()
     {

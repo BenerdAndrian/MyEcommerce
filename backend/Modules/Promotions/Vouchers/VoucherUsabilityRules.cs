@@ -5,13 +5,17 @@ using es;
 // null = dùng được; ngược lại là lý do (tiếng Việt, hiển thị cho khách). Cần voucher.Promotion đã load.
 public static class VoucherUsabilityRules
 {
-    public static string? GetUnusableReason(PromotionVoucher voucher, UserVoucher? userVoucher, DateTime now)
+    // C2: channel = kênh đang mua (checkout online mặc định); voucher của khuyến mại không áp ở kênh này → không dùng được
+    public static string? GetUnusableReason(PromotionVoucher voucher, UserVoucher? userVoucher, DateTime now, SalesChannel channel = SalesChannel.Online)
     {
         if (!voucher.IsActive)
             return "Voucher đã bị vô hiệu hóa.";
 
         if (voucher.Promotion == null || !voucher.Promotion.IsActive)
             return "Chương trình khuyến mãi của voucher đã bị vô hiệu hóa.";
+
+        if (!PromotionChannelRules.AppliesTo(voucher.Promotion.Channels, channel))
+            return PromotionChannelRules.NotForChannelMessage(channel);
 
         if (voucher.StartedAt > now)
             return "Voucher chưa đến thời gian sử dụng.";

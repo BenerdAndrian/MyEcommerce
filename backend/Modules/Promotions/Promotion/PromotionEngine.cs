@@ -1922,6 +1922,10 @@ public class PromotionEngine : IPromotionEngine
         if (coupon.Promotion == null || !coupon.Promotion.IsActive)
             return "Chương trình khuyến mãi của coupon đã bị vô hiệu hóa.";
 
+        // C2: engine hiện chỉ chạy cho checkout online
+        if (!PromotionChannelRules.AppliesTo(coupon.Promotion.Channels, SalesChannel.Online))
+            return PromotionChannelRules.NotForChannelMessage(SalesChannel.Online);
+
         if (coupon.StartedAt > now)
             return "Coupon chưa có hiệu lực.";
 

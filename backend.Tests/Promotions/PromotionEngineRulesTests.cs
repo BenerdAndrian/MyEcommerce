@@ -85,6 +85,42 @@ public class PromotionEngineRulesTests
     }
 
     [Fact]
+    public async Task Store_only_promotions_never_apply_to_online_checkout_and_old_ones_default_to_both()
+    {
+        var (app, a, _) = await SetupAsync();
+        await using var _d = app;
+
+        // C2: khuyến mại chỉ cho cửa hàng không giảm ở checkout online
+        var storeOnly = Promo("STORE");
+        storeOnly.Channels = PromotionChannels.Store;
+        storeOnly.PromotionTargets = [new() { ProductVariantId = a.VariantId }];
+        storeOnly.PromotionRewards = [Fixed(100)];
+        await CreateAsync(app, storeOnly);
+        Assert.Equal(0m, ItemOf(await EvaluateAsync(app, (a.VariantId, 1)), a.VariantId).DiscountAmount);
+
+        // Bỏ trống kênh = cả hai (như khuyến mại cũ) → áp online; kênh không hợp lệ → 400
+        var both = Promo("BOTH");
+        both.PromotionTargets = [new() { ProductVariantId = a.VariantId }];
+        both.PromotionRewards = [Fixed(50)];
+        await CreateAsync(app, both);
+        Assert.Equal(50m, ItemOf(await EvaluateAsync(app, (a.VariantId, 1)), a.VariantId).DiscountAmount);
+        await using (var db = app.CreateDbContext())
+            Assert.Equal(PromotionChannels.All, (await db.Set<es.Promotion>().AsNoTracking().SingleAsync(x => x.PromotionCode == "BOTH")).Channels);
+
+        var invalid = Promo("BAD");
+        invalid.Channels = (PromotionChannels)8;
+        await Assert.ThrowsAsync<BadRequestException>(() => CreateAsync(app, invalid));
+    }
+
+    [Theory]
+    [InlineData(PromotionChannels.Online, SalesChannel.Online, true)]
+    [InlineData(PromotionChannels.Online, SalesChannel.Store, false)]
+    [InlineData(PromotionChannels.Store, SalesChannel.Store, true)]
+    [InlineData(PromotionChannels.All, SalesChannel.Store, true)]
+    public void Channel_rule(PromotionChannels channels, SalesChannel channel, bool expected) =>
+        Assert.Equal(expected, PromotionChannelRules.AppliesTo(channels, channel));
+
+    [Fact]
     public async Task Total_scope_rewards_apply_once_per_line_not_per_unit()
     {
         var (app, a, _) = await SetupAsync();

@@ -13,8 +13,9 @@ public class PromotionRepository
     {
     }
  public async Task<List<Promotion>> GetCandidatePromotions(
-    List<PromotionTargetItem> items)
+    List<PromotionTargetItem> items, SalesChannel channel = SalesChannel.Online)
 {
+    var channelFlag = PromotionChannelRules.Flag(channel);
     var productIds = items
         .Select(x => x.ProductId)
         .Distinct()
@@ -47,6 +48,8 @@ public class PromotionRepository
         .Include(x => x.PromotionRewards)
         .Where(promotion =>
             !promotion.IsUserAppliedPromotion
+            &&
+            (promotion.Channels & channelFlag) != 0
             &&
             promotion.IsActive
             &&

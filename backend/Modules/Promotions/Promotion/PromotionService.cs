@@ -252,6 +252,9 @@ public class PromotionService : IPromotionService
     promotion.IsStackable =
         dto.IsStackable;
 
+    promotion.Channels =
+        PromotionChannelRules.Normalize(dto.Channels);
+
     promotion.IsActive =
         dto.IsActive;
 
@@ -846,6 +849,8 @@ private static void ValidateRule(
     private static void Normalize(
         CreatePromotionDto dto)
     {
+        dto.Channels = PromotionChannelRules.Normalize(dto.Channels);
+
         // Client gửi "promotionRules": null = không có điều kiện
         dto.PromotionRules ??= [];
         dto.PromotionTargets ??= [];
