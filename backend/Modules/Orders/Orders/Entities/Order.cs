@@ -13,6 +13,10 @@ namespace es
 
         public OrderFulfillmentStatus OrderFulfillmentStatus { set; get; }
         public PaymentStatus PaymentStatus { set; get; }
+        // POS (business rule 39): kênh bán + cửa hàng bán (null với đơn online). FK tới Stores khai báo trong module
+        // Stores (OrderStoreConfiguration) để lõi không phụ thuộc module tùy chọn.
+        public SalesChannel SalesChannel { set; get; }
+        public int? StoreId { set; get; }
         public OrderReturnStatus OrderReturnStatus { set; get; }
 
         // Giá

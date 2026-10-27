@@ -7,6 +7,9 @@ public class OrderQueryDto : BaseQueryDto
     public OrderFulfillmentStatus? Status { get; set; }
     public PaymentStatus? PaymentStatus { get; set; }
     public int? UserId { get; set; }
+    // POS: lọc theo kênh bán / cửa hàng
+    public SalesChannel? SalesChannel { get; set; }
+    public int? StoreId { get; set; }
     public DateTime? From { get; set; }
     public DateTime? To { get; set; }
 }

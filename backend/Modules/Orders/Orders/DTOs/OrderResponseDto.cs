@@ -7,6 +7,9 @@ public class OrderResponseDto
     public OrderFulfillmentStatus OrderFulfillmentStatus { set; get; }
 
     public PaymentStatus PaymentState { set; get; }
+    // POS (business rule 39): kênh bán (0 Online, 1 Store) + cửa hàng bán (null với đơn online)
+    public SalesChannel SalesChannel { set; get; }
+    public int? StoreId { set; get; }
     
     public string WarehouseName{set;get;} = null!;
     // Giá

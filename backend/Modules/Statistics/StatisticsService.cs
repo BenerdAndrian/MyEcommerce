@@ -33,18 +33,18 @@ public class StatisticsService(
     {
         var period = Period(query);
 
-        var orders = await OrdersCreatedIn(period)
+        var orders = await OrdersCreatedIn(period, query)
             .GroupBy(x => x.OrderFulfillmentStatus)
             .Select(x => new { Status = x.Key, Count = x.Count() })
             .ToListAsync(cancellationToken);
 
-        var paid = await OrderPaymentsIn(period)
+        var paid = await OrderPaymentsIn(period, query)
             .Select(x => new { x.Amount, x.Orders.UserID, x.Orders.ShippingFee, x.Orders.DiscountAmount })
             .ToListAsync(cancellationToken);
 
         // Cộng trong bộ nhớ: SQLite không SUM được decimal; số dòng đã giới hạn bởi khoảng thời gian
-        var afterSale = (await AfterSalePaymentsIn(period).Select(x => x.Amount).ToListAsync(cancellationToken)).Sum();
-        var refunds = (await RefundsCompletedIn(period).Select(x => x.Amount).ToListAsync(cancellationToken)).Sum();
+        var afterSale = (await AfterSalePaymentsIn(period, query).Select(x => x.Amount).ToListAsync(cancellationToken)).Sum();
+        var refunds = (await RefundsCompletedIn(period, query).Select(x => x.Amount).ToListAsync(cancellationToken)).Sum();
 
         var newCustomers = await db.Set<User>().AsNoTracking()
             .CountAsync(x => x.CreatedAt >= period.FromUtc && x.CreatedAt < period.ToUtcExclusive &&
@@ -77,12 +77,12 @@ public class StatisticsService(
         var period = Period(query);
         var groupBy = StatisticsRules.ParseGroupBy(query.GroupBy);
 
-        var orders = await OrdersCreatedIn(period)
+        var orders = await OrdersCreatedIn(period, query)
             .Select(x => new { x.CreatedAt, Cancelled = x.OrderFulfillmentStatus == OrderFulfillmentStatus.Cancelled })
             .ToListAsync(cancellationToken);
-        var orderPayments = await OrderPaymentsIn(period).Select(x => new { PaidAt = x.PaidAt!.Value, x.Amount }).ToListAsync(cancellationToken);
-        var afterSalePayments = await AfterSalePaymentsIn(period).Select(x => new { PaidAt = x.PaidAt!.Value, x.Amount }).ToListAsync(cancellationToken);
-        var refunds = await RefundsCompletedIn(period).Select(x => new { CompletedAt = x.CompletedAt!.Value, x.Amount }).ToListAsync(cancellationToken);
+        var orderPayments = await OrderPaymentsIn(period, query).Select(x => new { PaidAt = x.PaidAt!.Value, x.Amount }).ToListAsync(cancellationToken);
+        var afterSalePayments = await AfterSalePaymentsIn(period, query).Select(x => new { PaidAt = x.PaidAt!.Value, x.Amount }).ToListAsync(cancellationToken);
+        var refunds = await RefundsCompletedIn(period, query).Select(x => new { CompletedAt = x.CompletedAt!.Value, x.Amount }).ToListAsync(cancellationToken);
 
         return new SalesSeriesDto
         {
@@ -110,7 +110,7 @@ public class StatisticsService(
             _ => throw new BadRequestException("sortBy không hợp lệ (quantity | revenue).")
         };
 
-        var paidOrderIds = OrderPaymentsIn(period).Select(x => x.OrderId);
+        var paidOrderIds = OrderPaymentsIn(period, query).Select(x => x.OrderId);
         var items = await db.Set<OrderItem>().AsNoTracking()
             .Where(x => !x.IsGift && !x.IsAddOnMaterial && paidOrderIds.Contains(x.OrderID))
             .Select(x => new
@@ -193,9 +193,16 @@ public class StatisticsService(
         var period = Period(query);
         var overview = await GetOverviewAsync(query, cancellationToken);
 
-        var movements = await db.Set<InventoryTransaction>().AsNoTracking()
+        var movementQuery = db.Set<InventoryTransaction>().AsNoTracking()
             .Where(x => x.CreatedAt >= period.FromUtc && x.CreatedAt < period.ToUtcExclusive &&
-                        (x.Type == InventoryTransactionType.Sale || (x.Type == InventoryTransactionType.Return && x.OrderID != null)))
+                        (x.Type == InventoryTransactionType.Sale || (x.Type == InventoryTransactionType.Return && x.OrderID != null)));
+        if (IsScoped(query))
+        {
+            // Giá vốn chỉ của đơn thuộc kênh / cửa hàng đang xem
+            var orderIds = ScopedOrders(query).Select(x => x.Id);
+            movementQuery = movementQuery.Where(x => x.OrderID != null && orderIds.Contains(x.OrderID.Value));
+        }
+        var movements = await movementQuery
             .Select(x => new { x.Type, x.Quantity, x.UnitCost })
             .ToListAsync(cancellationToken);
 
@@ -204,6 +211,7 @@ public class StatisticsService(
         var cogs = CurrencyPrecision.Round(
             sold.Sum(x => x.Quantity * (x.UnitCost ?? 0m)) - returned.Sum(x => x.Quantity * (x.UnitCost ?? 0m)), Currency);
 
+        // Giá trị tồn luôn là toàn bộ kho (kho cửa hàng cũng bán online, S3); tồn theo kho: low-stock?warehouseId
         var stock = await db.Set<es.Stock>().AsNoTracking()
             .Where(x => x.OnHand > 0)
             .Select(x => new { x.ProductVariantID, x.OnHand })
@@ -229,20 +237,40 @@ public class StatisticsService(
         };
     }
 
-    private IQueryable<Order> OrdersCreatedIn(StatisticsPeriod period) =>
-        db.Set<Order>().AsNoTracking().Where(x => x.CreatedAt >= period.FromUtc && x.CreatedAt < period.ToUtcExclusive);
+    // POS (business rule 39): mọi báo cáo lọc theo kênh bán / cửa hàng qua đúng một chỗ này
+    private static bool IsScoped(StatisticsQueryDto query) => query.SalesChannel != null || query.StoreId != null;
 
-    private IQueryable<Payment> PaymentsIn(StatisticsPeriod period) =>
-        db.Set<Payment>().AsNoTracking().Where(x => x.PaidAt != null && x.PaidAt >= period.FromUtc &&
+    private IQueryable<Order> ScopedOrders(StatisticsQueryDto query) =>
+        db.Set<Order>().AsNoTracking()
+            .Where(x => query.SalesChannel == null || x.SalesChannel == query.SalesChannel)
+            .Where(x => query.StoreId == null || x.StoreId == query.StoreId);
+
+    private IQueryable<Order> OrdersCreatedIn(StatisticsPeriod period, StatisticsQueryDto query) =>
+        ScopedOrders(query).Where(x => x.CreatedAt >= period.FromUtc && x.CreatedAt < period.ToUtcExclusive);
+
+    private IQueryable<Payment> PaymentsIn(StatisticsPeriod period, StatisticsQueryDto query)
+    {
+        var payments = db.Set<Payment>().AsNoTracking().Where(x => x.PaidAt != null && x.PaidAt >= period.FromUtc &&
             x.PaidAt < period.ToUtcExclusive && MoneyReceived.Contains(x.PaymentStatus));
+        if (!IsScoped(query))
+            return payments;
+        var orderIds = ScopedOrders(query).Select(x => x.Id);
+        return payments.Where(x => orderIds.Contains(x.OrderId));
+    }
 
-    private IQueryable<Payment> OrderPaymentsIn(StatisticsPeriod period) =>
-        PaymentsIn(period).Where(x => x.Purpose == PaymentPurpose.Order);
+    private IQueryable<Payment> OrderPaymentsIn(StatisticsPeriod period, StatisticsQueryDto query) =>
+        PaymentsIn(period, query).Where(x => x.Purpose == PaymentPurpose.Order);
 
-    private IQueryable<Payment> AfterSalePaymentsIn(StatisticsPeriod period) =>
-        PaymentsIn(period).Where(x => x.Purpose != PaymentPurpose.Order);
+    private IQueryable<Payment> AfterSalePaymentsIn(StatisticsPeriod period, StatisticsQueryDto query) =>
+        PaymentsIn(period, query).Where(x => x.Purpose != PaymentPurpose.Order);
 
-    private IQueryable<PaymentRefund> RefundsCompletedIn(StatisticsPeriod period) =>
-        db.Set<PaymentRefund>().AsNoTracking().Where(x => x.Status == PaymentRefundStatus.Completed &&
+    private IQueryable<PaymentRefund> RefundsCompletedIn(StatisticsPeriod period, StatisticsQueryDto query)
+    {
+        var refunds = db.Set<PaymentRefund>().AsNoTracking().Where(x => x.Status == PaymentRefundStatus.Completed &&
             x.CompletedAt != null && x.CompletedAt >= period.FromUtc && x.CompletedAt < period.ToUtcExclusive);
+        if (!IsScoped(query))
+            return refunds;
+        var orderIds = ScopedOrders(query).Select(x => x.Id);
+        return refunds.Where(x => orderIds.Contains(x.OrderId));
+    }
 }

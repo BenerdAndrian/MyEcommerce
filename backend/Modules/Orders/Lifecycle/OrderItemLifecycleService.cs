@@ -69,7 +69,7 @@ public class OrderItemLifecycleService : IOrderItemLifecycleService
     public async Task MarkDeliveredItemsAsync(Order order)
     {
         var now = Now();
-        var windowDays = await _businessSettings.GetIntAsync(BusinessSettingKeys.AfterSalesRequestWindowDays);
+        var windowDays = await _businessSettings.GetIntAsync(SalesChannelRules.AfterSalesRequestWindowKey(order.SalesChannel));
 
         var parcelItems = order.OrderWarehouses
             .SelectMany(x => x.Shipments)

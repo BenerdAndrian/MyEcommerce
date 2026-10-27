@@ -160,6 +160,8 @@ public class OrderRepository
             .ApplyFilter(request.Status != null, x => x.OrderFulfillmentStatus == request.Status)
             .ApplyFilter(request.PaymentStatus != null, x => x.PaymentStatus == request.PaymentStatus)
             .ApplyFilter(request.UserId != null, x => x.UserID == request.UserId)
+            .ApplyFilter(request.SalesChannel != null, x => x.SalesChannel == request.SalesChannel)
+            .ApplyFilter(request.StoreId != null, x => x.StoreId == request.StoreId)
             .ApplyFilter(request.From != null, x => x.CreatedAt >= request.From)
             .ApplyFilter(request.To != null, x => x.CreatedAt <= request.To);
 

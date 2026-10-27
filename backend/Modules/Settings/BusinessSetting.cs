@@ -64,6 +64,8 @@ public static class BusinessSettingKeys
 
     // Hạn khách bàn giao hàng trả cho carrier sau khi yêu cầu được duyệt (snapshot vào request)
     public const string AfterSalesReturnHandoverDays = "AfterSales.ReturnHandoverDays";
+    // POS (R2): hạn yêu cầu đổi / trả của đơn mua tại cửa hàng (SalesChannelRules)
+    public const string AfterSalesStoreRequestWindowDays = "AfterSales.Store.RequestWindowDays";
 
     // Tích điểm hạng (s15e): số tiền hàng đã trả (không gồm phí ship, tiền tệ của shop) cho 1 điểm
     public const string LoyaltyMoneyPerPoint = "Loyalty.MoneyPerPoint";
@@ -100,7 +102,9 @@ public static class BusinessSettingKeys
             new BusinessSettingDefinition(UnpaidOnlineOrderTimeoutMinutes, 60, 5, 7 * 24 * 60, "minutes",
                 "Thời hạn thanh toán online trước khi đơn bị hủy tự động"),
             new BusinessSettingDefinition(AfterSalesRequestWindowDays, 15, 1, 90, "days",
-                "Thời hạn mở yêu cầu trả/đổi sau khi giao thành công"),
+                "Thời hạn mở yêu cầu trả/đổi sau khi giao thành công (đơn online)"),
+            new BusinessSettingDefinition(AfterSalesStoreRequestWindowDays, 15, 1, 90, "days",
+                "Thời hạn mở yêu cầu trả/đổi của đơn mua tại cửa hàng, tính từ lúc khách nhận hàng tại quầy"),
             new BusinessSettingDefinition(AfterSalesReturnHandoverDays, 6, 1, 30, "days",
                 "Thời hạn bàn giao hàng trả cho đơn vị vận chuyển sau khi yêu cầu được duyệt"),
             new BusinessSettingDefinition(LoyaltyMoneyPerPoint, 10_000, 1, 100_000_000, "currency",

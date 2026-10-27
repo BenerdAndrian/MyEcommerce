@@ -3,6 +3,9 @@ public class StatisticsQueryDto
 {
     public DateOnly? From { get; set; }
     public DateOnly? To { get; set; }
+    // POS: chỉ đơn của một kênh bán / một cửa hàng (bỏ trống = tất cả)
+    public SalesChannel? SalesChannel { get; set; }
+    public int? StoreId { get; set; }
 }
 
 public class SalesQueryDto : StatisticsQueryDto
