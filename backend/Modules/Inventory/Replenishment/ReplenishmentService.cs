@@ -439,6 +439,10 @@ public sealed class StockNotificationRule(INotificationPublisher publisher, INot
                 ($"Điều chuyển {code}: {transfer.Status}", [transfer.RequestedByUserId]),
             StockTransferAction.Received when transfer.Status == StockTransferStatus.Discrepancy =>
                 ($"Điều chuyển {code} nhận thiếu: cần xử lý", await recipients.AdminsAsync(cancellationToken)),
+            StockTransferAction.CarrierDelivered => ($"Điều chuyển {code}: hãng vận chuyển đã giao tới, kiểm và nhận hàng",
+                await operators.UserIdsAsync([transfer.ToWarehouseId], cancellationToken)),
+            StockTransferAction.CarrierProblem => ($"Điều chuyển {code}: hãng vận chuyển báo sự cố",
+                (await recipients.AdminsAsync(cancellationToken)).Union(await operators.UserIdsAsync([transfer.FromWarehouseId], cancellationToken)).ToList()),
             _ => ("", new List<int>())
         };
         if (users.Count == 0)

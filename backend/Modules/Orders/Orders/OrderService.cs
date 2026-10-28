@@ -272,7 +272,7 @@ public partial class OrderService : IOrderService
         // Quà tặng: hàng thật từ kho đang giao đơn (decision 10); quà hết hàng bị bỏ, đơn vẫn đặt (user s15)
         var gifts =
             await AllocateGiftsAsync(
-                CollectGiftRequests(evaluation),
+                OrderGiftRules.CollectGiftRequests(evaluation),
                 fulfillment,
                 materials);
         var giftAllocations = gifts.Allocated;
@@ -394,7 +394,7 @@ public partial class OrderService : IOrderService
                 TotalAmount = order.TotalAmount,
                 PaymentMethodCode = paymentMethod.PaymentCode,
                 PaymentUrl = await TryCreatePaymentUrlAsync(order.Id, paymentMethod),
-                Notes = DroppedGiftNotes(gifts)
+                Notes = OrderGiftRules.DroppedGiftNotes(gifts)
             };
         }
         catch
@@ -1012,15 +1012,7 @@ public partial class OrderService : IOrderService
                 // s15r: vật tư add-on (giá 0, gắn dòng cha)
                 .Concat(BuildMaterialItems(materials, lines))
                 // Quà tặng: giá 0, không có giá trị hoàn tiền
-                .Concat(giftAllocations.Select(x => new OrderItem
-                {
-                    ProductVariantID = x.Request.ProductVariantId,
-                    Quantity = x.Request.Quantity,
-                    UnitPrice = 0m,
-                    IsGift = true,
-                    GiftPromotionId = x.Request.PromotionId,
-                    WarehouseId = x.WarehouseId
-                }))
+                .Concat(giftAllocations.Select(OrderGiftRules.NewGiftItem))
                 .ToList()
         };
 
@@ -1799,7 +1791,7 @@ public partial class OrderService : IOrderService
 
             var gifts = await AllocateGiftsAsync(giftRequests, fulfillment, materials);
             var giftAllocations = gifts.Allocated;
-            droppedGiftNotes = DroppedGiftNotes(gifts);
+            droppedGiftNotes = OrderGiftRules.DroppedGiftNotes(gifts);
             RemoveDroppedGiftItems(order, gifts.Dropped);
 
             AttachFulfillment(order, fulfillment);

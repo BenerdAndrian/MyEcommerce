@@ -27,7 +27,13 @@ public enum StockTransferAction
     Shipped = 4,
     Received = 5,
     DiscrepancyResolved = 6,
-    Completed = 7
+    Completed = 7,
+    // s15v vận chuyển qua hãng (thêm cuối)
+    LabelPurchased = 8,
+    LabelVoided = 9,
+    CarrierPickedUp = 10,
+    CarrierDelivered = 11,
+    CarrierProblem = 12
 }
 
 public class StockTransfer : Entity
@@ -46,6 +52,8 @@ public class StockTransfer : Entity
     public DateTime? ShippedAt { get; set; }
     // T4 v1: vận chuyển nội bộ — người giao / biển số / mã tham chiếu (tùy chọn)
     public string? ShippingNote { get; set; }
+    // Ghi lúc xuất: nội bộ / qua hãng (có label đã mua)
+    public TransferShippingMode? ShippingMode { get; set; }
     public DateTime? CompletedAt { get; set; }
     public string? CloseReason { get; set; }
     public DateTime UpdatedAt { get; set; }
@@ -216,6 +224,7 @@ public class StockTransferDto
     public DateTime? ApprovedAt { get; set; }
     public DateTime? ShippedAt { get; set; }
     public string? ShippingNote { get; set; }
+    public TransferShippingMode? ShippingMode { get; set; }
     public DateTime? CompletedAt { get; set; }
     public string? CloseReason { get; set; }
     public List<StockTransferLineDto> Lines { get; set; } = [];

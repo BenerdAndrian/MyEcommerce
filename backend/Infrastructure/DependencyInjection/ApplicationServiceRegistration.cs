@@ -232,6 +232,9 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IStockOperatorAccess, WarehouseStaffStockAccess>();
         services.AddScoped<IStockOperators, StockOperators>();
         services.AddScoped<IStockTransferService, StockTransferService>();
+        // Điều chuyển qua nhà vận chuyển: vận đơn + nhận tracking (điểm mở rộng của ShipmentTrackingService)
+        services.AddScoped<ITransferShippingService, TransferShippingService>();
+        services.AddScoped<ICarrierTrackingTarget, TransferCarrierTrackingTarget>();
         services.AddScoped<IReplenishmentService, ReplenishmentService>();
         services.AddScoped<IStockLevelService, StockLevelService>();
         services.AddScoped<IReplenishmentSuggestionSource, LowStockSuggestionSource>();

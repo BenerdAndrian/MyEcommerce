@@ -16,6 +16,8 @@ public class ShipmentTrackingService
     private readonly IOrderItemLifecycleService _orderItemLifecycleService;
     private readonly IAfterSalesRepository _afterSalesRepository;
 
+    private readonly IEnumerable<ICarrierTrackingTarget> _otherTargets;
+
     public ShipmentTrackingService(
         IOrderWarehouseShipmentRepository shipmentRepository,
         IShipmentTrackingEventsRepository shippingTrackingEventsRepository,
@@ -26,8 +28,10 @@ public class ShipmentTrackingService
         IFulfillmentService fulfillmentService,
         IUnitOfWork unitOfWork,
         IOrderItemLifecycleService orderItemLifecycleService,
-        IAfterSalesRepository afterSalesRepository)
+        IAfterSalesRepository afterSalesRepository,
+        IEnumerable<ICarrierTrackingTarget> otherTargets)
     {
+        _otherTargets = otherTargets;
         _orderItemLifecycleService = orderItemLifecycleService;
         _afterSalesRepository = afterSalesRepository;
         _parcelProviderRepository = parcelProviderRepository;
@@ -112,8 +116,14 @@ public class ShipmentTrackingService
             await _parcelProviderRepository.GetByTrackingNumberAsync(
                 update.TrackingCode);
 
+        // s15v: mã vận đơn không thuộc kiện của đơn / after-sale → đích tracking khác (vận đơn điều chuyển kho, …)
         if (parcelProvider?.Parcel == null)
+        {
+            foreach (var target in _otherTargets)
+                if (await target.TryApplyAsync(update, cancellationToken))
+                    return true;
             return false;
+        }
 
         var parcel = parcelProvider.Parcel;
         var shipment = parcel.OrderWarehouseShipment;

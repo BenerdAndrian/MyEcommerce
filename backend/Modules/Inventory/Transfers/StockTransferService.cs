@@ -15,6 +15,8 @@ public interface IStockTransferService
     Task<StockTransferDto> ShipAsync(int id, StockTransferShipDto dto, CancellationToken ct = default);
     Task<StockTransferDto> ReceiveAsync(int id, StockTransferReceiveDto dto, CancellationToken ct = default);
     Task<StockTransferDto> ResolveAsync(int id, StockTransferResolveDto dto, CancellationToken ct = default);
+    // Hãng vận chuyển báo đã lấy hàng (tracking) mà kho đi chưa bấm xuất → hệ thống ghi xuất đủ số đã duyệt
+    Task MarkShippedByCarrierAsync(int id, DateTime at, CancellationToken ct = default);
 }
 
 public sealed class StockTransferService(
@@ -127,6 +129,7 @@ public sealed class StockTransferService(
         ChangeAsync(id, StockTransferAction.Cancelled, async (transfer, now) =>
         {
             StockTransferRules.EnsureStatus(transfer, StockTransferStatus.Requested, StockTransferStatus.Approved);
+            TransferShippingRules.EnsureNoActiveLabel(await ShipmentAsync(transfer.Id, ct));
             if (!IsAdmin && (transfer.Status != StockTransferStatus.Requested || transfer.RequestedByUserId != currentUser.UserId))
                 throw new ForbiddenException("Chỉ người đề xuất hủy được phiếu chưa duyệt; phiếu đã duyệt do Admin hủy.");
             var reason = StockTransferRules.Note(dto.Note, true, "Lý do hủy");
@@ -143,30 +146,56 @@ public sealed class StockTransferService(
         {
             StockTransferRules.EnsureStatus(transfer, StockTransferStatus.Approved);
             await operators.EnsureCanOperateAsync(transfer.FromWarehouseId, ct);
-            var wanted = dto.Lines?.ToDictionary(x => x.ProductVariantId, x => x.Quantity);
-            if (wanted != null && wanted.Keys.Except(transfer.Lines.Select(x => x.ProductVariantId)).Any())
-                throw new BadRequestException("Sản phẩm không có trong phiếu điều chuyển.");
-            var code = StockTransferRules.Code(transfer.Id);
-            foreach (var line in transfer.Lines)
-            {
-                var quantity = wanted == null ? line.Quantity : wanted.GetValueOrDefault(line.ProductVariantId);
-                if (quantity < 0 || quantity > line.Quantity)
-                    throw new BadRequestException($"Số xuất của variant {line.ProductVariantId} phải từ 0 tới {line.Quantity}.");
-                if (quantity > 0)
-                    await inventory.TransferOutAsync(line.ProductVariantId, transfer.FromWarehouseId, quantity, transfer.Id, $"Xuất điều chuyển {code}");
-                if (quantity < line.Quantity)
-                    await inventory.ReleaseStockAsync(new ReleaseInventoryDto { ProductVariantID = line.ProductVariantId, WarehouseID = transfer.FromWarehouseId, ReleasedProductQuantity = line.Quantity - quantity });
-                line.ShippedQuantity = quantity;
-            }
-            if (transfer.Lines.All(x => x.ShippedQuantity == 0))
-                throw new BadRequestException("Chưa xuất sản phẩm nào: hủy phiếu thay vì xuất 0.");
-            (transfer.Status, transfer.ShippedAt) = (StockTransferStatus.Shipped, now);
-            var shippingNote = dto.ShippingNote?.Trim();
-            if (shippingNote?.Length > 300)
-                throw new BadRequestException("Thông tin vận chuyển tối đa 300 ký tự.");
-            transfer.ShippingNote = string.IsNullOrEmpty(shippingNote) ? null : shippingNote;
-            return transfer.ShippingNote;
+            return await ShipCoreAsync(transfer, dto, now, ct);
         }, ct);
+
+    public async Task MarkShippedByCarrierAsync(int id, DateTime at, CancellationToken ct = default)
+    {
+        var status = await db.Set<StockTransfer>().Where(x => x.Id == id).Select(x => (StockTransferStatus?)x.Status).SingleOrDefaultAsync(ct);
+        if (status != StockTransferStatus.Approved)
+            return;
+        await ChangeAsync(id, StockTransferAction.Shipped, async (transfer, now) =>
+        {
+            StockTransferRules.EnsureStatus(transfer, StockTransferStatus.Approved);
+            await ShipCoreAsync(transfer, new StockTransferShipDto(), now, ct);
+            transfer.ShippedAt = at;
+            return "Hãng vận chuyển đã lấy hàng (tự ghi xuất theo tracking)";
+        }, ct, systemActor: true);
+    }
+
+    // Xuất kho đi: trừ phần đã giữ; xuất ít hơn số duyệt → nhả phần còn lại (qua hãng: phải xuất đủ, label khai đủ hàng)
+    private async Task<string?> ShipCoreAsync(StockTransfer transfer, StockTransferShipDto dto, DateTime now, CancellationToken ct)
+    {
+        var mode = TransferShippingRules.ModeForShip(await ShipmentAsync(transfer.Id, ct));
+        var wanted = dto.Lines?.ToDictionary(x => x.ProductVariantId, x => x.Quantity);
+        if (wanted != null && wanted.Keys.Except(transfer.Lines.Select(x => x.ProductVariantId)).Any())
+            throw new BadRequestException("Sản phẩm không có trong phiếu điều chuyển.");
+        var code = StockTransferRules.Code(transfer.Id);
+        foreach (var line in transfer.Lines)
+        {
+            var quantity = wanted == null ? line.Quantity : wanted.GetValueOrDefault(line.ProductVariantId);
+            if (quantity < 0 || quantity > line.Quantity)
+                throw new BadRequestException($"Số xuất của variant {line.ProductVariantId} phải từ 0 tới {line.Quantity}.");
+            if (quantity > 0)
+                await inventory.TransferOutAsync(line.ProductVariantId, transfer.FromWarehouseId, quantity, transfer.Id, $"Xuất điều chuyển {code}");
+            if (quantity < line.Quantity)
+                await inventory.ReleaseStockAsync(new ReleaseInventoryDto { ProductVariantID = line.ProductVariantId, WarehouseID = transfer.FromWarehouseId, ReleasedProductQuantity = line.Quantity - quantity });
+            line.ShippedQuantity = quantity;
+        }
+        if (transfer.Lines.All(x => x.ShippedQuantity == 0))
+            throw new BadRequestException("Chưa xuất sản phẩm nào: hủy phiếu thay vì xuất 0.");
+        if (mode == TransferShippingMode.Carrier && transfer.Lines.Any(x => x.ShippedQuantity != x.Quantity))
+            throw new BadRequestException("Đi bằng hãng vận chuyển: xuất đủ số trên label (hủy label để xuất ít hơn).");
+        (transfer.Status, transfer.ShippedAt, transfer.ShippingMode) = (StockTransferStatus.Shipped, now, mode);
+        var shippingNote = dto.ShippingNote?.Trim();
+        if (shippingNote?.Length > 300)
+            throw new BadRequestException("Thông tin vận chuyển tối đa 300 ký tự.");
+        transfer.ShippingNote = string.IsNullOrEmpty(shippingNote) ? null : shippingNote;
+        return transfer.ShippingNote;
+    }
+
+    private Task<StockTransferShipment?> ShipmentAsync(int transferId, CancellationToken ct) =>
+        db.Set<StockTransferShipment>().AsNoTracking().SingleOrDefaultAsync(x => x.StockTransferId == transferId, ct);
 
     // Kho đến nhận theo số thực tế (nhiều lần được); Final = hàng tới chỉ có vậy → còn thiếu thì Discrepancy (T5)
     public Task<StockTransferDto> ReceiveAsync(int id, StockTransferReceiveDto dto, CancellationToken ct = default) =>
@@ -223,7 +252,8 @@ public sealed class StockTransferService(
 
     // Một thao tác = một transaction: tải (tracking) → thay đổi → lịch sử → sự kiện → lưu. ⚙️ Status là concurrency token:
     // hai người cùng duyệt / xuất → bên sau DbUpdateConcurrencyException → 409, rollback cả phần giữ / xuất hàng
-    private async Task<StockTransferDto> ChangeAsync(int id, StockTransferAction action, Func<StockTransfer, DateTime, Task<string?>> change, CancellationToken ct)
+    private async Task<StockTransferDto> ChangeAsync(int id, StockTransferAction action, Func<StockTransfer, DateTime, Task<string?>> change, CancellationToken ct,
+        bool systemActor = false)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
@@ -233,7 +263,7 @@ public sealed class StockTransferService(
             var now = Now;
             var note = await change(transfer, now);
             transfer.UpdatedAt = now;
-            AddEvent(transfer, action, note, now);
+            AddEvent(transfer, action, note, now, systemActor);
             outbox.Add(new StockTransferChanged(transfer.Id, transfer.Status == StockTransferStatus.Completed ? StockTransferAction.Completed : action));
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -253,8 +283,9 @@ public sealed class StockTransferService(
         return await GetDtoAsync(id, ct);
     }
 
-    private void AddEvent(StockTransfer transfer, StockTransferAction action, string? note, DateTime now) =>
-        transfer.Events.Add(new StockTransferEvent { Action = action, UserId = currentUser.UserId, At = now, Note = note });
+    // userId 0 = hệ thống (tracking của hãng)
+    private void AddEvent(StockTransfer transfer, StockTransferAction action, string? note, DateTime now, bool systemActor = false) =>
+        transfer.Events.Add(new StockTransferEvent { Action = action, UserId = systemActor ? 0 : currentUser.UserId, At = now, Note = note });
 
     private void EnsureAdmin()
     {
@@ -285,7 +316,7 @@ public sealed class StockTransferService(
             FromWarehouseId = x.FromWarehouseId, FromWarehouseName = warehouseNames.GetValueOrDefault(x.FromWarehouseId, ""),
             ToWarehouseId = x.ToWarehouseId, ToWarehouseName = warehouseNames.GetValueOrDefault(x.ToWarehouseId, ""),
             Status = x.Status, Reason = x.Reason, ReplenishmentRequestId = x.ReplenishmentRequestId, RequestedAt = x.RequestedAt,
-            ApprovedAt = x.ApprovedAt, ShippedAt = x.ShippedAt, ShippingNote = x.ShippingNote, CompletedAt = x.CompletedAt, CloseReason = x.CloseReason,
+            ApprovedAt = x.ApprovedAt, ShippedAt = x.ShippedAt, ShippingNote = x.ShippingNote, ShippingMode = x.ShippingMode, CompletedAt = x.CompletedAt, CloseReason = x.CloseReason,
             Lines = x.Lines.OrderBy(l => l.Id).Select(l => new StockTransferLineDto
             {
                 ProductVariantId = l.ProductVariantId, Sku = variants.GetValueOrDefault(l.ProductVariantId)?.SKU ?? "",

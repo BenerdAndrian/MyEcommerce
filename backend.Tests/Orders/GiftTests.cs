@@ -65,7 +65,7 @@ public class GiftTests
             }
         };
 
-        var requests = OrderService.CollectGiftRequests(evaluation);
+        var requests = OrderGiftRules.CollectGiftRequests(evaluation);
 
         Assert.Equal(2, requests.Count);
         Assert.Contains(requests, x => x is { ProductVariantId: 50, Quantity: 2, PromotionId: 10, SourceVariantId: 1 });
@@ -83,14 +83,14 @@ public class GiftTests
             }
         };
 
-        Assert.Empty(OrderService.CollectGiftRequests(evaluation));
+        Assert.Empty(OrderGiftRules.CollectGiftRequests(evaluation));
     }
 
     [Fact]
     public void Gift_prefers_the_warehouse_shipping_the_qualifying_item_and_respects_stock()
     {
         var draft = Draft((1, 7, 1), (2, 8, 1));
-        var gift = new OrderService.GiftRequest(50, 2, 10, SourceVariantId: 8);
+        var gift = new GiftRequest(50, 2, 10, SourceVariantId: 8);
 
         var allocation = OrderService.AllocateGifts([gift], draft, [Stock(1, 50, 10), Stock(2, 50, 2)]);
 
@@ -107,7 +107,7 @@ public class GiftTests
         // The order itself buys 3 of variant 50 from warehouse 1, which has 4 available
         var draft = Draft((1, 50, 3));
 
-        var result = OrderService.AllocateGifts([new OrderService.GiftRequest(50, 2, 10, 50)], draft, [Stock(1, 50, 4)]);
+        var result = OrderService.AllocateGifts([new GiftRequest(50, 2, 10, 50)], draft, [Stock(1, 50, 4)]);
         Assert.Empty(result.Allocated);
         Assert.Single(result.Dropped);
     }
@@ -119,11 +119,11 @@ public class GiftTests
         var draft = Draft((1, 7, 1));
 
         var result = OrderService.AllocateGifts(
-            [new OrderService.GiftRequest(50, 1, 10, 7), new OrderService.GiftRequest(60, 1, 11, 7)], draft, [Stock(1, 60, 5)]);
+            [new GiftRequest(50, 1, 10, 7), new GiftRequest(60, 1, 11, 7)], draft, [Stock(1, 60, 5)]);
 
         Assert.Equal(60, Assert.Single(result.Allocated).Request.ProductVariantId);
         Assert.Equal(50, Assert.Single(result.Dropped).ProductVariantId);
-        Assert.Contains("#50", Assert.Single(OrderService.DroppedGiftNotes(result)));
+        Assert.Contains("#50", Assert.Single(OrderGiftRules.DroppedGiftNotes(result)));
 
         var order = new Order();
         order.OrderItems.Add(new OrderItem { ProductVariantID = 7, Quantity = 1 });
@@ -140,7 +140,7 @@ public class GiftTests
         order.OrderItems.Add(new OrderItem { Id = 5, ProductVariantID = 7, Quantity = 1, UnitPrice = 100m });
         order.OrderItems.Add(new OrderItem { Id = 6, ProductVariantID = 50, Quantity = 2, UnitPrice = 0m, IsGift = true, GiftPromotionId = 10 });
 
-        OrderService.AttachGifts(order, [new OrderService.GiftAllocation(new OrderService.GiftRequest(50, 2, 10, 7), 1)]);
+        OrderService.AttachGifts(order, [new GiftAllocation(new GiftRequest(50, 2, 10, 7), 1)]);
 
         var warehouse = order.OrderWarehouses.Single();
         var giftLine = warehouse.Items.Single(x => x.Type == OrderWarehouseItemType.Gift);

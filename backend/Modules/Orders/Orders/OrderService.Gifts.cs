@@ -1,56 +1,10 @@
 using es;
 
 // Quà tặng của promotion (decision 10): dòng OrderItem thật (IsGift, UnitPrice 0, GiftPromotionId),
-// lấy từ tồn kho thật của kho đang giao đơn, giữ/xuất kho/hủy như hàng thường.
+// lấy từ tồn kho thật của kho đang giao đơn, giữ/xuất kho/hủy như hàng thường. Luật chung mọi kênh: OrderGiftRules;
+// ở đây chỉ phần chọn kho / gắn kiện của đơn giao hàng.
 public partial class OrderService
 {
-    internal sealed record GiftRequest(int ProductVariantId, int Quantity, int PromotionId, int? SourceVariantId);
-
-    internal sealed record GiftAllocation(GiftRequest Request, int WarehouseId);
-
-    // Kết quả phân bổ quà: quà có hàng + quà bị bỏ vì hết hàng (user s15: bỏ quà, đơn vẫn đặt được)
-    internal sealed record GiftAllocationResult(List<GiftAllocation> Allocated, List<GiftRequest> Dropped);
-
-    // Quà tặng từ kết quả PromotionEngine (theo item và theo order), gộp theo (variant, promotion)
-    internal static List<GiftRequest> CollectGiftRequests(PromotionEvaluationResultDto evaluation)
-    {
-        var requests = new List<GiftRequest>();
-
-        foreach (var item in evaluation.Items)
-        {
-            foreach (var promotion in item.Promotions)
-            {
-                foreach (var reward in promotion.Rewards)
-                {
-                    if (reward.Gift is { ProductVariantId: > 0, Quantity: > 0 } gift)
-                    {
-                        requests.Add(new GiftRequest(gift.ProductVariantId, gift.Quantity, promotion.PromotionId, item.ProductVariantId));
-                    }
-                }
-            }
-        }
-
-        foreach (var promotion in evaluation.Order?.Promotions ?? [])
-        {
-            foreach (var reward in promotion.Rewards)
-            {
-                if (reward.Gift is { ProductVariantId: > 0, Quantity: > 0 } gift)
-                {
-                    requests.Add(new GiftRequest(gift.ProductVariantId, gift.Quantity, promotion.PromotionId, null));
-                }
-            }
-        }
-
-        return requests
-            .GroupBy(x => (x.ProductVariantId, x.PromotionId))
-            .Select(x => new GiftRequest(
-                x.Key.ProductVariantId,
-                x.Sum(r => r.Quantity),
-                x.Key.PromotionId,
-                x.First().SourceVariantId))
-            .ToList();
-    }
-
     // Chọn kho cho quà tặng trong các kho đã giao đơn này (ưu tiên kho giao item được tặng),
     // còn đủ hàng sau khi trừ chính các dòng hàng của đơn. Không kho nào đủ -> BỎ quà đó (user s15),
     // đơn vẫn đặt được; không bao giờ tạo quà "ảo" không trừ tồn kho.
@@ -150,12 +104,6 @@ public partial class OrderService
                 order.OrderItems.Remove(item);
         }
     }
-
-    // Ghi chú cho khách về quà đã hết (kết quả đặt hàng / đổi địa chỉ)
-    internal static List<string> DroppedGiftNotes(GiftAllocationResult gifts) =>
-        gifts.Dropped
-            .Select(x => $"Quà tặng (sản phẩm #{x.ProductVariantId} × {x.Quantity}) đã hết hàng nên không kèm theo đơn.")
-            .ToList();
 
     // Gắn quà vào shipment giao hàng đầu tiên của kho đã chọn. Nội dung kiện đổi so với lúc
     // lấy rate -> shipment IsManuallyAdjusted (đóng gói sẽ lấy rate lại). Phí ship khách trả

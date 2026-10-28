@@ -5,7 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 // service (IStockOperators: nhân viên kho / quản lý cửa hàng của kho đó; Admin duyệt).
 [ApiController]
 [Authorize(Roles = Roles)]
-public class StockTransferController(IStockTransferService transfers, IReplenishmentService replenishment, IStockLevelService levels) : ControllerBase
+public class StockTransferController(IStockTransferService transfers, IReplenishmentService replenishment, IStockLevelService levels,
+    ITransferShippingService shipping) : ControllerBase
 {
     private const string Roles = "Admin,Warehouse," + StoreRules.StoreManagerRole;
 
@@ -38,6 +39,22 @@ public class StockTransferController(IStockTransferService transfers, IReplenish
     [Authorize(Roles = "Admin")]
     [HttpPost("api/inventory/transfers/{id:int}/resolve")]
     public async Task<IActionResult> Resolve(int id, StockTransferResolveDto dto, CancellationToken ct) => Ok(await transfers.ResolveAsync(id, dto, ct));
+
+    // ---- Vận đơn qua nhà vận chuyển (không mua label = vận chuyển nội bộ) ----
+    [HttpGet("api/inventory/transfers/{id:int}/shipping")]
+    public async Task<IActionResult> Shipping(int id, CancellationToken ct) => Ok(await shipping.GetAsync(id, ct));
+
+    [HttpPost("api/inventory/transfers/{id:int}/shipping/rates")]
+    public async Task<IActionResult> ShippingRates(int id, TransferRatesRequestDto dto, CancellationToken ct) => Ok(await shipping.QuoteAsync(id, dto, ct));
+
+    [HttpPost("api/inventory/transfers/{id:int}/shipping/buy-label")]
+    public async Task<IActionResult> BuyLabel(int id, TransferBuyLabelDto dto, CancellationToken ct) => Ok(await shipping.BuyLabelAsync(id, dto, ct));
+
+    [HttpPost("api/inventory/transfers/{id:int}/shipping/reconcile")]
+    public async Task<IActionResult> ReconcileLabel(int id, CancellationToken ct) => Ok(await shipping.ReconcileAsync(id, ct));
+
+    [HttpPost("api/inventory/transfers/{id:int}/shipping/void-label")]
+    public async Task<IActionResult> VoidLabel(int id, CancellationToken ct) => Ok(await shipping.VoidLabelAsync(id, ct));
 
     // ---- Yêu cầu bổ sung hàng ----
     [HttpPost("api/inventory/replenishment-requests")]
