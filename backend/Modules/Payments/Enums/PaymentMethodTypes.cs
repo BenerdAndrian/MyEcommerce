@@ -9,7 +9,9 @@ public enum PaymentMethodType
     // Tiền mặt tại quầy (POS)
     Cash = 4,
     // s15v: đổi hàng tại quầy — giá trị hàng trả bù thẳng vào đơn mới (không có tiền đi qua). Không bao giờ chọn được khi bán
-    ExchangeCredit = 5
+    ExchangeCredit = 5,
+    // s15v CC1a (CC2 b): đơn online nhận tại cửa hàng, khách trả tại quầy lúc nhận hàng
+    PayAtStore = 6
 }
 
 // Phương thức nào dùng ở kênh nào: một chỗ cho checkout online và quầy POS
@@ -20,6 +22,17 @@ public static class PaymentMethodRules
         SalesChannel.Store => method.PaymentMethodType is PaymentMethodType.Cash or PaymentMethodType.BankTransfer,
         _ => method.PaymentMethodType is PaymentMethodType.Cod or PaymentMethodType.Online
     };
+
+    // s15v CC1a: checkout online theo cách nhận hàng — giao: COD / online; nhận tại cửa hàng: online / trả tại quầy
+    public static bool IsForCheckout(PaymentMethods method, FulfilmentMethod fulfilment) => fulfilment switch
+    {
+        FulfilmentMethod.StorePickup => method.PaymentMethodType is PaymentMethodType.Online or PaymentMethodType.PayAtStore,
+        _ => IsForChannel(method, SalesChannel.Online)
+    };
+
+    // Trả khi nhận hàng (COD khi giao, trả tại quầy khi nhận tại cửa hàng): xác nhận / đóng gói trước khi có tiền
+    public static bool PaysOnHandover(PaymentMethodType type) =>
+        type is PaymentMethodType.Cod or PaymentMethodType.PayAtStore;
 
     // Hoàn tại quầy bằng tiền mặt từ két: phần trả tiền mặt và phần bù trừ hàng đổi (giá trị gốc đã nằm ở đơn cũ)
     public static bool RefundsAsCashAtCounter(PaymentMethodType type) =>

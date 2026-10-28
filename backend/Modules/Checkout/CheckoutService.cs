@@ -36,6 +36,7 @@ namespace Checkout
         private readonly ILoyaltyService _loyalty;
         private readonly IAddOnSelectionResolver _addOns;
         private readonly ICartAddOnService _cartAddOns;
+        private readonly IStorePickupPlanner _pickup;
 
         public CheckoutService(
             IUnitOfWork unitOfWork,
@@ -61,8 +62,10 @@ namespace Checkout
             ICouponCodeResolver couponCodes,
             ILoyaltyService loyalty,
             IAddOnSelectionResolver addOns,
-            ICartAddOnService cartAddOns)
+            ICartAddOnService cartAddOns,
+            IStorePickupPlanner pickup)
         {
+            _pickup = pickup;
             _loyalty = loyalty;
             _addOns = addOns;
             _cartAddOns = cartAddOns;
@@ -1300,6 +1303,9 @@ private decimal CalculateSelectedShippingFee(
         if (session.ShippingInsuranceSelected == enabled)
             return await BuildSessionResultAsync(session);
 
+        if (enabled && session.FulfilmentMethod == FulfilmentMethod.StorePickup)
+            throw new BadRequestException("Nhận tại cửa hàng không có vận chuyển nên không mua bảo hiểm vận chuyển.");
+
         session.ShippingInsuranceSelected = enabled;
 
         var updated =
@@ -1319,7 +1325,7 @@ private decimal CalculateSelectedShippingFee(
             await _paymentMethodRepository.GetByIdAsync(paymentMethodId)
             ?? throw new NotFoundException("Phương thức thanh toán không tồn tại.");
 
-        if (!paymentMethod.isActive || !PaymentMethodRules.IsForChannel(paymentMethod, SalesChannel.Online))
+        if (!paymentMethod.isActive || !PaymentMethodRules.IsForCheckout(paymentMethod, session.FulfilmentMethod))
         {
             throw new BadRequestException(
                 "Phương thức thanh toán hiện không khả dụng.");
@@ -1329,13 +1335,76 @@ private decimal CalculateSelectedShippingFee(
             paymentMethod,
             session.UserAddress?.Country?.CountryCode);
 
+        ApplyPaymentMethod(session, paymentMethod);
+
+        return await SaveAndBuildResultAsync(session);
+    }
+
+    private static void ApplyPaymentMethod(CheckoutSession session, PaymentMethods paymentMethod)
+    {
         session.PaymentMethodId = paymentMethod.Id;
         session.PaymentMethodName = paymentMethod.PaymentName;
         session.PaymentMethodCode = paymentMethod.PaymentCode;
         session.IsOnlinePayment =
             paymentMethod.PaymentMethodType == PaymentMethodType.Online;
+    }
 
-        return await SaveAndBuildResultAsync(session);
+    // s15v CC1a: cửa hàng nhận được cả đơn (đang bán, nhận đơn online, đủ mọi món)
+    public async Task<List<PickupStoreSnapshot>> GetPickupStoresAsync(Guid checkoutSessionId)
+    {
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+        return await _pickup.EligibleStoresAsync(session.CheckoutItems
+            .Select(x => new OrderItemDto { ProductVariantId = x.ProductVariantId, Quantity = x.Quantity })
+            .ToList());
+    }
+
+    // s15v CC1a: đổi cách nhận hàng → phương án / phí / khuyến mại / tổng tính lại như đổi địa chỉ; phương thức thanh toán
+    // không hợp cách mới (COD khi nhận tại cửa hàng, trả tại quầy khi giao) → đổi sang mặc định của cách mới
+    public async Task<CheckoutResultDto> ChangeFulfilmentAsync(Guid checkoutSessionId, ChangeCheckoutFulfilmentRequest request)
+    {
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        if (request.Method == FulfilmentMethod.StorePickup)
+        {
+            var storeId = request.StoreId ?? throw new BadRequestException("Chọn cửa hàng nhận hàng.");
+            var name = (request.ContactName ?? session.UserAddress?.ReceiverName)?.Trim();
+            if (string.IsNullOrEmpty(name) || name.Length > 100)
+                throw new BadRequestException("Nhập tên người nhận (tối đa 100 ký tự).");
+            var phone = PhoneNumberRules.Normalize(request.ContactPhone ?? session.UserAddress?.ReceiverPhone)
+                        ?? throw new BadRequestException("Nhập số điện thoại người nhận để cửa hàng liên hệ.");
+
+            session.FulfilmentMethod = FulfilmentMethod.StorePickup;
+            session.PickupStoreId = storeId;
+            session.PickupContactName = name;
+            session.PickupContactPhone = phone;
+            // Không có vận chuyển → không có bảo hiểm vận chuyển
+            session.ShippingInsuranceSelected = false;
+        }
+        else
+        {
+            if (session.UserAddress == null)
+                throw new BadRequestException("Bạn chưa có địa chỉ giao hàng.");
+            session.FulfilmentMethod = FulfilmentMethod.Delivery;
+            session.PickupStoreId = null;
+            session.PickupStore = null;
+            session.PickupContactName = null;
+            session.PickupContactPhone = null;
+        }
+
+        var updated = await _checkoutCalculationService.ChangingUserAddressCalculationAsync(session);
+
+        var methods = await _paymentMethodRepository.GetAllAsync();
+        var current = methods.FirstOrDefault(x => x.Id == updated.PaymentMethodId);
+        if (current == null || !current.isActive || !PaymentMethodRules.IsForCheckout(current, updated.FulfilmentMethod))
+        {
+            var allowed = methods.Where(x => x.isActive && PaymentMethodRules.IsForCheckout(x, updated.FulfilmentMethod)).ToList();
+            var fallback = updated.FulfilmentMethod == FulfilmentMethod.StorePickup
+                ? allowed.FirstOrDefault(x => x.PaymentMethodType == PaymentMethodType.PayAtStore) ?? allowed.FirstOrDefault()
+                : allowed.FirstOrDefault(x => x.Id == GetDefaultPaymentMethod(updated.UserAddress?.Country?.CountryCode ?? "", allowed));
+            ApplyPaymentMethod(updated, fallback ?? throw new NotFoundException("Không có phương thức thanh toán nào khả dụng."));
+        }
+
+        return await SaveAndBuildResultAsync(updated);
     }
 
     // Đổi địa chỉ giao: kho, parcel, rate tính lại; giữ method user đã chọn nếu còn
@@ -1355,6 +1424,9 @@ private decimal CalculateSelectedShippingFee(
         {
             throw new ForbiddenException("Địa chỉ không thuộc về bạn.");
         }
+
+        if (session.FulfilmentMethod == FulfilmentMethod.StorePickup)
+            throw new BadRequestException("Đơn đang chọn nhận tại cửa hàng; chuyển sang giao tận nơi trước khi đổi địa chỉ.");
 
         session.UserAddress = userAddress;
         session.UserLocationSnapshot = new UserLocationSnapshot
@@ -1482,13 +1554,17 @@ private decimal CalculateSelectedShippingFee(
     private async Task<CheckoutResultDto> BuildSessionResultAsync(CheckoutSession session)
     {
         var paymentMethods = (await _paymentMethodRepository.GetAllAsync())
-            .Where(x => PaymentMethodRules.IsForChannel(x, SalesChannel.Online))
+            .Where(x => PaymentMethodRules.IsForCheckout(x, session.FulfilmentMethod))
             .ToList();
 
         return new CheckoutResultDto
         {
             CheckoutSessionId = session.CheckoutSessionId,
             UserAddress = _mapper.Map<UserAddressResponseDto>(session.UserAddress),
+            FulfilmentMethod = session.FulfilmentMethod,
+            PickupStore = session.PickupStore,
+            PickupContactName = session.PickupContactName,
+            PickupContactPhone = session.PickupContactPhone,
             CheckoutItems = session.CheckoutItems,
             Shipments = session.Shipments,
             PaymentMethodId = session.PaymentMethodId,

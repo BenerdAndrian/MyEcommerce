@@ -3,27 +3,27 @@ using es;
 // Tính lại checkout session (Redis) khi có thay đổi: reconcile phát hiện dữ liệu
 // lệch DB, user áp/bỏ voucher-coupon, đổi địa chỉ, đổi phương thức vận chuyển.
 // Promotion luôn đi qua PromotionEngine (quyết định 1); shipping đi qua
-// IShippingOptionService (allocation -> parcel -> shipment -> rate -> tối ưu).
+// ICheckoutShippingPlanner (giao: allocation -> parcel -> shipment -> rate -> tối ưu; nhận tại cửa hàng: phương án cố định).
 public class CheckoutCalculationService : ICheckoutCalculationService
 {
     private readonly IProductVariantService _productVariantService;
     private readonly IPromotionEngine _promotionEngine;
-    private readonly IShippingOptionService _shippingOptionService;
     private readonly IShipmentMethodRepository _shipmentMethodRepository;
     private readonly IPaymentMethodRepository _paymentMethodRepository;
     private readonly ICodAvailabilityPolicy _codAvailabilityPolicy;
+    private readonly ICheckoutShippingPlanner _planner;
 
     public CheckoutCalculationService(
         IProductVariantService productVariantService,
         IPromotionEngine promotionEngine,
-        IShippingOptionService shippingOptionService,
         IShipmentMethodRepository shipmentMethodRepository,
         IPaymentMethodRepository paymentMethodRepository,
-        ICodAvailabilityPolicy codAvailabilityPolicy)
+        ICodAvailabilityPolicy codAvailabilityPolicy,
+        ICheckoutShippingPlanner planner)
     {
+        _planner = planner;
         _productVariantService = productVariantService;
         _promotionEngine = promotionEngine;
-        _shippingOptionService = shippingOptionService;
         _shipmentMethodRepository = shipmentMethodRepository;
         _paymentMethodRepository = paymentMethodRepository;
         _codAvailabilityPolicy = codAvailabilityPolicy;
@@ -199,23 +199,16 @@ public class CheckoutCalculationService : ICheckoutCalculationService
     private async Task RebuildShippingOptionsAsync(
         CheckoutSession session)
     {
-        if (session.UserAddress == null)
-        {
-            throw new BadRequestException(
-                "Checkout chưa có địa chỉ giao hàng.");
-        }
-
         // Method user đang chọn theo từng item, để giữ lại nếu vẫn khả dụng
         var preferredMethods = session.Shipments
             .ToDictionary(
                 x => x.ProductVariantId,
                 x => x.ShippingMethods.FirstOrDefault(m => m.IsSelected)?.Method);
 
-        var options =
-            await _shippingOptionService.GetItemShippingOptionsAsync(
-                ToOrderItems(session),
-                session.UserAddress,
-                ShippingInsurance.UnitValues(session));
+        // s15v CC1a: giao tận nơi hoặc nhận tại cửa hàng (ICheckoutShippingPlanner, một chỗ với đặt đơn)
+        var planned = await _planner.BuildAsync(session, ToOrderItems(session));
+        var options = planned.Plan.ItemOptions;
+        session.PickupStore = planned.PickupStore;
 
         session.Shipments = options
             .Select(x => new CheckoutShipmentCache

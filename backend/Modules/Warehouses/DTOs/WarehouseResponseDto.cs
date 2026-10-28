@@ -36,4 +36,7 @@ public class WarehouseResponseDto
 
     // s15g: thiếu thì client sửa kho (PUT cần IsActive) phải đoán trạng thái
     public bool IsActive { get; set; }
+
+    // Nhận phân bổ đơn online (SF2)
+    public bool AcceptsOnlineOrders { get; set; }
 }

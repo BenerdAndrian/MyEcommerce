@@ -30,6 +30,10 @@ public interface ICheckoutService
         Guid checkoutSessionId,
         int paymentMethodId);
 
+    // s15v CC1a: cửa hàng nhận được cả đơn (đủ hàng) + đổi cách nhận hàng
+    Task<List<PickupStoreSnapshot>> GetPickupStoresAsync(Guid checkoutSessionId);
+    Task<CheckoutResultDto> ChangeFulfilmentAsync(Guid checkoutSessionId, ChangeCheckoutFulfilmentRequest request);
+
     Task<CheckoutResultDto> ChangeAddressAsync(
         Guid checkoutSessionId,
         int userAddressId);

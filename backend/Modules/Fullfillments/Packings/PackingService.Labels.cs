@@ -861,6 +861,10 @@ public partial class PackingService
     {
         EnsureOrderReadyForPacking(shipment.OrderWarehouse.Order);
 
+        // s15v CC1a: kiện nhận tại cửa hàng không có carrier → không báo giá / mua vận đơn
+        if (shipment.CheckoutShippingMethod == ShippingMethodType.StorePickup)
+            throw new BadRequestException("Đơn nhận tại cửa hàng không cần vận đơn; đóng gói xong chờ khách đến nhận.");
+
         if (shipment.ShipmentPackingStatus !=
             ShipmentPackingStatus.PackingConfirmed)
         {

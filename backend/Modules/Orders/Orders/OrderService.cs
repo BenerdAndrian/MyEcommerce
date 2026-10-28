@@ -24,6 +24,7 @@ public partial class OrderService : IOrderService
     private readonly ICartItemRepository _cartItemRepository;
     private readonly IPromotionEngine _promotionEngine;
     private readonly IShippingOptionService _shippingOptionService;
+    private readonly ICheckoutShippingPlanner _checkoutShippingPlanner;
     private readonly IVoucherService _voucherService;
     private readonly ICouponService _couponService;
     private readonly IPromotionUsageService _promotionUsageService;
@@ -61,6 +62,7 @@ public partial class OrderService : IOrderService
         ICartItemRepository cartItemRepository,
         IPromotionEngine promotionEngine,
         IShippingOptionService shippingOptionService,
+        ICheckoutShippingPlanner checkoutShippingPlanner,
         IVoucherService voucherService,
         ICouponService couponService,
         IPromotionUsageService promotionUsageService,
@@ -98,6 +100,7 @@ public partial class OrderService : IOrderService
         _cartItemRepository = cartItemRepository;
         _promotionEngine = promotionEngine;
         _shippingOptionService = shippingOptionService;
+        _checkoutShippingPlanner = checkoutShippingPlanner;
         _voucherService = voucherService;
         _couponService = couponService;
         _promotionUsageService = promotionUsageService;
@@ -163,7 +166,7 @@ public partial class OrderService : IOrderService
                 "Không có sản phẩm nào để đặt hàng.");
         }
 
-        if (session.UserAddress == null)
+        if (session.UserAddress == null && session.FulfilmentMethod == FulfilmentMethod.Delivery)
         {
             throw new BadRequestException(
                 "Chưa có địa chỉ giao hàng.");
@@ -205,12 +208,10 @@ public partial class OrderService : IOrderService
 
         EnsureSameAmount(discountOnTotal, session.DiscountOnTotal);
 
-        // 3. Shipping: allocation lại theo method user đã chọn ở checkout
-        var plan =
-            await _shippingOptionService.BuildShippingPlanAsync(
-                items,
-                session.UserAddress,
-                ShippingInsurance.UnitValues(session));
+        // 3. Shipping: allocation lại theo method user đã chọn ở checkout (s15v CC1a: hoặc phương án nhận tại cửa hàng,
+        //    cùng ICheckoutShippingPlanner với phiên checkout)
+        var planned = await _checkoutShippingPlanner.BuildAsync(session, items);
+        var plan = planned.Plan;
 
         var selectedMethods = SelectCheckoutMethods(session, plan, evaluation);
 
@@ -249,10 +250,13 @@ public partial class OrderService : IOrderService
             await _paymentService.ValidatePaymentMethodAsync(
                 session.PaymentMethodId);
 
-        // Không tin lựa chọn trong session: COD phải còn hỗ trợ cho địa chỉ giao
-        _codAvailabilityPolicy.EnsureAllowed(
-            paymentMethod,
-            session.UserAddress.Country?.CountryCode);
+        // Không tin lựa chọn trong session: phương thức phải hợp cách nhận hàng; COD phải còn hỗ trợ cho địa chỉ giao
+        if (!PaymentMethodRules.IsForCheckout(paymentMethod, session.FulfilmentMethod))
+            throw new BadRequestException("Phương thức thanh toán không dùng được với cách nhận hàng đã chọn. " + CheckoutChangedMessage);
+        if (session.FulfilmentMethod == FulfilmentMethod.Delivery)
+            _codAvailabilityPolicy.EnsureAllowed(
+                paymentMethod,
+                session.UserAddress!.Country?.CountryCode);
 
         var shippingMethods = await _shipmentMethodRepository.GetAllAsync();
 
@@ -297,6 +301,10 @@ public partial class OrderService : IOrderService
                     giftAllocations,
                     addOnsByVariant,
                     materials);
+
+            // s15v CC1a: nhận tại cửa hàng — "địa chỉ giao" = địa chỉ cửa hàng, người nhận = người khách khai
+            if (planned.PickupStore is { } pickupStore)
+                OrderPickupRules.Apply(order, pickupStore, session.PickupContactName, session.PickupContactPhone);
 
             order.PromotionEvaluationJson = JsonSerializer.Serialize(evaluation);
 
@@ -579,6 +587,7 @@ public partial class OrderService : IOrderService
             {
                 ShippingMethodType.Economy => ShippingOptimizationType.Economical,
                 ShippingMethodType.Fastest => ShippingOptimizationType.Fastest,
+                ShippingMethodType.StorePickup => ShippingOptimizationType.StorePickup,
                 _ => throw new BadRequestException(
                     $"Phương thức vận chuyển {group.Key} không được hỗ trợ khi đặt hàng.")
             };
@@ -959,8 +968,6 @@ public partial class OrderService : IOrderService
         Dictionary<int, List<CheckoutItemAddOn>> addOnsByVariant,
         List<MaterialAllocation> materials)
     {
-        var address = session.UserAddress!;
-
         var lines = session.CheckoutItems
             .Select(x => new OrderItem
             {
@@ -1016,7 +1023,9 @@ public partial class OrderService : IOrderService
                 .ToList()
         };
 
-        ApplyShippingAddress(order, address);
+        // Nhận tại cửa hàng: caller ghi địa chỉ cửa hàng (OrderPickupRules)
+        if (session.UserAddress != null)
+            ApplyShippingAddress(order, session.UserAddress);
 
         return order;
     }
@@ -1597,6 +1606,9 @@ public partial class OrderService : IOrderService
         if (order.UserID != userId)
             throw new ForbiddenException("Đơn hàng không thuộc về bạn.");
 
+        if (order.FulfilmentMethod == FulfilmentMethod.StorePickup)
+            throw new BadRequestException("Đơn nhận tại cửa hàng không có địa chỉ giao để đổi.");
+
         if (order.OrderFulfillmentStatus != OrderFulfillmentStatus.PendingConfirmation)
         {
             throw new BadRequestException(
@@ -1900,7 +1912,7 @@ public partial class OrderService : IOrderService
             await _paymentMethodRepository.GetByIdAsync(payment.PaymentMethodId)
             ?? throw new NotFoundException("Không tìm thấy phương thức thanh toán.");
 
-        if (paymentMethod.PaymentMethodType != PaymentMethodType.Cod &&
+        if (!PaymentMethodRules.PaysOnHandover(paymentMethod.PaymentMethodType) &&
             payment.PaymentStatus != PaymentStatus.Paid)
         {
             throw new BadRequestException(

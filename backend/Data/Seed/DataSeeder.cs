@@ -630,6 +630,17 @@ public static class SeedData
                 MaxDistance = 20,
                 IsActive = true,
                 IsDefault = false
+            },
+            // s15v CC1a: nhận tại cửa hàng (không carrier, phí 0; chỉ có khi khách chọn cửa hàng ở checkout)
+            new ShippingMethod
+            {
+                Id = 4,
+                Name = "Nhận tại cửa hàng",
+                Description = "Khách đến cửa hàng nhận hàng",
+                ShipmentMethodType = ShippingMethodType.StorePickup,
+                MaxDeliveryDates = 0,
+                IsActive = true,
+                IsDefault = false
             }
         );
 
@@ -719,6 +730,15 @@ public static class SeedData
                 PaymentName = "Bù trừ hàng đổi tại quầy",
                 PaymentCode = "EXCHANGE_CREDIT",
                 PaymentMethodType = PaymentMethodType.ExchangeCredit,
+                isActive = true
+            },
+            // s15v CC1a: đơn online nhận tại cửa hàng, khách trả khi nhận (PaymentMethodRules.IsForCheckout)
+            new PaymentMethods
+            {
+                Id = 7,
+                PaymentName = "Trả tiền khi nhận tại cửa hàng",
+                PaymentCode = "PAY_AT_STORE",
+                PaymentMethodType = PaymentMethodType.PayAtStore,
                 isActive = true
             }
         );

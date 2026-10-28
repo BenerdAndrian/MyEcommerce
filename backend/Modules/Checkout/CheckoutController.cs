@@ -96,6 +96,15 @@ namespace es.Controllers
             return Ok(await _CheckoutService.ChangePaymentMethodAsync(checkoutSessionId, paymentMethodId));
         }
 
+        // s15v CC1a: cửa hàng nhận được cả đơn; chọn giao tận nơi / nhận tại cửa hàng
+        [HttpGet("{checkoutSessionId:guid}/pickup-stores")]
+        public async Task<IActionResult> GetPickupStoresAsync(Guid checkoutSessionId) =>
+            Ok(await _CheckoutService.GetPickupStoresAsync(checkoutSessionId));
+
+        [HttpPut("{checkoutSessionId:guid}/fulfilment")]
+        public async Task<IActionResult> ChangeFulfilmentAsync(Guid checkoutSessionId, ChangeCheckoutFulfilmentRequest request) =>
+            Ok(await _CheckoutService.ChangeFulfilmentAsync(checkoutSessionId, request));
+
         [HttpPut("{checkoutSessionId:guid}/address/{userAddressId:int}")]
         public async Task<IActionResult> ChangeAddressAsync(
             Guid checkoutSessionId,

@@ -54,6 +54,7 @@ public class WarehouseService : IWarehouseService
     var location = await _addressInput.ConfirmLocationAsync(dto.PreviewToken, dto.Latitude, dto.Longitude);
 
     var warehouse = _mapper.Map<Warehouse>(dto);
+    warehouse.AcceptsOnlineOrders = dto.AcceptsOnlineOrders ?? true;
     ApplyLocation(warehouse, location);
 
     await _warehouseRepository.AddAsync(warehouse);
@@ -119,6 +120,9 @@ public async Task<WarehouseResponseDto> UpdateAsync(
     // được ghi (GHN cần SĐT kho cho đơn trả hàng).
     warehouse.WarehouseName = dto.WarehouseName;
     warehouse.IsActive = dto.IsActive;
+    // null = giữ nguyên (client cũ không gửi trường này không vô tình tắt nhận đơn online)
+    if (dto.AcceptsOnlineOrders is { } acceptsOnline)
+        warehouse.AcceptsOnlineOrders = acceptsOnline;
     warehouse.ContactPhone = string.IsNullOrWhiteSpace(dto.ContactPhone) ? null : dto.ContactPhone.Trim();
 
     // Lưu một lần, rồi mới xóa preview đã dùng

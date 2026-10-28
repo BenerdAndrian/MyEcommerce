@@ -11,6 +11,14 @@ public class CheckoutSession
   public List<PromotionImplementation> UserAppliedImplementations { get; set; } = [];
   public List<AlignedPromotion> AutoPromotions { get; set; } = [];
   public UserAddress? UserAddress { get; set; }
+
+  // s15v CC1a: giao tận nơi (mặc định) hay nhận tại cửa hàng; nhận tại cửa hàng thì phương án / phí lấy theo PickupStoreId
+  public FulfilmentMethod FulfilmentMethod { get; set; }
+  public int? PickupStoreId { get; set; }
+  public PickupStoreSnapshot? PickupStore { get; set; }
+  // Người nhận tại quầy (mặc định lấy từ địa chỉ / hồ sơ khách)
+  public string? PickupContactName { get; set; }
+  public string? PickupContactPhone { get; set; }
   public UserLocationSnapshot UserLocationSnapshot { set; get; } = null!;
 
   public List<CheckoutItem> CheckoutItems { get; set; } = [];

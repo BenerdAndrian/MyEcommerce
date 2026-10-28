@@ -358,6 +358,9 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IShippingMethodAvailabilityService, ShippingMethodAvailabilityService>();
         services.AddScoped<ISuperFastShippingService, SuperFastShippingService>();
         services.AddScoped<IShippingOptionService, ShippingOptionService>();
+        // s15v CC1a: phương án theo cách nhận hàng; module Stores thay NoStorePickupPlanner bằng bản thật
+        services.AddScoped<ICheckoutShippingPlanner, CheckoutShippingPlanner>();
+        services.AddScoped<IStorePickupPlanner, NoStorePickupPlanner>();
         services.AddScoped<IWarehouseAllocationService, WarehouseAllocationService>();
         services.AddScoped<IWarehouseShippingMethodRepository, WarehouseShippingMethodRepository>();
         services.AddScoped<IShippingSystemConfigRepository, ShippingSystemConfigRepository>();

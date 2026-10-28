@@ -13,6 +13,9 @@ public class WarehouseAllocationTests
     private static async Task SetStockAsync(AppHarness app, params (int Variant, int Warehouse, int OnHand, int Reserved)[] stocks)
     {
         await using var db = app.CreateDbContext();
+        // Chỉ kho có phương thức vận chuyển dùng được mới được phân bổ (s15v): kho 1, 2 có cấu hình như fixture chung
+        if (!await db.Set<WarehouseShippingMethod>().AnyAsync())
+            await TestFixtures.AddShippingConfigAsync(db, ShippingFixture.WarehouseShippingMethods);
         var variants = stocks.Select(x => x.Variant).Distinct().ToList();
         await db.Set<es.Stock>().Where(x => variants.Contains(x.ProductVariantID)).ExecuteDeleteAsync();
         foreach (var s in stocks)

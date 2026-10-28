@@ -7,6 +7,12 @@ public class CheckoutResultDto
 
     public UserAddressResponseDto UserAddress { get; set; } = null!;
 
+    // s15v CC1a: giao tận nơi / nhận tại cửa hàng (+ cửa hàng, người nhận tại quầy)
+    public FulfilmentMethod FulfilmentMethod { get; set; }
+    public PickupStoreSnapshot? PickupStore { get; set; }
+    public string? PickupContactName { get; set; }
+    public string? PickupContactPhone { get; set; }
+
     public List<CheckoutItem> CheckoutItems { get; set; } = [];
 
     public List<CheckoutShipmentCache> Shipments { get; set; } = [];

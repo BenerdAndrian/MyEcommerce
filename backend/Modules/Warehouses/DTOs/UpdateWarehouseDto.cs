@@ -42,4 +42,7 @@ public class UpdateWarehouseDto
     public double? Longitude { get; set; }
 
     public bool IsActive { get; set; }
+
+    // Nhận phân bổ đơn online; null = giữ nguyên (sửa) / có (tạo)
+    public bool? AcceptsOnlineOrders { get; set; }
 }

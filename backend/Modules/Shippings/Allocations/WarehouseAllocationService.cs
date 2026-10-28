@@ -5,13 +5,16 @@ public class WarehouseAllocationService
 {
     private readonly IStockRepository _stockRepository;
     private readonly IWarehouseRepository _warehouseRepository;
+    private readonly IWarehouseShippingMethodRepository _warehouseShippingMethods;
     private readonly IMapper _mapper;
 
     public WarehouseAllocationService(
         IStockRepository stockRepository,
         IWarehouseRepository warehouseRepository,
+        IWarehouseShippingMethodRepository warehouseShippingMethods,
         IMapper mapper)
     {
+        _warehouseShippingMethods = warehouseShippingMethods;
         _stockRepository = stockRepository;
         _warehouseRepository = warehouseRepository;
         _mapper = mapper;
@@ -20,11 +23,18 @@ public class WarehouseAllocationService
     private async Task<Dictionary<int, WarehouseResponseDto>> LoadWarehousesAsync(
         IEnumerable<int> warehouseIds)
     {
+        var ids = warehouseIds.Distinct().ToList();
         var warehouses =
-            await _warehouseRepository.GetByWarehouseIds(
-                warehouseIds.Distinct().ToList());
+            await _warehouseRepository.GetByWarehouseIds(ids);
 
-        return warehouses.ToDictionary(
+        // s15v SF2: chỉ kho đang hoạt động VÀ nhận đơn online (trước đây kho tắt vẫn được phân bổ).
+        // s15v CC1a live: VÀ có ít nhất một phương thức vận chuyển dùng được — trước đây kho không cấu hình vận chuyển
+        // (vd. kho cửa hàng chỉ bán tại quầy) vẫn vào phương án, rồi bước phân loại ném 400 làm hỏng MỌI checkout giao
+        // hàng của sản phẩm kho đó có tồn, dù kho khác dư hàng. Kho bị loại không có trong dictionary → bỏ qua tồn của nó.
+        var shippable = await _warehouseShippingMethods.GetWarehouseIdsWithEligibleMethodsAsync(ids);
+        return warehouses
+            .Where(x => WarehouseFulfilmentRules.CanFulfilOnlineOrders(x) && shippable.Contains(x.Id))
+            .ToDictionary(
             x => x.Id,
             x => _mapper.Map<WarehouseResponseDto>(x));
     }

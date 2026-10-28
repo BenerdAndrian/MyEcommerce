@@ -34,6 +34,10 @@ public class Warehouse : Entity
     public virtual Countries Country{set;get;}
     public bool IsActive { get; set; }
 
+    // s15v SF2 (design/store-fulfilment.md): kho có nhận phân bổ đơn online không (mặc định có). Tắt = kho vẫn hoạt động
+    // (bán tại quầy, điều chuyển, đóng gói đơn đã phân bổ) nhưng không nhận đơn online mới. Luật: WarehouseFulfilmentRules.
+    public bool AcceptsOnlineOrders { get; set; } = true;
+
     // ============================
     // Geocoding
     // ============================

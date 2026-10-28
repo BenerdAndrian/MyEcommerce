@@ -18,6 +18,9 @@ namespace es
         // Stores (OrderStoreConfiguration) để lõi không phụ thuộc module tùy chọn.
         public SalesChannel SalesChannel { set; get; }
         public int? StoreId { set; get; }
+        // s15v CC1a: giao tận nơi (mặc định) / nhận tại cửa hàng PickupStoreId (FK khai báo ở module Stores)
+        public FulfilmentMethod FulfilmentMethod { set; get; }
+        public int? PickupStoreId { set; get; }
         public OrderReturnStatus OrderReturnStatus { set; get; }
 
         // Giá

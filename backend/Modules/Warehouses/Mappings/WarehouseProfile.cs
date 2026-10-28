@@ -23,7 +23,8 @@ public class WarehouseProfile : Profile
             .ForMember(x => x.GeocodingProvider, opt => opt.Ignore())
             .ForMember(x => x.GeocodingConfidence, opt => opt.Ignore())
             .ForMember(x => x.GeocodingAccuracy, opt => opt.Ignore())
-            .ForMember(x => x.GeocodingSource, opt => opt.Ignore());
+            .ForMember(x => x.GeocodingSource, opt => opt.Ignore())
+            .ForMember(x => x.AcceptsOnlineOrders, opt => opt.Ignore());
 
         CreateMap<UpdateWarehouseDto, Warehouse>()
             .ForMember(x => x.Id, opt => opt.Ignore())
@@ -34,6 +35,7 @@ public class WarehouseProfile : Profile
             .ForMember(x => x.GeocodingProvider, opt => opt.Ignore())
             .ForMember(x => x.GeocodingConfidence, opt => opt.Ignore())
             .ForMember(x => x.GeocodingAccuracy, opt => opt.Ignore())
-            .ForMember(x => x.GeocodingSource, opt => opt.Ignore());
+            .ForMember(x => x.GeocodingSource, opt => opt.Ignore())
+            .ForMember(x => x.AcceptsOnlineOrders, opt => opt.Ignore());
     }
 }
