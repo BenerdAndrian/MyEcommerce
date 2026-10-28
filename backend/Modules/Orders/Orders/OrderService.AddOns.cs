@@ -33,14 +33,10 @@ public partial class OrderService
         return result;
     }
 
-    // Vật tư cần theo (dòng cha, vật tư)
+    // Vật tư cần theo (dòng cha, vật tư) — luật chung OrderAddOnRules.MaterialNeeds
     internal static List<MaterialRequest> CollectMaterialRequests(Dictionary<int, List<CheckoutItemAddOn>> addOnsByVariant) =>
-        addOnsByVariant
-            .SelectMany(line => line.Value
-                .Where(x => x.MaterialVariantId != null && x.MaterialQuantity > 0)
-                .Select(x => (Parent: line.Key, Material: x.MaterialVariantId!.Value, x.MaterialQuantity)))
-            .GroupBy(x => (x.Parent, x.Material))
-            .Select(g => new MaterialRequest(g.Key.Material, g.Sum(x => x.MaterialQuantity), g.Key.Parent))
+        OrderAddOnRules.MaterialNeeds(addOnsByVariant)
+            .Select(x => new MaterialRequest(x.MaterialVariantId, x.Quantity, x.ParentVariantId))
             .ToList();
 
     // Đổi địa chỉ: vật tư đã có trên đơn được phân bổ lại theo kho mới
@@ -76,15 +72,9 @@ public partial class OrderService
 
     // Dòng vật tư (giá 0) gắn với dòng cha; dùng lúc dựng đơn
     private static IEnumerable<OrderItem> BuildMaterialItems(List<MaterialAllocation> materials, List<OrderItem> lines) =>
-        materials.Select(x => new OrderItem
-        {
-            ProductVariantID = x.Request.MaterialVariantId,
-            Quantity = x.Request.Quantity,
-            UnitPrice = 0m,
-            IsAddOnMaterial = true,
-            AddOnParent = lines.First(l => !l.IsFreeLine && l.ProductVariantID == x.Request.ParentVariantId),
-            WarehouseId = x.WarehouseId
-        });
+        materials.Select(x => OrderAddOnRules.NewMaterialItem(
+            lines.First(l => !l.IsFreeLine && l.ProductVariantID == x.Request.ParentVariantId),
+            x.Request.MaterialVariantId, x.Request.Quantity, x.WarehouseId));
 
     internal static void AttachMaterials(Order order, List<MaterialAllocation> materials)
     {
@@ -98,21 +88,4 @@ public partial class OrderService
             AttachExtraLine(order, item, allocation.WarehouseId, allocation.Request.Quantity, OrderWarehouseItemType.AddOnMaterial);
         }
     }
-
-    // Bản chụp add-on lên dòng đơn (đổi add-on sau này không đổi đơn cũ)
-    private static OrderItemAddOn ToOrderItemAddOn(CheckoutItemAddOn x) => new()
-    {
-        AddOnId = x.AddOnId,
-        ChoiceId = x.ChoiceId,
-        Name = x.Name,
-        ChoiceLabel = x.ChoiceLabel,
-        Text = x.Text,
-        UnitPrice = x.UnitPrice,
-        ChargeQuantity = x.ChargeQuantity,
-        Amount = x.Amount,
-        IsRefundable = x.IsRefundable,
-        IsPersonalised = x.IsPersonalised,
-        MaterialVariantId = x.MaterialVariantId,
-        MaterialQuantity = x.MaterialQuantity
-    };
 }

@@ -969,7 +969,7 @@ public partial class OrderService : IOrderService
                 UnitPrice = variants[x.ProductVariantId].Price,
                 WarehouseId = fulfillment.PrimaryWarehouseByVariant[x.ProductVariantId],
                 CustomerNote = x.CustomerNote,
-                AddOns = addOnsByVariant.GetValueOrDefault(x.ProductVariantId, []).Select(ToOrderItemAddOn).ToList()
+                AddOns = addOnsByVariant.GetValueOrDefault(x.ProductVariantId, []).Select(OrderAddOnRules.ToOrderItemAddOn).ToList()
             })
             .ToList();
 
