@@ -23,8 +23,9 @@ public class TopProductsQueryDto : StatisticsQueryDto
 
 public class LowStockQueryDto
 {
-    // Còn bán được (OnHand - Reserved) <= Threshold
-    public int Threshold { get; set; } = 5;
+    // Còn bán được (OnHand - Reserved) <= Threshold. Bỏ trống (s15v) = theo ngưỡng tồn đã cấu hình (variant / sản phẩm /
+    // mặc định hệ thống, IStockLevelService) — một luật "sắp hết" cho báo cáo + cảnh báo
+    public int? Threshold { get; set; }
     public int? WarehouseId { get; set; }
     public int Limit { get; set; } = 50;
 }
@@ -87,18 +88,6 @@ public class TopProductDto
     public int QuantityReturned { get; set; }
     // Tiền hàng khách thực trả (sau giảm giá, không gồm phí ship)
     public decimal Revenue { get; set; }
-}
-
-public class LowStockItemDto
-{
-    public int ProductVariantId { get; set; }
-    public string ProductName { get; set; } = null!;
-    public string Sku { get; set; } = null!;
-    public int WarehouseId { get; set; }
-    public string WarehouseName { get; set; } = null!;
-    public int OnHand { get; set; }
-    public int Reserved { get; set; }
-    public int Available { get; set; }
 }
 
 // P2 (s15e): lợi nhuận gộp = doanh thu thuần (cùng cách tính overview) − giá vốn hàng bán (sổ kho: xuất bán − hàng trả nhập lại,

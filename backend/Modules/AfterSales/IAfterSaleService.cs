@@ -76,6 +76,8 @@ public interface IAfterSalesService
     Task<InspectionResultDto> ApproveInspection(int afterSaleId, string? note);
     // Hệ quả kiểm định đạt (kho + quầy R3), trong transaction của caller
     Task ApplyInspectionApprovedAsync(AfterSales afterSale, CancellationToken cancellationToken = default);
+    // R3b: địa chỉ đã lưu của khách để nhận hàng đổi (khách tự chọn hoặc nhân viên quầy chọn thay, ownerUserId = chủ yêu cầu)
+    Task<AfterSaleDetailDto> SetReplacementDeliveryAddressAsync(int afterSaleId, int addressId, int? ownerUserId = null, CancellationToken cancellationToken = default);
     Task<InspectionResultDto> RejectInspection(int afterSaleId, string? note, InspectionReason reason);
 
     // Ghi bù nghĩa vụ hoàn cho return đã kiểm định đạt (idempotent)

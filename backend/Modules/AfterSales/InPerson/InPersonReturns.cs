@@ -122,21 +122,7 @@ public sealed class InPersonReturnService(
             CompletedAt = passed ? now : null,
             Item = new AfterSalesItem { OrderItemId = item.Id, ProductVariantId = item.ProductVariantID, ReturnQuantity = input.Quantity },
             // Nơi khách bàn giao hàng = điểm nhận (không có địa chỉ lấy hàng)
-            AfterSalePickUpAddressSnapshot = new AfterSaleAddressSnapshot
-            {
-                LogisticAddressType = LogisticAddressType.Pickup,
-                ReceiverName = warehouse.WarehouseName,
-                PhoneNumber = warehouse.ContactPhone ?? "",
-                CountryName = warehouse.Country.CountryName,
-                StateProvince = warehouse.StateProvince,
-                City = warehouse.City,
-                PostalCode = warehouse.PostalCode,
-                ProvinceName = warehouse.Province?.FullName ?? warehouse.StateProvince ?? "",
-                WardName = warehouse.Ward?.FullName ?? warehouse.City ?? "",
-                AddressDetail = warehouse.AddressDetail,
-                Latitude = warehouse.Latitude,
-                Longitude = warehouse.Longitude
-            }
+            AfterSalePickUpAddressSnapshot = AfterSaleAddressSnapshots.FromWarehouse(warehouse, warehouse.WarehouseName, null)
         };
         var restock = passed && input.Restock;
         if (restock)

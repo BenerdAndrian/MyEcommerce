@@ -51,5 +51,12 @@ public enum NotificationTypes
     MembershipRankDowngraded,
     MembershipRankExpiring,
     LoyaltyPointsAdjusted,
-    LoyaltyPointsExpiring
+    LoyaltyPointsExpiring,
+    // s15v R3b: phiếu hẹn nhận hàng đổi tại cửa hàng
+    ReplacementReadyForPickup,
+    ReplacementPickupExpired,
+    // s15v điều chuyển kho / bổ sung hàng / ngưỡng tồn
+    StockTransferUpdated,
+    ReplenishmentUpdated,
+    LowStockAlert
 }

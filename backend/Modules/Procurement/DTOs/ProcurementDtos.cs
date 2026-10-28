@@ -55,6 +55,8 @@ public class PurchaseOrderUpsertDto
     [Range(1, int.MaxValue)] public int PartnerId { get; set; }
     public PurchaseKind Kind { get; set; } = PurchaseKind.Purchase;
     [Range(1, int.MaxValue)] public int WarehouseId { get; set; }
+    // s15v (T7): đáp ứng yêu cầu bổ sung hàng đã duyệt của đúng kho nhận
+    public int? ReplenishmentRequestId { get; set; }
     public DateTime? ExpectedAt { get; set; }
     [StringLength(500)] public string? PaymentTerms { get; set; }
     [StringLength(1000)] public string? Note { get; set; }
@@ -115,6 +117,7 @@ public class PurchaseOrderDto
     public string PartnerName { get; set; } = "";
     public PurchaseKind Kind { get; set; }
     public int WarehouseId { get; set; }
+    public int? ReplenishmentRequestId { get; set; }
     public PurchaseOrderStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? IssuedAt { get; set; }

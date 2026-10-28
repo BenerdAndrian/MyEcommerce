@@ -228,6 +228,14 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IInventoryService, InventoryService>();
+        // s15v điều chuyển kho + bổ sung hàng + ngưỡng tồn (quyền theo kho: nhân viên kho; module cửa hàng thêm quản lý cửa hàng)
+        services.AddScoped<IStockOperatorAccess, WarehouseStaffStockAccess>();
+        services.AddScoped<IStockOperators, StockOperators>();
+        services.AddScoped<IStockTransferService, StockTransferService>();
+        services.AddScoped<IReplenishmentService, ReplenishmentService>();
+        services.AddScoped<IStockLevelService, StockLevelService>();
+        services.AddScoped<IReplenishmentSuggestionSource, LowStockSuggestionSource>();
+        if (workersEnabled) services.AddHostedService<LowStockAlertWorker>();
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IPaymentService, PaymentService>();

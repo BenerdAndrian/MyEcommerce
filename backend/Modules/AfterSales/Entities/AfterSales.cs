@@ -78,4 +78,7 @@ public class AfterSales : Entity
     // (mọi cửa hàng đều nhận được). Không FK tới module cửa hàng (tùy chọn): IAfterSaleReturnMethod kiểm.
     public ReturnMethod ReturnMethod { get; set; }
     public int? ReturnStoreId { get; set; }
+    // R3b: hàng đổi được hẹn nhận tại cửa hàng này (cửa hàng hết hàng lúc nhận hàng trả) → kho không gửi hàng đổi;
+    // null = gửi tới địa chỉ nhận hàng đổi. Module cửa hàng giữ phiếu hẹn, lõi chỉ biết sự thật này.
+    public int? ReplacementPickupStoreId { get; set; }
 }

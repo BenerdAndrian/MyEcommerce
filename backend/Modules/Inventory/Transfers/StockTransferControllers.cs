@@ -1,0 +1,92 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+// s15v điều chuyển kho + yêu cầu bổ sung hàng + ngưỡng tồn (design/stock-transfers.md). Vai trò được vào; quyền theo kho ở
+// service (IStockOperators: nhân viên kho / quản lý cửa hàng của kho đó; Admin duyệt).
+[ApiController]
+[Authorize(Roles = Roles)]
+public class StockTransferController(IStockTransferService transfers, IReplenishmentService replenishment, IStockLevelService levels) : ControllerBase
+{
+    private const string Roles = "Admin,Warehouse," + StoreRules.StoreManagerRole;
+
+    [HttpPost("api/inventory/transfers")]
+    public async Task<IActionResult> Create(StockTransferCreateDto dto, CancellationToken ct) => Ok(await transfers.CreateAsync(dto, ct));
+
+    [HttpGet("api/inventory/transfers")]
+    public async Task<IActionResult> Query([FromQuery] StockTransferQueryDto query, CancellationToken ct) => Ok(await transfers.QueryAsync(query, ct));
+
+    [HttpGet("api/inventory/transfers/{id:int}")]
+    public async Task<IActionResult> Get(int id, CancellationToken ct) => Ok(await transfers.GetAsync(id, ct));
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("api/inventory/transfers/{id:int}/approve")]
+    public async Task<IActionResult> Approve(int id, StockTransferNoteDto dto, CancellationToken ct) => Ok(await transfers.ApproveAsync(id, dto, ct));
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("api/inventory/transfers/{id:int}/reject")]
+    public async Task<IActionResult> Reject(int id, StockTransferNoteDto dto, CancellationToken ct) => Ok(await transfers.RejectAsync(id, dto, ct));
+
+    [HttpPost("api/inventory/transfers/{id:int}/cancel")]
+    public async Task<IActionResult> Cancel(int id, StockTransferNoteDto dto, CancellationToken ct) => Ok(await transfers.CancelAsync(id, dto, ct));
+
+    [HttpPost("api/inventory/transfers/{id:int}/ship")]
+    public async Task<IActionResult> Ship(int id, StockTransferShipDto dto, CancellationToken ct) => Ok(await transfers.ShipAsync(id, dto, ct));
+
+    [HttpPost("api/inventory/transfers/{id:int}/receive")]
+    public async Task<IActionResult> Receive(int id, StockTransferReceiveDto dto, CancellationToken ct) => Ok(await transfers.ReceiveAsync(id, dto, ct));
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("api/inventory/transfers/{id:int}/resolve")]
+    public async Task<IActionResult> Resolve(int id, StockTransferResolveDto dto, CancellationToken ct) => Ok(await transfers.ResolveAsync(id, dto, ct));
+
+    // ---- Yêu cầu bổ sung hàng ----
+    [HttpPost("api/inventory/replenishment-requests")]
+    public async Task<IActionResult> CreateRequest(ReplenishmentCreateDto dto, CancellationToken ct) => Ok(await replenishment.CreateAsync(dto, ct));
+
+    [HttpGet("api/inventory/replenishment-requests")]
+    public async Task<IActionResult> Requests([FromQuery] ReplenishmentQueryDto query, CancellationToken ct) => Ok(await replenishment.QueryAsync(query, ct));
+
+    [HttpGet("api/inventory/replenishment-requests/{id:int}")]
+    public async Task<IActionResult> GetRequest(int id, CancellationToken ct) => Ok(await replenishment.GetAsync(id, ct));
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("api/inventory/replenishment-requests/{id:int}/approve")]
+    public async Task<IActionResult> ApproveRequest(int id, ReplenishmentDecisionDto dto, CancellationToken ct) => Ok(await replenishment.ApproveAsync(id, dto, ct));
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("api/inventory/replenishment-requests/{id:int}/reject")]
+    public async Task<IActionResult> RejectRequest(int id, ReplenishmentDecisionDto dto, CancellationToken ct) => Ok(await replenishment.RejectAsync(id, dto, ct));
+
+    [Authorize(Roles = "Admin")]
+    [HttpPost("api/inventory/replenishment-requests/{id:int}/close")]
+    public async Task<IActionResult> CloseRequest(int id, ReplenishmentDecisionDto dto, CancellationToken ct) => Ok(await replenishment.CloseAsync(id, dto, ct));
+
+    [HttpPost("api/inventory/replenishment-requests/{id:int}/cancel")]
+    public async Task<IActionResult> CancelRequest(int id, CancellationToken ct) => Ok(await replenishment.CancelAsync(id, ct));
+
+    [HttpGet("api/inventory/replenishment-suggestions")]
+    public async Task<IActionResult> Suggestions([FromQuery] int warehouseId, CancellationToken ct) => Ok(await replenishment.SuggestAsync(warehouseId, ct));
+
+    // ---- Ngưỡng tồn + hàng sắp hết + cảnh báo ----
+    [HttpGet("api/inventory/reorder-points")]
+    public async Task<IActionResult> ReorderPoints([FromQuery] int? warehouseId, CancellationToken ct) => Ok(await levels.GetReorderPointsAsync(warehouseId, ct));
+
+    [HttpPut("api/inventory/reorder-points")]
+    public async Task<IActionResult> UpsertReorderPoint(ReorderPointUpsertDto dto, CancellationToken ct) => Ok(await levels.UpsertReorderPointAsync(dto, ct));
+
+    [HttpDelete("api/inventory/reorder-points/{id:int}")]
+    public async Task<IActionResult> DeleteReorderPoint(int id, CancellationToken ct)
+    {
+        await levels.DeleteReorderPointAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpGet("api/inventory/low-stock")]
+    public async Task<IActionResult> LowStock([FromQuery] int? warehouseId, CancellationToken ct) => Ok(await levels.GetLowStockAsync(warehouseId, ct));
+
+    [HttpGet("api/inventory/low-stock/alerts/me")]
+    public async Task<IActionResult> MyAlerts(CancellationToken ct) => Ok(await levels.GetMyAlertSettingAsync(ct));
+
+    [HttpPut("api/inventory/low-stock/alerts/me")]
+    public async Task<IActionResult> SetMyAlerts(LowStockAlertSettingDto dto, CancellationToken ct) => Ok(await levels.SetMyAlertSettingAsync(dto.Enabled, ct));
+}

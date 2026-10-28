@@ -31,6 +31,8 @@ public class InventoryTransaction : Entity
     // Giá vốn đơn vị của lần nhập / xuất này (P2): nhập = giá nhập (hoặc bình quân hiện tại nếu không có giá),
     // xuất bán = bình quân tại lúc xuất, nhập lại hàng trả = giá đã xuất của đơn đó. null = chưa có giá vốn.
     public decimal? UnitCost { get; set; }
+    // s15v: phiếu điều chuyển của dòng TransferOut / TransferIn
+    public int? StockTransferId { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }

@@ -83,6 +83,9 @@ public class PurchaseOrder : BaseEntity
     // Kho nhận hàng
     public int WarehouseId { get; set; }
 
+    // s15v (T7): yêu cầu bổ sung hàng mà PO này đáp ứng (kho nhận = kho xin)
+    public int? ReplenishmentRequestId { get; set; }
+
     public PurchaseOrderStatus Status { get; set; }
 
     public DateTime? IssuedAt { get; set; }

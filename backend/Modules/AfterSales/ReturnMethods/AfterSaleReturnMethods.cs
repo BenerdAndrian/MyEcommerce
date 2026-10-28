@@ -15,6 +15,8 @@ public interface IAfterSaleReturnMethod
     bool UsesCarrierShipment { get; }
     // Kiểm điểm nhận lúc tạo yêu cầu (vd. cửa hàng còn hoạt động); lỗi → BadRequest / NotFound
     Task ValidateDropOffAsync(int? dropOffId, CancellationToken ct = default);
+    // Nơi khách bàn giao hàng (snapshot): null = địa chỉ lấy hàng khách chọn (vận đơn)
+    Task<AfterSaleAddressSnapshot?> HandOverAddressAsync(int? dropOffId, CancellationToken ct = default);
 }
 
 public sealed class CarrierReturnMethod : IAfterSaleReturnMethod
@@ -24,6 +26,29 @@ public sealed class CarrierReturnMethod : IAfterSaleReturnMethod
 
     public Task ValidateDropOffAsync(int? dropOffId, CancellationToken ct = default) =>
         dropOffId == null ? Task.CompletedTask : throw new BadRequestException("Gửi qua hãng vận chuyển không chọn cửa hàng.");
+
+    public Task<AfterSaleAddressSnapshot?> HandOverAddressAsync(int? dropOffId, CancellationToken ct = default) =>
+        Task.FromResult<AfterSaleAddressSnapshot?>(null);
+}
+
+// Snapshot "nơi bàn giao" là một kho / điểm nhận (cửa hàng): một chỗ cho trả tại quầy (R1) và đơn online mang tới cửa hàng (R3)
+public static class AfterSaleAddressSnapshots
+{
+    public static AfterSaleAddressSnapshot FromWarehouse(Warehouse warehouse, string receiverName, string? phone) => new()
+    {
+        LogisticAddressType = LogisticAddressType.Pickup,
+        ReceiverName = receiverName,
+        PhoneNumber = phone ?? warehouse.ContactPhone ?? "",
+        CountryName = warehouse.Country.CountryName,
+        StateProvince = warehouse.StateProvince,
+        City = warehouse.City,
+        PostalCode = warehouse.PostalCode,
+        ProvinceName = warehouse.Province?.FullName ?? warehouse.StateProvince ?? "",
+        WardName = warehouse.Ward?.FullName ?? warehouse.City ?? "",
+        AddressDetail = warehouse.AddressDetail,
+        Latitude = warehouse.Latitude,
+        Longitude = warehouse.Longitude
+    };
 }
 
 // Một chỗ chọn cách gửi trả theo giá trị đã lưu / khách chọn
@@ -38,4 +63,27 @@ public sealed class AfterSaleReturnMethods(IEnumerable<IAfterSaleReturnMethod> m
     public IAfterSaleReturnMethod Get(ReturnMethod method) =>
         methods.FirstOrDefault(x => x.Method == method)
         ?? throw new BadRequestException("Cách gửi trả hàng này chưa được hỗ trợ.");
+}
+
+// R3b: hàng đổi đi bằng cách nào sau khi hàng trả đạt kiểm định (luật thuần, một chỗ cho kho + quầy + khách)
+public static class AfterSaleReplacementRules
+{
+    public static void EnsureCanShip(AfterSales afterSale)
+    {
+        if (afterSale.ReplacementPickupStoreId != null)
+            throw new ConflictException("Khách đã hẹn nhận hàng đổi tại cửa hàng: không gửi hàng đổi.");
+        if (afterSale.ReturnMethod == ReturnMethod.InStore && afterSale.AfterSaleDeliveryAddressSnapshot == null)
+            throw new BadRequestException("Khách chưa cung cấp địa chỉ nhận hàng đổi.");
+    }
+
+    // Còn đổi cách nhận hàng đổi được không (chưa giao / chưa tạo vận đơn hàng đổi)
+    public static void EnsureReplacementOpen(AfterSales afterSale, bool replacementShipped)
+    {
+        if (afterSale.AfterSaleType != AfterSaleType.Exchange || afterSale.ExchangeItem == null)
+            throw new BadRequestException("Chỉ yêu cầu đổi hàng mới có hàng thay thế.");
+        if (afterSale.CompletedAt != null || afterSale.AfterSaleRequestStatus is not (AfterSaleRequestStatus.Approved or AfterSaleRequestStatus.Pending))
+            throw new ConflictException("Yêu cầu đổi hàng đã kết thúc.");
+        if (replacementShipped)
+            throw new ConflictException("Hàng đổi đã được tạo vận đơn: không đổi cách nhận được nữa.");
+    }
 }

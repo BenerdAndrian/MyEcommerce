@@ -132,6 +132,12 @@ public class AfterSalesController : ControllerBase
         return Ok();
     }
 
+    // R3b: khách chọn địa chỉ đã lưu để nhận hàng đổi (mang tới cửa hàng không cần nhập lúc tạo); chỉ khi hàng đổi chưa đi
+    [HttpPut("{afterSalesId:int}/delivery-address")]
+    [Authorize(Roles = "Customer")]
+    public async Task<IActionResult> SetDeliveryAddress(int afterSalesId, [FromBody] AfterSaleDeliveryAddressDto dto, CancellationToken cancellationToken) =>
+        Ok(await _afterSalesService.SetReplacementDeliveryAddressAsync(afterSalesId, dto.AddressId, null, cancellationToken));
+
     // ============================================================
     // APPROVE RETURN / EXCHANGE REQUEST
     // Admin
@@ -362,4 +368,9 @@ public class RejectInspectionDto
 
     [System.ComponentModel.DataAnnotations.StringLength(500)]
     public string? Note { get; set; }
+}
+
+public class AfterSaleDeliveryAddressDto
+{
+    public int AddressId { get; set; }
 }

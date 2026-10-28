@@ -18,8 +18,15 @@ public interface IInPersonOnlineReturnService
     // Hàng đổi lấy ngay tại điểm nhận được không (đủ tồn bán được, không add-on, chênh lệch chưa trả online)
     Task<bool> CanHandOverReplacementAsync(int afterSaleId, int warehouseId, CancellationToken ct = default);
 
-    // Trong transaction của caller: thu chênh lệch tại quầy (nếu > 0) + xuất kho hàng đổi + Completed
-    Task HandOverReplacementAsync(int afterSaleId, int warehouseId, int? gapPaymentMethodId, string? gapReference, CancellationToken ct = default);
+    // Trong transaction của caller: thu chênh lệch tại quầy (nếu > 0) + xuất kho hàng đổi + Completed.
+    // reserved = hàng đã được giữ sẵn (phiếu hẹn nhận tại cửa hàng) → chỉ xuất bán
+    Task HandOverReplacementAsync(int afterSaleId, int warehouseId, int? gapPaymentMethodId, string? gapReference, bool reserved = false, CancellationToken ct = default);
+
+    // Khách trả phần chênh tại quầy (không lấy hàng ngay); false = không có gì để thu (đã trả / không chênh)
+    Task<bool> SettlePriceGapAtCounterAsync(int afterSaleId, int paymentMethodId, string? reference, CancellationToken ct = default);
+
+    // R3b: hàng đổi hẹn nhận tại cửa hàng (storeId) hoặc thôi hẹn (null → gửi tới địa chỉ nhận hàng đổi)
+    Task MarkReplacementPickupAsync(int afterSaleId, int? storeId, CancellationToken ct = default);
 }
 
 public sealed record InPersonOnlineInput(int AfterSaleId, InPersonInspection Inspection, bool Restock, int ReceivingWarehouseId, int ReceivedByUserId);
@@ -50,6 +57,7 @@ public static class InPersonOnlineReturnRules
 
     public static bool CanTakeReplacementAtCounter(AfterSales afterSale) =>
         afterSale is { AfterSaleType: AfterSaleType.Exchange, InspectionStatus: InspectionStatus.Approved, CompletedAt: null, ExchangeItem: not null }
+        && afterSale.AfterSaleRequestStatus == AfterSaleRequestStatus.Approved
         && afterSale.ExchangeItem.AddOns.Count == 0;
 }
 
@@ -124,7 +132,7 @@ public sealed class InPersonOnlineReturnService(
         return stock != null && stock.OnHand - stock.ReservedQuantity >= item.Quantity;
     }
 
-    public async Task HandOverReplacementAsync(int afterSaleId, int warehouseId, int? gapPaymentMethodId, string? gapReference, CancellationToken ct = default)
+    public async Task HandOverReplacementAsync(int afterSaleId, int warehouseId, int? gapPaymentMethodId, string? gapReference, bool reserved = false, CancellationToken ct = default)
     {
         if (db.Database.CurrentTransaction == null)
             throw new InvalidOperationException("HandOverReplacementAsync phải chạy trong transaction.");
@@ -137,26 +145,56 @@ public sealed class InPersonOnlineReturnService(
         {
             if (afterSale.PriceGapAmount is not > 0m)
                 throw new BadRequestException("Chưa chốt chênh lệch giá của yêu cầu đổi hàng.");
-            var payment = await payments.GetAfterSalePaymentAsync(afterSale.Id, PaymentPurpose.AfterSalePriceGap)
-                ?? throw new ConflictException("Không tìm thấy khoản chênh lệch của yêu cầu đổi hàng.");
-            if (payment.PaymentStatus != PaymentStatus.Paid)
-            {
-                // Khách trả phần chênh tại quầy: khoản thu after-sale chuyển sang phương thức quầy, đã thu
-                payment.PaymentMethodId = gapPaymentMethodId ?? throw new BadRequestException($"Khách cần trả chênh lệch {afterSale.PriceGapAmount:N0} tại quầy.");
-                payment.PaymentStatus = PaymentStatus.Paid;
-                payment.PaidAt = now;
-                payment.ProviderTransactionId = gapReference;
-            }
-            afterSale.IsPriceGapProcessed = true;
-            afterSale.PriceGapProcessedAt ??= now;
+            if (!await SettleGapAsync(afterSale, gapPaymentMethodId, gapReference, now, ct))
+                throw new BadRequestException($"Khách cần trả chênh lệch {afterSale.PriceGapAmount:N0} tại quầy.");
         }
 
         // Xuất bán từ kho điểm nhận qua đúng luồng kho (giữ → xuất: giá vốn, số đã bán, sổ kho theo đơn gốc)
         var item = afterSale.ExchangeItem!;
-        await inventory.ReserveStockAsync(new ReserveInventoryDto { ProductVariantID = item.ProductVariantId, WarehouseID = warehouseId, ReservedProductQuantity = item.Quantity });
+        if (!reserved)
+            await inventory.ReserveStockAsync(new ReserveInventoryDto { ProductVariantID = item.ProductVariantId, WarehouseID = warehouseId, ReservedProductQuantity = item.Quantity });
         await inventory.SaleStockAsync(new SaleInventoryDto { ProductVariantID = item.ProductVariantId, WarehouseID = warehouseId, SaleProductQuantity = item.Quantity, OrderId = afterSale.OrderId });
         afterSale.ResolutionNote = "Khách nhận hàng đổi tại cửa hàng.";
         AfterSaleLogisticsService.Complete(afterSale, now);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<bool> SettlePriceGapAtCounterAsync(int afterSaleId, int paymentMethodId, string? reference, CancellationToken ct = default)
+    {
+        var afterSale = await LoadAsync(afterSaleId, ct);
+        if (afterSale.IsPriceGapProcessed || afterSale.PriceGapAmount is not > 0m)
+            return false;
+        var settled = await SettleGapAsync(afterSale, paymentMethodId, reference, Now, ct);
+        await db.SaveChangesAsync(ct);
+        return settled;
+    }
+
+    // Khoản thu chênh lệch after-sale (tạo lúc kiểm định, chờ VNPay) → thu tại quầy; đã trả online thì chỉ chốt.
+    // false = chưa trả mà không có phương thức quầy
+    private async Task<bool> SettleGapAsync(AfterSales afterSale, int? paymentMethodId, string? reference, DateTime now, CancellationToken ct)
+    {
+        var payment = await payments.GetAfterSalePaymentAsync(afterSale.Id, PaymentPurpose.AfterSalePriceGap)
+            ?? throw new ConflictException("Không tìm thấy khoản chênh lệch của yêu cầu đổi hàng.");
+        if (payment.PaymentStatus != PaymentStatus.Paid)
+        {
+            if (paymentMethodId == null)
+                return false;
+            payment.PaymentMethodId = paymentMethodId.Value;
+            payment.PaymentStatus = PaymentStatus.Paid;
+            payment.PaidAt = now;
+            payment.ProviderTransactionId = reference;
+        }
+        afterSale.IsPriceGapProcessed = true;
+        afterSale.PriceGapProcessedAt ??= now;
+        return true;
+    }
+
+    public async Task MarkReplacementPickupAsync(int afterSaleId, int? storeId, CancellationToken ct = default)
+    {
+        var afterSale = await LoadAsync(afterSaleId, ct);
+        var shipped = await db.Set<OrderWarehouseShipment>().AnyAsync(x => x.AftersaleId == afterSaleId && x.AfterSalePurpose == AfterSaleShipmentPurpose.Replacement, ct);
+        AfterSaleReplacementRules.EnsureReplacementOpen(afterSale, shipped);
+        afterSale.ReplacementPickupStoreId = storeId;
         await db.SaveChangesAsync(ct);
     }
 

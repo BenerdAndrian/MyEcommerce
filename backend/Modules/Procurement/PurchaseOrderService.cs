@@ -186,6 +186,9 @@ public partial class PurchaseOrderService(
             throw new BadRequestException("Đối tác đã ngừng hợp tác.");
         if (!await db.Set<Warehouse>().AnyAsync(x => x.Id == dto.WarehouseId, cancellationToken))
             throw new BadRequestException("Kho nhận không tồn tại.");
+        if (dto.ReplenishmentRequestId is { } requestId)
+            ReplenishmentRules.EnsureFulfillable(await db.Set<ReplenishmentRequest>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == requestId, cancellationToken)
+                ?? throw new NotFoundException("Không tìm thấy yêu cầu bổ sung hàng."), dto.WarehouseId);
 
         var lines = dto.Lines ?? [];
         if (lines.Count == 0)
@@ -205,6 +208,7 @@ public partial class PurchaseOrderService(
         po.Partner = partner;
         po.Kind = dto.Kind;
         po.WarehouseId = dto.WarehouseId;
+        po.ReplenishmentRequestId = dto.ReplenishmentRequestId;
         po.ExpectedAt = dto.ExpectedAt;
         po.PaymentTerms = string.IsNullOrWhiteSpace(dto.PaymentTerms) ? null : dto.PaymentTerms.Trim();
         po.Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim();
@@ -295,6 +299,7 @@ public partial class PurchaseOrderService(
         PartnerName = po.Partner?.Name ?? "",
         Kind = po.Kind,
         WarehouseId = po.WarehouseId,
+        ReplenishmentRequestId = po.ReplenishmentRequestId,
         Status = po.Status,
         CreatedAt = po.CreatedAt,
         IssuedAt = po.IssuedAt,

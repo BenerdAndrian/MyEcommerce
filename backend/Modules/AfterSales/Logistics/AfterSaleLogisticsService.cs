@@ -407,6 +407,9 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         if (await FindShipmentsAsync(afterSaleId, AfterSaleShipmentPurpose.Replacement) is { Count: > 0 })
             return await ToDtoAsync(afterSale);
 
+        // R3b: hàng đổi hẹn nhận tại cửa hàng / mang tới cửa hàng mà chưa có địa chỉ nhận → không gửi (tránh gửi về địa chỉ cửa hàng)
+        AfterSaleReplacementRules.EnsureCanShip(afterSale);
+
         await EnsurePriceGapSettledAsync(afterSale);
 
         var destination = afterSale.AfterSaleDeliveryAddressSnapshot != null

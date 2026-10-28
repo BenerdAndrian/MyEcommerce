@@ -19,7 +19,8 @@ public class StatisticsService(
     StoreDbContext db,
     IOptions<StatisticsOptions> options,
     IOptions<StoreCurrencyOptions> currency,
-    TimeProvider timeProvider) : IStatisticsService
+    TimeProvider timeProvider,
+    IStockLevelService stockLevels) : IStatisticsService
 {
     // Tiền đã vào (kể cả sau đó hoàn một phần / toàn bộ: phần hoàn tính ở Refunds)
     private static readonly PaymentStatus[] MoneyReceived = [PaymentStatus.Paid, PaymentStatus.PartiallyRefunded, PaymentStatus.Refunded];
@@ -162,30 +163,9 @@ public class StatisticsService(
             throw new BadRequestException("Threshold phải từ 0 đến 100000.");
         if (query.Limit is < 1 or > 200)
             throw new BadRequestException("Limit phải từ 1 đến 200.");
-
-        // Chỉ hàng đang bán ở kho đang hoạt động (hàng ngừng bán sắp hết không cần nhập thêm)
-        var stocks = db.Set<Stock>().AsNoTracking()
-            .Where(x => x.OnHand - x.ReservedQuantity <= query.Threshold &&
-                x.ProductVariants.IsActive && x.ProductVariants.Product.IsActive && x.Warehouse.IsActive);
-        if (query.WarehouseId is { } warehouseId)
-            stocks = stocks.Where(x => x.WarehouseID == warehouseId);
-
-        return await stocks
-            .OrderBy(x => x.OnHand - x.ReservedQuantity)
-            .ThenBy(x => x.ProductVariantID)
-            .Take(query.Limit)
-            .Select(x => new LowStockItemDto
-            {
-                ProductVariantId = x.ProductVariantID,
-                ProductName = x.ProductVariants.Product.ProductName,
-                Sku = x.ProductVariants.SKU,
-                WarehouseId = x.WarehouseID,
-                WarehouseName = x.Warehouse.WarehouseName,
-                OnHand = x.OnHand,
-                Reserved = x.ReservedQuantity,
-                Available = x.OnHand - x.ReservedQuantity
-            })
-            .ToListAsync(cancellationToken);
+        // s15v: không truyền ngưỡng = theo ngưỡng đã cấu hình (một luật với cảnh báo); truyền = lọc nhanh theo số nhập
+        var items = await stockLevels.LowStockForAsync(query.WarehouseId is { } id ? [id] : null, query.Threshold, cancellationToken);
+        return items.Take(query.Limit).ToList();
     }
 
     // P2: giá vốn từ sổ kho (InventoryService ghi UnitCost ở mọi lần xuất bán / nhập lại hàng trả)

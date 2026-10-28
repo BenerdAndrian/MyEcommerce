@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using AutoMapper;
 using es;
@@ -23,6 +24,7 @@ public class InventoryService : IInventoryService
     private readonly IVariantCostRepository _variantCosts;
 
     private readonly IReasonTemplateService _reasons;
+    private readonly ef.StoreDbContext _db;
 
     public InventoryService(
         IStockRepository StockRepository,
@@ -34,8 +36,10 @@ public class InventoryService : IInventoryService
         ILogger<InventoryService> logger,
         IWarehouseScope warehouseScope,
         IVariantCostRepository variantCosts,
-        IReasonTemplateService reasons)
+        IReasonTemplateService reasons,
+        ef.StoreDbContext db)
     {
+        _db = db;
         _reasons = reasons;
         _variantCosts = variantCosts;
         _warehouseScope = warehouseScope;
@@ -365,8 +369,59 @@ public class InventoryService : IInventoryService
         return _mapper.Map<StockResponseDto>(stock);
     }
 
+    // Tồn toàn hệ thống cho giá vốn bình quân = tồn các kho + hàng đang điều chuyển (đã rời kho đi, chưa tới kho đến)
     private async Task<int> OnHandAllWarehousesAsync(int productVariantId) =>
-        (await _StockRepository.GetStockByProductVariantIdAsync(productVariantId)).Sum(x => x?.OnHand ?? 0);
+        (await _StockRepository.GetStockByProductVariantIdAsync(productVariantId)).Sum(x => x?.OnHand ?? 0)
+        + await _db.Set<StockTransferLine>().Where(x => x.ProductVariantId == productVariantId)
+            .SumAsync(x => x.ShippedQuantity - x.ReceivedQuantity - x.LostQuantity);
+
+    public async Task TransferOutAsync(int productVariantId, int warehouseId, int quantity, int transferId, string reason)
+    {
+        var stock = await _StockRepository.GetStockAsync(productVariantId, warehouseId)
+            ?? throw new NotFoundException("Không tìm thấy tồn kho sản phẩm tại kho đi.");
+        // Hàng xuất điều chuyển đã được giữ khi duyệt (T3); thiếu = tồn đã lệch → dừng để đối soát
+        if (quantity <= 0 || quantity > stock.ReservedQuantity || quantity > stock.OnHand)
+            throw new ConflictException("Tồn kho giữ chỗ không đủ để xuất điều chuyển, cần đối soát tồn kho.");
+        stock.ReservedQuantity -= quantity;
+        stock.OnHand -= quantity;
+        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        {
+            Stock = stock,
+            Type = InventoryTransactionType.TransferOut,
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand, InventoryQuantityType.Reserved },
+            Quantity = quantity,
+            Reason = reason,
+            SourceType = InventorySourceType.Transfer,
+            StockTransferId = transferId,
+            UnitCost = (await _variantCosts.GetTrackedAsync(productVariantId))?.AverageCost,
+            CreatedAt = DateTime.UtcNow
+        });
+    }
+
+    public async Task TransferInAsync(int productVariantId, int warehouseId, int quantity, int transferId, string reason)
+    {
+        if (quantity <= 0)
+            throw new BadRequestException("Số lượng nhận điều chuyển không hợp lệ.");
+        var stock = await _StockRepository.GetStockAsync(productVariantId, warehouseId);
+        if (stock == null)
+        {
+            stock = new Stock { ProductVariantID = productVariantId, WarehouseID = warehouseId, OnHand = 0, ReservedQuantity = 0 };
+            await _StockRepository.AddAsync(stock);
+        }
+        stock.OnHand += quantity;
+        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        {
+            Stock = stock,
+            Type = InventoryTransactionType.TransferIn,
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
+            Quantity = quantity,
+            Reason = reason,
+            SourceType = InventorySourceType.Transfer,
+            StockTransferId = transferId,
+            UnitCost = (await _variantCosts.GetTrackedAsync(productVariantId))?.AverageCost,
+            CreatedAt = DateTime.UtcNow
+        });
+    }
 
     // Giá vốn bình quân liên hoàn chỉ đổi ở đây (P2): lần nhập có giá → (tồn × bình quân + nhập × giá) / (tồn + nhập).
     // Không có giá → giữ bình quân, sổ ghi giá bình quân hiện tại (null nếu chưa có). Trả về giá ghi vào sổ cho lần nhập.

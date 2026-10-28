@@ -281,20 +281,12 @@ public class AfterSalesService : IAfterSalesService
 
 
         // ============================================================
-        // 5. CHECK PICKUP ADDRESS
+        // 5. CÁCH GỬI TRẢ + NƠI BÀN GIAO (R3: mang tới cửa hàng → địa chỉ cửa hàng, khách không nhập địa chỉ lấy hàng)
         // ============================================================
 
-        var pickupAddress = await _userAddressRepository.GetByIdAsync(
-            request.PickUpAddressId,
-            q => q.Include(x => x.Country));
-
-        if (pickupAddress == null)
-            throw new NotFoundException(
-                "Không tìm thấy địa chỉ lấy hàng.");
-
-        if (pickupAddress.UserId != userId)
-            throw new ForbiddenException(
-                "Bạn không có quyền sử dụng địa chỉ này.");
+        var returnMethod = _returnMethods.Get(request.ReturnMethod);
+        await returnMethod.ValidateDropOffAsync(request.ReturnStoreId, cancellationToken);
+        var pickupAddressSnapshot = await HandOverSnapshotAsync(returnMethod, request.PickUpAddressId, request.ReturnStoreId, userId, cancellationToken);
 
 
         // ============================================================
@@ -336,34 +328,6 @@ public class AfterSalesService : IAfterSalesService
                 $"Chỉ còn {remainingQuantity} sản phẩm có thể yêu cầu trả hàng.");
         }
 
-
-        // ============================================================
-        // 9. CREATE PICKUP ADDRESS SNAPSHOT
-        // ============================================================
-
-        var pickupAddressSnapshot = new AfterSaleAddressSnapshot
-        {
-            LogisticAddressType = LogisticAddressType.Pickup,
-
-            ReceiverName = pickupAddress.ReceiverName,
-            PhoneNumber = pickupAddress.ReceiverPhone,
-
-            CountryName = pickupAddress.Country.CountryName,
-            StateProvince = pickupAddress.StateProvince,
-            City = pickupAddress.City,
-            PostalCode = pickupAddress.PostalCode,
-
-            ProvinceName = pickupAddress.ProvinceName,
-            WardName = pickupAddress.WardName,
-            AddressDetail = pickupAddress.AddressDetail,
-
-            Latitude = pickupAddress.Latitude,
-            Longitude = pickupAddress.Longitude
-        };
-
-
-        // R3: cách gửi trả (vận đơn / mang tới cửa hàng) — điểm mở rộng kiểm điểm nhận
-        await _returnMethods.Get(request.ReturnMethod).ValidateDropOffAsync(request.ReturnStoreId, cancellationToken);
 
         // ============================================================
         // 10. CREATE AFTER-SALES
@@ -428,80 +392,10 @@ public class AfterSalesService : IAfterSalesService
 
 
         // ============================================================
-        // 13. RETURN DETAIL DTO
+        // 13. RETURN DETAIL DTO (cùng profile với GET chi tiết)
         // ============================================================
 
-        return new AfterSaleDetailDto
-        {
-            AfterSaleId = returnRequest.Id,
-
-            OrderId = returnRequest.OrderId,
-
-            AfterSaleType = returnRequest.AfterSaleType,
-
-            ReturnReason = returnRequest.ReturnReason,
-
-            ExchangeReason = returnRequest.ExchangeReason,
-
-            RequestedAt = returnRequest.RequestedAt,
-
-            InspectedAt = returnRequest.InspectedAt,
-
-            Note = returnRequest.Note,
-
-            AfterSaleItems =
-                new AfterSaleItemDto
-                {
-                    OrderItemId = returnRequest.Item.OrderItemId,
-
-                    ProductVariantId =
-                        returnRequest.Item.ProductVariantId,
-
-                    ReturnQuantity =
-                        returnRequest.Item.ReturnQuantity
-                },
-
-
-            AfterSaleExchangeItems = null,
-
-            PickUpAddress = new AfterSaleAddressSnapshotDto
-            {
-                ReceiverName =
-                    pickupAddressSnapshot.ReceiverName,
-
-                PhoneNumber =
-                    pickupAddressSnapshot.PhoneNumber,
-
-                CountryName =
-                    pickupAddressSnapshot.CountryName,
-
-                StateProvince =
-                    pickupAddressSnapshot.StateProvince,
-
-                City =
-                    pickupAddressSnapshot.City,
-
-                PostalCode =
-                    pickupAddressSnapshot.PostalCode,
-
-                ProvinceName =
-                    pickupAddressSnapshot.ProvinceName,
-
-                WardName =
-                    pickupAddressSnapshot.WardName,
-
-                AddressDetail =
-                    pickupAddressSnapshot.AddressDetail,
-
-                Latitude =
-                    pickupAddressSnapshot.Latitude,
-
-                Longitude =
-                    pickupAddressSnapshot.Longitude
-            },
-
-            DeliveryAddress = null
-        };
+        return MapToAfterSaleDetailDto(returnRequest);
     }
 
     // ============================================================
@@ -563,47 +457,19 @@ public class AfterSalesService : IAfterSalesService
 
 
         // ============================================================
-        // 5. GET PICKUP ADDRESS
+        // 5–8. CÁCH GỬI TRẢ + NƠI BÀN GIAO + ĐỊA CHỈ NHẬN HÀNG ĐỔI
+        // R3: mang tới cửa hàng → nơi bàn giao = cửa hàng; địa chỉ nhận hàng đổi tùy chọn (chỉ cần khi phải gửi hàng đổi)
         // ============================================================
 
-        var pickupAddress = await _userAddressRepository.GetByIdAsync(
-            request.PickUpAddressId,
-            q => q.Include(x => x.Country));
-
-        if (pickupAddress == null)
-            throw new NotFoundException(
-                "Không tìm thấy địa chỉ lấy hàng.");
-
-
-        // ============================================================
-        // 6. CHECK PICKUP ADDRESS OWNERSHIP
-        // ============================================================
-
-        if (pickupAddress.UserId != userId)
-            throw new ForbiddenException(
-                "Bạn không có quyền sử dụng địa chỉ lấy hàng này.");
-
-
-        // ============================================================
-        // 7. GET DELIVERY ADDRESS
-        // ============================================================
-
-        var deliveryAddress = await _userAddressRepository.GetByIdAsync(
-            request.DeliveryAddressId,
-            q => q.Include(x => x.Country));
-
-        if (deliveryAddress == null)
-            throw new NotFoundException(
-                "Không tìm thấy địa chỉ giao hàng.");
-
-
-        // ============================================================
-        // 8. CHECK DELIVERY ADDRESS OWNERSHIP
-        // ============================================================
-
-        if (deliveryAddress.UserId != userId)
-            throw new ForbiddenException(
-                "Bạn không có quyền sử dụng địa chỉ giao hàng này.");
+        var returnMethod = _returnMethods.Get(request.ReturnMethod);
+        await returnMethod.ValidateDropOffAsync(request.ReturnStoreId, cancellationToken);
+        var pickupAddressSnapshot = await HandOverSnapshotAsync(returnMethod, request.PickUpAddressId, request.ReturnStoreId, userId, cancellationToken);
+        AfterSaleAddressSnapshot? deliveryAddressSnapshot = null;
+        if (request.DeliveryAddressId is { } deliveryAddressId)
+            deliveryAddressSnapshot = await CustomerAddressSnapshotAsync(deliveryAddressId, userId, LogisticAddressType.Delivery,
+                "Không tìm thấy địa chỉ giao hàng.", "Bạn không có quyền sử dụng địa chỉ giao hàng này.");
+        else if (returnMethod.UsesCarrierShipment)
+            throw new BadRequestException("Chọn địa chỉ nhận hàng đổi.");
 
 
         // ============================================================
@@ -701,59 +567,6 @@ public class AfterSalesService : IAfterSalesService
 
 
         // ============================================================
-        // 15. CREATE PICKUP ADDRESS SNAPSHOT
-        // ============================================================
-
-        var pickupAddressSnapshot = new AfterSaleAddressSnapshot
-        {
-            LogisticAddressType = LogisticAddressType.Pickup,
-
-            ReceiverName = pickupAddress.ReceiverName,
-            PhoneNumber = pickupAddress.ReceiverPhone,
-
-            CountryName = pickupAddress.Country.CountryName,
-            StateProvince = pickupAddress.StateProvince,
-            City = pickupAddress.City,
-            PostalCode = pickupAddress.PostalCode,
-
-            ProvinceName = pickupAddress.ProvinceName,
-            WardName = pickupAddress.WardName,
-            AddressDetail = pickupAddress.AddressDetail,
-
-            Latitude = pickupAddress.Latitude,
-            Longitude = pickupAddress.Longitude
-        };
-
-
-        // ============================================================
-        // 16. CREATE DELIVERY ADDRESS SNAPSHOT
-        // ============================================================
-
-        var deliveryAddressSnapshot = new AfterSaleAddressSnapshot
-        {
-            LogisticAddressType = LogisticAddressType.Delivery,
-
-            ReceiverName = deliveryAddress.ReceiverName,
-            PhoneNumber = deliveryAddress.ReceiverPhone,
-
-            CountryName = deliveryAddress.Country.CountryName,
-            StateProvince = deliveryAddress.StateProvince,
-            City = deliveryAddress.City,
-            PostalCode = deliveryAddress.PostalCode,
-
-            ProvinceName = deliveryAddress.ProvinceName,
-            WardName = deliveryAddress.WardName,
-            AddressDetail = deliveryAddress.AddressDetail,
-
-            Latitude = deliveryAddress.Latitude,
-            Longitude = deliveryAddress.Longitude
-        };
-
-
-        // R3: cách gửi trả (vận đơn / mang tới cửa hàng) — điểm mở rộng kiểm điểm nhận
-        await _returnMethods.Get(request.ReturnMethod).ValidateDropOffAsync(request.ReturnStoreId, cancellationToken);
-
-        // ============================================================
         // 17. CREATE AFTER SALES
         // ============================================================
 
@@ -837,123 +650,10 @@ public class AfterSalesService : IAfterSalesService
 
 
         // ============================================================
-        // 20. RETURN DETAIL DTO
+        // RETURN DETAIL DTO (cùng profile với GET chi tiết)
         // ============================================================
 
-        return new AfterSaleDetailDto
-        {
-            AfterSaleId = afterSales.Id,
-
-            OrderId = afterSales.OrderId,
-
-            AfterSaleType = afterSales.AfterSaleType,
-
-            ReturnReason = afterSales.ReturnReason,
-
-            ExchangeReason = afterSales.ExchangeReason,
-
-            RequestedAt = afterSales.RequestedAt,
-
-            InspectedAt = afterSales.InspectedAt,
-
-            Note = afterSales.Note,
-
-            AfterSaleItems =
-                new AfterSaleItemDto
-                {
-                    OrderItemId = afterSales.Item.OrderItemId,
-
-                    ProductVariantId =
-                        afterSales.Item.ProductVariantId,
-
-                    ReturnQuantity =
-                        afterSales.Item.ReturnQuantity
-                },
-
-
-            AfterSaleExchangeItems =
-                new AfterSaleExchangeItemDto
-                {
-                    ProductVariantId =
-                        afterSales.ExchangeItem.ProductVariantId,
-
-                    ExchangeQuantity =
-                        afterSales.ExchangeItem.Quantity
-                },
-
-
-            PickUpAddress = new AfterSaleAddressSnapshotDto
-            {
-                ReceiverName =
-                    pickupAddressSnapshot.ReceiverName,
-
-                PhoneNumber =
-                    pickupAddressSnapshot.PhoneNumber,
-
-                CountryName =
-                    pickupAddressSnapshot.CountryName,
-
-                StateProvince =
-                    pickupAddressSnapshot.StateProvince,
-
-                City =
-                    pickupAddressSnapshot.City,
-
-                PostalCode =
-                    pickupAddressSnapshot.PostalCode,
-
-                ProvinceName =
-                    pickupAddressSnapshot.ProvinceName,
-
-                WardName =
-                    pickupAddressSnapshot.WardName,
-
-                AddressDetail =
-                    pickupAddressSnapshot.AddressDetail,
-
-                Latitude =
-                    pickupAddressSnapshot.Latitude,
-
-                Longitude =
-                    pickupAddressSnapshot.Longitude
-            },
-
-            DeliveryAddress = new AfterSaleAddressSnapshotDto
-            {
-                ReceiverName =
-                    deliveryAddressSnapshot.ReceiverName,
-
-                PhoneNumber =
-                    deliveryAddressSnapshot.PhoneNumber,
-
-                CountryName =
-                    deliveryAddressSnapshot.CountryName,
-
-                StateProvince =
-                    deliveryAddressSnapshot.StateProvince,
-
-                City =
-                    deliveryAddressSnapshot.City,
-
-                PostalCode =
-                    deliveryAddressSnapshot.PostalCode,
-
-                ProvinceName =
-                    deliveryAddressSnapshot.ProvinceName,
-
-                WardName =
-                    deliveryAddressSnapshot.WardName,
-
-                AddressDetail =
-                    deliveryAddressSnapshot.AddressDetail,
-
-                Latitude =
-                    deliveryAddressSnapshot.Latitude,
-
-                Longitude =
-                    deliveryAddressSnapshot.Longitude
-            }
-        };
+        return MapToAfterSaleDetailDto(afterSales);
     }
 
     // ============================================================
@@ -1197,6 +897,73 @@ public class AfterSalesService : IAfterSalesService
         };
     }
 
+
+    // R3b: khách (hoặc nhân viên quầy thay khách) chọn địa chỉ đã lưu để nhận hàng đổi; chỉ khi hàng đổi chưa đi.
+    // ownerUserId null = khách đang đăng nhập (kiểm chủ yêu cầu)
+    public async Task<AfterSaleDetailDto> SetReplacementDeliveryAddressAsync(int afterSaleId, int addressId, int? ownerUserId = null, CancellationToken cancellationToken = default)
+    {
+        var afterSale = await _afterSalesRepository.GetByIdAsync(afterSaleId, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy yêu cầu đổi / trả.");
+        var owner = ownerUserId ?? _currentUserService.UserId;
+        if (afterSale.UserId != owner)
+            throw new NotFoundException("Không tìm thấy yêu cầu đổi / trả.");
+        var shipped = (await _orderWarehouseShipmentRepository.GetAllAsync(q => q.Where(x =>
+            x.AftersaleId == afterSaleId && x.AfterSalePurpose == AfterSaleShipmentPurpose.Replacement))).Count > 0;
+        AfterSaleReplacementRules.EnsureReplacementOpen(afterSale, shipped);
+        var snapshot = await CustomerAddressSnapshotAsync(addressId, owner, LogisticAddressType.Delivery,
+            "Không tìm thấy địa chỉ giao hàng.", "Bạn không có quyền sử dụng địa chỉ giao hàng này.");
+        if (afterSale.AfterSaleDeliveryAddressSnapshot == null)
+            afterSale.AfterSaleDeliveryAddressSnapshot = snapshot;
+        else
+            CopyAddress(snapshot, afterSale.AfterSaleDeliveryAddressSnapshot);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return MapToAfterSaleDetailDto(afterSale);
+    }
+
+    private static void CopyAddress(AfterSaleAddressSnapshot from, AfterSaleAddressSnapshot to)
+    {
+        (to.ReceiverName, to.PhoneNumber, to.CountryName, to.StateProvince, to.City, to.PostalCode) =
+            (from.ReceiverName, from.PhoneNumber, from.CountryName, from.StateProvince, from.City, from.PostalCode);
+        (to.ProvinceName, to.WardName, to.AddressDetail, to.Latitude, to.Longitude) =
+            (from.ProvinceName, from.WardName, from.AddressDetail, from.Latitude, from.Longitude);
+    }
+
+    // Nơi khách bàn giao hàng trả: điểm nhận của cách gửi trả (R3: cửa hàng) hoặc địa chỉ lấy hàng của khách (vận đơn)
+    private async Task<AfterSaleAddressSnapshot> HandOverSnapshotAsync(
+        IAfterSaleReturnMethod returnMethod, int? pickUpAddressId, int? dropOffId, int userId, CancellationToken cancellationToken)
+    {
+        if (await returnMethod.HandOverAddressAsync(dropOffId, cancellationToken) is { } dropOff)
+            return dropOff;
+        if (pickUpAddressId is not { } addressId)
+            throw new BadRequestException("Chọn địa chỉ lấy hàng.");
+        return await CustomerAddressSnapshotAsync(addressId, userId, LogisticAddressType.Pickup,
+            "Không tìm thấy địa chỉ lấy hàng.", "Bạn không có quyền sử dụng địa chỉ này.");
+    }
+
+    // Snapshot địa chỉ đã lưu của chính khách (lấy hàng / nhận hàng đổi); một chỗ cho mọi luồng after-sale
+    public async Task<AfterSaleAddressSnapshot> CustomerAddressSnapshotAsync(
+        int addressId, int userId, LogisticAddressType type, string notFound = "Không tìm thấy địa chỉ.", string forbidden = "Bạn không có quyền sử dụng địa chỉ này.")
+    {
+        var address = await _userAddressRepository.GetByIdAsync(addressId, q => q.Include(x => x.Country))
+            ?? throw new NotFoundException(notFound);
+        if (address.UserId != userId)
+            throw new ForbiddenException(forbidden);
+        return new AfterSaleAddressSnapshot
+        {
+            LogisticAddressType = type,
+            ReceiverName = address.ReceiverName,
+            PhoneNumber = address.ReceiverPhone,
+            CountryName = address.Country.CountryName,
+            StateProvince = address.StateProvince,
+            City = address.City,
+            PostalCode = address.PostalCode,
+            ProvinceName = address.ProvinceName,
+            WardName = address.WardName,
+            AddressDetail = address.AddressDetail,
+            Latitude = address.Latitude,
+            Longitude = address.Longitude
+        };
+    }
 
     // Hệ quả của kiểm định đạt — một chỗ cho kho (ApproveInspection) và quầy cửa hàng (R3, IInPersonReturnService).
     // Chạy trong transaction của caller; afterSale đã gán InspectionStatus = Approved.

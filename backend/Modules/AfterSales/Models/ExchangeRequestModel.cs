@@ -5,8 +5,9 @@ public class ExchangeRequestModel
     public ExchangeReason Reason{set;get;}
     public List<IFormFile>? ImageFiles{set;get;}
     public string? Note{set;get;}
-    public int PickUpAddressId{set;get;}
-    public int DeliveryAddressId{set;get;}
+    // R3: bỏ trống khi mang tới cửa hàng; địa chỉ nhận hàng đổi chỉ bắt buộc khi gửi trả qua hãng vận chuyển
+    public int? PickUpAddressId{set;get;}
+    public int? DeliveryAddressId{set;get;}
     // R3: 0 Carrier (vận đơn trả hàng) | 1 InStore (mang tới cửa hàng, ReturnStoreId = cửa hàng dự kiến)
     public ReturnMethod ReturnMethod{set;get;}
     public int? ReturnStoreId{set;get;}

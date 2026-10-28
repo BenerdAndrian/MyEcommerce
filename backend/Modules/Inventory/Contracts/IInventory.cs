@@ -39,6 +39,11 @@ public interface IInventoryService
 
     Task<StockResponseDto> SaleStockAsync(SaleInventoryDto dto);
 
+    // s15v điều chuyển (không SaveChanges, transaction của caller): xuất = trừ phần đã giữ + tồn kho đi; nhập = cộng tồn kho đến.
+    // Giá vốn bình quân theo variant không đổi (hàng đang chuyển vẫn tính vào tồn toàn hệ thống); sổ ghi giá bình quân hiện tại.
+    Task TransferOutAsync(int productVariantId, int warehouseId, int quantity, int transferId, string reason);
+    Task TransferInAsync(int productVariantId, int warehouseId, int quantity, int transferId, string reason);
+
     // Task<StockResponseDto> ReturnStockAsync(ReturnInventoryDto dto);
 }
 

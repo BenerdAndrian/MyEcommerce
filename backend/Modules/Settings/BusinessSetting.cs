@@ -102,6 +102,13 @@ public static class BusinessSettingKeys
     public const string PosTransferWaitMinutes = "Pos.TransferWaitMinutes";
     // C3: thu ngân tự giảm giá tay tối đa bao nhiêu % tiền hàng sau khuyến mại (vượt → StoreManager); 0 = chỉ StoreManager
     public const string PosCashierManualDiscountMaxPercent = "Pos.CashierManualDiscountMaxPercent";
+    // R3b: phiếu hẹn nhận hàng đổi tại cửa hàng — chờ hàng về tối đa / giữ hàng chờ khách tới tối đa (ngày)
+    public const string PosReplacementPickupWaitDays = "Pos.ReplacementPickupWaitDays";
+    public const string PosReplacementPickupHoldDays = "Pos.ReplacementPickupHoldDays";
+    // s15v (T8): ngưỡng tồn tối thiểu mặc định khi variant / sản phẩm không cấu hình riêng (0 = không cảnh báo);
+    // công tắc chung cảnh báo chạm ngưỡng (độc lập với cấu hình ngưỡng; từng người còn tự tắt được cho mình)
+    public const string InventoryDefaultReorderPoint = "Inventory.DefaultReorderPoint";
+    public const string InventoryLowStockAlertsEnabled = "Inventory.LowStockAlertsEnabled";
     public const string AccountDeletionReminderDays = "Accounts.DeletionReminderDays";
 
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
@@ -141,6 +148,14 @@ public static class BusinessSettingKeys
                 "Thời gian chờ trước khi xóa tài khoản theo yêu cầu của khách (đăng nhập lại để hủy); 0 = xóa ngay"),
             new BusinessSettingDefinition(PosCashierManualDiscountMaxPercent, 0, 0, 100, "percent",
                 "Thu ngân tự giảm giá tay tối đa bao nhiêu % tiền hàng (sau khuyến mại); vượt mức cần quản lý cửa hàng; 0 = chỉ quản lý"),
+            new BusinessSettingDefinition(InventoryDefaultReorderPoint, 5, 0, 1_000_000, "units",
+                "Ngưỡng tồn tối thiểu mặc định (bán được ≤ ngưỡng = sắp hết) khi variant / sản phẩm không có ngưỡng riêng; 0 = không cảnh báo"),
+            new BusinessSettingDefinition(InventoryLowStockAlertsEnabled, 1, 0, 1, "flag",
+                "Bật / tắt cảnh báo hàng chạm ngưỡng tồn tối thiểu cho toàn hệ thống (danh sách hàng sắp hết vẫn xem được)"),
+            new BusinessSettingDefinition(PosReplacementPickupWaitDays, 14, 1, 90, "days",
+                "Phiếu hẹn nhận hàng đổi tại cửa hàng: chờ hàng về tối đa bao nhiêu ngày; quá hạn → giao tới địa chỉ khách (nếu có) hoặc Admin xử lý"),
+            new BusinessSettingDefinition(PosReplacementPickupHoldDays, 7, 1, 30, "days",
+                "Phiếu hẹn nhận hàng đổi: giữ hàng chờ khách tới tối đa bao nhiêu ngày sau khi báo có hàng"),
             new BusinessSettingDefinition(PosTransferWaitMinutes, 15, 1, 120, "minutes",
                 "Chờ khách chuyển khoản tại quầy tối đa bao nhiêu phút; hết hạn → hủy yêu cầu và trả hàng đang giữ"),
             new BusinessSettingDefinition(PosShiftCashVarianceLimit, 50_000, 0, 10_000_000, "currency",

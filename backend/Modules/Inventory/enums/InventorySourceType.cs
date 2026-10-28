@@ -8,5 +8,7 @@ public enum InventorySourceType
     Gift = 4,
     Return = 5,
     Adjustment = 6,
-    Other = 7
+    Other = 7,
+    // s15v: hàng chuyển từ kho khác (phiếu điều chuyển)
+    Transfer = 8
 }
