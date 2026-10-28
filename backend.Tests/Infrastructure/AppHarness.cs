@@ -123,7 +123,7 @@ public sealed class AppHarness : IAsyncDisposable
             builder.WebHost.UseSetting(WebHostDefaults.ServerUrlsKey, "http://127.0.0.1:0");
             builder.Logging.ClearProviders();
             builder.Logging.AddProvider(ServerErrors);
-            builder.Services.AddControllers(options => options.Filters.Add<RequestValidationFilter>())
+            builder.Services.AddApiControllers()
                 .AddApplicationPart(typeof(ExceptionMiddleware).Assembly);
             builder.Services.AddAuthentication(HarnessAuthHandler.Scheme)
                 .AddScheme<AuthenticationSchemeOptions, HarnessAuthHandler>(HarnessAuthHandler.Scheme, null);

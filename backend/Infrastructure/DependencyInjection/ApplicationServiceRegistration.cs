@@ -430,7 +430,8 @@ public static class ApplicationServiceRegistration
         // Sự kiện nghiệp vụ (outbox + dispatcher, handler tự đăng ký) và thông báo in-app + realtime
         // Dispatcher bật/tắt riêng được (vd. chạy kiểm thử song song app khác mà không nhân đôi worker gọi provider)
         services.AddDomainEvents(configuration.GetValue("DomainEvents:WorkerEnabled", workersEnabled));
-        services.AddSignalR();
+        // Realtime cùng hợp đồng ngày giờ với API (UTC kèm "Z")
+        services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter()));
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<INotificationRecipients, NotificationRecipients>();
         services.AddScoped<INotificationPushChannel, SignalRNotificationChannel>();
