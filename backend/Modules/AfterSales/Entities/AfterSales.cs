@@ -74,4 +74,8 @@ public class AfterSales : Entity
     [Microsoft.EntityFrameworkCore.Precision(18, 2)]
     public decimal? SendBackShippingAmount { get; set; }
     public DateTime? CompletedAt { get; set; }
+    // R3 (s15v): khách gửi trả qua hãng vận chuyển (mặc định) hoặc mang tới cửa hàng; ReturnStoreId = cửa hàng dự kiến
+    // (mọi cửa hàng đều nhận được). Không FK tới module cửa hàng (tùy chọn): IAfterSaleReturnMethod kiểm.
+    public ReturnMethod ReturnMethod { get; set; }
+    public int? ReturnStoreId { get; set; }
 }

@@ -25,6 +25,9 @@ public class AfterSaleDetailDto
     public AfterSaleRequestStatus AfterSaleRequestStatus{set;get;}
     public AfterSaleAddressSnapshotDto PickUpAddress{set;get;}
     public AfterSaleAddressSnapshotDto DeliveryAddress{set;get;}
+    // R3: cách gửi trả + cửa hàng dự kiến (InStore: không có vận đơn trả, nhận tại quầy)
+    public ReturnMethod ReturnMethod{set;get;}
+    public int? ReturnStoreId{set;get;}
     
 }
 

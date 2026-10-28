@@ -13,6 +13,9 @@ public class AfterSalesDto
 
     public ExchangeReason? ExchangeReason { get; set; }
     public DateTime RequestedAt{set;get;}
+    // R3: cách gửi trả + cửa hàng dự kiến
+    public ReturnMethod ReturnMethod { get; set; }
+    public int? ReturnStoreId { get; set; }
 
 
 }

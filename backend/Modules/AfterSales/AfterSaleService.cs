@@ -48,6 +48,7 @@ public class AfterSalesService : IAfterSalesService
     private readonly IDomainEventOutbox _domainEvents;
     private readonly IReasonTemplateService _reasons;
     private readonly IAddOnSelectionResolver _addOns;
+    private readonly IAfterSaleReturnMethods _returnMethods;
 
     // ============================================================
     // CONSTRUCTOR
@@ -86,8 +87,10 @@ public class AfterSalesService : IAfterSalesService
         TimeProvider timeProvider,
         IDomainEventOutbox domainEvents,
         IReasonTemplateService reasons,
-        IAddOnSelectionResolver addOns)
+        IAddOnSelectionResolver addOns,
+        IAfterSaleReturnMethods returnMethods)
     {
+        _returnMethods = returnMethods;
         _addOns = addOns;
         _reasons = reasons;
         _domainEvents = domainEvents;
@@ -359,6 +362,9 @@ public class AfterSalesService : IAfterSalesService
         };
 
 
+        // R3: cách gửi trả (vận đơn / mang tới cửa hàng) — điểm mở rộng kiểm điểm nhận
+        await _returnMethods.Get(request.ReturnMethod).ValidateDropOffAsync(request.ReturnStoreId, cancellationToken);
+
         // ============================================================
         // 10. CREATE AFTER-SALES
         // ============================================================
@@ -372,6 +378,9 @@ public class AfterSalesService : IAfterSalesService
             AfterSaleType = AfterSaleType.Return,
 
             ReturnReason = request.Reason,
+
+            ReturnMethod = request.ReturnMethod,
+            ReturnStoreId = request.ReturnStoreId,
 
             Note = request.Note,
 
@@ -741,6 +750,9 @@ public class AfterSalesService : IAfterSalesService
         };
 
 
+        // R3: cách gửi trả (vận đơn / mang tới cửa hàng) — điểm mở rộng kiểm điểm nhận
+        await _returnMethods.Get(request.ReturnMethod).ValidateDropOffAsync(request.ReturnStoreId, cancellationToken);
+
         // ============================================================
         // 17. CREATE AFTER SALES
         // ============================================================
@@ -754,6 +766,9 @@ public class AfterSalesService : IAfterSalesService
             AfterSaleType = AfterSaleType.Exchange,
 
             ExchangeReason = request.Reason,
+
+            ReturnMethod = request.ReturnMethod,
+            ReturnStoreId = request.ReturnStoreId,
 
             Note = request.Note,
 
@@ -1164,32 +1179,7 @@ public class AfterSalesService : IAfterSalesService
 
         try
         {
-            await _unitOfWork.SaveChangesAsync();
-
-            // Return đạt kiểm định: item được tính là đã trả (giải phóng promotion khi trả hết);
-            // đổi hàng: khách giữ quyền lợi promotion (decision 8)
-            if (afterSale.AfterSaleType == AfterSaleType.Return)
-            {
-                await _orderItemLifecycleService.RecordReturnAsync(
-                    afterSale.OrderId,
-                    afterSale.Item.OrderItemId,
-                    afterSale.Item.ReturnQuantity,
-                    "Trả hàng đạt kiểm định");
-
-                // Nghĩa vụ hoàn tiền theo giá thực trả (policy 6), cùng transaction với kiểm định
-                await AddReturnRefundObligationAsync(afterSale);
-            }
-            else
-            {
-                await _orderItemLifecycleService.OnAfterSaleChangedAsync(
-                    afterSale.OrderId,
-                    "Đổi hàng đạt kiểm định");
-            }
-
-            // Nhập lại tồn (policy 21), chênh lệch đổi hàng (policy 22), return → Completed
-            await _logistics.OnInspectionApprovedAsync(afterSale, CancellationToken.None);
-
-            await _unitOfWork.SaveChangesAsync();
+            await ApplyInspectionApprovedAsync(afterSale);
             await _unitOfWork.CommitTransactionAsync();
         }
         catch
@@ -1207,6 +1197,38 @@ public class AfterSalesService : IAfterSalesService
         };
     }
 
+
+    // Hệ quả của kiểm định đạt — một chỗ cho kho (ApproveInspection) và quầy cửa hàng (R3, IInPersonReturnService).
+    // Chạy trong transaction của caller; afterSale đã gán InspectionStatus = Approved.
+    public async Task ApplyInspectionApprovedAsync(AfterSales afterSale, CancellationToken cancellationToken = default)
+    {
+        await _unitOfWork.SaveChangesAsync();
+
+        // Return đạt kiểm định: item được tính là đã trả (giải phóng promotion khi trả hết);
+        // đổi hàng: khách giữ quyền lợi promotion (decision 8)
+        if (afterSale.AfterSaleType == AfterSaleType.Return)
+        {
+            await _orderItemLifecycleService.RecordReturnAsync(
+                afterSale.OrderId,
+                afterSale.Item.OrderItemId,
+                afterSale.Item.ReturnQuantity,
+                "Trả hàng đạt kiểm định");
+
+            // Nghĩa vụ hoàn tiền theo giá thực trả (policy 6), cùng transaction với kiểm định
+            await AddReturnRefundObligationAsync(afterSale);
+        }
+        else
+        {
+            await _orderItemLifecycleService.OnAfterSaleChangedAsync(
+                afterSale.OrderId,
+                "Đổi hàng đạt kiểm định");
+        }
+
+        // Nhập lại tồn (policy 21), chênh lệch đổi hàng (policy 22), return → Completed
+        await _logistics.OnInspectionApprovedAsync(afterSale, cancellationToken);
+
+        await _unitOfWork.SaveChangesAsync();
+    }
 
     //reject api
     public async Task<InspectionResultDto> RejectInspection(

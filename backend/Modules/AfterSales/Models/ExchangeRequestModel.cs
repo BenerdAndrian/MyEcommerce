@@ -7,6 +7,9 @@ public class ExchangeRequestModel
     public string? Note{set;get;}
     public int PickUpAddressId{set;get;}
     public int DeliveryAddressId{set;get;}
+    // R3: 0 Carrier (vận đơn trả hàng) | 1 InStore (mang tới cửa hàng, ReturnStoreId = cửa hàng dự kiến)
+    public ReturnMethod ReturnMethod{set;get;}
+    public int? ReturnStoreId{set;get;}
 }
 
 public class ProductExchangeFrom

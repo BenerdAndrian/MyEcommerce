@@ -74,6 +74,8 @@ public interface IAfterSalesService
 
     // Kiểm định hàng trả về kho. Return đạt → ghi số lượng đã trả + nghĩa vụ hoàn tiền (refund ledger)
     Task<InspectionResultDto> ApproveInspection(int afterSaleId, string? note);
+    // Hệ quả kiểm định đạt (kho + quầy R3), trong transaction của caller
+    Task ApplyInspectionApprovedAsync(AfterSales afterSale, CancellationToken cancellationToken = default);
     Task<InspectionResultDto> RejectInspection(int afterSaleId, string? note, InspectionReason reason);
 
     // Ghi bù nghĩa vụ hoàn cho return đã kiểm định đạt (idempotent)

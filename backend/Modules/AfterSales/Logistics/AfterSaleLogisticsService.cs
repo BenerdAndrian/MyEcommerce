@@ -81,8 +81,10 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         IWarehouseScope warehouseScope,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider,
-        ILogger<AfterSaleLogisticsService> logger)
+        ILogger<AfterSaleLogisticsService> logger,
+        IAfterSaleReturnMethods returnMethods)
     {
+        _returnMethods = returnMethods;
         _afterSalesRepository = afterSalesRepository;
         _orderWarehouseRepository = orderWarehouseRepository;
         _shipmentRepository = shipmentRepository;
@@ -110,6 +112,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
     }
 
     private readonly IAddOnPackagingScope _packagingScope;
+    private readonly IAfterSaleReturnMethods _returnMethods;
 
     private DateTime Now() => _timeProvider.GetUtcNow().UtcDateTime;
 
@@ -151,6 +154,10 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
 
         if (afterSale.ReturnReceivedAt != null)
             throw new BadRequestException("Kho đã nhận hàng trả, không cần vận đơn trả hàng.");
+
+        // R3: khách mang tới cửa hàng → nhận tại quầy, không có vận đơn trả
+        if (!_returnMethods.Get(afterSale.ReturnMethod).UsesCarrierShipment)
+            throw new BadRequestException("Khách mang hàng tới cửa hàng: không tạo vận đơn trả hàng.");
 
         // Idempotent: đã có shipment trả hàng → trả về
         if (await FindShipmentsAsync(afterSaleId, AfterSaleShipmentPurpose.Return) is { Count: > 0 })

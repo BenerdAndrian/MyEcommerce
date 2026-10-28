@@ -6,7 +6,11 @@ public class ReturnRequestModel
     public int Quantity{set;get;}
     public ReturnReason Reason{set;get;}
     public string? Note{set;get;}
-    public List<IFormFile> ImageFiles{set;get;}
+    // Ảnh minh chứng tùy chọn (service bỏ qua khi rỗng); không-null làm model binding bắt buộc gửi ảnh (live check s15v R3)
+    public List<IFormFile>? ImageFiles{set;get;}
      public int PickUpAddressId{set;get;}
+    // R3: 0 Carrier (vận đơn trả hàng) | 1 InStore (mang tới cửa hàng, ReturnStoreId = cửa hàng dự kiến)
+    public ReturnMethod ReturnMethod{set;get;}
+    public int? ReturnStoreId{set;get;}
 
 }

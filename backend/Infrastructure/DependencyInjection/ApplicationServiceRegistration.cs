@@ -387,7 +387,11 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IAftersaleImageService, AfterSaleImageService>();
         services.AddScoped<IAfterSalesService, AfterSalesService>();
         services.AddScoped<IInPersonReturnService, InPersonReturnService>();
+        services.AddScoped<IInPersonOnlineReturnService, InPersonOnlineReturnService>();
         services.AddScoped<IAfterSaleLogisticsService, AfterSaleLogisticsService>();
+        // R3: cách gửi trả (lõi: hãng vận chuyển; module cửa hàng thêm InStore)
+        services.AddScoped<IAfterSaleReturnMethod, CarrierReturnMethod>();
+        services.AddScoped<IAfterSaleReturnMethods, AfterSaleReturnMethods>();
 
         // Reviews / social
         services.AddScoped<ICommentRepository, CommentRepository>();
