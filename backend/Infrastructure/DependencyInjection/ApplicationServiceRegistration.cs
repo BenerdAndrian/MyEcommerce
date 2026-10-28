@@ -361,6 +361,7 @@ public static class ApplicationServiceRegistration
         // s15v CC1a: phương án theo cách nhận hàng; module Stores thay NoStorePickupPlanner bằng bản thật
         services.AddScoped<ICheckoutShippingPlanner, CheckoutShippingPlanner>();
         services.AddScoped<IStorePickupPlanner, NoStorePickupPlanner>();
+        services.AddScoped<IStorePickupLifecycle, NoStorePickupLifecycle>();
         services.AddScoped<IWarehouseAllocationService, WarehouseAllocationService>();
         services.AddScoped<IWarehouseShippingMethodRepository, WarehouseShippingMethodRepository>();
         services.AddScoped<IShippingSystemConfigRepository, ShippingSystemConfigRepository>();

@@ -21,6 +21,9 @@ public partial class PackingService
 
         EnsurePackingEditable(shipment);
 
+        // s15v CC1b: kiện nhận tại cửa hàng không gửi carrier → không cần cân / đo
+        var isStorePickup = shipment.CheckoutShippingMethod == ShippingMethodType.StorePickup;
+
         if (shipment.Parcels.Count == 0)
         {
             throw new BadRequestException(
@@ -35,10 +38,11 @@ public partial class PackingService
                     $"Parcel {parcel.Id} không có sản phẩm.");
             }
 
-            if (parcel.ParcelWeight <= 0 ||
+            if (!isStorePickup &&
+                (parcel.ParcelWeight <= 0 ||
                 parcel.ParcelHeight <= 0 ||
                 parcel.ParcelWidth <= 0 ||
-                parcel.ParcelLength <= 0)
+                parcel.ParcelLength <= 0))
             {
                 throw new BadRequestException(
                     $"Parcel {parcel.Id} chưa có kích thước/khối lượng, cần nhập spec thực tế.");
@@ -59,11 +63,15 @@ public partial class PackingService
             shipment.OrderWarehouse.OrderId,
             cancellationToken);
 
+        // s15v CC1b: mở phiếu nhận hàng (sẵn sàng + mã + hạn giữ + thông báo) cùng lần lưu này
+        if (isStorePickup)
+            await _storePickupLifecycle.OnPackedAsync(shipment.OrderWarehouse.Order, shipment, cancellationToken);
+
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         // Parcel đã bị chỉnh tay -> external shipment lúc checkout không còn
-        // đúng, lấy rate mới luôn
-        if (shipment.IsManuallyAdjusted)
+        // đúng, lấy rate mới luôn (kiện nhận tại cửa hàng không có rate)
+        if (shipment.IsManuallyAdjusted && !isStorePickup)
         {
             return await GetRatesAsync(
                 shipmentId,

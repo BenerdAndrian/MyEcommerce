@@ -36,6 +36,7 @@ public partial class PackingService : IPackingService
     private readonly IBaseRepository<Countries> _countryRepository;
     private readonly IRedisService _redisService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IStorePickupLifecycle _storePickupLifecycle;
     private readonly IWarehouseScope _warehouseScope;
     private readonly ILogger<PackingService> _logger;
     private readonly IBusinessSettingsService _businessSettings;
@@ -61,8 +62,10 @@ public partial class PackingService : IPackingService
         IWarehouseScope warehouseScope,
         ILogger<PackingService> logger,
         IBusinessSettingsService businessSettings,
-        IVariantLookupService variantLookup)
+        IVariantLookupService variantLookup,
+        IStorePickupLifecycle storePickupLifecycle)
     {
+        _storePickupLifecycle = storePickupLifecycle;
         _variantLookup = variantLookup;
         _businessSettings = businessSettings;
         _warehouseScope = warehouseScope;

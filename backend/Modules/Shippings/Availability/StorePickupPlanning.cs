@@ -48,6 +48,19 @@ public sealed class NoStorePickupPlanner : IStorePickupPlanner
         throw new BadRequestException(StorePickupPlanRules.NotSupportedMessage);
 }
 
+// s15v CC1b: kiện nhận tại cửa hàng vừa được xác nhận đóng gói → module Stores mở phiếu nhận hàng (sẵn sàng, mã, hạn giữ,
+// thông báo). Gọi TRONG transaction / SaveChanges của xác nhận đóng gói (caller lưu) → không có kiện đã đóng mà thiếu phiếu.
+public interface IStorePickupLifecycle
+{
+    Task OnPackedAsync(es.Order order, OrderWarehouseShipment shipment, CancellationToken ct = default);
+}
+
+// Gói không có module Stores: không có đơn nhận tại cửa hàng nên không có gì để làm
+public sealed class NoStorePickupLifecycle : IStorePickupLifecycle
+{
+    public Task OnPackedAsync(es.Order order, OrderWarehouseShipment shipment, CancellationToken ct = default) => Task.CompletedTask;
+}
+
 // Luật thuần: dựng phương án nhận tại cửa hàng (một kho, một kiện, phí 0)
 public static class StorePickupPlanRules
 {

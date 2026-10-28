@@ -58,5 +58,7 @@ public enum NotificationTypes
     // s15v điều chuyển kho / bổ sung hàng / ngưỡng tồn
     StockTransferUpdated,
     ReplenishmentUpdated,
-    LowStockAlert
+    LowStockAlert,
+    // s15v CC1b: đơn online nhận tại cửa hàng đã sẵn sàng (kèm mã nhận hàng)
+    StorePickupReady
 }

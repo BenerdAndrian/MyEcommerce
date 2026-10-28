@@ -105,6 +105,10 @@ public static class BusinessSettingKeys
     // R3b: phiếu hẹn nhận hàng đổi tại cửa hàng — chờ hàng về tối đa / giữ hàng chờ khách tới tối đa (ngày)
     public const string PosReplacementPickupWaitDays = "Pos.ReplacementPickupWaitDays";
     public const string PosReplacementPickupHoldDays = "Pos.ReplacementPickupHoldDays";
+    // s15v CC3 (design/store-fulfilment.md): đơn online nhận tại cửa hàng — giữ hàng bao nhiêu ngày sau khi sẵn sàng
+    // (đã trả trước / trả khi nhận); snapshot vào phiếu lúc sẵn sàng
+    public const string PickupHoldDays = "Pickup.HoldDays";
+    public const string PickupUnpaidHoldDays = "Pickup.UnpaidHoldDays";
     // s15v (T8): ngưỡng tồn tối thiểu mặc định khi variant / sản phẩm không cấu hình riêng (0 = không cảnh báo);
     // công tắc chung cảnh báo chạm ngưỡng (độc lập với cấu hình ngưỡng; từng người còn tự tắt được cho mình)
     public const string InventoryDefaultReorderPoint = "Inventory.DefaultReorderPoint";
@@ -156,6 +160,10 @@ public static class BusinessSettingKeys
                 "Phiếu hẹn nhận hàng đổi tại cửa hàng: chờ hàng về tối đa bao nhiêu ngày; quá hạn → giao tới địa chỉ khách (nếu có) hoặc Admin xử lý"),
             new BusinessSettingDefinition(PosReplacementPickupHoldDays, 7, 1, 30, "days",
                 "Phiếu hẹn nhận hàng đổi: giữ hàng chờ khách tới tối đa bao nhiêu ngày sau khi báo có hàng"),
+            new BusinessSettingDefinition(PickupHoldDays, 3, 1, 30, "days",
+                "Đơn online nhận tại cửa hàng ĐÃ TRẢ TRƯỚC: giữ hàng tối đa bao nhiêu ngày sau khi sẵn sàng; quá hạn → hủy đơn, hoàn đủ"),
+            new BusinessSettingDefinition(PickupUnpaidHoldDays, 1, 1, 30, "days",
+                "Đơn online nhận tại cửa hàng TRẢ KHI NHẬN: giữ hàng tối đa bao nhiêu ngày sau khi sẵn sàng; quá hạn → hủy đơn, nhả hàng"),
             new BusinessSettingDefinition(PosTransferWaitMinutes, 15, 1, 120, "minutes",
                 "Chờ khách chuyển khoản tại quầy tối đa bao nhiêu phút; hết hạn → hủy yêu cầu và trả hàng đang giữ"),
             new BusinessSettingDefinition(PosShiftCashVarianceLimit, 50_000, 0, 10_000_000, "currency",
