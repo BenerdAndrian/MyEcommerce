@@ -3,6 +3,9 @@ using es;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
+// Một khoản hoàn của trả hàng; Offset = bù trừ vào đơn đổi tại quầy (không chi tiền)
+public sealed record ReturnRefundPart(PaymentRefund Refund, bool Offset);
+
 public class PaymentRefundDto
 {
     public int Id { get; set; }
@@ -88,7 +91,8 @@ public interface IPaymentRefundService
     // (policy 6). Chạy trong transaction của caller (caller SaveChanges). Rỗng = không có gì để hoàn
     // (chưa thanh toán, quà tặng, giá 0) hoặc đã ghi trước đó. ✏️ s15v: đơn nhiều phần thanh toán (tại quầy) → một
     // khoản / phần, tiền mặt trước (RefundAllocationRules); đơn một payment như cũ.
-    Task<List<PaymentRefund>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity);
+    // offset (s15v đổi hàng tại quầy): phần tiền tối đa được bù thẳng vào đơn mới (đánh dấu Offset; caller hoàn tất không chi tiền).
+    Task<List<ReturnRefundPart>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity, decimal offset = 0m);
 
     // Đổi hàng rẻ hơn giá đã trả (policy 22): hoàn phần chênh lệch (tiền hàng). Idempotent theo after-sale.
     // Chạy trong transaction của caller. null = đã ghi trước đó hoặc đơn chưa thu tiền.
@@ -330,7 +334,7 @@ public class PaymentRefundService : IPaymentRefundService
         .Select(x => x.OrderItemAddOnId!.Value)
         .ToHashSet();
 
-    public async Task<List<PaymentRefund>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity)
+    public async Task<List<ReturnRefundPart>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity, decimal offset = 0m)
     {
         var idempotencyKey = $"aftersale:{afterSaleId}:return";
 
@@ -379,19 +383,19 @@ public class PaymentRefundService : IPaymentRefundService
             .GroupBy(x => x.PaymentId)
             .ToDictionary(x => x.Key, x => x.Sum(r => r.Amount));
         var parts = payments.Select(x => new RefundAllocationRules.Part(
-            x.Id, x.PaymentMethods?.PaymentMethodType == PaymentMethodType.Cash,
+            x.Id, x.PaymentMethods != null && PaymentMethodRules.RefundsAsCashAtCounter(x.PaymentMethods.PaymentMethodType),
             Math.Max(0m, x.Amount - committed.GetValueOrDefault(x.Id)))).ToList();
 
         var wanted = product + shipping;
-        var allocation = RefundAllocationRules.Allocate(wanted, parts);
+        var allocation = RefundAllocationRules.Allocate(wanted, parts, offset);
         var allocated = allocation.Sum(x => x.Amount);
         string? note = allocated < wanted
             ? $"Giới hạn theo số tiền còn có thể hoàn của payment ({parts.Sum(x => x.Available)})."
             : null;
 
-        var created = new List<PaymentRefund>();
+        var created = new List<ReturnRefundPart>();
         var productLeft = Math.Min(product, allocated);
-        foreach (var (paymentId, amount) in allocation)
+        foreach (var (paymentId, amount, isOffset) in allocation)
         {
             // Tiền hàng trước, phần còn lại là phí ship (đơn tại quầy không có ship)
             var productPart = Math.Min(productLeft, amount);
@@ -410,11 +414,11 @@ public class PaymentRefundService : IPaymentRefundService
                 OtherAmount = 0m,
                 Currency = order.Currency,
                 Reason = PaymentRefundReason.AfterSaleReturn,
-                IdempotencyKey = created.Count == 0 ? idempotencyKey : $"{idempotencyKey}:p{paymentId}",
-                Note = note
+                IdempotencyKey = created.Count == 0 ? idempotencyKey : $"{idempotencyKey}:{(isOffset ? "x" : "p")}{paymentId}",
+                Note = isOffset ? RefundAllocationRules.OffsetNote : note
             };
             await AddRefundAsync(refund);
-            created.Add(refund);
+            created.Add(new ReturnRefundPart(refund, isOffset));
         }
         return created;
     }

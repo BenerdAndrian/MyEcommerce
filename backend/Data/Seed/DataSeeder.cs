@@ -711,6 +711,15 @@ public static class SeedData
                 PaymentCode = "BANK_TRANSFER",
                 PaymentMethodType = PaymentMethodType.BankTransfer,
                 isActive = true
+            },
+            // s15v: đổi hàng tại quầy (bù trừ, hệ thống tự tạo; không phương thức nào cho khách chọn)
+            new PaymentMethods
+            {
+                Id = 6,
+                PaymentName = "Bù trừ hàng đổi tại quầy",
+                PaymentCode = "EXCHANGE_CREDIT",
+                PaymentMethodType = PaymentMethodType.ExchangeCredit,
+                isActive = true
             }
         );
 
