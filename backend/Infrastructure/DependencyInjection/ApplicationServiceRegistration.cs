@@ -189,6 +189,7 @@ public static class ApplicationServiceRegistration
         // Mua hàng / gia công (s15e P1, design/procurement.md)
         services.AddScoped<IPartnerService, PartnerService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        services.AddScoped<IIncomingStockSource, PurchaseOrderIncomingStockSource>();
         // Thông tin shop in trên PO gửi đối tác (P5)
         services.Configure<StoreProfileOptions>(configuration.GetSection(StoreProfileOptions.SectionName));
         // Chứng từ mua hàng trên kho riêng tư (s15e P3b)
@@ -259,6 +260,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IStockTransferService, StockTransferService>();
         // s15v KS1: chuyển đổi tồn một bước (hàng trơn → hàng khắc sẵn)
         services.AddScoped<IStockConversionService, StockConversionService>();
+        // s15v HH2: nguồn hàng đang về một kho (điều chuyển; PO đăng ký ở Procurement) — thêm nguồn = thêm một IIncomingStockSource
+        services.AddScoped<IIncomingStockSource, TransferIncomingStockSource>();
         // Điều chuyển qua nhà vận chuyển: vận đơn + nhận tracking (điểm mở rộng của ShipmentTrackingService)
         services.AddScoped<ITransferShippingService, TransferShippingService>();
         services.AddScoped<ICarrierTrackingTarget, TransferCarrierTrackingTarget>();

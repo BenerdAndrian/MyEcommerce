@@ -67,5 +67,7 @@ public enum NotificationTypes
     // s15v TD4: chuyển hoàn tự động bị chặn (thiếu số dư / vượt hạn mức)
     RefundPayoutBlocked,
     // s15v O3-2: đơn được cửa hàng đặt hộ (khách kiểm tra, báo sai nếu không phải mình)
-    AssistedOrderPlaced
+    AssistedOrderPlaced,
+    // s15v HH2: hàng khách chờ đã về cửa hàng
+    BackInStockAvailable
 }

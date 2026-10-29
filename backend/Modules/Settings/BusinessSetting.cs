@@ -111,6 +111,9 @@ public static class BusinessSettingKeys
     public const string PickupUnpaidHoldDays = "Pickup.UnpaidHoldDays";
     // s15v CC1d: nhắc khách tới lấy hàng bao nhiêu giờ trước khi hết hạn giữ (0 = không nhắc)
     public const string PickupReminderHoursBefore = "Pickup.ReminderHoursBefore";
+    // s15v HH2: phiếu báo khi có hàng — chờ tối đa bao nhiêu ngày; hàng đang chuyển chưa có ngày → gợi ý hẹn sau bao nhiêu ngày
+    public const string PosBackInStockWaitDays = "Pos.BackInStockWaitDays";
+    public const string PosIncomingTransitDays = "Pos.IncomingTransitDays";
     // s15v TD2 (design/refund-payouts.md): chuyển khoản hoàn tự động — công tắc (mặc định tắt), ngưỡng quản lý cửa hàng tự duyệt, hạn mức / ngày
     public const string RefundsAutoPayoutEnabled = "Refunds.AutoPayoutEnabled";
     public const string RefundsAutoPayoutMaxAmount = "Refunds.AutoPayoutMaxAmount";
@@ -176,6 +179,10 @@ public static class BusinessSettingKeys
                 "Khoản hoàn chuyển khoản tối đa quản lý cửa hàng tự duyệt; lớn hơn → chờ Admin duyệt"),
             new BusinessSettingDefinition(RefundsAutoPayoutDailyLimit, 20_000_000, 0, 2_000_000_000, "currency",
                 "Tổng tiền chuyển hoàn tự động tối đa mỗi ngày; vượt → giữ lại, báo Admin"),
+            new BusinessSettingDefinition(PosBackInStockWaitDays, 30, 1, 180, "days",
+                "Phiếu báo khi có hàng tại cửa hàng: chờ tối đa bao nhiêu ngày, quá hạn thì hết hiệu lực"),
+            new BusinessSettingDefinition(PosIncomingTransitDays, 3, 1, 30, "days",
+                "Hàng điều chuyển đang trên đường chưa có ngày dự kiến: quầy gợi ý hẹn khách sau bao nhiêu ngày"),
             new BusinessSettingDefinition(PickupReminderHoursBefore, 12, 0, 168, "hours",
                 "Đơn online nhận tại cửa hàng: nhắc khách tới lấy hàng bao nhiêu giờ trước khi hết hạn giữ; 0 = không nhắc"),
             new BusinessSettingDefinition(PosTransferWaitMinutes, 15, 1, 120, "minutes",
