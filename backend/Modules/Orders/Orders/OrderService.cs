@@ -18,6 +18,9 @@ public partial class OrderService : IOrderService
     private readonly IProductVariantRepository _productVariantRepository;
     private readonly IOrderRepository _orderRepository;
     private readonly IInventoryService _inventoryService;
+    // s15v F&B: giữ / nhả / xuất theo dòng đơn (món làm khi gọi = nguyên liệu đã chụp)
+    private readonly IOrderLineStock _lineStock;
+    private readonly IRecipeBook _recipeBook;
     private readonly IPaymentRepository _paymentRepository;
     private readonly IPaymentService _paymentService;
     private readonly ICartRepository _cartRepository;
@@ -58,6 +61,8 @@ public partial class OrderService : IOrderService
         IProductVariantRepository productVariantRepository,
         IOrderRepository orderRepository,
         IInventoryService inventoryService,
+        IOrderLineStock lineStock,
+        IRecipeBook recipeBook,
         IPaymentRepository paymentRepository,
         IPaymentService paymentService,
         ICartRepository cartRepository,
@@ -98,6 +103,8 @@ public partial class OrderService : IOrderService
         _productVariantRepository = productVariantRepository;
         _orderRepository = orderRepository;
         _inventoryService = inventoryService;
+        _lineStock = lineStock;
+        _recipeBook = recipeBook;
         _paymentRepository = paymentRepository;
         _paymentService = paymentService;
         _cartRepository = cartRepository;
@@ -319,6 +326,9 @@ public partial class OrderService : IOrderService
                     addOnsByVariant,
                     materials);
 
+            // s15v F&B 1b: món làm khi gọi chụp định lượng hiện tại lên dòng (giữ / xuất / hủy theo đúng lượng này)
+            await ApplyRecipesAsync(order, variants.Values);
+
             // s15v CC1a: nhận tại cửa hàng — "địa chỉ giao" = địa chỉ cửa hàng, người nhận = người khách khai
             if (planned.PickupStore is { } pickupStore)
                 OrderPickupRules.Apply(order, pickupStore, session.PickupContactName, session.PickupContactPhone);
@@ -377,13 +387,7 @@ public partial class OrderService : IOrderService
             {
                 foreach (var item in orderWarehouse.Items)
                 {
-                    await _inventoryService.ReserveStockAsync(
-                        new ReserveInventoryDto
-                        {
-                            ProductVariantID = item.ProductVariantId,
-                            WarehouseID = orderWarehouse.WarehouseId,
-                            ReservedProductQuantity = item.Quantity
-                        });
+                    await _lineStock.ReserveAsync(item.OrderItemId, item.ProductVariantId, orderWarehouse.WarehouseId, item.Quantity);
                 }
             }
 
@@ -957,6 +961,19 @@ public partial class OrderService : IOrderService
         shipment.ProviderMappings.Add(provider);
     }
 
+    private async Task ApplyRecipesAsync(Order order, IEnumerable<ProductVariants> variants)
+    {
+        var byId = variants.ToDictionary(x => x.Id);
+        var dishIds = byId.Values.Where(x => x.Product.StockTracking == ProductStockTracking.Recipe).Select(x => x.Id).ToList();
+        IReadOnlyDictionary<int, IReadOnlyList<RecipeComponent>> recipes = dishIds.Count == 0
+            ? new Dictionary<int, IReadOnlyList<RecipeComponent>>()
+            : await _recipeBook.GetRecipesAsync(dishIds);
+        if (dishIds.FirstOrDefault(x => !recipes.ContainsKey(x)) is var noRecipe and > 0)
+            throw new BadRequestException(OrderLineStockRules.NoRecipeMessage(byId[noRecipe].SKU) + " " + CheckoutChangedMessage);
+        foreach (var item in order.OrderItems.Where(x => !x.IsFreeLine))
+            OrderLineStockRules.ApplyRecipe(item, byId[item.ProductVariantID].Product.StockTracking, recipes);
+    }
+
     private static void AttachFulfillment(
         Order order,
         FulfillmentDraft draft)
@@ -1472,12 +1489,7 @@ public partial class OrderService : IOrderService
         {
             foreach (var item in orderWarehouse.Items)
             {
-                await _inventoryService.ReleaseStockAsync(new ReleaseInventoryDto
-                {
-                    ProductVariantID = item.ProductVariantId,
-                    WarehouseID = orderWarehouse.WarehouseId,
-                    ReleasedProductQuantity = item.Quantity
-                });
+                await _lineStock.ReleaseAsync(item.OrderItemId, item.ProductVariantId, orderWarehouse.WarehouseId, item.Quantity);
             }
 
             foreach (var shipment in orderWarehouse.Shipments)
@@ -1745,12 +1757,7 @@ public partial class OrderService : IOrderService
             {
                 foreach (var item in orderWarehouse.Items)
                 {
-                    await _inventoryService.ReleaseStockAsync(new ReleaseInventoryDto
-                    {
-                        ProductVariantID = item.ProductVariantId,
-                        WarehouseID = orderWarehouse.WarehouseId,
-                        ReleasedProductQuantity = item.Quantity
-                    });
+                    await _lineStock.ReleaseAsync(item.OrderItemId, item.ProductVariantId, orderWarehouse.WarehouseId, item.Quantity);
                 }
             }
 
@@ -1841,12 +1848,7 @@ public partial class OrderService : IOrderService
             {
                 foreach (var item in orderWarehouse.Items)
                 {
-                    await _inventoryService.ReserveStockAsync(new ReserveInventoryDto
-                    {
-                        ProductVariantID = item.ProductVariantId,
-                        WarehouseID = orderWarehouse.WarehouseId,
-                        ReservedProductQuantity = item.Quantity
-                    });
+                    await _lineStock.ReserveAsync(item.OrderItemId, item.ProductVariantId, orderWarehouse.WarehouseId, item.Quantity);
                 }
             }
 

@@ -25,6 +25,7 @@ public class InventoryService : IInventoryService
 
     private readonly IReasonTemplateService _reasons;
     private readonly ef.StoreDbContext _db;
+    private readonly ISellableStock _sellableStock;
 
     public InventoryService(
         IStockRepository StockRepository,
@@ -37,9 +38,11 @@ public class InventoryService : IInventoryService
         IWarehouseScope warehouseScope,
         IVariantCostRepository variantCosts,
         IReasonTemplateService reasons,
-        ef.StoreDbContext db)
+        ef.StoreDbContext db,
+        ISellableStock sellableStock)
     {
         _db = db;
+        _sellableStock = sellableStock;
         _reasons = reasons;
         _variantCosts = variantCosts;
         _warehouseScope = warehouseScope;
@@ -57,7 +60,8 @@ public class InventoryService : IInventoryService
         var productVariant = await _productVariantRepository.GetByIdAsync(productVariantId);
         if (productVariant == null) throw new NotFoundException("Không tìm thấy sản phẩm này.");
         // Chưa nhập kho ở đâu = còn 0 (trước s15d: 404 → chi tiết variant mới lỗi, thêm giỏ báo "không tìm thấy" thay vì hết hàng)
-        var stocks = await _StockRepository.GetStockByProductVariantIdAsync(productVariantId);
+        // F&B 1b: món làm khi gọi = tổng số phần còn làm được ở các kho (ISellableStock)
+        var stocks = await _sellableStock.ForVariantsAsync([productVariantId]);
         var TotalavailableQuantity = stocks.Sum(x => x.Available);
         return TotalavailableQuantity;
     }
@@ -330,19 +334,14 @@ public class InventoryService : IInventoryService
 
     public Task<StockResponseDto> SaleStockAsync(SaleInventoryDto dto) => SellAsync(dto, countSold: true);
 
-    // s15v F&B: món làm khi gọi — giữ + xuất từng nguyên liệu theo snapshot của dòng đơn (sổ kho theo đơn → giá vốn đơn / lãi gộp đúng).
-    // Số đã bán tính cho MÓN (không cho nguyên liệu). Không SaveChanges (transaction của caller). reserveOnly: chỉ giữ (đơn chờ).
-    public async Task ConsumeIngredientsAsync(int dishVariantId, int dishQuantity, int warehouseId, IReadOnlyCollection<(int IngredientVariantId, int Quantity)> ingredients,
-        int orderId, bool reserveOnly = false)
+    // s15v F&B: món làm khi gọi — xuất từng nguyên liệu ĐANG GIỮ theo snapshot của dòng đơn (sổ kho theo đơn → giá vốn đơn / lãi gộp đúng).
+    // Số đã bán tính cho MÓN (không cho nguyên liệu). Không SaveChanges (transaction của caller). Giữ / nhả: ReserveStockAsync / ReleaseStockAsync.
+    public async Task SellIngredientsAsync(int dishVariantId, int dishQuantity, int warehouseId, IReadOnlyCollection<(int IngredientVariantId, int Quantity)> ingredients,
+        int orderId)
     {
         foreach (var (ingredientId, quantity) in ingredients.OrderBy(x => x.IngredientVariantId))
-        {
-            await ReserveStockAsync(new ReserveInventoryDto { ProductVariantID = ingredientId, WarehouseID = warehouseId, ReservedProductQuantity = quantity });
-            if (!reserveOnly)
-                await SellAsync(new SaleInventoryDto { ProductVariantID = ingredientId, WarehouseID = warehouseId, SaleProductQuantity = quantity, OrderId = orderId }, countSold: false);
-        }
-        if (!reserveOnly)
-            await ChangeSoldQuantityAsync(dishVariantId, dishQuantity);
+            await SellAsync(new SaleInventoryDto { ProductVariantID = ingredientId, WarehouseID = warehouseId, SaleProductQuantity = quantity, OrderId = orderId }, countSold: false);
+        await ChangeSoldQuantityAsync(dishVariantId, dishQuantity);
     }
 
     // s15v F&B: hủy món chưa làm — nguyên liệu về lại kho đúng giá vốn đã xuất cho đơn; món bớt số đã bán

@@ -49,8 +49,8 @@ public interface IInventoryService
     Task<decimal?> ConvertStockAsync(int fromVariantId, int toVariantId, int warehouseId, int quantity, decimal? extraUnitCost, int conversionId, string reason);
 
     // s15v F&B (không SaveChanges): món làm khi gọi trừ / trả nguyên liệu theo snapshot định lượng của dòng đơn; số đã bán tính cho món
-    Task ConsumeIngredientsAsync(int dishVariantId, int dishQuantity, int warehouseId, IReadOnlyCollection<(int IngredientVariantId, int Quantity)> ingredients,
-        int orderId, bool reserveOnly = false);
+    Task SellIngredientsAsync(int dishVariantId, int dishQuantity, int warehouseId, IReadOnlyCollection<(int IngredientVariantId, int Quantity)> ingredients,
+        int orderId);
     Task RestockIngredientsAsync(int dishVariantId, int dishQuantity, int warehouseId, IReadOnlyCollection<(int IngredientVariantId, int Quantity)> ingredients,
         string reason, int orderId);
 

@@ -416,6 +416,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IStorePickupPlanner, NoStorePickupPlanner>();
         // s15v F&B: món làm khi gọi; module FoodService thay NoRecipeBook bằng bản thật
         services.AddScoped<IRecipeBook, NoRecipeBook>();
+        services.AddScoped<IOrderLineStock, OrderLineStock>();
+        services.AddScoped<ISellableStock, SellableStock>();
         services.AddScoped<IStorePickupLifecycle, NoStorePickupLifecycle>();
         // s15v CC1c: giao đơn nhận tại cửa hàng (module POS gọi)
         services.AddScoped<IStorePickupHandover, StorePickupHandover>();

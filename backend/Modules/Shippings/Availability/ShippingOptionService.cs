@@ -5,14 +5,17 @@ public class ShippingOptionService : IShippingOptionService
     private readonly ISuperFastShippingService _superFastShippingService;
     private readonly IShippingCalculationService _shippingCalculationService;
     private readonly IAddOnPackagingScope _packagingScope;
+    private readonly ISellableStock _sellableStock;
 
     public ShippingOptionService(
         IShippingAllocationService shippingAllocationService,
         IShippingMethodAvailabilityService shippingMethodAvailabilityService,
         ISuperFastShippingService superFastShippingService,
         IShippingCalculationService shippingCalculationService,
-        IAddOnPackagingScope packagingScope)
+        IAddOnPackagingScope packagingScope,
+        ISellableStock sellableStock)
     {
+        _sellableStock = sellableStock;
         _packagingScope = packagingScope;
         _shippingCalculationService = shippingCalculationService;
         _shippingAllocationService = shippingAllocationService;
@@ -63,6 +66,11 @@ public class ShippingOptionService : IShippingOptionService
         MergeSuperFastOptions(
             itemShippingOptions,
             superFastOptions);
+
+        // s15v F&B 1b (FB17): món làm khi gọi chỉ giao hỏa tốc — bỏ các cách giao khác của dòng món (đặt hàng kiểm lại theo đúng danh sách này)
+        var dishes = await _sellableStock.MadeToOrderAsync(items.Select(x => x.ProductVariantId).ToList());
+        foreach (var option in itemShippingOptions.Where(x => dishes.Contains(x.ProductVariantId)))
+            option.ShippingMethods.RemoveAll(x => !OrderLineStockRules.AllowsDelivery(x.Method));
 
         return new ShippingPlan
         {

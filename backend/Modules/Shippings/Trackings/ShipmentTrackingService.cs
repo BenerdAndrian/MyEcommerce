@@ -11,6 +11,7 @@ public class ShipmentTrackingService
     private readonly ICurrentUserService _currentUserService;
     private readonly IOrderWarehouseShipmentParcelProviderRepository _parcelProviderRepository;
     private readonly IInventoryService _inventoryService;
+    private readonly IOrderLineStock _lineStock;
     private readonly IFulfillmentService _fulfillmentService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOrderItemLifecycleService _orderItemLifecycleService;
@@ -25,6 +26,7 @@ public class ShipmentTrackingService
         ICurrentUserService currentUserService,
         IOrderWarehouseShipmentParcelProviderRepository parcelProviderRepository,
         IInventoryService inventoryService,
+        IOrderLineStock lineStock,
         IFulfillmentService fulfillmentService,
         IUnitOfWork unitOfWork,
         IOrderItemLifecycleService orderItemLifecycleService,
@@ -36,6 +38,7 @@ public class ShipmentTrackingService
         _afterSalesRepository = afterSalesRepository;
         _parcelProviderRepository = parcelProviderRepository;
         _inventoryService = inventoryService;
+        _lineStock = lineStock;
         _fulfillmentService = fulfillmentService;
         _unitOfWork = unitOfWork;
 
@@ -155,15 +158,8 @@ public class ShipmentTrackingService
                 // Hàng giao của đơn và hàng đổi (đã giữ tồn lúc phân bổ) thành đã bán. Hàng gửi trả lại
                 // (không đạt kiểm định) không nằm trong tồn bán được nên không đụng tồn kho.
                 foreach (var item in parcel.ParcelItems)
-                {
-                    await _inventoryService.SaleStockAsync(new SaleInventoryDto
-                    {
-                        ProductVariantID = item.ProductVariantId,
-                        WarehouseID = shipment.OrderWarehouse.WarehouseId,
-                        SaleProductQuantity = item.Quantity,
-                        OrderId = shipment.OrderWarehouse.OrderId
-                    });
-                }
+                    await _lineStock.SellAsync(item.OrderItemId, item.ProductVariantId, shipment.OrderWarehouse.WarehouseId, item.Quantity,
+                        shipment.OrderWarehouse.OrderId);
             }
 
             parcel.Status = newStatus.Value;

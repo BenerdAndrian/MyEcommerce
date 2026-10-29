@@ -15,7 +15,7 @@ public interface IStorePickupHandover
 public sealed class StorePickupHandover(
     IOrderRepository orders,
     IPaymentRepository payments,
-    IInventoryService inventory,
+    IOrderLineStock lineStock,
     IFulfillmentService fulfillment,
     IOrderItemLifecycleService lifecycle,
     IShipmentTrackingEventsRepository trackingEvents) : IStorePickupHandover
@@ -51,13 +51,7 @@ public sealed class StorePickupHandover(
         foreach (var parcel in shipment.Parcels)
         {
             foreach (var item in parcel.ParcelItems)
-                await inventory.SaleStockAsync(new SaleInventoryDto
-                {
-                    ProductVariantID = item.ProductVariantId,
-                    WarehouseID = shipment.OrderWarehouse.WarehouseId,
-                    SaleProductQuantity = item.Quantity,
-                    OrderId = orderId
-                });
+                await lineStock.SellAsync(item.OrderItemId, item.ProductVariantId, shipment.OrderWarehouse.WarehouseId, item.Quantity, orderId, ct);
             parcel.Status = ParcelStatus.Delivered;
         }
 

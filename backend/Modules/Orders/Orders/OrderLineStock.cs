@@ -1,16 +1,17 @@
+using ef;
 using es;
+using Microsoft.EntityFrameworkCore;
 
 // s15v F&B (design/food-beverage.md §1 "trừ kho một chỗ", FB10): dòng đơn đụng kho theo snapshot OrderItem.StockTracking.
-// Stocked → chính variant; Recipe → nguyên liệu đã chụp trên dòng (OrderItem.Ingredients); None → không đụng kho.
-// Luật thuần ở OrderLineStockRules; OrderLineStock là chỗ duy nhất các luồng gọi để giữ / xuất / nhập lại một dòng.
+// Stocked → chính variant; Recipe → nguyên liệu đã chụp trên dòng (OrderItem.Ingredients, chia theo số lượng khi giao / nhả một phần);
+// None → không đụng kho. Luật thuần ở OrderLineStockRules; IOrderLineStock là chỗ duy nhất các luồng gọi (quầy, đặt online, đổi địa chỉ,
+// hủy, carrier lấy hàng, giao tại cửa hàng).
 public static class OrderLineStockRules
 {
     public const int MaxRecipeQuantity = 1_000_000;
 
     public static string NoRecipeMessage(string sku) => $"{sku}: món chưa có định lượng, chưa bán được.";
     public static string SoldOutMessage(string sku) => $"{sku}: tạm hết món.";
-    public const string MadeToOrderOnlyAtCounterMessage =
-        "Món làm khi gọi / không theo dõi tồn chỉ bán ngay tại quầy (tiền mặt hoặc chuyển khoản xác nhận ngay), chưa nhận giữ chờ.";
 
     // Nguyên liệu cho cả dòng: định lượng 1 phần × số phần, gộp theo nguyên liệu. ⚙️ checked: định lượng lớn × số lượng không tràn số âm.
     public static List<(int IngredientVariantId, int Quantity)> Ingredients(IReadOnlyList<RecipeComponent> recipe, int quantity) =>
@@ -18,6 +19,20 @@ public static class OrderLineStockRules
             .Select(g => (g.Key, checked(g.Sum(x => x.Quantity) * quantity)))
             .OrderBy(x => x.Key)
             .ToList();
+
+    // Phần nguyên liệu của `quantity` phần trong dòng `lineQuantity` phần (giao / nhả một phần). Snapshot = định lượng × số phần nên chia hết.
+    public static List<(int IngredientVariantId, int Quantity)> Portion(IEnumerable<(int IngredientVariantId, int Quantity)> lineIngredients,
+        int lineQuantity, int quantity)
+    {
+        if (quantity <= 0 || quantity > lineQuantity)
+            throw new InvalidOperationException($"Số phần {quantity} ngoài dòng {lineQuantity} phần.");
+        return lineIngredients
+            .Select(x => x.Quantity % lineQuantity == 0
+                ? (x.IngredientVariantId, x.Quantity / lineQuantity * quantity)
+                : throw new InvalidOperationException($"Nguyên liệu {x.IngredientVariantId} của dòng không chia đều theo phần."))
+            .OrderBy(x => x.IngredientVariantId)
+            .ToList();
+    }
 
     // Lượng cần trừ ở kho cho các dòng (variant → số lượng): hàng có tồn = chính nó, món theo định lượng = nguyên liệu, không theo dõi = bỏ.
     // Dòng Recipe phải có định lượng (caller kiểm trước bằng NoRecipeMessage).
@@ -45,51 +60,91 @@ public static class OrderLineStockRules
             return 0;
         return perPortion.Min(x => Math.Max(0, available.GetValueOrDefault(x.IngredientVariantId)) / x.Quantity);
     }
-}
 
-public static class OrderLineStock
-{
-    // Chụp nguyên liệu lên dòng khi tạo đơn (Recipe); dòng khác giữ nguyên
+    public const string MadeToOrderNoDeliveryMessage =
+        "Món làm khi gọi chỉ giao hỏa tốc trong bán kính của cửa hàng / kho còn làm được món; địa chỉ này hiện không giao được món.";
+
+    // FB17: món làm khi gọi chỉ giao hỏa tốc (trong bán kính hỏa tốc của kho) hoặc khách nhận tại cửa hàng
+    public static bool AllowsDelivery(ShippingMethodType method) =>
+        method is ShippingMethodType.Superfast or ShippingMethodType.StorePickup;
+
+    // Chụp nguyên liệu lên dòng khi tạo đơn (Recipe); dòng khác chỉ ghi cách theo dõi
     public static void ApplyRecipe(OrderItem item, ProductStockTracking tracking, IReadOnlyDictionary<int, IReadOnlyList<RecipeComponent>> recipes)
     {
         item.StockTracking = tracking;
         if (tracking != ProductStockTracking.Recipe)
             return;
-        item.Ingredients = OrderLineStockRules.Ingredients(recipes[item.ProductVariantID], item.Quantity)
+        item.Ingredients = Ingredients(recipes[item.ProductVariantID], item.Quantity)
             .Select(x => new OrderItemIngredient { IngredientVariantId = x.IngredientVariantId, Quantity = x.Quantity })
             .ToList();
     }
+}
 
-    // Giữ (+ xuất bán) một dòng tại kho của dòng. Không SaveChanges (transaction của caller).
-    public static async Task ReserveAndSellAsync(IInventoryService inventory, OrderItem item, int orderId, bool reserveOnly)
+// Không SaveChanges (transaction của caller). orderItemId = 0 (không rõ dòng) → coi như hàng có tồn của variantId.
+public interface IOrderLineStock
+{
+    Task ReserveAsync(int orderItemId, int variantId, int warehouseId, int quantity, CancellationToken ct = default);
+    Task ReleaseAsync(int orderItemId, int variantId, int warehouseId, int quantity, CancellationToken ct = default);
+    // Từ phần đang giữ → đã bán (sổ kho theo đơn: giá vốn). Món: số đã bán tính cho món.
+    Task SellAsync(int orderItemId, int variantId, int warehouseId, int quantity, int orderId, CancellationToken ct = default);
+    // Đã bán → về lại kho đúng giá vốn đã xuất (hủy món chưa làm / trả hàng)
+    Task RestockAsync(int orderItemId, int variantId, int warehouseId, int quantity, string reason, int orderId, CancellationToken ct = default);
+}
+
+public sealed class OrderLineStock(StoreDbContext db, IInventoryService inventory) : IOrderLineStock
+{
+    public async Task ReserveAsync(int orderItemId, int variantId, int warehouseId, int quantity, CancellationToken ct = default)
     {
-        switch (item.StockTracking)
-        {
-            case ProductStockTracking.Stocked:
-                await inventory.ReserveStockAsync(new ReserveInventoryDto { ProductVariantID = item.ProductVariantID, WarehouseID = item.WarehouseId, ReservedProductQuantity = item.Quantity });
-                if (!reserveOnly)
-                    await inventory.SaleStockAsync(new SaleInventoryDto { ProductVariantID = item.ProductVariantID, WarehouseID = item.WarehouseId, SaleProductQuantity = item.Quantity, OrderId = orderId });
-                break;
-            case ProductStockTracking.Recipe:
-                await inventory.ConsumeIngredientsAsync(item.ProductVariantID, item.Quantity, item.WarehouseId, Snapshot(item), orderId, reserveOnly);
-                break;
-        }
+        var line = await LineAsync(orderItemId, ct);
+        if (Tracking(line) == ProductStockTracking.Stocked)
+            await inventory.ReserveStockAsync(new ReserveInventoryDto { ProductVariantID = variantId, WarehouseID = warehouseId, ReservedProductQuantity = quantity });
+        else if (Tracking(line) == ProductStockTracking.Recipe)
+            foreach (var (ingredientId, needed) in Portion(line!, quantity))
+                await inventory.ReserveStockAsync(new ReserveInventoryDto { ProductVariantID = ingredientId, WarehouseID = warehouseId, ReservedProductQuantity = needed });
     }
 
-    // Hàng / nguyên liệu đã xuất về lại kho (hủy đơn chưa làm). Recipe cần Include OrderItem.Ingredients.
-    public static async Task RestockAsync(IInventoryService inventory, OrderItem item, string reason, int orderId)
+    public async Task ReleaseAsync(int orderItemId, int variantId, int warehouseId, int quantity, CancellationToken ct = default)
     {
-        switch (item.StockTracking)
-        {
-            case ProductStockTracking.Stocked:
-                await inventory.RestockReturnedAsync(item.ProductVariantID, item.WarehouseId, item.Quantity, reason, orderId);
-                break;
-            case ProductStockTracking.Recipe:
-                await inventory.RestockIngredientsAsync(item.ProductVariantID, item.Quantity, item.WarehouseId, Snapshot(item), reason, orderId);
-                break;
-        }
+        var line = await LineAsync(orderItemId, ct);
+        if (Tracking(line) == ProductStockTracking.Stocked)
+            await inventory.ReleaseStockAsync(new ReleaseInventoryDto { ProductVariantID = variantId, WarehouseID = warehouseId, ReleasedProductQuantity = quantity });
+        else if (Tracking(line) == ProductStockTracking.Recipe)
+            foreach (var (ingredientId, held) in Portion(line!, quantity))
+                await inventory.ReleaseStockAsync(new ReleaseInventoryDto { ProductVariantID = ingredientId, WarehouseID = warehouseId, ReleasedProductQuantity = held });
     }
 
-    private static List<(int IngredientVariantId, int Quantity)> Snapshot(OrderItem item) =>
-        item.Ingredients.Select(x => (x.IngredientVariantId, x.Quantity)).ToList();
+    public async Task SellAsync(int orderItemId, int variantId, int warehouseId, int quantity, int orderId, CancellationToken ct = default)
+    {
+        var line = await LineAsync(orderItemId, ct);
+        if (Tracking(line) == ProductStockTracking.Stocked)
+            await inventory.SaleStockAsync(new SaleInventoryDto { ProductVariantID = variantId, WarehouseID = warehouseId, SaleProductQuantity = quantity, OrderId = orderId });
+        else if (Tracking(line) == ProductStockTracking.Recipe)
+            await inventory.SellIngredientsAsync(line!.ProductVariantID, quantity, warehouseId, Portion(line, quantity), orderId);
+    }
+
+    public async Task RestockAsync(int orderItemId, int variantId, int warehouseId, int quantity, string reason, int orderId, CancellationToken ct = default)
+    {
+        var line = await LineAsync(orderItemId, ct);
+        if (Tracking(line) == ProductStockTracking.Stocked)
+            await inventory.RestockReturnedAsync(variantId, warehouseId, quantity, reason, orderId);
+        else if (Tracking(line) == ProductStockTracking.Recipe)
+            await inventory.RestockIngredientsAsync(line!.ProductVariantID, quantity, warehouseId, Portion(line, quantity), reason, orderId);
+    }
+
+    private static ProductStockTracking Tracking(OrderItem? line) => line?.StockTracking ?? ProductStockTracking.Stocked;
+
+    private static List<(int IngredientVariantId, int Quantity)> Portion(OrderItem line, int quantity) =>
+        OrderLineStockRules.Portion(line.Ingredients.Select(x => (x.IngredientVariantId, x.Quantity)), line.Quantity, quantity);
+
+    // Dòng đang được theo dõi trong request (vừa tạo / đã nạp) dùng luôn; món làm khi gọi cần nguyên liệu đã chụp → nạp nếu chưa có
+    private async Task<OrderItem?> LineAsync(int orderItemId, CancellationToken ct)
+    {
+        if (orderItemId <= 0)
+            return null;
+        var line = db.Set<OrderItem>().Local.FirstOrDefault(x => x.Id == orderItemId)
+                   ?? await db.Set<OrderItem>().Include(x => x.Ingredients).SingleOrDefaultAsync(x => x.Id == orderItemId, ct);
+        if (line is { StockTracking: ProductStockTracking.Recipe, Ingredients.Count: 0 })
+            await db.Entry(line).Collection(x => x.Ingredients).LoadAsync(ct);
+        return line;
+    }
 }

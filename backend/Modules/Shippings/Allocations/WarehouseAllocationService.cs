@@ -3,13 +3,14 @@ using AutoMapper;
 public class WarehouseAllocationService
     : IWarehouseAllocationService
 {
-    private readonly IStockRepository _stockRepository;
+    // s15v F&B 1b: tồn bán được (hàng có tồn + số phần còn làm được của món theo kho)
+    private readonly ISellableStock _stockRepository;
     private readonly IWarehouseRepository _warehouseRepository;
     private readonly IWarehouseShippingMethodRepository _warehouseShippingMethods;
     private readonly IMapper _mapper;
 
     public WarehouseAllocationService(
-        IStockRepository stockRepository,
+        ISellableStock stockRepository,
         IWarehouseRepository warehouseRepository,
         IWarehouseShippingMethodRepository warehouseShippingMethods,
         IMapper mapper)
@@ -92,7 +93,7 @@ public class WarehouseAllocationService
 
         var stocks =
             await _stockRepository
-                .GetAllProductVariantStocks(itemIds);
+                .ForVariantsAsync(itemIds);
 
         var result =
             new List<List<FullFillWarehouse>>();
@@ -170,7 +171,7 @@ public class WarehouseAllocationService
 
         var stocks =
             await _stockRepository
-                .GetAllProductVariantStocks(itemIds);
+                .ForVariantsAsync(itemIds);
 
         var result =
             new List<FullFillWarehouse>();

@@ -23,6 +23,7 @@ namespace Checkout
         private readonly IShipmentMethodRepository _shipmentMethodRepository;
         private readonly IPromotionEngine _promotionEngine;
         private readonly IShippingOptionService _shippingOptionService;
+        private readonly ISellableStock _sellableStock;
         private readonly ICheckoutCalculationService _checkoutCalculationService;
         private readonly IShippingSystemConfigRepository _shippingSystemConfigRepository;
         private readonly IParcelSystemConfigRepository _parcelSystemConfigRepository;
@@ -54,6 +55,7 @@ namespace Checkout
             IShipmentMethodRepository shipmentMethodRepository,
             IPromotionEngine promotionEngine,
             IShippingOptionService shippingOptionService,
+            ISellableStock sellableStock,
             ICheckoutCalculationService checkoutCalculationService,
             IShippingSystemConfigRepository shippingSystemConfigRepository,
             IParcelSystemConfigRepository parcelSystemConfigRepository,
@@ -93,6 +95,7 @@ namespace Checkout
             _shipmentMethodRepository = shipmentMethodRepository;
             _promotionEngine = promotionEngine;
             _shippingOptionService = shippingOptionService;
+            _sellableStock = sellableStock;
             _checkoutCalculationService = checkoutCalculationService;
             _shippingSystemConfigRepository = shippingSystemConfigRepository;
             _parcelSystemConfigRepository = parcelSystemConfigRepository;
@@ -1065,8 +1068,12 @@ private async Task<CheckoutResultDto>
             .Select(x => x.ProductVariantId)
             .ToHashSet();
 
-    if (items.Any(x => !coveredVariantIds.Contains(x.ProductVariantId)))
+    var uncovered = items.Select(x => x.ProductVariantId).Where(x => !coveredVariantIds.Contains(x)).ToList();
+    if (uncovered.Count > 0)
     {
+        // F&B 1b (FB17): món làm khi gọi chỉ giao hỏa tốc — nói rõ lý do thay vì "thử lại sau"
+        if ((await _sellableStock.MadeToOrderAsync(uncovered)).Count > 0)
+            throw new BadRequestException(OrderLineStockRules.MadeToOrderNoDeliveryMessage);
         throw new BadRequestException(
             "Hiện không có phương thức vận chuyển khả dụng cho đơn hàng này, vui lòng thử lại sau.");
     }
