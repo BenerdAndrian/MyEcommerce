@@ -63,5 +63,7 @@ public enum NotificationTypes
     StorePickupReady,
     // s15v CC1d: sắp hết hạn giữ / phiếu đóng không giao (hết hạn, cửa hàng hủy)
     StorePickupExpiring,
-    StorePickupClosed
+    StorePickupClosed,
+    // s15v TD4: chuyển hoàn tự động bị chặn (thiếu số dư / vượt hạn mức)
+    RefundPayoutBlocked
 }

@@ -37,6 +37,11 @@ public class PaymentRefundDto
     public int? SourceTransactionId { get; set; }
     public int ProviderCheckAttempts { get; set; }
     public DateTime? NextProviderCheckAt { get; set; }
+    public string? RecipientBankName { get; set; }
+    public string? RecipientAccountNumber { get; set; }
+    public string? RecipientAccountName { get; set; }
+    public DateTime? PayoutBlockedAt { get; set; }
+    public string? PayoutBlockedReason { get; set; }
     public string? LastProviderResult { get; set; }
     public DateTime? ReviewRequiredAt { get; set; }
 }
@@ -114,6 +119,11 @@ public interface IPaymentRefundService
     Task<HashSet<int>> GetAddOnIdsRecordedForAfterSaleAsync(int afterSaleId);
 
     Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take);
+    Task<PaymentRefundDto> GetByIdAsync(int refundId, CancellationToken cancellationToken = default);
+
+    // s15v HT3: ghi tài khoản nhận hoàn của khách (đã chuẩn hóa) + một dòng lịch sử. Chỉ khi Pending / Approved / Failed (409).
+    // Caller SaveChanges (chạy trong transaction của luồng gọi).
+    Task SetRecipientAsync(int refundId, RefundRecipient recipient, CancellationToken cancellationToken = default);
     Task<List<PaymentRefundEventDto>> GetEventsAsync(int refundId);
 
     // Admin duyệt: CHƯA phải hoàn thành công
@@ -126,6 +136,10 @@ public interface IPaymentRefundService
     // Gửi ĐÚNG 1 lệnh hoàn qua API provider cho nghĩa vụ đã duyệt: giành quyền gửi (Approved →
     // SubmittedToProvider + mã yêu cầu, lưu DB) rồi mới gọi cổng. Kết quả chưa rõ → giữ Submitted, đối soát sau.
     Task<PaymentRefundDto> SubmitToProviderAsync(int refundId, CancellationToken cancellationToken = default);
+
+    // s15v TD1: chuyển khoản hoàn tới tài khoản nhận (HT3) qua nhà cung cấp chi hộ — cùng khuôn với SubmitToProviderAsync: chỉ Approved,
+    // giành quyền (Approved → SubmittedToProvider + mã lệnh, LƯU trước khi gọi), kết quả chưa rõ → đối soát (ReconcileWithProviderAsync), không gửi lại.
+    Task<PaymentRefundDto> SubmitPayoutAsync(int refundId, IPayoutProvider provider, CancellationToken cancellationToken = default);
 
     // Hỏi cổng kết quả lệnh hoàn đã gửi (chỉ đọc, không gửi lại). Chưa rõ → backoff, đủ ngưỡng → cần admin xem.
     Task<PaymentRefundDto> ReconcileWithProviderAsync(int refundId, CancellationToken cancellationToken = default);
@@ -151,6 +165,7 @@ public class PaymentRefundService : IPaymentRefundService
     private readonly UnpaidOrderOptions _reconcileOptions;
     private readonly ILogger<PaymentRefundService> _logger;
     private readonly IDomainEventOutbox _domainEvents;
+    private readonly PayoutProviderSelector? _payouts;
 
     public PaymentRefundService(
         IBaseRepository<PaymentRefund> refundRepository,
@@ -165,9 +180,11 @@ public class PaymentRefundService : IPaymentRefundService
         IPaymentMethodRepository paymentMethodRepository,
         IOptions<UnpaidOrderOptions> reconcileOptions,
         ILogger<PaymentRefundService> logger,
-        IDomainEventOutbox domainEvents)
+        IDomainEventOutbox domainEvents,
+        PayoutProviderSelector? payouts = null)
     {
         _domainEvents = domainEvents;
+        _payouts = payouts;
         _refundRepository = refundRepository;
         _eventRepository = eventRepository;
         _paymentRepository = paymentRepository;
@@ -477,6 +494,36 @@ public class PaymentRefundService : IPaymentRefundService
         }).ToList();
     }
 
+    public async Task<PaymentRefundDto> GetByIdAsync(int refundId, CancellationToken cancellationToken = default) =>
+        ToDto(await GetForUpdateAsync(refundId));
+
+    public async Task SetRecipientAsync(int refundId, RefundRecipient recipient, CancellationToken cancellationToken = default)
+    {
+        var refund = await GetForUpdateAsync(refundId);
+        if (!RefundRecipientRules.CanChange(refund.Status))
+            throw new ConflictException("Khoản hoàn đã gửi đi hoặc đã xong: không đổi được tài khoản nhận.");
+        if ((refund.RecipientBankName, refund.RecipientAccountNumber, refund.RecipientAccountName) ==
+            (recipient.BankName, recipient.AccountNumber, recipient.AccountName))
+            return;
+        var now = Now();
+        (refund.RecipientBankName, refund.RecipientAccountNumber, refund.RecipientAccountName) =
+            (recipient.BankName, recipient.AccountNumber, recipient.AccountName);
+        // Lịch sử: trạng thái giữ nguyên, ghi ai đổi tài khoản nhận lúc nào (4 số cuối, không chép đủ số tài khoản vào ghi chú)
+        await _eventRepository.AddAsync(new PaymentRefundEvent
+        {
+            PaymentRefundId = refund.Id,
+            FromStatus = refund.Status,
+            ToStatus = refund.Status,
+            Amount = refund.Amount,
+            Currency = refund.Currency,
+            IdempotencyKey = $"refund:{refund.Id}:recipient:{now.Ticks}",
+            Note = $"Tài khoản nhận hoàn: {recipient.BankName} ****{recipient.AccountNumber[^Math.Min(4, recipient.AccountNumber.Length)..]}",
+            OccurredAt = now,
+            RecordedAt = now,
+            ActorUserId = ActorUserId()
+        });
+    }
+
     public async Task<PaymentRefundDto> ApproveAsync(int refundId, string? note, CancellationToken cancellationToken = default)
     {
         var refund = await GetForUpdateAsync(refundId);
@@ -653,6 +700,51 @@ public class PaymentRefundService : IPaymentRefundService
         return ToDto(refund);
     }
 
+    public async Task<PaymentRefundDto> SubmitPayoutAsync(int refundId, IPayoutProvider provider, CancellationToken cancellationToken = default)
+    {
+        var refund = await GetForUpdateAsync(refundId);
+        if (refund.Status != PaymentRefundStatus.Approved)
+            throw new ConflictException($"Chỉ chuyển khoản hoàn đã duyệt (hiện tại {refund.Status}).");
+        if (refund.RecipientAccountNumber == null || refund.RecipientBankName == null || refund.RecipientAccountName == null)
+            throw new BadRequestException("Khoản hoàn chưa có tài khoản nhận của khách.");
+        if (!provider.IsConfigured)
+            throw new BadRequestException("Nhà cung cấp chuyển tiền chưa được cấu hình.");
+
+        var now = Now();
+        var requestId = Guid.NewGuid().ToString("N");
+        // ⚙️ Giành quyền gửi: lưu Submitted + mã lệnh TRƯỚC khi gọi (Status là concurrency token: worker chạy song song / Admin hoàn tay
+        // cùng lúc → chỉ một bên lưu được, bên kia 409 và không gọi nhà cung cấp)
+        await TransitionAsync(refund, PaymentRefundStatus.SubmittedToProvider, $"refund:{refund.Id}:payout:{requestId}", now,
+            $"Chuyển hoàn tự động {provider.Code}, lệnh {requestId}", null);
+        refund.ProviderCode = provider.Code;
+        refund.ProviderRequestId = requestId;
+        refund.SubmittedAt = now;
+        refund.ProviderAcceptedAt = null;
+        refund.ProviderCheckAttempts = 0;
+        refund.NextProviderCheckAt = now + UnpaidOrderExpiryRules.ReconcileBackoff(1, _reconcileOptions);
+        refund.LastProviderResult = "submitting";
+        refund.ReviewRequiredAt = null;
+        refund.PayoutBlockedAt = null;
+        refund.PayoutBlockedReason = null;
+        await SaveAsync(cancellationToken);
+
+        ProviderRefundResult result;
+        try
+        {
+            // Nội dung chuyển: ASCII, không dữ liệu cá nhân ngoài số đơn
+            result = await provider.CreateAsync(new PayoutRequest(requestId, refund.RecipientBankName, refund.RecipientAccountNumber, refund.RecipientAccountName,
+                refund.Amount, refund.Currency, $"Hoan tien don {refund.OrderId.ToString(CultureInfo.InvariantCulture)}"), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Chuyển hoàn {RefundId} qua {Provider}: lỗi, kết quả chưa rõ (sẽ đối soát).", refund.Id, provider.Code);
+            result = new ProviderRefundResult(ProviderRefundState.Unknown, $"exception {ex.GetType().Name}");
+        }
+        _logger.LogInformation("Chuyển hoàn {RefundId} ({Provider}, lệnh {RequestId}): {State} ({Reason}).", refund.Id, provider.Code, requestId, result.State, result.Reason);
+        await ApplyProviderResultAsync(refund, result, countsAsCheck: false, CancellationToken.None);
+        return ToDto(refund);
+    }
+
     public async Task<PaymentRefundDto> ReconcileWithProviderAsync(int refundId, CancellationToken cancellationToken = default)
     {
         var refund = await GetForUpdateAsync(refundId);
@@ -661,6 +753,27 @@ public class PaymentRefundService : IPaymentRefundService
         if (refund.ProviderRequestId == null ||
             refund.Status is not (PaymentRefundStatus.SubmittedToProvider or PaymentRefundStatus.ProviderAccepted))
         {
+            return ToDto(refund);
+        }
+
+        // s15v TD1: lệnh chuyển hoàn (chi hộ) → hỏi nhà cung cấp chuyển tiền, không phải cổng thanh toán
+        if (_payouts?.Find(refund.ProviderCode) is { } payout)
+        {
+            ProviderRefundResult payoutResult;
+            try
+            {
+                payoutResult = await payout.GetAsync(refund.ProviderRequestId, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Đối soát lệnh chuyển hoàn {RefundId} với {Provider}: lỗi.", refund.Id, payout.Code);
+                payoutResult = new ProviderRefundResult(ProviderRefundState.Unknown, $"exception {ex.GetType().Name}");
+            }
+            await ApplyProviderResultAsync(refund, payoutResult, countsAsCheck: true, cancellationToken);
             return ToDto(refund);
         }
 
@@ -1030,6 +1143,35 @@ public class PaymentRefundService : IPaymentRefundService
         ProviderCheckAttempts = x.ProviderCheckAttempts,
         NextProviderCheckAt = x.NextProviderCheckAt,
         LastProviderResult = x.LastProviderResult,
-        ReviewRequiredAt = x.ReviewRequiredAt
+        ReviewRequiredAt = x.ReviewRequiredAt,
+        RecipientBankName = x.RecipientBankName,
+        RecipientAccountNumber = x.RecipientAccountNumber,
+        RecipientAccountName = x.RecipientAccountName,
+        PayoutBlockedAt = x.PayoutBlockedAt,
+        PayoutBlockedReason = x.PayoutBlockedReason
     };
+}
+
+// s15v HT3: một luật cho tài khoản nhận hoàn của khách (quầy trả hàng, trả khoản hoàn tại quầy, chuyển tự động)
+public sealed record RefundRecipient(string BankName, string AccountNumber, string AccountName);
+
+public static class RefundRecipientRules
+{
+    public static RefundRecipient Normalize(string? bankName, string? accountNumber, string? accountName)
+    {
+        var bank = bankName?.Trim();
+        var number = accountNumber?.Replace(" ", "").Trim();
+        var name = accountName?.Trim();
+        if (string.IsNullOrEmpty(bank) || string.IsNullOrEmpty(number) || string.IsNullOrEmpty(name))
+            throw new BadRequestException("Hoàn chuyển khoản cần ngân hàng, số tài khoản và tên chủ tài khoản của khách.");
+        if (number.Length is < 6 or > 30 || !number.All(char.IsDigit))
+            throw new BadRequestException("Số tài khoản nhận hoàn không hợp lệ.");
+        if (bank.Length > 100 || name.Length > 100)
+            throw new BadRequestException("Tên ngân hàng / chủ tài khoản tối đa 100 ký tự.");
+        return new RefundRecipient(bank, number, name);
+    }
+
+    // Đổi tài khoản nhận chỉ khi chưa có lệnh chuyển đang đi / đã xong (đã gửi cổng thì sửa sẽ không khớp lệnh đã gửi)
+    public static bool CanChange(PaymentRefundStatus status) =>
+        status is PaymentRefundStatus.Pending or PaymentRefundStatus.Approved or PaymentRefundStatus.Failed;
 }

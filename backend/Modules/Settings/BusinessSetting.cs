@@ -111,6 +111,10 @@ public static class BusinessSettingKeys
     public const string PickupUnpaidHoldDays = "Pickup.UnpaidHoldDays";
     // s15v CC1d: nhắc khách tới lấy hàng bao nhiêu giờ trước khi hết hạn giữ (0 = không nhắc)
     public const string PickupReminderHoursBefore = "Pickup.ReminderHoursBefore";
+    // s15v TD2 (design/refund-payouts.md): chuyển khoản hoàn tự động — công tắc (mặc định tắt), ngưỡng quản lý cửa hàng tự duyệt, hạn mức / ngày
+    public const string RefundsAutoPayoutEnabled = "Refunds.AutoPayoutEnabled";
+    public const string RefundsAutoPayoutMaxAmount = "Refunds.AutoPayoutMaxAmount";
+    public const string RefundsAutoPayoutDailyLimit = "Refunds.AutoPayoutDailyLimit";
     // s15v (T8): ngưỡng tồn tối thiểu mặc định khi variant / sản phẩm không cấu hình riêng (0 = không cảnh báo);
     // công tắc chung cảnh báo chạm ngưỡng (độc lập với cấu hình ngưỡng; từng người còn tự tắt được cho mình)
     public const string InventoryDefaultReorderPoint = "Inventory.DefaultReorderPoint";
@@ -166,6 +170,12 @@ public static class BusinessSettingKeys
                 "Đơn online nhận tại cửa hàng ĐÃ TRẢ TRƯỚC: giữ hàng tối đa bao nhiêu ngày sau khi sẵn sàng; quá hạn → hủy đơn, hoàn đủ"),
             new BusinessSettingDefinition(PickupUnpaidHoldDays, 1, 1, 30, "days",
                 "Đơn online nhận tại cửa hàng TRẢ KHI NHẬN: giữ hàng tối đa bao nhiêu ngày sau khi sẵn sàng; quá hạn → hủy đơn, nhả hàng"),
+            new BusinessSettingDefinition(RefundsAutoPayoutEnabled, 0, 0, 1, "flag",
+                "Tự động chuyển khoản hoàn tiền cho khách qua nhà cung cấp chi hộ (1 = bật, 0 = Admin tự chuyển rồi xác nhận)"),
+            new BusinessSettingDefinition(RefundsAutoPayoutMaxAmount, 2_000_000, 0, 1_000_000_000, "currency",
+                "Khoản hoàn chuyển khoản tối đa quản lý cửa hàng tự duyệt; lớn hơn → chờ Admin duyệt"),
+            new BusinessSettingDefinition(RefundsAutoPayoutDailyLimit, 20_000_000, 0, 2_000_000_000, "currency",
+                "Tổng tiền chuyển hoàn tự động tối đa mỗi ngày; vượt → giữ lại, báo Admin"),
             new BusinessSettingDefinition(PickupReminderHoursBefore, 12, 0, 168, "hours",
                 "Đơn online nhận tại cửa hàng: nhắc khách tới lấy hàng bao nhiêu giờ trước khi hết hạn giữ; 0 = không nhắc"),
             new BusinessSettingDefinition(PosTransferWaitMinutes, 15, 1, 120, "minutes",

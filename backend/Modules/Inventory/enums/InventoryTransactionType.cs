@@ -8,5 +8,8 @@ public enum InventoryTransactionType
     Return,
     // s15v điều chuyển kho (thêm cuối: enum lưu dạng int)
     TransferOut,
-    TransferIn
+    TransferIn,
+    // s15v KS1: chuyển đổi tồn (hàng trơn → hàng đã khắc sẵn…)
+    ConvertOut,
+    ConvertIn
 }

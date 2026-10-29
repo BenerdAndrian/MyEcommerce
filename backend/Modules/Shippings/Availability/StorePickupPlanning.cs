@@ -36,6 +36,9 @@ public interface IStorePickupPlanner
 
     // 400 nếu cửa hàng không nhận được đơn này (tắt, ngừng nhận online, thiếu hàng)
     Task<StorePickupPlan> BuildPlanAsync(int storeId, IReadOnlyList<OrderItemDto> items, CancellationToken ct = default);
+
+    // s15v O3: cửa hàng đang hoạt động (không xét công tắc nhận đơn online) — đơn chờ tạo ngay tại quầy của cửa hàng đó
+    Task<PickupStoreSnapshot> StoreAsync(int storeId, CancellationToken ct = default);
 }
 
 // Gói không có module Stores: không có cửa hàng để nhận
@@ -45,6 +48,9 @@ public sealed class NoStorePickupPlanner : IStorePickupPlanner
         Task.FromResult(new List<PickupStoreSnapshot>());
 
     public Task<StorePickupPlan> BuildPlanAsync(int storeId, IReadOnlyList<OrderItemDto> items, CancellationToken ct = default) =>
+        throw new BadRequestException(StorePickupPlanRules.NotSupportedMessage);
+
+    public Task<PickupStoreSnapshot> StoreAsync(int storeId, CancellationToken ct = default) =>
         throw new BadRequestException(StorePickupPlanRules.NotSupportedMessage);
 }
 

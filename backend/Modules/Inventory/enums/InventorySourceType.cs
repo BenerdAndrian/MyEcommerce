@@ -10,5 +10,7 @@ public enum InventorySourceType
     Adjustment = 6,
     Other = 7,
     // s15v: hàng chuyển từ kho khác (phiếu điều chuyển)
-    Transfer = 8
+    Transfer = 8,
+    // s15v KS1: hàng tạo ra từ chuyển đổi tồn (phiếu StockConversions)
+    Conversion = 9
 }

@@ -37,7 +37,8 @@ public sealed class RefundObligationNotificationRule(INotificationPublisher publ
 public sealed class RefundStatusNotificationRule(INotificationPublisher publisher, INotificationRecipients recipients, StoreDbContext db)
     : IDomainEventHandler<RefundStatusChanged>,
       IDomainEventHandler<RefundReviewRequired>,
-      IDomainEventHandler<PaymentReviewRequired>
+      IDomainEventHandler<PaymentReviewRequired>,
+      IDomainEventHandler<RefundPayoutBlocked>
 {
     private const string Rule = nameof(RefundStatusNotificationRule);
 
@@ -69,6 +70,12 @@ public sealed class RefundStatusNotificationRule(INotificationPublisher publishe
     public Task HandleAsync(RefundReviewRequired e, CancellationToken cancellationToken) =>
         ToAdmins(e, NotificationTypes.RefundReviewRequired, "Khoản hoàn tiền cần kiểm tra",
             $"Chưa đối soát được kết quả khoản hoàn #{e.RefundId} của đơn hàng #{e.OrderId} với cổng thanh toán.",
+            RefundNotification.AdminData(e.OrderId, e.RefundId), cancellationToken);
+
+    // s15v TD4: Admin nạp tiền tài khoản chi / nâng hạn mức, hoặc tự chuyển rồi xác nhận
+    public Task HandleAsync(RefundPayoutBlocked e, CancellationToken cancellationToken) =>
+        ToAdmins(e, NotificationTypes.RefundPayoutBlocked, "Chưa chuyển được tiền hoàn",
+            $"Khoản hoàn #{e.RefundId} của đơn hàng #{e.OrderId} ({AfterSaleNotification.Money(e.Amount, e.Currency)}): {e.Reason}. Nạp thêm tiền / tăng hạn mức, hoặc tự chuyển rồi xác nhận.",
             RefundNotification.AdminData(e.OrderId, e.RefundId), cancellationToken);
 
     public Task HandleAsync(PaymentReviewRequired e, CancellationToken cancellationToken) =>

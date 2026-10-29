@@ -232,6 +232,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IStockOperatorAccess, WarehouseStaffStockAccess>();
         services.AddScoped<IStockOperators, StockOperators>();
         services.AddScoped<IStockTransferService, StockTransferService>();
+        // s15v KS1: chuyển đổi tồn một bước (hàng trơn → hàng khắc sẵn)
+        services.AddScoped<IStockConversionService, StockConversionService>();
         // Điều chuyển qua nhà vận chuyển: vận đơn + nhận tracking (điểm mở rộng của ShipmentTrackingService)
         services.AddScoped<ITransferShippingService, TransferShippingService>();
         services.AddScoped<ICarrierTrackingTarget, TransferCarrierTrackingTarget>();
@@ -339,6 +341,22 @@ public static class ApplicationServiceRegistration
         if (workersEnabled) services.AddHostedService<ExchangeRateRefreshWorker>();
         services.AddScoped<IShippingConfigService, ShippingConfigService>();
         services.AddScoped<IPaymentRefundService, PaymentRefundService>();
+        // s15v TD: chuyển khoản hoàn tự động (chi hộ). Payouts:Provider trống = không chuyển tự động; "Fake" chỉ ở Development (fail closed)
+        services.Configure<PayoutOptions>(configuration.GetSection(PayoutOptions.SectionName));
+        services.AddScoped<PayoutProviderSelector>();
+        services.AddScoped<IRefundPayoutService, RefundPayoutService>();
+        var payoutProvider = configuration[$"{PayoutOptions.SectionName}:Provider"];
+        if (string.Equals(payoutProvider, "Fake", StringComparison.OrdinalIgnoreCase))
+        {
+            var environment = configuration[HostDefaults.EnvironmentKey] ?? configuration["ASPNETCORE_ENVIRONMENT"] ?? configuration["DOTNET_ENVIRONMENT"] ?? Environments.Production;
+            if (!string.Equals(environment, Environments.Development, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Payouts:Provider = Fake chỉ dùng ở Development (không chuyển tiền thật).");
+            services.AddSingleton<FakePayoutProvider>();
+            services.AddSingleton<IPayoutProvider>(sp => sp.GetRequiredService<FakePayoutProvider>());
+        }
+        else if (!string.IsNullOrWhiteSpace(payoutProvider))
+            throw new InvalidOperationException($"Payouts:Provider '{payoutProvider}' chưa có adapter.");
+        if (workersEnabled) services.AddHostedService<RefundPayoutWorker>();
         // Đối soát lệnh hoàn đã gửi cổng (chỉ QueryDR, không gửi lại)
         if (workersEnabled) services.AddHostedService<PaymentRefundReconcileWorker>();
 

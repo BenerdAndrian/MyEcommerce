@@ -44,6 +44,10 @@ public interface IInventoryService
     Task TransferOutAsync(int productVariantId, int warehouseId, int quantity, int transferId, string reason);
     Task TransferInAsync(int productVariantId, int warehouseId, int quantity, int transferId, string reason);
 
+    // s15v KS1 (không SaveChanges, transaction của caller): chuyển đổi tồn 1 : 1 tại một kho — nguồn −quantity (chỉ phần còn trống:
+    // không lấy hàng đã giữ cho đơn), đích +quantity với giá vốn = giá nguồn + làm thêm (bình quân liên hoàn). Trả giá vốn nguồn lúc chuyển.
+    Task<decimal?> ConvertStockAsync(int fromVariantId, int toVariantId, int warehouseId, int quantity, decimal? extraUnitCost, int conversionId, string reason);
+
     // Task<StockResponseDto> ReturnStockAsync(ReturnInventoryDto dto);
 }
 

@@ -73,6 +73,15 @@ public class PaymentRefund : Entity
     public string? LastProviderResult { get; set; }
     // Đối soát mãi không ra kết quả: cần admin xem (không tự gửi lại, không tự Failed)
     public DateTime? ReviewRequiredAt { get; set; }
+
+    // s15v HT3 (design/refund-payouts.md): hoàn bằng chuyển khoản tới tài khoản khách (đơn trả tại quầy / không qua cổng).
+    // Lưu trên khoản hoàn → chuyển tay hay tự động (TD) đều đọc một chỗ
+    public string? RecipientBankName { get; set; }
+    public string? RecipientAccountNumber { get; set; }
+    public string? RecipientAccountName { get; set; }
+    // s15v TD4: chuyển tự động bị chặn (thiếu số dư / vượt hạn mức ngày) — lần báo Admin gần nhất + lý do (báo tối đa một lần / ngày)
+    public DateTime? PayoutBlockedAt { get; set; }
+    public string? PayoutBlockedReason { get; set; }
 }
 
 public enum PaymentRefundReason
@@ -176,6 +185,10 @@ public class PaymentRefundConfiguration :
         builder.Property(x => x.ProviderCode).HasMaxLength(20);
         builder.Property(x => x.ProviderRequestId).HasMaxLength(32);
         builder.Property(x => x.LastProviderResult).HasMaxLength(200);
+        builder.Property(x => x.RecipientBankName).HasMaxLength(100);
+        builder.Property(x => x.RecipientAccountNumber).HasMaxLength(30);
+        builder.Property(x => x.RecipientAccountName).HasMaxLength(100);
+        builder.Property(x => x.PayoutBlockedReason).HasMaxLength(300);
 
         builder.HasIndex(x => x.IdempotencyKey).IsUnique();
         builder.HasIndex(x => x.ProviderRequestId).IsUnique().HasFilter("[ProviderRequestId] IS NOT NULL");

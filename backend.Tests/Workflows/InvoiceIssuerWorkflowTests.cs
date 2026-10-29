@@ -11,7 +11,7 @@ namespace backend.Tests.Workflows;
 public class InvoiceIssuerWorkflowTests
 {
     private const int AdminId = 1;
-    private static readonly Dictionary<string, string?> FakeProvider = new() { ["EInvoice:Provider"] = "Fake" };
+    internal static readonly Dictionary<string, string?> FakeProvider = new() { ["EInvoice:Provider"] = "Fake" };
     private static readonly DateTime Now2026 = new(2026, 10, 27, 0, 0, 0, DateTimeKind.Utc);
 
     private static IInvoiceIssuerProfileService Profiles(IServiceProvider sp) => sp.GetRequiredService<IInvoiceIssuerProfileService>();
@@ -46,7 +46,9 @@ public class InvoiceIssuerWorkflowTests
 
         Assert.True(InvoiceIssuePolicy.CreatesOn(InvoiceTrigger.CounterSaleCompleted, IssueTiming.OnDelivery));
         Assert.True(InvoiceIssuePolicy.CreatesOn(InvoiceTrigger.CounterSaleCompleted, IssueTiming.AtSale));
-        Assert.False(InvoiceIssuePolicy.CreatesOn(InvoiceTrigger.OrderDelivered, IssueTiming.AtSale));
+        // s15v O3-1: hồ sơ cửa hàng "ngay khi bán" + đơn chờ khách nhận sau → lập lúc khách nhận (Delivered)
+        Assert.True(InvoiceIssuePolicy.CreatesOn(InvoiceTrigger.OrderDelivered, IssueTiming.AtSale));
+        Assert.False(InvoiceIssuePolicy.CreatesOn(InvoiceTrigger.OrderDelivered, IssueTiming.OnCustomerRequest));
     }
 
     [Fact]

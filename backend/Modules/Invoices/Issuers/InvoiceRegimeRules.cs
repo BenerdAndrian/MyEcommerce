@@ -74,7 +74,9 @@ public static class InvoiceIssuePolicy
 {
     public static bool CreatesOn(InvoiceTrigger trigger, IssueTiming timing) => trigger switch
     {
-        InvoiceTrigger.OrderDelivered => timing == IssueTiming.OnDelivery,
+        // ✏️ s15v O3-1: "ngay khi bán" của hồ sơ cửa hàng = lúc khách nhận hàng tại quầy; đơn chờ khách nhận sau → lập lúc giao
+        // (AtSale chỉ có ở hồ sơ cửa hàng, InvoiceRegimeRules.Decide*)
+        InvoiceTrigger.OrderDelivered => timing is IssueTiming.OnDelivery or IssueTiming.AtSale,
         // Đơn tại quầy giao ngay lúc bán: "khi giao" và "ngay khi bán" trùng thời điểm
         InvoiceTrigger.CounterSaleCompleted => timing is IssueTiming.AtSale or IssueTiming.OnDelivery,
         _ => false

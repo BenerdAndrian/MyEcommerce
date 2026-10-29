@@ -33,6 +33,8 @@ public class InventoryTransaction : Entity
     public decimal? UnitCost { get; set; }
     // s15v: phiếu điều chuyển của dòng TransferOut / TransferIn
     public int? StockTransferId { get; set; }
+    // s15v KS1: phiếu chuyển đổi tồn của dòng ConvertOut / ConvertIn
+    public int? StockConversionId { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }

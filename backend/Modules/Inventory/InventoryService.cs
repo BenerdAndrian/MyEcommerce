@@ -423,6 +423,53 @@ public class InventoryService : IInventoryService
         });
     }
 
+    public async Task<decimal?> ConvertStockAsync(int fromVariantId, int toVariantId, int warehouseId, int quantity, decimal? extraUnitCost, int conversionId, string reason)
+    {
+        var source = await _StockRepository.GetStockAsync(fromVariantId, warehouseId)
+            ?? throw new NotFoundException("Kho này chưa có hàng nguồn.");
+        // ⚙️ Chỉ phần còn trống (OnHand − Reserved); Stock có concurrency token → quầy / đơn tranh cùng lúc: bên sau 409
+        if (quantity > source.Available)
+            throw new BadRequestException($"Hàng nguồn không đủ: còn trống {Math.Max(0, source.Available)}.");
+        var sourceCost = (await _variantCosts.GetTrackedAsync(fromVariantId))?.AverageCost;
+        source.OnHand -= quantity;
+        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        {
+            Stock = source,
+            Type = InventoryTransactionType.ConvertOut,
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
+            Quantity = quantity,
+            Reason = reason,
+            SourceType = InventorySourceType.Conversion,
+            StockConversionId = conversionId,
+            UnitCost = sourceCost,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        // Đích nhận như một lần nhập có giá (giá vốn bình quân đích tính lại); giá nguồn giữ nguyên (xuất theo bình quân)
+        var existing = await OnHandAllWarehousesAsync(toVariantId);
+        var targetCost = await ApplyReceiptCostAsync(toVariantId, existing, quantity, StockConversionRules.TargetUnitCost(sourceCost, extraUnitCost));
+        var target = await _StockRepository.GetStockAsync(toVariantId, warehouseId);
+        if (target == null)
+        {
+            target = new Stock { ProductVariantID = toVariantId, WarehouseID = warehouseId, OnHand = 0, ReservedQuantity = 0 };
+            await _StockRepository.AddAsync(target);
+        }
+        target.OnHand += quantity;
+        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        {
+            Stock = target,
+            Type = InventoryTransactionType.ConvertIn,
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
+            Quantity = quantity,
+            Reason = reason,
+            SourceType = InventorySourceType.Conversion,
+            StockConversionId = conversionId,
+            UnitCost = targetCost,
+            CreatedAt = DateTime.UtcNow
+        });
+        return sourceCost;
+    }
+
     // Giá vốn bình quân liên hoàn chỉ đổi ở đây (P2): lần nhập có giá → (tồn × bình quân + nhập × giá) / (tồn + nhập).
     // Không có giá → giữ bình quân, sổ ghi giá bình quân hiện tại (null nếu chưa có). Trả về giá ghi vào sổ cho lần nhập.
     private async Task<decimal?> ApplyReceiptCostAsync(int productVariantId, int existingQty, int quantity, decimal? unitCost)
