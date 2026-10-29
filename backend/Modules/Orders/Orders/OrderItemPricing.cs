@@ -68,25 +68,31 @@ public static class OrderItemPricing
     }
 
     // Phí ship của item lấy từ method đã chọn lúc đặt (đã chia theo shipment, decision 6)
+    // s15v 1d-online: phí ship chọn theo variant; một variant nhiều dòng (cấu hình khác nhau) → chia cho các dòng theo số lượng
+    // (largest remainder, tổng các dòng = phí của variant). Một dòng / variant như trước.
     public static void ApplyShippingSnapshot(
         IReadOnlyCollection<OrderItem> items,
-        IReadOnlyDictionary<int, ItemShippingMethodDto> selectedByVariant)
+        IReadOnlyDictionary<int, ItemShippingMethodDto> selectedByVariant,
+        string currency = "VND")
     {
-        foreach (var item in items)
+        foreach (var item in items.Where(x => x.IsFreeLine || !selectedByVariant.ContainsKey(x.ProductVariantID)))
         {
-            if (item.IsFreeLine || !selectedByVariant.TryGetValue(item.ProductVariantID, out var selected))
-            {
-                item.ShippingFeeAmount = 0m;
-                item.ShippingDiscountAmount = 0m;
-                item.OrderShippingDiscountAmount = 0m;
-                continue;
-            }
+            item.ShippingFeeAmount = 0m;
+            item.ShippingDiscountAmount = 0m;
+            item.OrderShippingDiscountAmount = 0m;
+        }
 
-            item.ShippingFeeAmount = selected.TotalShippingFee;
-            item.OrderShippingDiscountAmount = selected.OrderShippingDiscount;
-            item.ShippingDiscountAmount = Math.Max(
-                0m,
-                selected.TotalShippingFee - selected.OrderShippingDiscount - selected.TotalPromotionAppliedShippingFee);
+        foreach (var group in items.Where(x => !x.IsFreeLine && selectedByVariant.ContainsKey(x.ProductVariantID)).GroupBy(x => x.ProductVariantID))
+        {
+            var selected = selectedByVariant[group.Key];
+            var lines = group.ToList();
+            var discount = Math.Max(0m, selected.TotalShippingFee - selected.OrderShippingDiscount - selected.TotalPromotionAppliedShippingFee);
+            Dictionary<int, decimal> Split(decimal amount) => lines.Count == 1
+                ? new Dictionary<int, decimal> { [0] = amount }
+                : MoneyAllocator.Allocate(amount, lines.Select((x, i) => (i, (decimal)x.Quantity)).ToList(), currency);
+            var (fees, orderDiscounts, discounts) = (Split(selected.TotalShippingFee), Split(selected.OrderShippingDiscount), Split(discount));
+            for (var i = 0; i < lines.Count; i++)
+                (lines[i].ShippingFeeAmount, lines[i].OrderShippingDiscountAmount, lines[i].ShippingDiscountAmount) = (fees[i], orderDiscounts[i], discounts[i]);
         }
     }
 

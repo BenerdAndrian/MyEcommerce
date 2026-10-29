@@ -25,6 +25,10 @@ public class CartItemRepository : BaseRepository<CartItem>, ICartItemRepository
             .ToListAsync();
     }
 
+    // s15v 1d-online: mọi dòng của một món trong giỏ (mỗi dòng một cấu hình)
+    public async Task<List<CartItem>> GetByCartIdAndVariantAsync(int cartId, int productVariantId) =>
+        await _dbSet.Include(x => x.Modifiers).Where(x => x.ProductVariantID == productVariantId && x.CartID == cartId).ToListAsync();
+
     public async Task<CartItem?> GetByCartIdAndProductVariantIdAsync(int cartId, int productVariantId)
     {
         return await _dbSet.FirstOrDefaultAsync(x=>x.ProductVariantID == productVariantId && x.CartID ==cartId);

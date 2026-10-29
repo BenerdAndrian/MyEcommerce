@@ -20,10 +20,14 @@ public class CartService : ICartService
 
     private readonly ICouponCodeResolver _couponCodes;
     private readonly ICartAddOnService _addOns;
+    private readonly ICartCheckoutLines _lines;
+    private readonly IModifierService _modifiers;
 
-    public CartService(ICartAddOnService addOns, IInventoryService inventoryService,IStockRepository stockRepository,ICartRepository cartRepository, ICartItemRepository cartItemRepository, IMapper mapper, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IProductVariantRepository productVariantRepository, IPromotionEngine promotionEngine, IRedisService redisService, ICouponCodeResolver couponCodes)
+    public CartService(ICartAddOnService addOns, ICartCheckoutLines lines, IModifierService modifiers, IInventoryService inventoryService,IStockRepository stockRepository,ICartRepository cartRepository, ICartItemRepository cartItemRepository, IMapper mapper, ICurrentUserService currentUserService, IUnitOfWork unitOfWork, IProductVariantRepository productVariantRepository, IPromotionEngine promotionEngine, IRedisService redisService, ICouponCodeResolver couponCodes)
     {
         _addOns = addOns;
+        _lines = lines;
+        _modifiers = modifiers;
         _couponCodes = couponCodes;
         _promotionEngine = promotionEngine;
         _redisService = redisService;
@@ -45,6 +49,7 @@ public class CartService : ICartService
         var cartItems = await _cartItemRepository.GetCartItemsByCartId(cart.Id);
         var result = _mapper.Map<List<CartItemResponseDto>>(cartItems);
         await _addOns.FillAsync(result);
+        await _lines.FillModifiersAsync(result);
         return result;
 
     }
@@ -142,6 +147,10 @@ private async Task<CartItem> UpdateQuantityAsync(
         await _inventoryService
             .GetTotalAvailableQuantityFromAllWarehousesAsync(
                 cartItem.ProductVariantID);
+    // 1d-online: các dòng khác của cùng món (cấu hình khác) dùng chung tồn
+    var otherLines = (await _cartItemRepository.GetByCartIdAndVariantAsync(cartItem.CartID, cartItem.ProductVariantID))
+        .Where(x => x.Id != cartItem.Id).Sum(x => x.Quantity);
+    totalAvailableQuantity = Math.Max(0, totalAvailableQuantity - otherLines);
 
     if (quantity > totalAvailableQuantity)
     {
@@ -218,6 +227,9 @@ private async Task<CartItem> UpdateQuantityAsync(
             Items =
                 evaluation.Items,
 
+            CartItemIds =
+                cache.CartItemIds,
+
             Order =
                 evaluation.Order,
 
@@ -270,6 +282,9 @@ private async Task<CartItem> UpdateQuantityAsync(
         
         var totalAvailableQuantity = await _inventoryService.GetTotalAvailableQuantityFromAllWarehousesAsync(dto.ProductVariantId);
         if(dto.Quantity>totalAvailableQuantity) throw new BadRequestException("Số lượng sản phẩm phải nhỏ hơn hoặc bằng số lượng còn tồn trong kho.");
+        // 1d-online: tùy chọn chế biến của dòng (nhóm gắn món, mặc định điền vào) → khóa cấu hình
+        var choices = await ResolveChoicesAsync(productVariant.ProductID, dto.ModifierOptionIds);
+        var modifierKey = ModifierRules.Key(choices);
         // 2. Lấy Cart của user
         var cart =
             await _cartRepository.GetByUserIdAsync(userId);
@@ -292,22 +307,23 @@ private async Task<CartItem> UpdateQuantityAsync(
         }
 
 
-        // 4. Kiểm tra ProductVariant đã có trong Cart chưa
-        var cartItem =
-            await _cartItemRepository
-                .GetByCartIdAndProductVariantIdAsync(
-                    cart.Id,
-                    dto.ProductVariantId);
+        // 4. Món đã có trong giỏ: các dòng (mỗi dòng một cấu hình) dùng chung tồn; dòng cùng cấu hình → cộng số lượng
+        var sameVariant = await _cartItemRepository.GetByCartIdAndVariantAsync(cart.Id, dto.ProductVariantId);
+        var inCart = sameVariant.Sum(x => x.Quantity);
+        if (inCart + dto.Quantity > totalAvailableQuantity)
+            throw new BadRequestException($"Hiện trong giỏ hàng của bạn đã có {inCart} sản phẩm, bạn chỉ có thể thêm tối đa {Math.Max(0, totalAvailableQuantity - inCart)} sản phẩm nữa.");
+        var cartItem = sameVariant.FirstOrDefault(x => x.ModifierKey == modifierKey);
 
-        // 5. Chưa có → tạo CartItem
+        // 5. Chưa có dòng cấu hình này → tạo CartItem
         if (cartItem == null)
         {
-            
             cartItem = new CartItem
             {
                 CartID = cart.Id,
                 ProductVariantID = dto.ProductVariantId,
-                Quantity = dto.Quantity
+                Quantity = dto.Quantity,
+                ModifierKey = modifierKey,
+                Modifiers = choices.Select(x => new CartItemModifier { ModifierOptionId = x.OptionId }).ToList()
             };
 
             await _cartItemRepository.AddAsync(cartItem);
@@ -315,7 +331,6 @@ private async Task<CartItem> UpdateQuantityAsync(
         // 6. Có rồi → cộng thêm quantity
         else
         {
-            if(cartItem.Quantity + dto.Quantity > totalAvailableQuantity) throw new BadRequestException($"Hiện trong giỏ hàng của bạn đã có {cartItem.Quantity} sản phẩm, bạn chỉ có thể thêm tối đa {totalAvailableQuantity - cartItem.Quantity} sản phẩm nữa.");
             cartItem.Quantity += dto.Quantity;
         }
 
@@ -324,8 +339,37 @@ private async Task<CartItem> UpdateQuantityAsync(
 
         await _unitOfWork.SaveChangesAsync();
 
-        return _mapper.Map<CartItemResponseDto>(cartItem);
+        var response = _mapper.Map<CartItemResponseDto>(cartItem);
+        await _lines.FillModifiersAsync([response]);
+        return response;
     }
+
+    // s15v 1d-online: đổi tùy chọn chế biến của một dòng giỏ; trùng cấu hình với dòng khác của cùng món → 409 (đổi số lượng dòng đó)
+    public async Task<CartItemResponseDto> SetItemModifiersAsync(int cartItemId, List<int>? optionIds)
+    {
+        var cart = await _cartRepository.GetByUserIdAsync(_currentUserService.UserId)
+            ?? throw new NotFoundException("Không tìm thấy giỏ hàng của người dùng hiện tại.");
+        var lines = await _cartItemRepository.GetByCartIdAndIdAsync(cart.Id, cartItemId) is { } found
+            ? await _cartItemRepository.GetByCartIdAndVariantAsync(cart.Id, found.ProductVariantID)
+            : throw new NotFoundException("Không tìm thấy sản phẩm trong giỏ hàng.");
+        var cartItem = lines.Single(x => x.Id == cartItemId);
+        var productId = (await _productVariantRepository.GetAllProductVariantByIdsAsync([cartItem.ProductVariantID])).Single().ProductID;
+        var choices = await ResolveChoicesAsync(productId, optionIds);
+        var key = ModifierRules.Key(choices);
+        if (lines.Any(x => x.Id != cartItemId && x.ModifierKey == key))
+            throw new ConflictException("Giỏ đã có dòng cùng món với đúng cách làm này: đổi số lượng của dòng đó.");
+        cartItem.ModifierKey = key;
+        cartItem.Modifiers.Clear();
+        foreach (var choice in choices)
+            cartItem.Modifiers.Add(new CartItemModifier { ModifierOptionId = choice.OptionId });
+        cart.UpdatedAt = DateTime.UtcNow;
+        await _unitOfWork.SaveChangesAsync();
+        var response = (await GetCartItemsAsync()).Single(x => x.CartItemID == cartItemId);
+        return response;
+    }
+
+    private async Task<List<ResolvedModifierChoice>> ResolveChoicesAsync(int productId, IReadOnlyList<int>? optionIds) =>
+        ModifierRules.Resolve((await _modifiers.SnapshotsAsync([productId])).GetValueOrDefault(productId) ?? [], optionIds);
 
 //select/deselect cart item: chỉ tin các CartItemId client gửi lên,
 //số lượng/sản phẩm luôn lấy lại từ DB của cart hiện tại
@@ -388,13 +432,14 @@ private async Task<CartCalculationResponseDto>
         return new CartCalculationResponseDto();
     }
 
-    // CartItem -> OrderItemDto
+    // CartItem -> OrderItemDto (1d-online: khuyến mại tính theo tổng của món — các dòng cùng món gộp)
     var orderItems =
         selectedItems
-            .Select(x => new OrderItemDto
+            .GroupBy(x => x.ProductVariantID)
+            .Select(g => new OrderItemDto
             {
-                ProductVariantId = x.ProductVariantID,
-                Quantity = x.Quantity
+                ProductVariantId = g.Key,
+                Quantity = g.Sum(x => x.Quantity)
             })
             .ToList();
 
@@ -425,6 +470,9 @@ private async Task<CartCalculationResponseDto>
 
             Items =
                 evaluation.Items,
+
+            CartItemIds =
+                selectedItems.Select(x => x.Id).ToList(),
 
             Order =
                 evaluation.Order,

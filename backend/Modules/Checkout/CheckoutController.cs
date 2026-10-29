@@ -70,6 +70,15 @@ namespace es.Controllers
         public async Task<IActionResult> SetItemAddOnsAsync(Guid checkoutSessionId, int productVariantId, [FromBody] List<AddOnSelectionInput> selections) =>
             Ok(await _CheckoutService.SetItemAddOnsAsync(checkoutSessionId, productVariantId, selections));
 
+        // s15v 1d-online: ghi chú / add-on theo dòng phiên (route cũ theo variant chỉ dùng khi món có một dòng)
+        [HttpPut("{checkoutSessionId:guid}/lines/{lineId:int}/note")]
+        public async Task<IActionResult> SetLineNoteAsync(Guid checkoutSessionId, int lineId, CustomerNoteRequest request) =>
+            Ok(await _CheckoutService.SetLineNoteAsync(checkoutSessionId, lineId, request.Note));
+
+        [HttpPut("{checkoutSessionId:guid}/lines/{lineId:int}/addons")]
+        public async Task<IActionResult> SetLineAddOnsAsync(Guid checkoutSessionId, int lineId, [FromBody] List<AddOnSelectionInput> selections) =>
+            Ok(await _CheckoutService.SetLineAddOnsAsync(checkoutSessionId, lineId, selections));
+
         // s15q: điểm thưởng — xem lựa chọn / dùng N điểm (0 = bỏ dùng)
         [HttpGet("{checkoutSessionId:guid}/loyalty-points")]
         public async Task<IActionResult> GetLoyaltyOptionsAsync(Guid checkoutSessionId) =>

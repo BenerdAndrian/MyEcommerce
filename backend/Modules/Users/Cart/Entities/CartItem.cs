@@ -20,5 +20,10 @@ namespace es
         // s15r: add-on khách chọn cho dòng này (một bộ cho cả dòng — v1)
         public virtual ICollection<CartItemAddOn> AddOns{set;get;} = new List<CartItemAddOn>();
 
+        // s15v 1d-online: tùy chọn chế biến của dòng (CartLines.cs); ModifierKey = khóa lựa chọn đã giải, cùng món khác khóa = dòng khác
+        [System.ComponentModel.DataAnnotations.StringLength(400)]
+        public string ModifierKey{set;get;} = "";
+        public virtual ICollection<CartItemModifier> Modifiers{set;get;} = new List<CartItemModifier>();
+
     }
 }

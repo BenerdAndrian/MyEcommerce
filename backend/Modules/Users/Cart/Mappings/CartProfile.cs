@@ -7,6 +7,9 @@ public class CartProfile : Profile
     {
         CreateMap<CartItem, CartItemResponseDto>()
             .ForMember(x => x.CartItemID, opt => opt.MapFrom(x => x.Id))
+            // s15v 1d-online: điền bằng ICartCheckoutLines.FillModifiersAsync (cần tên nhóm / lựa chọn)
+            .ForMember(x => x.ModifierOptionIds, opt => opt.Ignore())
+            .ForMember(x => x.Modifiers, opt => opt.Ignore())
             .ForMember(x => x.ProductID, opt => opt.MapFrom(x => x.ProductVariants.ProductID))
             .ForMember(x => x.ProductName, opt => opt.MapFrom(x => x.ProductVariants.Product.ProductName))
             .ForMember(x => x.Description, opt => opt.MapFrom(x => x.ProductVariants.Product.Description))

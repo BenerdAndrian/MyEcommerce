@@ -143,20 +143,8 @@ public class CheckoutCalculationService : ICheckoutCalculationService
     {
         var evaluation = result.Evaluation;
 
-        foreach (var item in session.CheckoutItems)
-        {
-            var itemPromotion = evaluation.Items
-                .FirstOrDefault(x => x.ProductVariantId == item.ProductVariantId);
-
-            var discountAmount = itemPromotion?.DiscountAmount ?? 0m;
-
-            item.DiscountAmount = discountAmount;
-            item.Promotions = itemPromotion?.Promotions ?? [];
-            item.CheckoutItemGifted = CheckoutPricing.BuildGiftedItems(
-                itemPromotion?.Promotions.SelectMany(x => x.Rewards));
-            item.PromotionTotalUnitPrice =
-                item.UnitPrice * item.Quantity - discountAmount;
-        }
+        // 1d-online: giảm của variant chia cho các dòng của nó
+        CheckoutLineRules.ApplyItemDiscounts(session.CheckoutItems, evaluation, session.Currency);
 
         session.AutoPromotions = result.AutoPromotions;
         session.DiscountOnTotal =
@@ -306,15 +294,6 @@ public class CheckoutCalculationService : ICheckoutCalculationService
     }
 
     private static List<OrderItemDto> ToOrderItems(
-        CheckoutSession session)
-    {
-        return session.CheckoutItems
-            .Select(x => new OrderItemDto
-            {
-                ProductVariantId = x.ProductVariantId,
-                Quantity = x.Quantity,
-                PackagingAddOnIds = CheckoutPricing.PackagingAddOnIds(x.AddOns)
-            })
-            .ToList();
-    }
+        CheckoutSession session) =>
+        CheckoutLineRules.ByVariant(session.CheckoutItems);
 }

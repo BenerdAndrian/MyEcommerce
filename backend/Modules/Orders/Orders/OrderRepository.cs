@@ -291,7 +291,10 @@ internal static class OrderItemDetailQuery
                             .ThenInclude(x => x.ProductOptions)
             // s15r: add-on của dòng (bản chụp)
             .Include(x => x.OrderItems)
-                .ThenInclude(x => x.AddOns);
+                .ThenInclude(x => x.AddOns)
+            // s15v 1d: tùy chọn chế biến của dòng (bản chụp)
+            .Include(x => x.OrderItems)
+                .ThenInclude(x => x.Modifiers);
 }
 
 // Trạng thái mới nhất của order sau khi đã khóa (LockOrderForUpdateAsync)

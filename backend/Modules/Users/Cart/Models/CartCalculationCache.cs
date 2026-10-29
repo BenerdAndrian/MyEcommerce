@@ -8,6 +8,9 @@ public class CartCalculationCache
 
     public List<PromotionItemEvaluateResultDto> Items { get; set; } = [];
 
+    // s15v 1d-online: các dòng giỏ đã chọn trong lần tính này (checkout từ giỏ dựng dòng phiên từ đúng các dòng này)
+    public List<int> CartItemIds { get; set; } = [];
+
     public OrderPromotionEvaluateResultDto Order { get; set; } = null!;
 
     public decimal TotalDiscountAmount { get; set; }

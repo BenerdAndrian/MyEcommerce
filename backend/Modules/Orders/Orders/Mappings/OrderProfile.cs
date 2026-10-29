@@ -31,6 +31,10 @@ public class OrderProfile : Profile
         opt => opt.MapFrom(src => src.Id)
     )
     .ForMember(
+        dest => dest.Modifiers,
+        opt => opt.MapFrom(src => src.Modifiers.OrderBy(m => m.Id).Select(m => ModifierRules.Label(m.GroupName, m.OptionName)).ToList())
+    )
+    .ForMember(
         dest => dest.ProductId,
         opt => opt.MapFrom(src => src.ProductVariants.ProductID)
     )

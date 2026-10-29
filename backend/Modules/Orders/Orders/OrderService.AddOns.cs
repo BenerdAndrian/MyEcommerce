@@ -5,19 +5,26 @@ using es;
 // Khác quà: vật tư là BẮT BUỘC — không kho nào đủ → 400 (không bỏ âm thầm như quà).
 public partial class OrderService
 {
-    internal sealed record MaterialRequest(int MaterialVariantId, int Quantity, int ParentVariantId);
+    // s15v 1d-online: vật tư gắn DÒNG cha (một variant có thể nhiều dòng): ParentLine = vị trí dòng trong phiên khi đặt hàng;
+    // Existing = dòng vật tư đã có trên đơn (đổi địa chỉ)
+    internal sealed record MaterialRequest(int MaterialVariantId, int Quantity, int ParentVariantId, int ParentLine = -1, OrderItem? Existing = null);
 
-    internal sealed record MaterialAllocation(MaterialRequest Request, int WarehouseId);
+    internal sealed record MaterialAllocation(MaterialRequest Request, int WarehouseId)
+    {
+        // Dòng vật tư đã tạo cho phân bổ này (BuildMaterialItems) — AttachMaterials gắn kho cho đúng dòng
+        public OrderItem? Item { get; set; }
+    }
 
     internal const string MaterialOutOfStockMessage =
         "Vật tư của add-on (giấy gói, ruy băng…) không còn đủ ở kho giao hàng. Vui lòng bỏ add-on đó hoặc checkout lại.";
 
     // Không tin phiên: kiểm + tính lại add-on của từng dòng theo DB; tiền mỗi dòng phải khớp phiên (Admin đổi giá → checkout lại)
+    // Khóa kết quả = vị trí dòng trong phiên (1d-online: nhiều dòng / variant)
     private async Task<Dictionary<int, List<CheckoutItemAddOn>>> ResolveSessionAddOnsAsync(CheckoutSession session)
     {
         var result = new Dictionary<int, List<CheckoutItemAddOn>>();
 
-        foreach (var item in session.CheckoutItems.Where(x => x.AddOns.Count > 0))
+        foreach (var (item, line) in session.CheckoutItems.Select((x, i) => (x, i)).Where(x => x.x.AddOns.Count > 0))
         {
             var resolved = await _addOnResolver.ResolveAsync(
                 item.ProductId,
@@ -27,23 +34,23 @@ public partial class OrderService
                     .ToList());
 
             EnsureSameAmount(resolved.Sum(x => x.Amount), item.AddOnAmount);
-            result[item.ProductVariantId] = resolved;
+            result[line] = resolved;
         }
 
         return result;
     }
 
     // Vật tư cần theo (dòng cha, vật tư) — luật chung OrderAddOnRules.MaterialNeeds
-    internal static List<MaterialRequest> CollectMaterialRequests(Dictionary<int, List<CheckoutItemAddOn>> addOnsByVariant) =>
-        OrderAddOnRules.MaterialNeeds(addOnsByVariant)
-            .Select(x => new MaterialRequest(x.MaterialVariantId, x.Quantity, x.ParentVariantId))
+    internal static List<MaterialRequest> CollectMaterialRequests(Dictionary<int, List<CheckoutItemAddOn>> addOnsByLine, IReadOnlyList<CheckoutItem> lines) =>
+        OrderAddOnRules.MaterialNeeds(addOnsByLine)
+            .Select(x => new MaterialRequest(x.MaterialVariantId, x.Quantity, lines[x.ParentVariantId].ProductVariantId, x.ParentVariantId))
             .ToList();
 
     // Đổi địa chỉ: vật tư đã có trên đơn được phân bổ lại theo kho mới
     internal static List<MaterialRequest> MaterialRequestsOf(Order order) =>
         order.OrderItems
             .Where(x => x.IsAddOnMaterial && x.AddOnParent != null)
-            .Select(x => new MaterialRequest(x.ProductVariantID, x.Quantity, x.AddOnParent!.ProductVariantID))
+            .Select(x => new MaterialRequest(x.ProductVariantID, x.Quantity, x.AddOnParent!.ProductVariantID, Existing: x))
             .ToList();
 
     private async Task<List<MaterialAllocation>> AllocateMaterialsAsync(List<MaterialRequest> requests, FulfillmentDraft draft)
@@ -72,18 +79,15 @@ public partial class OrderService
 
     // Dòng vật tư (giá 0) gắn với dòng cha; dùng lúc dựng đơn
     private static IEnumerable<OrderItem> BuildMaterialItems(List<MaterialAllocation> materials, List<OrderItem> lines) =>
-        materials.Select(x => OrderAddOnRules.NewMaterialItem(
-            lines.First(l => !l.IsFreeLine && l.ProductVariantID == x.Request.ParentVariantId),
-            x.Request.MaterialVariantId, x.Request.Quantity, x.WarehouseId));
+        materials.Select(x => x.Item = OrderAddOnRules.NewMaterialItem(
+            lines[x.Request.ParentLine], x.Request.MaterialVariantId, x.Request.Quantity, x.WarehouseId)).ToList();
 
     internal static void AttachMaterials(Order order, List<MaterialAllocation> materials)
     {
         foreach (var allocation in materials)
         {
-            var item = order.OrderItems.First(x =>
-                x.IsAddOnMaterial &&
-                x.ProductVariantID == allocation.Request.MaterialVariantId &&
-                x.AddOnParent?.ProductVariantID == allocation.Request.ParentVariantId);
+            var item = allocation.Item ?? allocation.Request.Existing
+                ?? throw new InvalidOperationException("Phân bổ vật tư chưa gắn dòng vật tư.");
 
             AttachExtraLine(order, item, allocation.WarehouseId, allocation.Request.Quantity, OrderWarehouseItemType.AddOnMaterial);
         }

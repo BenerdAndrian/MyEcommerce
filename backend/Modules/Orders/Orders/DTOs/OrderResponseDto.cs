@@ -71,6 +71,8 @@ public class OrderItemResponseDto
     public string? CustomerNote { get; set; }
     // s15r: add-on của dòng (bản chụp lúc đặt); dòng vật tư add-on (giấy gói…) có IsAddOnMaterial + dòng cha
     public List<OrderItemAddOnResponseDto> AddOns { get; set; } = new();
+    // s15v 1d: tùy chọn chế biến của dòng ("Nhóm: Lựa chọn"); cùng món khác cách làm là dòng khác
+    public List<string> Modifiers { get; set; } = new();
     public bool IsAddOnMaterial { get; set; }
     public int? AddOnParentOrderItemId { get; set; }
     // Vòng đời nhận hàng của item: FE dùng để hiện nút "xác nhận đã nhận" / "đổi trả" (còn hạn AfterSalesDeadline)

@@ -21,6 +21,7 @@ public partial class OrderService : IOrderService
     // s15v F&B: giữ / nhả / xuất theo dòng đơn (món làm khi gọi = nguyên liệu đã chụp)
     private readonly IOrderLineStock _lineStock;
     private readonly IRecipeBook _recipeBook;
+    private readonly IModifierService _modifiers;
     private readonly IPaymentRepository _paymentRepository;
     private readonly IPaymentService _paymentService;
     private readonly ICartRepository _cartRepository;
@@ -63,6 +64,7 @@ public partial class OrderService : IOrderService
         IInventoryService inventoryService,
         IOrderLineStock lineStock,
         IRecipeBook recipeBook,
+        IModifierService modifiers,
         IPaymentRepository paymentRepository,
         IPaymentService paymentService,
         ICartRepository cartRepository,
@@ -105,6 +107,7 @@ public partial class OrderService : IOrderService
         _inventoryService = inventoryService;
         _lineStock = lineStock;
         _recipeBook = recipeBook;
+        _modifiers = modifiers;
         _paymentRepository = paymentRepository;
         _paymentService = paymentService;
         _cartRepository = cartRepository;
@@ -190,21 +193,17 @@ public partial class OrderService : IOrderService
             throw new BadRequestException(CheckoutChangedMessage);
         }
 
-        var items = session.CheckoutItems
-            .Select(x => new OrderItemDto
-            {
-                ProductVariantId = x.ProductVariantId,
-                Quantity = x.Quantity,
-                PackagingAddOnIds = CheckoutPricing.PackagingAddOnIds(x.AddOns)
-            })
-            .ToList();
+        // 1d-online: khuyến mại / kế hoạch giao hàng theo tổng của variant (CheckoutLineRules — một chỗ)
+        var items = CheckoutLineRules.ByVariant(session.CheckoutItems);
 
         // 1. Sản phẩm + giá
         var variants = await ValidateProductsAsync(session);
 
         // s15r: add-on kiểm + tính lại theo DB (tiền từng dòng phải khớp phiên)
-        var addOnsByVariant = await ResolveSessionAddOnsAsync(session);
-        var addOnAmount = addOnsByVariant.Values.SelectMany(x => x).Sum(x => x.Amount);
+        var addOnsByLine = await ResolveSessionAddOnsAsync(session);
+        var addOnAmount = addOnsByLine.Values.SelectMany(x => x).Sum(x => x.Amount);
+        // 1d-online: tùy chọn chế biến từng dòng kiểm lại theo cấu hình hiện tại (lựa chọn đã tắt / nhóm đổi → checkout lại)
+        var lineChoices = await ResolveSessionModifiersAsync(session, variants);
 
         // 2. Promotion (auto + voucher/coupon) qua PromotionEngine
         var promotionResult =
@@ -237,9 +236,7 @@ public partial class OrderService : IOrderService
         EnsureSameAmount(shippingFee, session.TotalShippingFee);
         EnsureSameAmount(shippingDiscount, session.DiscountShippingFee);
 
-        var subtotal = variants.Values.Sum(x =>
-            x.Price * session.CheckoutItems
-                .First(i => i.ProductVariantId == x.Id).Quantity);
+        var subtotal = session.CheckoutItems.Sum(x => variants[x.ProductVariantId].Price * x.Quantity);
 
         // s15q: điểm thưởng — điều kiện Admin phải còn như lúc khách chọn; số dư kiểm lại khi trừ điểm trong transaction
         var loyaltyDiscount = await ValidateLoyaltyRedemptionAsync(
@@ -285,14 +282,15 @@ public partial class OrderService : IOrderService
         var fulfillment =
             BuildFulfillment(
                 session.CheckoutItems
-                    .Select(x => new FulfillmentLine(x.ProductVariantId, x.Quantity, x.ProductName))
+                    .GroupBy(x => x.ProductVariantId)
+                    .Select(g => new FulfillmentLine(g.Key, g.Sum(x => x.Quantity), g.First().ProductName))
                     .ToList(),
                 session.Currency,
                 plan,
                 selectedMethods);
 
         // s15r: vật tư add-on (bắt buộc, phân bổ trước quà): thiếu → 400
-        var materials = await AllocateMaterialsAsync(CollectMaterialRequests(addOnsByVariant), fulfillment);
+        var materials = await AllocateMaterialsAsync(CollectMaterialRequests(addOnsByLine, session.CheckoutItems), fulfillment);
 
         // Quà tặng: hàng thật từ kho đang giao đơn (decision 10); quà hết hàng bị bỏ, đơn vẫn đặt (user s15)
         var gifts =
@@ -323,11 +321,12 @@ public partial class OrderService : IOrderService
                     discountOnTotal + shippingDiscount,
                     total,
                     giftAllocations,
-                    addOnsByVariant,
-                    materials);
+                    addOnsByLine,
+                    materials,
+                    lineChoices);
 
-            // s15v F&B 1b: món làm khi gọi chụp định lượng hiện tại lên dòng (giữ / xuất / hủy theo đúng lượng này)
-            await ApplyRecipesAsync(order, variants.Values);
+            // s15v F&B 1b: món làm khi gọi chụp định lượng hiện tại lên dòng (giữ / xuất / hủy theo đúng lượng này); 1d: ± tùy chọn
+            await ApplyRecipesAsync(order, variants.Values, lineChoices);
 
             // s15v CC1a: nhận tại cửa hàng — "địa chỉ giao" = địa chỉ cửa hàng, người nhận = người khách khai
             if (planned.PickupStore is { } pickupStore)
@@ -406,11 +405,7 @@ public partial class OrderService : IOrderService
 
             if (session.IsFromCart)
             {
-                await RemovePurchasedCartItemsAsync(
-                    userId,
-                    session.CheckoutItems
-                        .Select(x => x.ProductVariantId)
-                        .ToList());
+                await RemovePurchasedCartItemsAsync(userId, session.CheckoutItems);
             }
 
             await _unitOfWork.SaveChangesAsync();
@@ -525,7 +520,8 @@ public partial class OrderService : IOrderService
     {
         var result = new Dictionary<int, ShippingMethodType>();
 
-        foreach (var item in session.CheckoutItems)
+        // 1d-online: phương thức giao chọn theo món (tổng các dòng cùng món)
+        foreach (var item in CheckoutLineRules.ByVariant(session.CheckoutItems))
         {
             var checkoutShipment = session.Shipments
                 .FirstOrDefault(x => x.ProductVariantId == item.ProductVariantId)
@@ -572,8 +568,8 @@ public partial class OrderService : IOrderService
     {
         public Dictionary<int, OrderWarehouse> Warehouses { get; } = [];
 
-        // ParcelItem chờ gán OrderItemId sau khi lưu order
-        public List<(ParcelItem ParcelItem, int ProductVariantId)> ParcelItems { get; } = [];
+        // ParcelItem chờ gán OrderItemId sau khi lưu order (kiện chứa nó: tách theo dòng — FulfillmentLineSplitter)
+        public List<(ParcelItem ParcelItem, Parcel Parcel)> ParcelItems { get; } = [];
 
         // Variant -> warehouse giao nhiều nhất (OrderItem.WarehouseId)
         public Dictionary<int, int> PrimaryWarehouseByVariant { get; } = [];
@@ -770,7 +766,7 @@ public partial class OrderService : IOrderService
                         };
 
                         parcel.ParcelItems.Add(parcelItem);
-                        draft.ParcelItems.Add((parcelItem, planItem.ProductVariantId));
+                        draft.ParcelItems.Add((parcelItem, parcel));
                     }
 
                     shipment.Parcels.Add(parcel);
@@ -866,7 +862,8 @@ public partial class OrderService : IOrderService
                 .Where(x => lineVariants.Contains(x.ProductVariantId))
                 .ToDictionary(
                     x => x.ProductVariantId,
-                    x => CheckoutPricing.GetSelectedMethod(x.ProductVariantId, x.ShippingMethods)));
+                    x => CheckoutPricing.GetSelectedMethod(x.ProductVariantId, x.ShippingMethods)),
+            order.Currency);
     }
 
     internal sealed record ShippingFeePiece(
@@ -961,7 +958,8 @@ public partial class OrderService : IOrderService
         shipment.ProviderMappings.Add(provider);
     }
 
-    private async Task ApplyRecipesAsync(Order order, IEnumerable<ProductVariants> variants)
+    // lineChoices (1d-online): tùy chọn của từng dòng phiên theo thứ tự dòng (null = đơn không qua phiên, vd. không đổi)
+    private async Task ApplyRecipesAsync(Order order, IEnumerable<ProductVariants> variants, IReadOnlyList<List<ResolvedModifierChoice>>? lineChoices = null)
     {
         var byId = variants.ToDictionary(x => x.Id);
         var dishIds = byId.Values.Where(x => x.Product.StockTracking == ProductStockTracking.Recipe).Select(x => x.Id).ToList();
@@ -970,25 +968,45 @@ public partial class OrderService : IOrderService
             : await _recipeBook.GetRecipesAsync(dishIds);
         if (dishIds.FirstOrDefault(x => !recipes.ContainsKey(x)) is var noRecipe and > 0)
             throw new BadRequestException(OrderLineStockRules.NoRecipeMessage(byId[noRecipe].SKU) + " " + CheckoutChangedMessage);
-        foreach (var item in order.OrderItems.Where(x => !x.IsFreeLine))
-            OrderLineStockRules.ApplyRecipe(item, byId[item.ProductVariantID].Product.StockTracking, recipes);
+        var lines = order.OrderItems.Where(x => !x.IsFreeLine).ToList();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var choices = lineChoices != null && i < lineChoices.Count ? lineChoices[i] : [];
+            var adjusted = choices.Count > 0 && recipes.TryGetValue(lines[i].ProductVariantID, out var recipe)
+                ? ModifierRules.LineIngredients(recipe, lines[i].Quantity, choices)
+                : null;
+            OrderLineStockRules.ApplyRecipe(lines[i], byId[lines[i].ProductVariantID].Product.StockTracking, recipes, adjusted);
+        }
     }
 
+    // 1d-online: lựa chọn đã lưu trên dòng phiên phải còn dùng được (nhóm gắn món, đang bật, min–max) — kết quả theo thứ tự dòng
+    private async Task<List<List<ResolvedModifierChoice>>> ResolveSessionModifiersAsync(CheckoutSession session, Dictionary<int, ProductVariants> variants)
+    {
+        var groups = await _modifiers.SnapshotsAsync(variants.Values.Select(x => x.ProductID).Distinct().ToList());
+        var result = new List<List<ResolvedModifierChoice>>();
+        foreach (var line in session.CheckoutItems)
+        {
+            try
+            {
+                var choices = ModifierRules.Resolve(groups.GetValueOrDefault(variants[line.ProductVariantId].ProductID) ?? [], line.ModifierOptionIds);
+                if (!choices.Select(x => x.OptionId).Order().SequenceEqual(line.ModifierOptionIds.Order()))
+                    throw new BadRequestException(CheckoutChangedMessage);
+                result.Add(choices);
+            }
+            catch (BadRequestException ex) when (ex.Message != CheckoutChangedMessage)
+            {
+                throw new BadRequestException(ex.Message + " " + CheckoutChangedMessage);
+            }
+        }
+        return result;
+    }
+
+    // s15v 1d-online: phân bổ theo variant → chia cho từng dòng đơn (nhiều dòng cùng món khác cấu hình)
     private static void AttachFulfillment(
         Order order,
         FulfillmentDraft draft)
     {
-        var orderItems = order.OrderItems
-            .Where(x => !x.IsFreeLine)
-            .ToDictionary(x => x.ProductVariantID);
-
-        foreach (var (parcelItem, productVariantId) in draft.ParcelItems)
-        {
-            var orderItem = orderItems[productVariantId];
-
-            parcelItem.OrderItemId = orderItem.Id;
-            parcelItem.OrderWarehouseItem.OrderItemId = orderItem.Id;
-        }
+        FulfillmentLineSplitter.Assign(draft.Warehouses.Values, draft.ParcelItems, order.OrderItems, order.Currency);
 
         foreach (var orderWarehouse in draft.Warehouses.Values)
         {
@@ -1009,18 +1027,21 @@ public partial class OrderService : IOrderService
         decimal discountAmount,
         decimal total,
         List<GiftAllocation> giftAllocations,
-        Dictionary<int, List<CheckoutItemAddOn>> addOnsByVariant,
-        List<MaterialAllocation> materials)
+        Dictionary<int, List<CheckoutItemAddOn>> addOnsByLine,
+        List<MaterialAllocation> materials,
+        IReadOnlyList<List<ResolvedModifierChoice>> lineChoices)
     {
+        // 1d-online: một dòng phiên = một OrderItem (cấu hình đồng nhất); cùng variant nhiều dòng được
         var lines = session.CheckoutItems
-            .Select(x => new OrderItem
+            .Select((x, i) => new OrderItem
             {
                 ProductVariantID = x.ProductVariantId,
                 Quantity = x.Quantity,
                 UnitPrice = variants[x.ProductVariantId].Price,
                 WarehouseId = fulfillment.PrimaryWarehouseByVariant[x.ProductVariantId],
                 CustomerNote = x.CustomerNote,
-                AddOns = addOnsByVariant.GetValueOrDefault(x.ProductVariantId, []).Select(OrderAddOnRules.ToOrderItemAddOn).ToList()
+                AddOns = addOnsByLine.GetValueOrDefault(i, []).Select(OrderAddOnRules.ToOrderItemAddOn).ToList(),
+                Modifiers = lineChoices[i].Select(c => new OrderItemModifier { ModifierOptionId = c.OptionId, GroupName = c.GroupName, OptionName = c.OptionName }).ToList()
             })
             .ToList();
 
@@ -1057,7 +1078,7 @@ public partial class OrderService : IOrderService
             CreatedAt = now,
             UpdatedAt = now,
 
-            AddOnAmount = addOnsByVariant.Values.SelectMany(x => x).Sum(x => x.Amount),
+            AddOnAmount = addOnsByLine.Values.SelectMany(x => x).Sum(x => x.Amount),
 
             OrderItems = lines
                 // s15r: vật tư add-on (giá 0, gắn dòng cha)
@@ -1105,21 +1126,21 @@ public partial class OrderService : IOrderService
     private Task ReservePromotionsAsync(Order order, CheckoutSession session, PromotionEvaluationResultDto evaluation) =>
         _promotionRecorder.RecordAsync(order, session.UserAppliedImplementations, evaluation);
 
+    // 1d-online: xóa đúng các dòng giỏ đã mua (CartItemId của dòng phiên); phiên cũ không có id → theo variant như trước
     private async Task RemovePurchasedCartItemsAsync(
         int userId,
-        List<int> productVariantIds)
+        IReadOnlyList<CheckoutItem> lines)
     {
         var cart = await _cartRepository.GetByUserIdAsync(userId);
 
         if (cart == null)
             return;
 
-        foreach (var productVariantId in productVariantIds)
+        foreach (var line in lines)
         {
-            var cartItem =
-                await _cartItemRepository.GetByCartIdAndProductVariantIdAsync(
-                    cart.Id,
-                    productVariantId);
+            var cartItem = line.CartItemId is { } cartItemId
+                ? await _cartItemRepository.GetByCartIdAndIdAsync(cart.Id, cartItemId)
+                : await _cartItemRepository.GetByCartIdAndProductVariantIdAsync(cart.Id, line.ProductVariantId);
 
             if (cartItem != null)
             {
@@ -1688,7 +1709,8 @@ public partial class OrderService : IOrderService
 
         var lines = order.OrderItems
             .Where(x => !x.IsFreeLine)
-            .Select(x => new FulfillmentLine(x.ProductVariantID, x.Quantity, $"#{x.ProductVariantID}"))
+            .GroupBy(x => x.ProductVariantID)
+            .Select(g => new FulfillmentLine(g.Key, g.Sum(x => x.Quantity), $"#{g.Key}"))
             .ToList();
 
         var giftRequests = order.OrderItems

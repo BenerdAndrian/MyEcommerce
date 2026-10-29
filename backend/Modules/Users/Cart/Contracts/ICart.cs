@@ -23,4 +23,6 @@ public interface ICartService
 
     Task DeleteAllCartItemsByIdAsync();
     Task DeleteAllCartItemsCore();
+    // s15v 1d-online: đổi tùy chọn chế biến của một dòng giỏ
+    Task<CartItemResponseDto> SetItemModifiersAsync(int cartItemId, List<int>? optionIds);
 }

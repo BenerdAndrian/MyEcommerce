@@ -61,6 +61,13 @@ public class CheckoutResultDto
 
 public class CheckoutItem
 {
+    // s15v 1d-online: định danh dòng trong phiên (1..n); một dòng = một cấu hình đồng nhất (cùng món nhiều dòng được)
+    public int LineId { set; get; }
+    // Dòng giỏ tạo ra dòng này (checkout từ giỏ: đặt xong xóa đúng dòng giỏ); null = mua ngay / quầy
+    public int? CartItemId { set; get; }
+    // Tùy chọn chế biến đã giải (gồm mặc định) + nhãn hiển thị "Nhóm: Lựa chọn"
+    public List<int> ModifierOptionIds { set; get; } = [];
+    public List<string> Modifiers { set; get; } = [];
     public int CategoryId{set;get;}
     public int ProductId{set;get;}
     public int ProductVariantId { set; get; }

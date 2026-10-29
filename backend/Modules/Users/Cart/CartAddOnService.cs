@@ -11,9 +11,6 @@ public interface ICartAddOnService
 
     // Gắn add-on hiện tại (tên, giá, tiền) vào các dòng giỏ trả về; lựa chọn không còn hợp lệ → AddOnWarning
     Task FillAsync(IEnumerable<CartItemResponseDto> items, CancellationToken ct = default);
-
-    // Lựa chọn đã lưu theo variant của giỏ hiện tại (checkout từ giỏ)
-    Task<Dictionary<int, List<AddOnSelectionInput>>> GetSelectionsByVariantAsync(int userId, CancellationToken ct = default);
 }
 
 public class CartAddOnService(StoreDbContext db, ICurrentUserService currentUser, IAddOnSelectionResolver resolver) : ICartAddOnService
@@ -82,13 +79,6 @@ public class CartAddOnService(StoreDbContext db, ICurrentUserService currentUser
             }
         }
     }
-
-    public async Task<Dictionary<int, List<AddOnSelectionInput>>> GetSelectionsByVariantAsync(int userId, CancellationToken ct = default) =>
-        (await db.Set<CartItem>().AsNoTracking()
-            .Where(x => x.cart.UserID == userId && x.AddOns.Any())
-            .Select(x => new { x.ProductVariantID, AddOns = x.AddOns.ToList() })
-            .ToListAsync(ct))
-        .ToDictionary(x => x.ProductVariantID, x => x.AddOns.Select(ToInput).ToList());
 
     private static AddOnSelectionInput ToInput(CartItemAddOn x) =>
         new() { AddOnId = x.AddOnId, ChoiceId = x.ChoiceId, Text = x.Text };

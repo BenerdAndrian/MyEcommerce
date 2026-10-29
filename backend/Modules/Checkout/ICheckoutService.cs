@@ -23,6 +23,9 @@ public interface ICheckoutService
 
     // s15r: add-on của 1 dòng (thay cả bộ, rỗng = bỏ hết)
     Task<CheckoutResultDto> SetItemAddOnsAsync(Guid checkoutSessionId, int productVariantId, List<AddOnSelectionInput> selections);
+    // s15v 1d-online: theo dòng phiên (một món nhiều dòng cấu hình)
+    Task<CheckoutResultDto> SetLineNoteAsync(Guid checkoutSessionId, int lineId, string? note);
+    Task<CheckoutResultDto> SetLineAddOnsAsync(Guid checkoutSessionId, int lineId, List<AddOnSelectionInput> selections);
 
     Task<CheckoutResultDto> ChangeShippingMethodAsync(
         Guid checkoutSessionId,
@@ -54,4 +57,9 @@ public class CheckoutLineInput
     public int ProductVariantId { get; set; }
     public int Quantity { get; set; }
     public List<AddOnSelectionInput>? AddOns { get; set; }
+    // 1d-online: tùy chọn chế biến của dòng (khác mặc định)
+    public List<int>? ModifierOptionIds { get; set; }
 }
+
+// 1d-online: một dòng trước khi dựng phiên (từ giỏ / quầy): cấu hình riêng; CartItemId để xóa đúng dòng giỏ sau khi đặt
+public sealed record CheckoutLineDraft(int ProductVariantId, int Quantity, IReadOnlyList<int>? ModifierOptionIds, List<AddOnSelectionInput> AddOns, int? CartItemId);

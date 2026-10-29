@@ -19,6 +19,10 @@ public class CartItemResponseDto
     public List<CheckoutItemAddOn> AddOns { get; set; } = [];
     public decimal AddOnAmount { get; set; }
     public string? AddOnWarning { get; set; }
+
+    // s15v 1d-online: tùy chọn chế biến của dòng ("Nhóm: Lựa chọn")
+    public List<int> ModifierOptionIds { get; set; } = [];
+    public List<string> Modifiers { get; set; } = [];
 }
 
 public class CartItemOptionDto

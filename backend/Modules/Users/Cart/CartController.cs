@@ -18,6 +18,11 @@ public class CartController : ControllerBase
     }
 
     // s15r: chọn add-on cho 1 dòng giỏ, thay cả bộ: [{ addOnId, choiceId?, text? }] (rỗng = bỏ hết)
+    // s15v 1d-online: tùy chọn chế biến của dòng (body: [optionId, ...], chỉ cần lựa chọn khác mặc định)
+    [HttpPut("items/{cartItemId:int}/modifiers")]
+    public async Task<IActionResult> SetCartItemModifiersAsync(int cartItemId, [FromBody] List<int>? optionIds) =>
+        Ok(await _cartService.SetItemModifiersAsync(cartItemId, optionIds));
+
     [HttpPut("items/{cartItemId:int}/addons")]
     public async Task<IActionResult> SetCartItemAddOnsAsync(int cartItemId, [FromBody] List<AddOnSelectionInput> selections) =>
         Ok(await _cartAddOns.SetAsync(cartItemId, selections));

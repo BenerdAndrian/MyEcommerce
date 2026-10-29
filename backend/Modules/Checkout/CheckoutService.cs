@@ -40,6 +40,8 @@ namespace Checkout
         private readonly ILoyaltyService _loyalty;
         private readonly IAddOnSelectionResolver _addOns;
         private readonly ICartAddOnService _cartAddOns;
+        private readonly ICartCheckoutLines _cartLines;
+        private readonly IModifierService _modifiers;
         private readonly IStorePickupPlanner _pickup;
         private readonly IUserRepository _users;
 
@@ -69,6 +71,8 @@ namespace Checkout
             ILoyaltyService loyalty,
             IAddOnSelectionResolver addOns,
             ICartAddOnService cartAddOns,
+            ICartCheckoutLines cartLines,
+            IModifierService modifiers,
             IStorePickupPlanner pickup,
             IUserRepository users,
             CounterCheckoutContext counter)
@@ -78,6 +82,8 @@ namespace Checkout
             _loyalty = loyalty;
             _addOns = addOns;
             _cartAddOns = cartAddOns;
+            _cartLines = cartLines;
+            _modifiers = modifiers;
             _couponCodes = couponCodes;
             _giftAvailability = giftAvailability;
             _codAvailabilityPolicy = codAvailabilityPolicy;
@@ -198,36 +204,42 @@ private async Task<CheckoutResultDto> BuildCheckoutFromCartAsync(
             implementations.LastOrDefault(),
             userId);
 
+    // 1d-online: dòng phiên = dòng giỏ đã chọn (cấu hình riêng); tổng theo variant phải khớp lần tính giỏ
+    var lines = await _cartLines.GetAsync(userId, cartCache.CartItemIds);
+    var cartTotals = orderItems.GroupBy(x => x.ProductVariantId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+    var lineTotals = lines.GroupBy(x => x.ProductVariantId).ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
+    if (lines.Count == 0 || cartTotals.Count != lineTotals.Count || cartTotals.Any(x => lineTotals.GetValueOrDefault(x.Key) != x.Value))
+        throw new BadRequestException("Giỏ hàng vừa thay đổi: chọn lại sản phẩm để tính lại giỏ trước khi thanh toán.");
+
     return await BuildCheckoutAsync(
-        orderItems,
+        lines,
         promotionResult,
         implementations,
-        userId);
+        userId,
+        fromCart: true);
 }
 // s15v O3-2: phiên nhiều dòng do quầy đặt hộ khách (không từ giỏ): cùng đường dựng phiên với giỏ hàng, add-on theo lựa chọn truyền vào
 public async Task<CheckoutResultDto> CheckoutLinesAsync(List<CheckoutLineInput> lines)
 {
     if (!_counter.IsCounter)
         throw new ForbiddenException("Chỉ quầy mới tạo phiên checkout nhiều dòng.");
-    var merged = (lines ?? [])
-        .GroupBy(x => x.ProductVariantId)
-        .Select(g => (VariantId: g.Key, Quantity: g.Sum(x => x.Quantity), AddOns: g.SelectMany(x => x.AddOns ?? []).ToList()))
-        .ToList();
-    if (merged.Count == 0 || merged.Any(x => x.VariantId <= 0 || x.Quantity <= 0))
+    var drafts = (lines ?? []).Select(x => new CheckoutLineDraft(x.ProductVariantId, x.Quantity, x.ModifierOptionIds, x.AddOns ?? [], null)).ToList();
+    if (drafts.Count == 0 || drafts.Any(x => x.ProductVariantId <= 0 || x.Quantity <= 0))
         throw new BadRequestException("Chọn ít nhất một sản phẩm, số lượng lớn hơn 0.");
-    var orderItems = merged.Select(x => new OrderItemDto { ProductVariantId = x.VariantId, Quantity = x.Quantity }).ToList();
+    var orderItems = drafts.GroupBy(x => x.ProductVariantId)
+        .Select(g => new OrderItemDto { ProductVariantId = g.Key, Quantity = g.Sum(x => x.Quantity) }).ToList();
     var promotionResult = await _promotionEngine.RecalculatePromotionsAsync(orderItems, [], CustomerId);
-    return await BuildCheckoutAsync(orderItems, promotionResult, [], CustomerId,
-        merged.Where(x => x.AddOns.Count > 0).ToDictionary(x => x.VariantId, x => x.AddOns));
+    return await BuildCheckoutAsync(drafts, promotionResult, [], CustomerId, fromCart: false);
 }
 
-// addOnSelections null = checkout từ giỏ (lấy lựa chọn add-on của giỏ, đặt xong xóa các dòng giỏ đã mua)
+// 1d-online: mỗi dòng nháp = một cấu hình (variant + tùy chọn + add-on); khuyến mại / giao hàng tính theo tổng variant.
+// fromCart: đặt xong xóa đúng các dòng giỏ đã mua.
 private async Task<CheckoutResultDto> BuildCheckoutAsync(
-    List<OrderItemDto> orderItems,
+    List<CheckoutLineDraft> lines,
     UserAppliedPromotionEvaluationResult promotionResult,
     List<PromotionImplementation> implementations,
     int userId,
-    Dictionary<int, List<AddOnSelectionInput>>? addOnSelections = null)
+    bool fromCart)
 {
     // ============================================================
     // 1. Promotion evaluation
@@ -241,7 +253,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
     // ============================================================
 
     var productVariantIds =
-        orderItems
+        lines
             .Select(x => x.ProductVariantId)
             .Distinct()
             .ToList();
@@ -286,8 +298,13 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
     // 6. Build CheckoutItems
     // ============================================================
 
+    // 1d-online: tùy chọn chế biến từng dòng (nhóm gắn món, mặc định điền vào); dòng trùng cấu hình gộp lại
+    var choices = await ResolveModifiersAsync(lines.Select(x => (productVariantDict[x.ProductVariantId].ProductID, x.ModifierOptionIds)).ToList());
+    lines = MergeDrafts(lines, choices);
+    choices = await ResolveModifiersAsync(lines.Select(x => (productVariantDict[x.ProductVariantId].ProductID, x.ModifierOptionIds)).ToList());
+
     var checkoutItems =
-        orderItems
+        lines
             .Select(item =>
             {
                 var productVariant =
@@ -345,6 +362,9 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
 
                 return new CheckoutItem
                 {
+                    CartItemId =
+                        item.CartItemId,
+
                     ProductVariantId =
                         productVariant.Id,
 
@@ -397,32 +417,23 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
             })
             .ToList();
 
-    // s15r: add-on đã chọn ở giỏ (kiểm + tính lại theo giá hiện tại; không hợp lệ → 400, khách sửa ở giỏ)
-    var cartAddOns = addOnSelections ?? await _cartAddOns.GetSelectionsByVariantAsync(userId);
-    foreach (var checkoutItem in checkoutItems)
+    // s15r: add-on của dòng (giỏ / quầy) kiểm + tính lại theo giá hiện tại; không hợp lệ → 400, khách sửa ở giỏ
+    for (var i = 0; i < checkoutItems.Count; i++)
     {
-        if (cartAddOns.TryGetValue(checkoutItem.ProductVariantId, out var selections))
-            checkoutItem.AddOns = await _addOns.ResolveAsync(checkoutItem.ProductId, checkoutItem.Quantity, selections);
+        if (lines[i].AddOns.Count > 0)
+            checkoutItems[i].AddOns = await _addOns.ResolveAsync(checkoutItems[i].ProductId, checkoutItems[i].Quantity, lines[i].AddOns);
+        ApplyChoices(checkoutItems[i], choices[i]);
     }
+    CheckoutLineRules.ApplyItemDiscounts(checkoutItems, promotion, _orderCurrency);
+    CheckoutLineRules.EnsureSamePackaging(checkoutItems);
+    CheckoutLineRules.Number(checkoutItems);
 
     // ============================================================
     // 7. OrderItemCommand
     // ============================================================
 
     var orderItemCommands =
-        checkoutItems
-            .Select(x => new OrderItemCommand
-            {
-                ProductVariantId =
-                    x.ProductVariantId,
-
-                Quantity =
-                    x.Quantity,
-
-                PackagingAddOnIds =
-                    CheckoutPricing.PackagingAddOnIds(x.AddOns)
-            })
-            .ToList();
+        CheckoutLineRules.ByVariantCommands(checkoutItems);
 
     // ============================================================
     // 8. Fulfillment + Shipping
@@ -494,7 +505,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
     session.UserAppliedImplementations =
         implementations;
 
-    session.IsFromCart = addOnSelections == null;
+    session.IsFromCart = fromCart;
 
     // ============================================================
     // 14. Redis
@@ -570,6 +581,8 @@ public async Task<CheckoutResultDto> CheckoutItemAsync(
 
     // s15r: add-on chọn khi mua ngay — kiểm trước khi gọi khuyến mại / carrier
     var addOns = await _addOns.ResolveAsync(productVariant.ProductID, dto.Quantity, dto.AddOns ?? []);
+    // 1d-online: tùy chọn chế biến của "mua ngay" (một dòng)
+    var choices = (await ResolveModifiersAsync([(productVariant.ProductID, dto.ModifierOptionIds)]))[0];
 
     var userId =
         CustomerId;
@@ -606,7 +619,8 @@ public async Task<CheckoutResultDto> CheckoutItemAsync(
         dto.Quantity,
         addOns,
         promotionResult.Evaluation,
-        promotionResult.AutoPromotions);
+        promotionResult.AutoPromotions,
+        choices);
 }
 
 private async Task<CheckoutResultDto>
@@ -616,7 +630,8 @@ private async Task<CheckoutResultDto>
         int quantity,
         List<CheckoutItemAddOn> addOns,
         PromotionEvaluationResultDto promotion,
-        List<AlignedPromotion> autoPromotions)
+        List<AlignedPromotion> autoPromotions,
+        List<ResolvedModifierChoice> choices)
 {
     // ============================================================
     // 1. Shipping/parcel config snapshot
@@ -789,8 +804,11 @@ private async Task<CheckoutResultDto>
                 - discountAmount,
 
             AddOns =
-                addOns
+                addOns,
+
+            LineId = 1
         };
+    ApplyChoices(checkoutItem, choices);
 
     // ============================================================
     // 9. Build session
@@ -1423,9 +1441,7 @@ private decimal CalculateSelectedShippingFee(
     public async Task<List<PickupStoreSnapshot>> GetPickupStoresAsync(Guid checkoutSessionId)
     {
         var session = await GetSessionOrThrowAsync(checkoutSessionId);
-        return await _pickup.EligibleStoresAsync(session.CheckoutItems
-            .Select(x => new OrderItemDto { ProductVariantId = x.ProductVariantId, Quantity = x.Quantity })
-            .ToList());
+        return await _pickup.EligibleStoresAsync(CheckoutLineRules.ByVariant(session.CheckoutItems));
     }
 
     // s15v CC1a: đổi cách nhận hàng → phương án / phí / khuyến mại / tổng tính lại như đổi địa chỉ; phương thức thanh toán
@@ -1554,13 +1570,7 @@ private decimal CalculateSelectedShippingFee(
         }
 
         var check = await _promotionEngine.ApplyUserPromotionAsync(
-            session.CheckoutItems
-                .Select(x => new OrderItemDto
-                {
-                    ProductVariantId = x.ProductVariantId,
-                    Quantity = x.Quantity
-                })
-                .ToList(),
+            CheckoutLineRules.ByVariant(session.CheckoutItems),
             session.AutoPromotions,
             session.UserAppliedImplementations,
             implementation,
@@ -1708,15 +1718,25 @@ private decimal CalculateSelectedShippingFee(
     }
 
     // s15r: đổi add-on của 1 dòng trong phiên (thay cả bộ): tính lại tổng + kẹp điểm; add-on đóng gói đổi → báo giá ship lại.
+    // G2: route cũ theo variant còn chạy khi món chỉ có một dòng
     public async Task<CheckoutResultDto> SetItemAddOnsAsync(Guid checkoutSessionId, int productVariantId, List<AddOnSelectionInput> selections)
     {
         var session = await GetSessionOrThrowAsync(checkoutSessionId);
+        return await SetAddOnsAsync(session, CheckoutLineRules.SingleByVariant(session.CheckoutItems, productVariantId), selections);
+    }
 
-        var item = session.CheckoutItems.FirstOrDefault(x => x.ProductVariantId == productVariantId)
-            ?? throw new NotFoundException("Sản phẩm không có trong phiên checkout.");
+    // 1d-online: theo dòng phiên
+    public async Task<CheckoutResultDto> SetLineAddOnsAsync(Guid checkoutSessionId, int lineId, List<AddOnSelectionInput> selections)
+    {
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+        return await SetAddOnsAsync(session, CheckoutLineRules.Line(session.CheckoutItems, lineId), selections);
+    }
 
+    private async Task<CheckoutResultDto> SetAddOnsAsync(CheckoutSession session, CheckoutItem item, List<AddOnSelectionInput> selections)
+    {
         var before = CheckoutPricing.PackagingAddOnIds(item.AddOns);
         item.AddOns = await _addOns.ResolveAsync(item.ProductId, item.Quantity, selections ?? []);
+        CheckoutLineRules.EnsureSamePackaging(session.CheckoutItems);
 
         // Add-on đổi quy cách đóng gói → báo giá ship lại (giữ method đã chọn); không đổi → chỉ tính lại tổng
         if (!before.SequenceEqual(CheckoutPricing.PackagingAddOnIds(item.AddOns)))
@@ -1732,12 +1752,51 @@ private decimal CalculateSelectedShippingFee(
         var normalized = OrderNoteRules.NormalizeItemNote(note);
         var session = await GetSessionOrThrowAsync(checkoutSessionId);
 
-        var item = session.CheckoutItems.FirstOrDefault(x => x.ProductVariantId == productVariantId)
-            ?? throw new NotFoundException("Sản phẩm không có trong phiên checkout.");
-
-        item.CustomerNote = normalized;
+        CheckoutLineRules.SingleByVariant(session.CheckoutItems, productVariantId).CustomerNote = normalized;
 
         return await SaveAndBuildResultAsync(session);
+    }
+
+    public async Task<CheckoutResultDto> SetLineNoteAsync(Guid checkoutSessionId, int lineId, string? note)
+    {
+        var normalized = OrderNoteRules.NormalizeItemNote(note);
+        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+
+        CheckoutLineRules.Line(session.CheckoutItems, lineId).CustomerNote = normalized;
+
+        return await SaveAndBuildResultAsync(session);
+    }
+
+    // ---------- 1d-online: tùy chọn chế biến ----------
+
+    // Mỗi dòng: lựa chọn đã giải theo nhóm đang gắn món (ModifierRules); một truy vấn nhóm cho mọi sản phẩm
+    private async Task<List<List<ResolvedModifierChoice>>> ResolveModifiersAsync(IReadOnlyList<(int ProductId, IReadOnlyList<int>? OptionIds)> lines)
+    {
+        var groups = await _modifiers.SnapshotsAsync(lines.Select(x => x.ProductId).Distinct().ToList());
+        return lines.Select(x => ModifierRules.Resolve(groups.GetValueOrDefault(x.ProductId) ?? [], x.OptionIds)).ToList();
+    }
+
+    private static void ApplyChoices(CheckoutItem item, List<ResolvedModifierChoice> choices)
+    {
+        item.ModifierOptionIds = choices.Select(x => x.OptionId).ToList();
+        item.Modifiers = choices.Select(x => ModifierRules.Label(x.GroupName, x.OptionName)).ToList();
+    }
+
+    // Dòng nháp cùng variant + cùng lựa chọn đã giải + cùng add-on + cùng dòng giỏ gộp một (quét / thêm trùng)
+    private static List<CheckoutLineDraft> MergeDrafts(List<CheckoutLineDraft> lines, List<List<ResolvedModifierChoice>> choices)
+    {
+        var merged = new List<(string Key, CheckoutLineDraft Line)>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var key = $"{lines[i].ProductVariantId}#{ModifierRules.Key(choices[i])}#{PosSaleRules.AddOnKey(lines[i].AddOns)}#{lines[i].CartItemId}";
+            var index = merged.FindIndex(x => x.Key == key);
+            var line = lines[i] with { ModifierOptionIds = choices[i].Select(x => x.OptionId).ToList() };
+            if (index >= 0)
+                merged[index] = (key, merged[index].Line with { Quantity = merged[index].Line.Quantity + line.Quantity });
+            else
+                merged.Add((key, line));
+        }
+        return merged.Select(x => x.Line).ToList();
     }
 
     // =========================================================
