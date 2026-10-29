@@ -11,5 +11,7 @@ public enum InventoryTransactionType
     TransferIn,
     // s15v KS1: chuyển đổi tồn (hàng trơn → hàng đã khắc sẵn…)
     ConvertOut,
-    ConvertIn
+    ConvertIn,
+    // s15v F&B 1c: hủy hàng / hao hụt (phiếu StockWriteOffs)
+    WriteOff
 }

@@ -54,6 +54,10 @@ public interface IInventoryService
     Task RestockIngredientsAsync(int dishVariantId, int dishQuantity, int warehouseId, IReadOnlyCollection<(int IngredientVariantId, int Quantity)> ingredients,
         string reason, int orderId);
 
+    // s15v F&B 1c (không SaveChanges): hủy hàng khỏi phần CÒN TRỐNG của kho (không lấy hàng đã giữ cho đơn), sổ WriteOff theo phiếu,
+    // giá vốn bình quân lúc hủy (trả về; null = chưa có giá vốn). Bình quân không đổi; không đổi số đã bán.
+    Task<decimal?> WriteOffAsync(int productVariantId, int warehouseId, int quantity, int writeOffId, string reason);
+
     // Task<StockResponseDto> ReturnStockAsync(ReturnInventoryDto dto);
 }
 

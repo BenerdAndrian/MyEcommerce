@@ -57,6 +57,16 @@ public static class DefaultReasonTemplates
         (ReasonPurpose.PosManualDiscount, "Lỗi nhẹ", "Hàng có lỗi nhẹ, khách đồng ý mua."),
         (ReasonPurpose.PosManualDiscount, "Khách thân thiết", "Ưu đãi khách thân thiết theo quyết định của quản lý."),
         (ReasonPurpose.PosManualDiscount, "Bù chênh giá", "Bù chênh lệch giá niêm yết / giá hệ thống."),
+        (ReasonPurpose.StockWriteOff, "Hết hạn", "Hàng / nguyên liệu quá hạn sử dụng."),
+        (ReasonPurpose.StockWriteOff, "Hư hỏng", "Hàng / nguyên liệu hư, úng, bao bì hỏng."),
+        (ReasonPurpose.StockWriteOff, "Đổ vỡ", "Đổ vỡ trong lúc bảo quản / chế biến."),
+        (ReasonPurpose.DishCancelByCustomer, "Khách đổi ý", "Khách đổi ý, không dùng món nữa."),
+        (ReasonPurpose.DishCancelByCustomer, "Chờ lâu", "Khách không chờ được."),
+        (ReasonPurpose.DishCancelByShop, "Order sai", "Nhân viên nhập sai món."),
+        (ReasonPurpose.DishCancelByShop, "Nghe nhầm", "Nhân viên nghe nhầm món khách gọi."),
+        (ReasonPurpose.DishCancelByShop, "Bếp làm sai", "Bếp / pha chế làm sai món."),
+        (ReasonPurpose.DishRemake, "Không đạt chất lượng", "Món không đạt chất lượng, làm lại cho khách."),
+        (ReasonPurpose.DishRemake, "Làm đổ", "Món bị đổ / rơi, làm lại cho khách."),
     ];
 
     private static readonly (ReportTargetType Target, string Title, string Message)[] Reports =

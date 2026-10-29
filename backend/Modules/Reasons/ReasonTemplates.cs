@@ -19,7 +19,12 @@ public enum ReasonPurpose
     LoyaltyAdjust = 7,         // s15q: Admin điều chỉnh điểm thành viên (khách thấy)
     AddOnRefund = 8,           // s15t: Admin hoàn phí add-on khi đổi / trả (ghi trên nghĩa vụ hoàn)
     AccountDeletion = 9,       // s15u: khách chọn lý do khi yêu cầu xóa tài khoản (mẫu khách thấy, không bắt buộc)
-    PosManualDiscount = 10     // C3: lý do giảm giá tay tại quầy (bắt buộc, ghi trên đơn POS)
+    PosManualDiscount = 10,    // C3: lý do giảm giá tay tại quầy (bắt buộc, ghi trên đơn POS)
+    // s15v F&B 1c (FB12–FB14): nhóm lý do do khách / do quán quyết định luật hủy món; hủy hàng hư / hết hạn; làm lại món
+    StockWriteOff = 11,        // phiếu hủy hàng / nguyên liệu (hết hạn, hư hỏng…)
+    DishCancelByCustomer = 12, // hủy món do khách (đổi ý, chờ lâu) — món đã làm thì không hủy được
+    DishCancelByShop = 13,     // hủy món do quán (order sai, nghe nhầm, bếp làm sai) — món đã làm: hủy + ghi hao hụt
+    DishRemake = 14            // làm lại món (khách phàn nàn chất lượng)
 }
 
 // Độ dài tối đa chữ lý do của từng nơi dùng (= cột / DTO của bản ghi nghiệp vụ)
@@ -45,6 +50,10 @@ public static class ReasonPurposes
         ReasonPurpose.AddOnRefund => "Hoàn phí add-on",
         ReasonPurpose.AccountDeletion => "Yêu cầu xóa tài khoản",
         ReasonPurpose.PosManualDiscount => "Giảm giá tay tại quầy",
+        ReasonPurpose.StockWriteOff => "Hủy hàng / hao hụt",
+        ReasonPurpose.DishCancelByCustomer => "Hủy món do khách",
+        ReasonPurpose.DishCancelByShop => "Hủy món do quán",
+        ReasonPurpose.DishRemake => "Làm lại món",
         _ => purpose.ToString()
     };
 

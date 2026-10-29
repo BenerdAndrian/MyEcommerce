@@ -353,6 +353,31 @@ public class InventoryService : IInventoryService
         await ChangeSoldQuantityAsync(dishVariantId, -dishQuantity);
     }
 
+    public async Task<decimal?> WriteOffAsync(int productVariantId, int warehouseId, int quantity, int writeOffId, string reason)
+    {
+        if (quantity <= 0)
+            throw new BadRequestException("Số lượng hủy phải lớn hơn 0.");
+        var stock = await _StockRepository.GetStockAsync(productVariantId, warehouseId);
+        var sku = await _db.Set<ProductVariants>().Where(x => x.Id == productVariantId).Select(x => x.SKU).SingleOrDefaultAsync()
+                  ?? throw new NotFoundException("Không tìm thấy sản phẩm.");
+        if (stock == null || stock.Available < quantity)
+            throw new BadRequestException($"{sku}: chỉ hủy được phần còn trống ({Math.Max(0, stock?.Available ?? 0)}), không lấy hàng đang giữ cho đơn.");
+        stock.OnHand -= quantity;
+        var unitCost = (await _variantCosts.GetTrackedAsync(productVariantId))?.AverageCost;
+        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        {
+            Stock = stock,
+            Type = InventoryTransactionType.WriteOff,
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
+            Quantity = quantity,
+            Reason = reason.Length <= 255 ? reason : reason[..255],
+            UnitCost = unitCost,
+            StockWriteOffId = writeOffId,
+            CreatedAt = DateTime.UtcNow
+        });
+        return unitCost;
+    }
+
     private Task<bool> TracksOwnStockAsync(int productVariantId) =>
         _db.Set<ProductVariants>().Where(x => x.Id == productVariantId)
             .Select(x => x.Product.StockTracking == ProductStockTracking.Stocked).SingleAsync();

@@ -35,6 +35,8 @@ public class InventoryTransaction : Entity
     public int? StockTransferId { get; set; }
     // s15v KS1: phiếu chuyển đổi tồn của dòng ConvertOut / ConvertIn
     public int? StockConversionId { get; set; }
+    // s15v F&B 1c: phiếu hủy / hao hụt của dòng WriteOff
+    public int? StockWriteOffId { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }
