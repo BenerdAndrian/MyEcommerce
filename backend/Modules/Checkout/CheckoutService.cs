@@ -41,6 +41,7 @@ namespace Checkout
         private readonly IAddOnSelectionResolver _addOns;
         private readonly ICartAddOnService _cartAddOns;
         private readonly IStorePickupPlanner _pickup;
+        private readonly IUserRepository _users;
 
         public CheckoutService(
             IUnitOfWork unitOfWork,
@@ -69,6 +70,7 @@ namespace Checkout
             IAddOnSelectionResolver addOns,
             ICartAddOnService cartAddOns,
             IStorePickupPlanner pickup,
+            IUserRepository users,
             CounterCheckoutContext counter)
         {
             _pickup = pickup;
@@ -94,6 +96,7 @@ namespace Checkout
             _paymentMethodRepository = paymentMethodRepository;
             _shipmentMethodRepository = shipmentMethodRepository;
             _promotionEngine = promotionEngine;
+            _users = users;
             _shippingOptionService = shippingOptionService;
             _sellableStock = sellableStock;
             _checkoutCalculationService = checkoutCalculationService;
@@ -512,13 +515,17 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
     // 15. Return
     // ============================================================
 
+    if (core.PickupStore != null)
+        return await OpenAtPickupAsync(session, core);
+
     return BuildCheckoutResult(
         session,
         userAddress,
         core,
         promotion);
 }
-        private async Task<UserAddress> GetCheckoutAddressAsync()
+        // s15v F&B 1b+: chưa có địa chỉ → null (phiên có thể mở ở chế độ nhận tại cửa hàng; giao tận nơi báo lỗi như trước)
+        private async Task<UserAddress?> GetCheckoutAddressAsync()
         {
             var userAddress =
                 await _userAddressRepository
@@ -533,13 +540,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
                     .GetUserAddressesByUserIdAsync(
                         CustomerId);
 
-            if (addresses == null || !addresses.Any())
-            {
-                throw new BadRequestException(
-                    "Bạn chưa có địa chỉ giao hàng.");
-            }
-
-            return addresses[0];
+            return addresses?.FirstOrDefault();
         }
     
 public async Task<CheckoutResultDto> CheckoutItemAsync(
@@ -834,6 +835,9 @@ private async Task<CheckoutResultDto>
     // 12. Response
     // ============================================================
 
+    if (core.PickupStore != null)
+        return await OpenAtPickupAsync(session, core);
+
     return BuildCheckoutResult(
         session,
         userAddress,
@@ -898,8 +902,9 @@ private async Task<CheckoutResultDto>
         UserAddress =
             userAddress,
 
-        UserLocationSnapshot =
-            new UserLocationSnapshot
+        UserLocationSnapshot = userAddress == null
+            ? new UserLocationSnapshot()
+            : new UserLocationSnapshot
             {
                 CountryId = userAddress.CountryId,
                 StateProvince = userAddress.StateProvince,
@@ -1040,23 +1045,49 @@ private async Task<CheckoutResultDto>
         //Orchestrator function
    private async Task<CheckoutCoreResult> CheckoutCoreAsync(
     List<OrderItemCommand> items,
-    UserAddress userAddress)
+    UserAddress? userAddress)
 {
     // ==========================================
     // 1. SHIPPING
     // ==========================================
 
+    var itemDtos = items
+        .Select(x => new OrderItemDto
+        {
+            ProductVariantId = x.ProductVariantId,
+            Quantity = x.Quantity,
+            PackagingAddOnIds = x.PackagingAddOnIds
+        })
+        .ToList();
+
+    // s15v F&B 1b+: giao tận nơi không được (chưa có địa chỉ, ngoài hỏa tốc của món, kho không giao…) mà có cửa hàng nhận đủ đơn
+    // → phiên mở ở chế độ nhận tại cửa hàng (cửa hàng đủ hàng đầu tiên; khách đổi cửa hàng / đổi lại giao tận nơi được), kèm lý do.
+    // Không có cửa hàng nào → lỗi giao hàng như trước (fail closed).
+    try
+    {
+        if (userAddress == null)
+            throw new BadRequestException("Bạn chưa có địa chỉ giao hàng.");
+        return await DeliveryCoreAsync(items, itemDtos, userAddress);
+    }
+    catch (BadRequestException delivery)
+    {
+        var stores = await _pickup.EligibleStoresAsync(itemDtos);
+        if (stores.Count == 0)
+            throw;
+        var pickupPlan = await _pickup.BuildPlanAsync(stores[0].StoreId, itemDtos);
+        var core = await PaymentCoreAsync(pickupPlan.Plan.ItemOptions, userAddress);
+        core.PickupStore = stores[0];
+        core.DeliveryUnavailableReason = delivery.Message;
+        return core;
+    }
+}
+
+private async Task<CheckoutCoreResult> DeliveryCoreAsync(List<OrderItemCommand> items, List<OrderItemDto> itemDtos, UserAddress userAddress)
+{
     var itemShippingOptions =
         await _shippingOptionService
             .GetItemShippingOptionsAsync(
-                items
-                    .Select(x => new OrderItemDto
-                    {
-                        ProductVariantId = x.ProductVariantId,
-                        Quantity = x.Quantity,
-                        PackagingAddOnIds = x.PackagingAddOnIds
-                    })
-                    .ToList(),
+                itemDtos,
                 userAddress);
 
     // Fail closed: item không có phương thức vận chuyển dùng được (rate bị loại vì thiếu tỷ giá
@@ -1078,6 +1109,11 @@ private async Task<CheckoutResultDto>
             "Hiện không có phương thức vận chuyển khả dụng cho đơn hàng này, vui lòng thử lại sau.");
     }
 
+    return await PaymentCoreAsync(itemShippingOptions, userAddress);
+}
+
+private async Task<CheckoutCoreResult> PaymentCoreAsync(List<ItemShippingOptionDto> itemShippingOptions, UserAddress? userAddress)
+{
     // ==========================================
     // 2. PAYMENT METHODS
     // ==========================================
@@ -1097,7 +1133,7 @@ private async Task<CheckoutResultDto>
 
     var defaultPaymentId =
         GetDefaultPaymentMethod(
-            userAddress.Country.CountryCode,
+            userAddress?.Country?.CountryCode ?? "",
             paymentMethods);
 
     var checkoutPaymentMethods =
@@ -1120,7 +1156,7 @@ private async Task<CheckoutResultDto>
                 IsAvailable =
                     x.isActive &&
                     (x.PaymentMethodType != PaymentMethodType.Cod ||
-                     _codAvailabilityPolicy.IsAvailable(userAddress.Country?.CountryCode)),
+                     _codAvailabilityPolicy.IsAvailable(userAddress?.Country?.CountryCode)),
 
                 IsDefault =
                     x.Id ==
@@ -1394,10 +1430,29 @@ private decimal CalculateSelectedShippingFee(
 
     // s15v CC1a: đổi cách nhận hàng → phương án / phí / khuyến mại / tổng tính lại như đổi địa chỉ; phương thức thanh toán
     // không hợp cách mới (COD khi nhận tại cửa hàng, trả tại quầy khi giao) → đổi sang mặc định của cách mới
-    public async Task<CheckoutResultDto> ChangeFulfilmentAsync(Guid checkoutSessionId, ChangeCheckoutFulfilmentRequest request)
-    {
-        var session = await GetSessionOrThrowAsync(checkoutSessionId);
+    public async Task<CheckoutResultDto> ChangeFulfilmentAsync(Guid checkoutSessionId, ChangeCheckoutFulfilmentRequest request) =>
+        await ApplyFulfilmentAsync(await GetSessionOrThrowAsync(checkoutSessionId), request);
 
+    // s15v F&B 1b+: phiên vừa dựng mà giao tận nơi không được → chuyển ngay sang nhận tại cửa hàng (cùng đường với khách tự chọn).
+    // Người nhận: địa chỉ mặc định, không có thì tên / SĐT của tài khoản.
+    private async Task<CheckoutResultDto> OpenAtPickupAsync(CheckoutSession session, CheckoutCoreResult core)
+    {
+        session.DeliveryUnavailableReason = core.DeliveryUnavailableReason;
+        string? name = session.UserAddress?.ReceiverName, phone = session.UserAddress?.ReceiverPhone;
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone))
+        {
+            var user = await _users.GetByIdAsync(session.UserId);
+            name = string.IsNullOrWhiteSpace(name) ? user?.FullName ?? user?.UserName : name;
+            phone = string.IsNullOrWhiteSpace(phone) ? user?.PhoneNumber : phone;
+        }
+        return await ApplyFulfilmentAsync(session, new ChangeCheckoutFulfilmentRequest
+        {
+            Method = FulfilmentMethod.StorePickup, StoreId = core.PickupStore!.StoreId, ContactName = name, ContactPhone = phone
+        });
+    }
+
+    private async Task<CheckoutResultDto> ApplyFulfilmentAsync(CheckoutSession session, ChangeCheckoutFulfilmentRequest request)
+    {
         if (request.Method == FulfilmentMethod.StorePickup)
         {
             var storeId = request.StoreId ?? throw new BadRequestException("Chọn cửa hàng nhận hàng.");
@@ -1419,6 +1474,7 @@ private decimal CalculateSelectedShippingFee(
             if (session.UserAddress == null)
                 throw new BadRequestException("Bạn chưa có địa chỉ giao hàng.");
             session.FulfilmentMethod = FulfilmentMethod.Delivery;
+            session.DeliveryUnavailableReason = null;
             session.PickupStoreId = null;
             session.PickupStore = null;
             session.PickupContactName = null;
@@ -1599,6 +1655,7 @@ private decimal CalculateSelectedShippingFee(
             PickupStore = session.PickupStore,
             PickupContactName = session.PickupContactName,
             PickupContactPhone = session.PickupContactPhone,
+            DeliveryUnavailableReason = session.DeliveryUnavailableReason,
             CheckoutItems = session.CheckoutItems,
             Shipments = session.Shipments,
             PaymentMethodId = session.PaymentMethodId,

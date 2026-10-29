@@ -8,4 +8,7 @@ public class CheckoutCoreResult
 
     public int DefaultPaymentMethodId { get; set; } 
     public decimal TotalShippingFee{set;get;}
+    // s15v F&B 1b+: giao tận nơi không được → phiên mở ở cửa hàng này, kèm lý do không giao
+    public PickupStoreSnapshot? PickupStore{set;get;}
+    public string? DeliveryUnavailableReason{set;get;}
 }

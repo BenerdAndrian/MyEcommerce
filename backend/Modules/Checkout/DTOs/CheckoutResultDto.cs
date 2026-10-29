@@ -12,6 +12,8 @@ public class CheckoutResultDto
     public PickupStoreSnapshot? PickupStore { get; set; }
     public string? PickupContactName { get; set; }
     public string? PickupContactPhone { get; set; }
+    // s15v F&B 1b+: có giá trị = giao tận nơi hiện không được (vì sao), phiên đang ở nhận tại cửa hàng
+    public string? DeliveryUnavailableReason { get; set; }
 
     public List<CheckoutItem> CheckoutItems { get; set; } = [];
 
