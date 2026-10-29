@@ -204,6 +204,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IOptionTemplateService, OptionTemplateService>();
         // s15r: add-on theo sản phẩm / danh mục (design/product-addons.md)
         services.AddScoped<IProductAddOnService, ProductAddOnService>();
+        // s15v F&B 1d: tùy chọn chế biến (FB8), lõi dùng chung mọi ngành
+        services.AddScoped<IModifierService, ModifierService>();
         services.AddScoped<IAddOnSelectionResolver, AddOnSelectionResolver>();
         services.AddScoped<IAddOnPackagingScope, AddOnPackagingScope>();
         services.AddScoped<IAddOnPackagingSpecs, AddOnPackagingSpecs>();

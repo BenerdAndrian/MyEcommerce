@@ -74,7 +74,27 @@ namespace es
         // None → không đụng kho. Mọi luồng kho của dòng đơn đọc trường này (OrderLineStock).
         public ProductStockTracking StockTracking{set;get;} = ProductStockTracking.Stocked;
         public virtual ICollection<OrderItemIngredient> Ingredients{set;get;} = new List<OrderItemIngredient>();
+        // s15v F&B 1d (FB8): tùy chọn chế biến của dòng — mọi phần của dòng như nhau (cấu hình khác = dòng khác, ModifierRules);
+        // đã chụp tên, không đổi theo cấu hình sau này
+        public virtual ICollection<OrderItemModifier> Modifiers{set;get;} = new List<OrderItemModifier>();
 
+    }
+
+    [Table("OrderItemModifiers")]
+    [Microsoft.EntityFrameworkCore.Index(nameof(OrderItemId), nameof(ModifierOptionId), IsUnique = true)]
+    public class OrderItemModifier : Entity
+    {
+        public int OrderItemId{set;get;}
+        [ForeignKey(nameof(OrderItemId))]
+        public virtual OrderItem OrderItem{set;get;} = null!;
+        // Thống kê (bao nhiêu ly "không đá"); lựa chọn không xóa được khi đã bán (chỉ tắt)
+        public int ModifierOptionId{set;get;}
+        [ForeignKey(nameof(ModifierOptionId))]
+        public virtual ModifierOption Option{set;get;} = null!;
+        [StringLength(ModifierRules.MaxNameLength)]
+        public string GroupName{set;get;} = null!;
+        [StringLength(ModifierRules.MaxNameLength)]
+        public string OptionName{set;get;} = null!;
     }
 
     // s15v F&B (FB10): nguyên liệu đã trừ cho cả dòng (định lượng × số lượng + vật tư tùy chọn sau này). Đổi công thức không ảnh hưởng đơn cũ:

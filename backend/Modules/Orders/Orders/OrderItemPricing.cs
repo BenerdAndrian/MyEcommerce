@@ -7,6 +7,9 @@ using es;
 //    (reward ship cấp item) − OrderShippingDiscountAmount (freeship cấp đơn phân bổ).
 // Mọi phân bổ dùng largest remainder ở đơn vị nhỏ nhất của tiền tệ: tổng các item = đúng tổng của đơn.
 // Quà tặng / vật tư add-on (IsFreeLine): mọi khoản = 0 (không có giá trị hoàn).
+// s15v F&B 1d: một variant có thể có NHIỀU dòng (mỗi dòng = một cấu hình đồng nhất: tùy chọn chế biến / ghi chú khác nhau) → phân bổ theo
+// dòng (khóa = vị trí dòng, thứ tự variant rồi thứ tự thêm); giảm cấp item của một variant chia cho các dòng của nó theo tiền hàng.
+// Đơn một dòng / variant (online) cho kết quả như trước.
 public static class OrderItemPricing
 {
     public static void ApplyProductDiscounts(
@@ -26,41 +29,41 @@ public static class OrderItemPricing
         if (lines.Count == 0)
             return;
 
-        var original = lines.ToDictionary(x => x.ProductVariantID, x => x.UnitPrice * x.Quantity);
+        var original = lines.Select(x => x.UnitPrice * x.Quantity).ToList();
+        var variantValue = lines.Select((x, i) => (x.ProductVariantID, Value: original[i]))
+            .GroupBy(x => x.ProductVariantID).ToDictionary(g => g.Key, g => g.Sum(x => x.Value));
+        var variantDiscount = evaluation.Items.GroupBy(i => i.ProductVariantId).ToDictionary(g => g.Key, g => Math.Max(0m, g.Sum(i => i.DiscountAmount)));
 
-        var rawItem = lines.ToDictionary(
-            x => x.ProductVariantID,
-            x => Math.Min(
-                original[x.ProductVariantID],
-                Math.Max(0m, evaluation.Items
-                    .Where(i => i.ProductVariantId == x.ProductVariantID)
-                    .Sum(i => i.DiscountAmount))));
+        // Giảm thô của dòng = giảm của variant × phần tiền hàng của dòng trong variant (chưa làm tròn: chỉ là trọng số)
+        var rawItem = lines.Select((x, i) =>
+        {
+            var value = variantValue[x.ProductVariantID];
+            var share = value == 0m ? 0m : variantDiscount.GetValueOrDefault(x.ProductVariantID) * original[i] / value;
+            return Math.Min(original[i], share);
+        }).ToList();
 
         // Giảm giá hàng thực tế không vượt tiền hàng (CheckoutPricing kẹp tổng >= 0)
-        var total = Math.Min(Math.Max(0m, productDiscount), original.Values.Sum());
+        var total = Math.Min(Math.Max(0m, productDiscount), original.Sum());
 
-        // 1. Phần cấp item: tổng làm tròn, chia theo giảm thô của từng item
-        var itemTotal = Math.Min(total, CurrencyPrecision.Round(rawItem.Values.Sum(), currency));
-        var itemShares = AllocateCapped(
-            itemTotal,
-            lines.Select(x => (x.ProductVariantID, rawItem[x.ProductVariantID], original[x.ProductVariantID])).ToList(),
-            currency);
+        // 1. Phần cấp item: tổng làm tròn, chia theo giảm thô của từng dòng
+        var itemTotal = Math.Min(total, CurrencyPrecision.Round(rawItem.Sum(), currency));
+        var itemShares = AllocateCapped(itemTotal, lines.Select((_, i) => (i, rawItem[i], original[i])).ToList(), currency);
 
         // 2. Phần cấp đơn (phần còn lại để khớp tổng đã làm tròn): chia theo giá trị sau giảm cấp item
         var orderTotal = total - itemShares.Values.Sum();
         var orderShares = AllocateCapped(
             orderTotal,
-            lines.Select(x =>
+            lines.Select((_, i) =>
             {
-                var remaining = original[x.ProductVariantID] - itemShares[x.ProductVariantID];
-                return (x.ProductVariantID, remaining, remaining);
+                var remaining = original[i] - itemShares[i];
+                return (i, remaining, remaining);
             }).ToList(),
             currency);
 
-        foreach (var line in lines)
+        for (var i = 0; i < lines.Count; i++)
         {
-            line.OrderProductDiscountAmount = orderShares[line.ProductVariantID];
-            line.ProductDiscountAmount = itemShares[line.ProductVariantID] + orderShares[line.ProductVariantID];
+            lines[i].OrderProductDiscountAmount = orderShares[i];
+            lines[i].ProductDiscountAmount = itemShares[i] + orderShares[i];
         }
     }
 
@@ -103,18 +106,18 @@ public static class OrderItemPricing
         if (lines.Count == 0 || amount <= 0)
             return;
 
-        // Khóa: dòng hàng = ProductVariantID (> 0), dòng add-on = số âm theo thứ tự (không trùng)
+        // Khóa: dòng hàng = vị trí dòng (≥ 0), dòng add-on = số âm theo thứ tự (không trùng)
         var addOns = lines.SelectMany(x => x.AddOns).ToList();
-        var shares = AllocateCapped(amount, lines.Select(x =>
+        var shares = AllocateCapped(amount, lines.Select((x, i) =>
             {
                 var remaining = Math.Max(0m, x.UnitPrice * x.Quantity - x.ProductDiscountAmount);
-                return (x.ProductVariantID, remaining, remaining);
+                return (i, remaining, remaining);
             })
             .Concat(addOns.Select((a, i) => (-(i + 1), a.Amount, a.Amount)))
             .ToList(), currency);
 
-        foreach (var line in lines)
-            line.LoyaltyDiscountAmount = shares[line.ProductVariantID];
+        for (var i = 0; i < lines.Count; i++)
+            lines[i].LoyaltyDiscountAmount = shares[i];
         for (var i = 0; i < addOns.Count; i++)
             addOns[i].LoyaltyDiscountAmount = shares[-(i + 1)];
     }

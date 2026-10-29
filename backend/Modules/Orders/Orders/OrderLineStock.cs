@@ -37,16 +37,22 @@ public static class OrderLineStockRules
     // Lượng cần trừ ở kho cho các dòng (variant → số lượng): hàng có tồn = chính nó, món theo định lượng = nguyên liệu, không theo dõi = bỏ.
     // Dòng Recipe phải có định lượng (caller kiểm trước bằng NoRecipeMessage).
     public static Dictionary<int, int> Needs(IEnumerable<(int VariantId, int Quantity, ProductStockTracking Tracking)> lines,
+        IReadOnlyDictionary<int, IReadOnlyList<RecipeComponent>> recipes) =>
+        Needs(lines.Select(x => (x.VariantId, x.Quantity, x.Tracking, (IReadOnlyList<(int IngredientVariantId, int Quantity)>?)null)), recipes);
+
+    // Ingredients (F&B 1d): nguyên liệu cả dòng đã tính theo tùy chọn chế biến (ModifierRules.LineIngredients); null = định lượng × số phần.
+    public static Dictionary<int, int> Needs(
+        IEnumerable<(int VariantId, int Quantity, ProductStockTracking Tracking, IReadOnlyList<(int IngredientVariantId, int Quantity)>? Ingredients)> lines,
         IReadOnlyDictionary<int, IReadOnlyList<RecipeComponent>> recipes)
     {
         var needs = new Dictionary<int, int>();
         void Add(int variantId, int quantity) => needs[variantId] = checked(needs.GetValueOrDefault(variantId) + quantity);
-        foreach (var (variantId, quantity, tracking) in lines)
+        foreach (var (variantId, quantity, tracking, lineIngredients) in lines)
         {
             if (tracking == ProductStockTracking.Stocked)
                 Add(variantId, quantity);
             else if (tracking == ProductStockTracking.Recipe)
-                foreach (var (ingredientId, needed) in Ingredients(recipes[variantId], quantity))
+                foreach (var (ingredientId, needed) in lineIngredients ?? Ingredients(recipes[variantId], quantity))
                     Add(ingredientId, needed);
         }
         return needs;
@@ -69,12 +75,14 @@ public static class OrderLineStockRules
         method is ShippingMethodType.Superfast or ShippingMethodType.StorePickup;
 
     // Chụp nguyên liệu lên dòng khi tạo đơn (Recipe); dòng khác chỉ ghi cách theo dõi
-    public static void ApplyRecipe(OrderItem item, ProductStockTracking tracking, IReadOnlyDictionary<int, IReadOnlyList<RecipeComponent>> recipes)
+    // lineIngredients: đã tính theo tùy chọn chế biến (null = định lượng × số phần)
+    public static void ApplyRecipe(OrderItem item, ProductStockTracking tracking, IReadOnlyDictionary<int, IReadOnlyList<RecipeComponent>> recipes,
+        IReadOnlyList<(int IngredientVariantId, int Quantity)>? lineIngredients = null)
     {
         item.StockTracking = tracking;
         if (tracking != ProductStockTracking.Recipe)
             return;
-        item.Ingredients = Ingredients(recipes[item.ProductVariantID], item.Quantity)
+        item.Ingredients = (lineIngredients ?? Ingredients(recipes[item.ProductVariantID], item.Quantity))
             .Select(x => new OrderItemIngredient { IngredientVariantId = x.IngredientVariantId, Quantity = x.Quantity })
             .ToList();
     }
