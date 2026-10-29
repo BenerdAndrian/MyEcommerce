@@ -5,6 +5,8 @@ public interface ICheckoutService
 
     // Checkout các CartItem đã chọn (dựa trên CartCalculationCache trong Redis)
     Task<CheckoutResultDto> CheckoutMyCartAsync();
+    // s15v O3-2: chỉ khi quầy đặt hộ (CounterCheckoutContext) — phiên nhiều dòng không từ giỏ
+    Task<CheckoutResultDto> CheckoutLinesAsync(List<CheckoutLineInput> lines);
 
     // Thao tác trên checkout session đã tạo (của user hiện tại)
     Task<CheckoutResultDto> GetCheckoutAsync(Guid checkoutSessionId);
@@ -45,4 +47,11 @@ public interface ICheckoutService
     Task<CheckoutResultDto> RemovePromotionAsync(
         Guid checkoutSessionId,
         PromotionImplementation implementation);
+}
+
+public class CheckoutLineInput
+{
+    public int ProductVariantId { get; set; }
+    public int Quantity { get; set; }
+    public List<AddOnSelectionInput>? AddOns { get; set; }
 }

@@ -16,6 +16,8 @@ namespace es
         // T1 (POS): SĐT khách, dạng chuẩn PhoneNumberRules (duy nhất); tên hiển thị không bắt buộc
         [StringLength(PhoneNumberRules.MaxLength)]
         public string? PhoneNumber{set;get;}
+        // s15v T2/T3: SĐT đã xác minh bằng OTP (đăng nhập SĐT, khách xác nhận đặt hộ); null = chỉ đọc miệng tại quầy
+        public DateTime? PhoneVerifiedAt{set;get;}
         [StringLength(100)]
         public string? FullName{set;get;}
 

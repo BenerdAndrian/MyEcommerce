@@ -27,6 +27,9 @@ namespace Checkout
         private readonly IShippingSystemConfigRepository _shippingSystemConfigRepository;
         private readonly IParcelSystemConfigRepository _parcelSystemConfigRepository;
         private readonly ICurrentUserService _userCurrentService;
+        // s15v O3-2: quầy đặt hộ khách → khách của checkout là khách đó (CounterCheckoutContext), còn lại là người đăng nhập
+        private readonly CounterCheckoutContext _counter;
+        private int CustomerId => _counter.CustomerOr(_userCurrentService.UserId);
         private readonly IMapper _mapper;
         private readonly string _orderCurrency;
         private readonly ICodAvailabilityPolicy _codAvailabilityPolicy;
@@ -63,9 +66,11 @@ namespace Checkout
             ILoyaltyService loyalty,
             IAddOnSelectionResolver addOns,
             ICartAddOnService cartAddOns,
-            IStorePickupPlanner pickup)
+            IStorePickupPlanner pickup,
+            CounterCheckoutContext counter)
         {
             _pickup = pickup;
+            _counter = counter;
             _loyalty = loyalty;
             _addOns = addOns;
             _cartAddOns = cartAddOns;
@@ -106,7 +111,7 @@ namespace Checkout
         //-> map qua checkoutResultDto để trả cho client hiển thị
    public async Task<CheckoutResultDto> CheckoutMyCartAsync()
 {
-    var userId = _userCurrentService.UserId;
+    var userId = CustomerId;
 
     var cartCacheKey =
         RedisKeys.CartCalculation(userId);
@@ -175,7 +180,7 @@ private async Task<CheckoutResultDto> BuildCheckoutFromCartAsync(
             "Không có sản phẩm nào để checkout.");
     }
 
-    var userId = _userCurrentService.UserId;
+    var userId = CustomerId;
 
     // Cart đã có AutoPromotion từ CartCalculationCache.
     // Chỉ xử lý UserAppliedPromotion.
@@ -193,11 +198,30 @@ private async Task<CheckoutResultDto> BuildCheckoutFromCartAsync(
         implementations,
         userId);
 }
+// s15v O3-2: phiên nhiều dòng do quầy đặt hộ khách (không từ giỏ): cùng đường dựng phiên với giỏ hàng, add-on theo lựa chọn truyền vào
+public async Task<CheckoutResultDto> CheckoutLinesAsync(List<CheckoutLineInput> lines)
+{
+    if (!_counter.IsCounter)
+        throw new ForbiddenException("Chỉ quầy mới tạo phiên checkout nhiều dòng.");
+    var merged = (lines ?? [])
+        .GroupBy(x => x.ProductVariantId)
+        .Select(g => (VariantId: g.Key, Quantity: g.Sum(x => x.Quantity), AddOns: g.SelectMany(x => x.AddOns ?? []).ToList()))
+        .ToList();
+    if (merged.Count == 0 || merged.Any(x => x.VariantId <= 0 || x.Quantity <= 0))
+        throw new BadRequestException("Chọn ít nhất một sản phẩm, số lượng lớn hơn 0.");
+    var orderItems = merged.Select(x => new OrderItemDto { ProductVariantId = x.VariantId, Quantity = x.Quantity }).ToList();
+    var promotionResult = await _promotionEngine.RecalculatePromotionsAsync(orderItems, [], CustomerId);
+    return await BuildCheckoutAsync(orderItems, promotionResult, [], CustomerId,
+        merged.Where(x => x.AddOns.Count > 0).ToDictionary(x => x.VariantId, x => x.AddOns));
+}
+
+// addOnSelections null = checkout từ giỏ (lấy lựa chọn add-on của giỏ, đặt xong xóa các dòng giỏ đã mua)
 private async Task<CheckoutResultDto> BuildCheckoutAsync(
     List<OrderItemDto> orderItems,
     UserAppliedPromotionEvaluationResult promotionResult,
     List<PromotionImplementation> implementations,
-    int userId)
+    int userId,
+    Dictionary<int, List<AddOnSelectionInput>>? addOnSelections = null)
 {
     // ============================================================
     // 1. Promotion evaluation
@@ -368,7 +392,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
             .ToList();
 
     // s15r: add-on đã chọn ở giỏ (kiểm + tính lại theo giá hiện tại; không hợp lệ → 400, khách sửa ở giỏ)
-    var cartAddOns = await _cartAddOns.GetSelectionsByVariantAsync(userId);
+    var cartAddOns = addOnSelections ?? await _cartAddOns.GetSelectionsByVariantAsync(userId);
     foreach (var checkoutItem in checkoutItems)
     {
         if (cartAddOns.TryGetValue(checkoutItem.ProductVariantId, out var selections))
@@ -464,7 +488,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
     session.UserAppliedImplementations =
         implementations;
 
-    session.IsFromCart = true;
+    session.IsFromCart = addOnSelections == null;
 
     // ============================================================
     // 14. Redis
@@ -496,7 +520,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
             var userAddress =
                 await _userAddressRepository
                     .GetCurrentDefaultAddressAsync(
-                        _userCurrentService.UserId);
+                        CustomerId);
 
             if (userAddress != null)
                 return userAddress;
@@ -504,7 +528,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
             var addresses =
                 await _userAddressRepository
                     .GetUserAddressesByUserIdAsync(
-                        _userCurrentService.UserId);
+                        CustomerId);
 
             if (addresses == null || !addresses.Any())
             {
@@ -544,7 +568,7 @@ public async Task<CheckoutResultDto> CheckoutItemAsync(
     var addOns = await _addOns.ResolveAsync(productVariant.ProductID, dto.Quantity, dto.AddOns ?? []);
 
     var userId =
-        _userCurrentService.UserId;
+        CustomerId;
 
     // ============================================================
     // 1. Evaluate Auto Promotion
@@ -858,6 +882,9 @@ private async Task<CheckoutResultDto>
 
         UserId =
             userId,
+
+        CounterStoreId = _counter.StoreId,
+        CounterShiftId = _counter.ShiftId,
 
         Currency =
             _orderCurrency,
@@ -1420,7 +1447,7 @@ private decimal CalculateSelectedShippingFee(
                 query => query.Include(x => x.Country))
             ?? throw new NotFoundException("Không tìm thấy địa chỉ.");
 
-        if (userAddress.UserId != _userCurrentService.UserId)
+        if (userAddress.UserId != CustomerId)
         {
             throw new ForbiddenException("Địa chỉ không thuộc về bạn.");
         }
@@ -1523,7 +1550,7 @@ private decimal CalculateSelectedShippingFee(
 
     private async Task<CheckoutSession> GetSessionOrThrowAsync(Guid checkoutSessionId)
     {
-        var userId = _userCurrentService.UserId;
+        var userId = CustomerId;
 
         var session =
             await _redisService.GetAsync<CheckoutSession>(
@@ -1531,7 +1558,7 @@ private decimal CalculateSelectedShippingFee(
             ?? throw new NotFoundException(
                 "Phiên checkout không tồn tại hoặc đã hết hạn.");
 
-        if (session.UserId != userId)
+        if (session.UserId != userId || !_counter.Owns(session))
         {
             throw new ForbiddenException("Phiên checkout không thuộc về bạn.");
         }

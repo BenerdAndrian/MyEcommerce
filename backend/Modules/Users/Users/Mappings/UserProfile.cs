@@ -11,6 +11,7 @@ public class UserProfile : Profile
             .ForMember(x => x.PendingEmail, opt => opt.Ignore())
             .ForMember(x => x.SecurityStamp, opt => opt.Ignore())
             .ForMember(x => x.EmailConfirmedAt, opt => opt.Ignore())
+            .ForMember(x => x.PhoneVerifiedAt, opt => opt.Ignore())
             .ForMember(x => x.CreatedAt, opt => opt.Ignore())
             .ForMember(x => x.UpdatedAt, opt => opt.Ignore())
             .ForMember(x => x.HashedPassword, opt => opt.Ignore())
@@ -37,6 +38,7 @@ public class UserProfile : Profile
             // Chỉ đổi qua luồng tài khoản (AccountService), không qua cập nhật hồ sơ
             .ForMember(x => x.SecurityStamp, opt => opt.Ignore())
             .ForMember(x => x.EmailConfirmedAt, opt => opt.Ignore())
+            .ForMember(x => x.PhoneVerifiedAt, opt => opt.Ignore())
             .ForMember(x => x.CreatedAt, opt => opt.Ignore())
             .ForMember(x => x.UpdatedAt, opt => opt.Ignore())
             .ForMember(x => x.HashedPassword, opt => opt.Ignore())

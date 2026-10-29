@@ -14,14 +14,18 @@ public class UserAddressService : IUserAddressService
     private readonly IMapper _mapper;
     private readonly IAddressInputService _addressInput;
 
+    private readonly CounterCheckoutContext _counter;
+
     public UserAddressService(
         IUserRepository userRepository,
         IUserAddressRepository userAddressRepository,
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        IAddressInputService addressInput)
+        IAddressInputService addressInput,
+        CounterCheckoutContext counter)
     {
+        _counter = counter;
         _addressInput = addressInput;
         _userAddressRepository = userAddressRepository;
         _userRepository = userRepository;
@@ -58,7 +62,8 @@ public async Task<UserAddressResponseDto> CreateAsync(
         cancellationToken);
     var location = await _addressInput.ConfirmLocationAsync(dto.PreviewToken, dto.Latitude, dto.Longitude, cancellationToken);
 
-    var userId = _currentUserService.UserId;
+    // s15v O3-2: quầy nhập hộ địa chỉ cho khách (CounterCheckoutContext); còn lại là địa chỉ của chính người đăng nhập
+    var userId = _counter.CustomerOr(_currentUserService.UserId);
 
     // Luôn có đúng một địa chỉ mặc định: địa chỉ đầu tiên là mặc định dù client không chọn (s15i)
     var defaultAddress = await _userAddressRepository.GetCurrentDefaultAddressAsync(userId, cancellationToken);

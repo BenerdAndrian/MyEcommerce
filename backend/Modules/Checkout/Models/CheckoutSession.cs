@@ -7,6 +7,9 @@ public class CheckoutSession
   public string Currency { get; set; } = string.Empty;
   // Checkout từ giỏ hàng: đặt hàng xong xóa các cart item đã mua
   public bool IsFromCart { get; set; }
+  // s15v O3-2: phiên quầy tạo hộ khách (đơn chờ giao tới nhà) — cửa hàng + ca; null = khách tự checkout online
+  public int? CounterStoreId { get; set; }
+  public int? CounterShiftId { get; set; }
   // Voucher/coupon user đã áp dụng; dùng lại khi đặt hàng để evaluate lại bằng PromotionEngine
   public List<PromotionImplementation> UserAppliedImplementations { get; set; } = [];
   public List<AlignedPromotion> AutoPromotions { get; set; } = [];

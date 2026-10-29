@@ -150,6 +150,31 @@ public static class ApplicationServiceRegistration
                 break;
         }
         services.AddScoped<IAccountService, AccountService>();
+        // s15v T2/T3: OTP qua SĐT — Otp:Provider = Log (chỉ Development) | ESms (eSMS.vn, ESms:Sandbox mặc định true); trống = chưa gửi được OTP
+        services.Configure<OtpOptions>(configuration.GetSection(OtpOptions.SectionName));
+        services.Configure<ESmsOptions>(configuration.GetSection(ESmsOptions.SectionName));
+        services.AddScoped<IPhoneOtpService, PhoneOtpService>();
+        services.AddScoped<IPhoneLoginService, PhoneLoginService>();
+        var otpProvider = configuration[$"{OtpOptions.SectionName}:Provider"];
+        if (string.Equals(otpProvider, "Log", StringComparison.OrdinalIgnoreCase))
+        {
+            var environment = configuration[HostDefaults.EnvironmentKey] ?? configuration["ASPNETCORE_ENVIRONMENT"] ?? configuration["DOTNET_ENVIRONMENT"] ?? Environments.Production;
+            if (!string.Equals(environment, Environments.Development, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Otp:Provider = Log chỉ dùng ở Development (mã OTP nằm trong log).");
+            services.AddSingleton<IOtpSender, LogOtpSender>();
+        }
+        else if (string.Equals(otpProvider, "ESms", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddHttpClient<ESmsOtpSender>((sp, client) =>
+            {
+                var o = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<ESmsOptions>>().Value;
+                client.BaseAddress = new Uri(o.BaseUrl);
+                client.Timeout = TimeSpan.FromSeconds(Math.Clamp(o.TimeoutSeconds, 2, 60));
+            });
+            services.AddTransient<IOtpSender>(sp => sp.GetRequiredService<ESmsOtpSender>());
+        }
+        else if (!string.IsNullOrWhiteSpace(otpProvider))
+            throw new InvalidOperationException($"Otp:Provider '{otpProvider}' chưa có adapter.");
         services.AddScoped<IAccountStatusService, AccountStatusService>();
         // s15u: yêu cầu xóa tài khoản + thời gian chờ
         services.AddScoped<IAccountDeletionService, AccountDeletionService>();
@@ -362,6 +387,8 @@ public static class ApplicationServiceRegistration
 
         // Checkout
         services.AddScoped<ICheckoutService, CheckoutService>();
+        // s15v O3-2: quầy đặt hộ khách (một request một khách)
+        services.AddScoped<CounterCheckoutContext>();
         services.AddScoped<IGiftAvailability, GiftAvailability>();
         services.AddScoped<ICheckoutCalculationService, CheckoutCalculationService>();
 

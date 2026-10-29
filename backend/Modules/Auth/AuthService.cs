@@ -84,6 +84,11 @@ public class AuthService : IAuthService
         {
             throw new UnauthorizedException("Invalid username or password.");
         }
+        return await IssueTokenAsync(user);
+    }
+
+    public async Task<LoginResponseDto> IssueTokenAsync(User user)
+    {
         // Khóa (s15c): báo lý do sau khi mật khẩu đúng (người không biết mật khẩu không dò được tài khoản bị khóa)
         if (AccountStatusRules.IsLocked(user))
             throw new ForbiddenException(AccountStatusRules.LockedMessage(user.LockReason));

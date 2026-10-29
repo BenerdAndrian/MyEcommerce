@@ -65,5 +65,7 @@ public enum NotificationTypes
     StorePickupExpiring,
     StorePickupClosed,
     // s15v TD4: chuyển hoàn tự động bị chặn (thiếu số dư / vượt hạn mức)
-    RefundPayoutBlocked
+    RefundPayoutBlocked,
+    // s15v O3-2: đơn được cửa hàng đặt hộ (khách kiểm tra, báo sai nếu không phải mình)
+    AssistedOrderPlaced
 }

@@ -25,6 +25,8 @@ public partial class OrderService : IOrderService
     private readonly IPromotionEngine _promotionEngine;
     private readonly IShippingOptionService _shippingOptionService;
     private readonly ICheckoutShippingPlanner _checkoutShippingPlanner;
+    // s15v O3-2: quầy đặt hộ khách (khách, cửa hàng, phương thức thu tại quầy)
+    private readonly CounterCheckoutContext _counter;
     private readonly IVoucherService _voucherService;
     private readonly ICouponService _couponService;
     private readonly IPromotionUsageService _promotionUsageService;
@@ -86,8 +88,10 @@ public partial class OrderService : IOrderService
         ILogger<OrderService> logger,
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        IOptions<StoreCurrencyOptions> storeCurrencyOptions)
+        IOptions<StoreCurrencyOptions> storeCurrencyOptions,
+        CounterCheckoutContext counter)
     {
+        _counter = counter;
         _orderCurrency = CurrencyPrecision.Normalize(storeCurrencyOptions.Value.BaseCurrency);
         _shipmentMethodRepository = shipmentMethodRepository;
         _paymentMethodRepository = paymentMethodRepository;
@@ -145,7 +149,8 @@ public partial class OrderService : IOrderService
                 "Mã phiên checkout không hợp lệ.");
         }
 
-        var userId = _currentUserService.UserId;
+        // s15v O3-2: quầy đặt hộ → khách của phiên; phiên quầy chỉ đặt tại quầy, phiên của khách chỉ khách đặt
+        var userId = _counter.CustomerOr(_currentUserService.UserId);
 
         var sessionKey = RedisKeys.CheckoutSession(userId, sessionId);
 
@@ -154,7 +159,7 @@ public partial class OrderService : IOrderService
             ?? throw new NotFoundException(
                 "Phiên checkout không tồn tại hoặc đã hết hạn.");
 
-        if (session.UserId != userId)
+        if (session.UserId != userId || !_counter.Owns(session))
         {
             throw new ForbiddenException(
                 "Phiên checkout không thuộc về bạn.");
@@ -248,15 +253,24 @@ public partial class OrderService : IOrderService
         // 4. Thanh toán
         var paymentMethod =
             await _paymentService.ValidatePaymentMethodAsync(
-                session.PaymentMethodId);
+                _counter.PaymentMethodId ?? session.PaymentMethodId);
 
-        // Không tin lựa chọn trong session: phương thức phải hợp cách nhận hàng; COD phải còn hỗ trợ cho địa chỉ giao
-        if (!PaymentMethodRules.IsForCheckout(paymentMethod, session.FulfilmentMethod))
-            throw new BadRequestException("Phương thức thanh toán không dùng được với cách nhận hàng đã chọn. " + CheckoutChangedMessage);
-        if (session.FulfilmentMethod == FulfilmentMethod.Delivery)
-            _codAvailabilityPolicy.EnsureAllowed(
-                paymentMethod,
-                session.UserAddress!.Country?.CountryCode);
+        if (_counter.PaymentMethodId != null)
+        {
+            // Quầy thu tiền tại chỗ (tiền mặt / chuyển khoản), caller ghi đã thu trong cùng transaction
+            if (!PaymentMethodRules.IsForChannel(paymentMethod, SalesChannel.Store))
+                throw new BadRequestException("Thu tại quầy phải bằng phương thức tại quầy.");
+        }
+        else
+        {
+            // Không tin lựa chọn trong session: phương thức phải hợp cách nhận hàng; COD phải còn hỗ trợ cho địa chỉ giao
+            if (!PaymentMethodRules.IsForCheckout(paymentMethod, session.FulfilmentMethod))
+                throw new BadRequestException("Phương thức thanh toán không dùng được với cách nhận hàng đã chọn. " + CheckoutChangedMessage);
+            if (session.FulfilmentMethod == FulfilmentMethod.Delivery)
+                _codAvailabilityPolicy.EnsureAllowed(
+                    paymentMethod,
+                    session.UserAddress!.Country?.CountryCode);
+        }
 
         var shippingMethods = await _shipmentMethodRepository.GetAllAsync();
 
@@ -281,7 +295,10 @@ public partial class OrderService : IOrderService
                 materials);
         var giftAllocations = gifts.Allocated;
 
-        await _unitOfWork.BeginTransactionAsync();
+        // s15v O3-2: quầy đặt hộ chạy trong transaction của quầy (đặt đơn + thu tiền + két cùng commit) → tham gia, không mở mới
+        var ownsTransaction = !_unitOfWork.HasActiveTransaction;
+        if (ownsTransaction)
+            await _unitOfWork.BeginTransactionAsync();
 
         try
         {
@@ -307,6 +324,13 @@ public partial class OrderService : IOrderService
                 OrderPickupRules.Apply(order, pickupStore, session.PickupContactName, session.PickupContactPhone);
 
             order.PromotionEvaluationJson = JsonSerializer.Serialize(evaluation);
+
+            // s15v O3-2 (§10.2): đơn đặt hộ vẫn là đơn ONLINE (giá / khuyến mại / doanh số online), ghi cửa hàng + nhân viên đã hỗ trợ
+            if (_counter.StoreId is { } assistingStoreId)
+            {
+                order.AssistedByStoreId = assistingStoreId;
+                order.AssistedByUserId = _currentUserService.UserId;
+            }
 
             if (session.LoyaltyPoints > 0)
             {
@@ -386,7 +410,8 @@ public partial class OrderService : IOrderService
             }
 
             await _unitOfWork.SaveChangesAsync();
-            await _unitOfWork.CommitTransactionAsync();
+            if (ownsTransaction)
+                await _unitOfWork.CommitTransactionAsync();
 
             await _redisService.DeleteAsync(sessionKey);
 
@@ -401,13 +426,15 @@ public partial class OrderService : IOrderService
                 OrderId = order.Id,
                 TotalAmount = order.TotalAmount,
                 PaymentMethodCode = paymentMethod.PaymentCode,
-                PaymentUrl = await TryCreatePaymentUrlAsync(order.Id, paymentMethod),
+                // s15v O3-2: đơn đặt hộ — link VNPay do chính khách tạo trong tài khoản (link gắn chủ đơn), nhân viên không tạo hộ
+                PaymentUrl = _counter.IsCounter ? null : await TryCreatePaymentUrlAsync(order.Id, paymentMethod),
                 Notes = OrderGiftRules.DroppedGiftNotes(gifts)
             };
         }
         catch
         {
-            await _unitOfWork.RollbackTransactionAsync();
+            if (ownsTransaction)
+                await _unitOfWork.RollbackTransactionAsync();
             throw;
         }
     }

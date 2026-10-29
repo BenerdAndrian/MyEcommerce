@@ -21,6 +21,9 @@ namespace es
         // s15v CC1a: giao tận nơi (mặc định) / nhận tại cửa hàng PickupStoreId (FK khai báo ở module Stores)
         public FulfilmentMethod FulfilmentMethod { set; get; }
         public int? PickupStoreId { set; get; }
+        // s15v O3-2 (§10.2): đơn ONLINE nhân viên cửa hàng đặt hộ khách (khách đã xác nhận bằng OTP) — cửa hàng + nhân viên hỗ trợ (KPI, đối soát)
+        public int? AssistedByStoreId { set; get; }
+        public int? AssistedByUserId { set; get; }
         public OrderReturnStatus OrderReturnStatus { set; get; }
 
         // Giá

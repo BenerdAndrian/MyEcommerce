@@ -31,7 +31,10 @@ public class AuthorizationTests
         "EasyPostWebhookController.ReceiveAsync",
         // P2: SePay — bảo vệ bằng API key hoặc chữ ký HMAC + timestamp, fail closed khi chưa cấu hình
         "SePayWebhookController.Receive",
-        "LocationController.GetAllCountriesAsync"
+        "LocationController.GetAllCountriesAsync",
+        // s15v T3: đăng nhập bằng SĐT + OTP (rate limit Auth; xin mã trả cùng câu cho mọi SĐT)
+        "PhoneLoginController.RequestCode",
+        "PhoneLoginController.Login"
     ];
 
     private static IEnumerable<(Type Controller, MethodInfo Action)> Actions() =>
