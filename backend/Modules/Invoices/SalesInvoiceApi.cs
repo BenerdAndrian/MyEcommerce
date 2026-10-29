@@ -119,7 +119,8 @@ public sealed class SalesInvoiceWorker(IServiceScopeFactory scopeFactory, Micros
 // Kế toán (role Admin): theo dõi + xử lý ngoại lệ (quyết định user §12.8)
 [ApiController]
 [Route("api/admin/sales-invoices")]
-[Authorize(Roles = "Admin")]
+// s15v E6c: kế toán (Accountant) cùng Admin xử lý hóa đơn
+[Authorize(Roles = "Admin," + InvoiceSeriesRules.AccountantRole)]
 public class SalesInvoicesController(ISalesInvoiceService invoices, ISalesInvoiceAdjustmentService adjustments) : ControllerBase
 {
     [HttpGet]

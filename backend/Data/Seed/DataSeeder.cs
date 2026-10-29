@@ -38,6 +38,12 @@ public static class SeedData
             {
                 Id = 6,
                 RoleName = "StoreManager"
+            },
+            // s15v E6c: kế toán — duyệt hồ sơ hóa đơn (khác người khai), xử lý hóa đơn điện tử
+            new Role
+            {
+                Id = 7,
+                RoleName = "Accountant"
             }
         );
 

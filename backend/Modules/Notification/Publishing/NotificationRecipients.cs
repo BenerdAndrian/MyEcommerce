@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 public interface INotificationRecipients
 {
     Task<List<int>> AdminsAsync(CancellationToken cancellationToken);
+    // s15v E6: kế toán (role Accountant)
+    Task<List<int>> AccountantsAsync(CancellationToken cancellationToken);
 
     // Nhân viên kho (role Warehouse) được phân công vào các kho này
     Task<List<int>> WarehouseStaffAsync(IReadOnlyCollection<int> warehouseIds, CancellationToken cancellationToken);
@@ -18,6 +20,9 @@ public sealed class NotificationRecipients(StoreDbContext db) : INotificationRec
 
     public Task<List<int>> AdminsAsync(CancellationToken cancellationToken) =>
         UsersInRole(AdminRole).Distinct().ToListAsync(cancellationToken);
+
+    public Task<List<int>> AccountantsAsync(CancellationToken cancellationToken) =>
+        UsersInRole(InvoiceSeriesRules.AccountantRole).Distinct().ToListAsync(cancellationToken);
 
     public Task<List<int>> WarehouseStaffAsync(IReadOnlyCollection<int> warehouseIds, CancellationToken cancellationToken) =>
         db.Set<UserWarehouse>()

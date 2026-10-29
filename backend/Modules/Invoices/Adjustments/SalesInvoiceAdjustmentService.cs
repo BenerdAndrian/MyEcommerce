@@ -358,7 +358,8 @@ public class SalesInvoiceAdjustmentService(
 // Kế toán (Admin): theo dõi điều chỉnh / thay thế, yêu cầu thay thế, thử lại, ghi kết quả làm tay
 [ApiController]
 [Route("api/admin/sales-invoices")]
-[Authorize(Roles = "Admin")]
+// s15v E6c: kế toán (Accountant) cùng Admin xử lý hóa đơn
+[Authorize(Roles = "Admin," + InvoiceSeriesRules.AccountantRole)]
 public class SalesInvoiceAdjustmentsController(ISalesInvoiceAdjustmentService adjustments) : ControllerBase
 {
     [HttpGet("adjustments")]

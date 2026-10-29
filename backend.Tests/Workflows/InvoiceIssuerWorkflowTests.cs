@@ -16,11 +16,54 @@ public class InvoiceIssuerWorkflowTests
 
     private static IInvoiceIssuerProfileService Profiles(IServiceProvider sp) => sp.GetRequiredService<IInvoiceIssuerProfileService>();
 
-    private static InvoiceIssuerProfileUpsertDto Shop(string taxCode = "0101234567") => new()
+    internal static InvoiceIssuerProfileUpsertDto Shop(string taxCode = "0101234567") => new()
     {
-        SellerName = "Công ty Demo", SellerTaxCode = taxCode, SellerAddress = "Hà Nội",
+        SellerName = "Công ty Demo", SellerTaxCode = taxCode, SellerAddress = "Hà Nội", TemplateCode = "1", Series = $"C{DateTime.UtcNow.Year % 100:D2}TAA",
         EntityType = LegalEntityType.Enterprise, SellsDirectlyToConsumers = true, Kind = InvoiceKind.Standard, Timing = IssueTiming.OnDelivery
     };
+
+    // E6: kế toán (khác người khai) duyệt, có thông báo chấp nhận của cơ quan thuế
+    internal static async Task<int> AccountantAsync(AppHarness app, string userName = "ketoan")
+    {
+        await using var db = app.CreateDbContext();
+        var customer = await db.Set<Role>().SingleAsync(x => x.RoleName == "Customer");
+        var user = new User
+        {
+            UserName = userName, Email = $"{userName}@example.com", HashedPassword = "!", RoleID = customer.Id,
+            EmailConfirmedAt = DateTime.UtcNow, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
+        };
+        db.Add(user);
+        await db.SaveChangesAsync();
+        db.Add(new UserRole { UserId = user.Id, RoleId = (await db.Set<Role>().SingleAsync(x => x.RoleName == "Accountant")).Id, CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        return user.Id;
+    }
+
+    internal static async Task AddAcceptanceAsync(AppHarness app, int profileId)
+    {
+        await using var db = app.CreateDbContext();
+        db.Add(new InvoiceIssuerDocument
+        {
+            ProfileId = profileId, Kind = InvoiceIssuerDocumentKind.TaxAuthorityAcceptance, FileName = "01-TB-DKDT.pdf", ContentType = "application/pdf",
+            SizeBytes = 1, StoragePublicId = "test/01", StorageResourceType = "raw", StorageDeliveryType = "authenticated", UploadedByUserId = AdminId,
+            UploadedAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+    }
+
+    internal static async Task<InvoiceIssuerProfileDto> ApproveAsync(AppHarness app, int profileId, int? accountant = null)
+    {
+        var id = accountant ?? await AccountantAsync(app, $"kt{Guid.NewGuid():N}"[..12]);
+        app.ActAs(id, "Customer", "Accountant");
+        try
+        {
+            return await app.RunAsync(sp => sp.GetRequiredService<IInvoiceIssuerProfileService>().ApproveAsync(profileId, new InvoiceIssuerDecisionDto()));
+        }
+        finally
+        {
+            app.ActAs(AdminId, "Admin");
+        }
+    }
 
     [Fact]
     public void Regime_rules_decide_the_required_kind_and_allowed_timings()
@@ -62,15 +105,21 @@ public class InvoiceIssuerWorkflowTests
         var shop = await app.RunAsync(sp => Profiles(sp).UpsertAsync(null, Shop()));
         Assert.Null(shop.RegimeConfirmedAt);
         Assert.Equal("2025-06-01", shop.RegimeRuleVersion);
-        var confirmed = await app.RunAsync(sp => Profiles(sp).ConfirmRegimeAsync(shop.ProfileId));
+        await AddAcceptanceAsync(app, shop.ProfileId);
+        var confirmed = await ApproveAsync(app, shop.ProfileId);
         Assert.NotNull(confirmed.RegimeConfirmedAt);
 
-        // Sửa ký hiệu: giữ xác nhận; sửa diện pháp lý: phải xác nhận lại
+        // E6d: đã duyệt → sửa (ký hiệu hay diện) thành bản đề xuất chờ kế toán, hồ sơ đang dùng giữ nguyên + vẫn đã duyệt
         var renamed = Shop();
-        renamed.Series = "1C26TAA";
-        Assert.NotNull((await app.RunAsync(sp => Profiles(sp).UpsertAsync(null, renamed))).RegimeConfirmedAt);
+        renamed.Series = $"1C{DateTime.UtcNow.Year % 100:D2}TBB";
+        var proposed = await app.RunAsync(sp => Profiles(sp).UpsertAsync(null, renamed));
+        Assert.NotNull(proposed.RegimeConfirmedAt);
+        Assert.Equal(Shop().Series, proposed.Series);
+        Assert.Equal(renamed.Series, proposed.PendingRevision!.Proposed.Series);
         renamed.SellsDirectlyToConsumers = false;
-        Assert.Null((await app.RunAsync(sp => Profiles(sp).UpsertAsync(null, renamed))).RegimeConfirmedAt);
+        var regimeChange = await app.RunAsync(sp => Profiles(sp).UpsertAsync(null, renamed));
+        Assert.True(regimeChange.SellsDirectlyToConsumers);   // bản đang dùng không đổi
+        Assert.False(regimeChange.PendingRevision!.Proposed.SellsDirectlyToConsumers);   // bản đề xuất mới thay bản cũ
 
         // Hồ sơ cửa hàng: bán lẻ trực tiếp → bắt buộc hóa đơn máy tính tiền
         var store = await app.RunAsync(sp => sp.GetRequiredService<IStoreService>().CreateAsync(new StoreUpsertDto { Code = "HN", Name = "HN", WarehouseId = 1 }));
@@ -185,7 +234,8 @@ public class InvoiceIssuerWorkflowTests
         Assert.Equal(0, real.Calls);
 
         // Kế toán xác nhận diện → phát hành lại qua đúng nhà cung cấp của hồ sơ, kèm người bán
-        await app.RunAsync(sp => Profiles(sp).ConfirmRegimeAsync(profile.ProfileId));
+        await AddAcceptanceAsync(app, profile.ProfileId);
+        await ApproveAsync(app, profile.ProfileId);
         var issued = await app.RunAsync(sp => invoices(sp).RetryAsync(invoiceId));
         Assert.Equal((SalesInvoiceStatus.Issued, "MISA"), (issued.Status, issued.ProviderCode));
         Assert.Equal("0101234567", real.LastRequest!.SellerTaxCode);

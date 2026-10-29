@@ -113,6 +113,8 @@ public static class BusinessSettingKeys
     public const string PickupReminderHoursBefore = "Pickup.ReminderHoursBefore";
     // s15v HH2: phiếu báo khi có hàng — chờ tối đa bao nhiêu ngày; hàng đang chuyển chưa có ngày → gợi ý hẹn sau bao nhiêu ngày
     public const string PosBackInStockWaitDays = "Pos.BackInStockWaitDays";
+    // s15v E6e: hộ kinh doanh khai dưới 1 tỷ — báo khi doanh thu năm đạt bao nhiêu % ngưỡng
+    public const string InvoiceRevenueAlertPercent = "Invoice.RevenueAlertPercent";
     public const string PosIncomingTransitDays = "Pos.IncomingTransitDays";
     // s15v TD2 (design/refund-payouts.md): chuyển khoản hoàn tự động — công tắc (mặc định tắt), ngưỡng quản lý cửa hàng tự duyệt, hạn mức / ngày
     public const string RefundsAutoPayoutEnabled = "Refunds.AutoPayoutEnabled";
@@ -179,6 +181,8 @@ public static class BusinessSettingKeys
                 "Khoản hoàn chuyển khoản tối đa quản lý cửa hàng tự duyệt; lớn hơn → chờ Admin duyệt"),
             new BusinessSettingDefinition(RefundsAutoPayoutDailyLimit, 20_000_000, 0, 2_000_000_000, "currency",
                 "Tổng tiền chuyển hoàn tự động tối đa mỗi ngày; vượt → giữ lại, báo Admin"),
+            new BusinessSettingDefinition(InvoiceRevenueAlertPercent, 90, 50, 99, "percent",
+                "Hộ kinh doanh khai doanh thu dưới 1 tỷ / năm: báo Admin + kế toán khi doanh thu năm đạt bao nhiêu % ngưỡng (và khi vượt 1 tỷ)"),
             new BusinessSettingDefinition(PosBackInStockWaitDays, 30, 1, 180, "days",
                 "Phiếu báo khi có hàng tại cửa hàng: chờ tối đa bao nhiêu ngày, quá hạn thì hết hiệu lực"),
             new BusinessSettingDefinition(PosIncomingTransitDays, 3, 1, 30, "days",

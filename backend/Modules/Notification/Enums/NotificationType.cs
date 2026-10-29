@@ -69,5 +69,7 @@ public enum NotificationTypes
     // s15v O3-2: đơn được cửa hàng đặt hộ (khách kiểm tra, báo sai nếu không phải mình)
     AssistedOrderPlaced,
     // s15v HH2: hàng khách chờ đã về cửa hàng
-    BackInStockAvailable
+    BackInStockAvailable,
+    // s15v E6e: hộ kinh doanh chạm ngưỡng doanh thu (cập nhật diện hóa đơn)
+    InvoiceRevenueThreshold
 }

@@ -70,6 +70,11 @@ public class InvoiceIssuerProfile : BaseEntity
     public int? RegimeConfirmedByUserId { get; set; }
     // Phiên bản bảng luật đã kiểm hồ sơ (InvoiceRegimeRules)
     public string RegimeRuleVersion { get; set; } = "";
+    // s15v E6c: người khai / sửa gần nhất (người duyệt phải khác người này)
+    public int? UpdatedByUserId { get; set; }
+    // s15v E6e: đã báo chạm ngưỡng doanh thu năm nào, mức nào (1 = ≥ % cảnh báo, 2 = ≥ 1 tỷ)
+    public int? RevenueAlertYear { get; set; }
+    public int RevenueAlertLevel { get; set; }
 }
 
 public class InvoiceIssuerProfileConfiguration : IEntityTypeConfiguration<InvoiceIssuerProfile>

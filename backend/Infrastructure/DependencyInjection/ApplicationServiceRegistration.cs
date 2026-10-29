@@ -230,6 +230,11 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IInvoiceBuyerService, InvoiceBuyerService>();
         // I2: hồ sơ phát hành + diện pháp lý; E4: nhóm thuế
         services.AddScoped<IInvoiceIssuerProfileService, InvoiceIssuerProfileService>();
+        // s15v E6a / E6e: chứng từ hồ sơ hóa đơn (kho riêng tư) + cảnh báo ngưỡng doanh thu hộ kinh doanh
+        services.Configure<InvoiceIssuerDocumentOptions>(configuration.GetSection(InvoiceIssuerDocumentOptions.SectionName));
+        services.AddScoped<IInvoiceIssuerDocumentService, InvoiceIssuerDocumentService>();
+        services.AddScoped<IInvoiceRevenueThresholdService, InvoiceRevenueThresholdService>();
+        if (workersEnabled) services.AddHostedService<InvoiceRevenueThresholdWorker>();
         services.AddScoped<ITaxCategoryService, TaxCategoryService>();
         var eInvoiceProvider = configuration[$"{EInvoiceOptions.SectionName}:Provider"];
         if (string.Equals(eInvoiceProvider, "Fake", StringComparison.OrdinalIgnoreCase))

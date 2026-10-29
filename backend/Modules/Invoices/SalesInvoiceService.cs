@@ -213,10 +213,16 @@ public class SalesInvoiceService(
         var provider = providers.For(issuer.ProviderCode);
         if (provider == null)
             return false;
-        // ⚙️ Fail closed (E2): nhà cung cấp thật chỉ phát hành khi kế toán đã xác nhận diện pháp lý của hồ sơ
+        // ⚙️ Fail closed (E2 + E6): nhà cung cấp thật chỉ phát hành khi kế toán đã duyệt hồ sơ VÀ kiểm tự động không còn lỗi
+        // (vd. sang năm mới mà ký hiệu vẫn năm cũ)
         if (!issuer.RegimeConfirmed && provider is not FakeEInvoiceProvider)
         {
             await MarkReviewAsync(id, target.OrderId, "Hồ sơ phát hành / diện pháp lý chưa được kế toán xác nhận.", cancellationToken);
+            return false;
+        }
+        if (issuer.Problems is { Count: > 0 } problems && provider is not FakeEInvoiceProvider)
+        {
+            await MarkReviewAsync(id, target.OrderId, "Hồ sơ phát hành còn lỗi: " + string.Join(" ", problems), cancellationToken);
             return false;
         }
 
