@@ -326,19 +326,7 @@ public class CancelRequestService : ICancelRequestService
 
         // Chưa tự gọi API hoàn tiền của provider: ghi nghĩa vụ hoàn tiền (admin hoàn ở cổng merchant
         // rồi chốt qua api/admin/payment-refunds). Lưu cùng transaction hủy đơn của caller.
-        if (payment.PaymentStatus == PaymentStatus.Paid)
-        {
-            // Tách tiền hàng / phí ship theo snapshot item (đơn cũ không có snapshot → OtherAmount)
-            await _paymentRefundService.AddObligationAsync(
-                payment,
-                transaction: null,
-                payment.Amount,
-                order.Currency,
-                PaymentRefundReason.OrderCancelled,
-                $"cancel:payment:{payment.Id}",
-                productAmount: order.OrderItems.Sum(x => OrderItemPricing.PaidProductAmount(x) + OrderItemPricing.PaidAddOnsAmount(x)),
-                shippingAmount: order.OrderItems.Sum(OrderItemPricing.PaidShippingAmount));
-        }
+        await _paymentRefundService.AddOrderCancelledAsync(payment, order);
     }
 
     private async Task<(CancellationRequest, Order)> GetRequestWithOrderAsync(

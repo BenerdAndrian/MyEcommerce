@@ -362,6 +362,10 @@ public static class ApplicationServiceRegistration
         services.AddScoped<ICheckoutShippingPlanner, CheckoutShippingPlanner>();
         services.AddScoped<IStorePickupPlanner, NoStorePickupPlanner>();
         services.AddScoped<IStorePickupLifecycle, NoStorePickupLifecycle>();
+        // s15v CC1c: giao đơn nhận tại cửa hàng (module POS gọi)
+        services.AddScoped<IStorePickupHandover, StorePickupHandover>();
+        // s15v CC1d: hủy đơn nhận tại cửa hàng chưa giao (hết hạn / cửa hàng hủy) + hoàn tiền (module Stores gọi)
+        services.AddScoped<IStorePickupCancellation, StorePickupCancellation>();
         services.AddScoped<IWarehouseAllocationService, WarehouseAllocationService>();
         services.AddScoped<IWarehouseShippingMethodRepository, WarehouseShippingMethodRepository>();
         services.AddScoped<IShippingSystemConfigRepository, ShippingSystemConfigRepository>();
@@ -426,7 +430,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IReportService, ReportService>();
         services.AddReportTargetHandlers();
         // Module tùy chọn (POS, design/pos.md)
-        services.AddStoresModule();
+        services.AddStoresModule(workersEnabled);
         services.AddPosModule(workersEnabled);
         services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();

@@ -87,6 +87,11 @@ public interface IPaymentRefundService
         decimal? productAmount = null,
         decimal? shippingAmount = null);
 
+    // s15v CC1d: đơn online ĐÃ TRẢ bị hủy (duyệt yêu cầu hủy, hết hạn / cửa hàng hủy phiếu nhận hàng) → hoàn đủ payment,
+    // tách tiền hàng (+ add-on) / phí ship theo snapshot dòng hàng. Một khóa / payment → hai luồng hủy không ghi hoàn hai lần.
+    // Caller SaveChanges. false = chưa thanh toán hoặc đã ghi trước đó. order cần OrderItems.
+    Task<bool> AddOrderCancelledAsync(Payment payment, Order order);
+
     // Trả hàng đạt kiểm định: hoàn tiền hàng thực trả + phí ship thực trả đã phân bổ của số lượng trả
     // (policy 6). Chạy trong transaction của caller (caller SaveChanges). Rỗng = không có gì để hoàn
     // (chưa thanh toán, quà tặng, giá 0) hoặc đã ghi trước đó. ✏️ s15v: đơn nhiều phần thanh toán (tại quầy) → một
@@ -220,6 +225,19 @@ public class PaymentRefundService : IPaymentRefundService
 
         return true;
     }
+
+    public Task<bool> AddOrderCancelledAsync(Payment payment, Order order) =>
+        payment.PaymentStatus != PaymentStatus.Paid
+            ? Task.FromResult(false)
+            : AddObligationAsync(
+                payment,
+                transaction: null,
+                payment.Amount,
+                order.Currency,
+                PaymentRefundReason.OrderCancelled,
+                $"cancel:payment:{payment.Id}",
+                productAmount: order.OrderItems.Sum(x => OrderItemPricing.PaidProductAmount(x) + OrderItemPricing.PaidAddOnsAmount(x)),
+                shippingAmount: order.OrderItems.Sum(OrderItemPricing.PaidShippingAmount));
 
     public async Task<PaymentRefund?> AddAfterSaleExchangeGapAsync(int afterSaleId, int orderId, decimal amount)
     {

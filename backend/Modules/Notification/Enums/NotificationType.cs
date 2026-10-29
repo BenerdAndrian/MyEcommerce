@@ -60,5 +60,8 @@ public enum NotificationTypes
     ReplenishmentUpdated,
     LowStockAlert,
     // s15v CC1b: đơn online nhận tại cửa hàng đã sẵn sàng (kèm mã nhận hàng)
-    StorePickupReady
+    StorePickupReady,
+    // s15v CC1d: sắp hết hạn giữ / phiếu đóng không giao (hết hạn, cửa hàng hủy)
+    StorePickupExpiring,
+    StorePickupClosed
 }

@@ -109,6 +109,8 @@ public static class BusinessSettingKeys
     // (đã trả trước / trả khi nhận); snapshot vào phiếu lúc sẵn sàng
     public const string PickupHoldDays = "Pickup.HoldDays";
     public const string PickupUnpaidHoldDays = "Pickup.UnpaidHoldDays";
+    // s15v CC1d: nhắc khách tới lấy hàng bao nhiêu giờ trước khi hết hạn giữ (0 = không nhắc)
+    public const string PickupReminderHoursBefore = "Pickup.ReminderHoursBefore";
     // s15v (T8): ngưỡng tồn tối thiểu mặc định khi variant / sản phẩm không cấu hình riêng (0 = không cảnh báo);
     // công tắc chung cảnh báo chạm ngưỡng (độc lập với cấu hình ngưỡng; từng người còn tự tắt được cho mình)
     public const string InventoryDefaultReorderPoint = "Inventory.DefaultReorderPoint";
@@ -164,6 +166,8 @@ public static class BusinessSettingKeys
                 "Đơn online nhận tại cửa hàng ĐÃ TRẢ TRƯỚC: giữ hàng tối đa bao nhiêu ngày sau khi sẵn sàng; quá hạn → hủy đơn, hoàn đủ"),
             new BusinessSettingDefinition(PickupUnpaidHoldDays, 1, 1, 30, "days",
                 "Đơn online nhận tại cửa hàng TRẢ KHI NHẬN: giữ hàng tối đa bao nhiêu ngày sau khi sẵn sàng; quá hạn → hủy đơn, nhả hàng"),
+            new BusinessSettingDefinition(PickupReminderHoursBefore, 12, 0, 168, "hours",
+                "Đơn online nhận tại cửa hàng: nhắc khách tới lấy hàng bao nhiêu giờ trước khi hết hạn giữ; 0 = không nhắc"),
             new BusinessSettingDefinition(PosTransferWaitMinutes, 15, 1, 120, "minutes",
                 "Chờ khách chuyển khoản tại quầy tối đa bao nhiêu phút; hết hạn → hủy yêu cầu và trả hàng đang giữ"),
             new BusinessSettingDefinition(PosShiftCashVarianceLimit, 50_000, 0, 10_000_000, "currency",
