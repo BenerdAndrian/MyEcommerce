@@ -6,7 +6,9 @@ using es;
 public static class VoucherUsabilityRules
 {
     // C2: channel = kênh đang mua (checkout online mặc định); voucher của khuyến mại không áp ở kênh này → không dùng được
-    public static string? GetUnusableReason(PromotionVoucher voucher, UserVoucher? userVoucher, DateTime now, SalesChannel channel = SalesChannel.Online)
+    // ownUsage (hủy một dòng tại quầy): voucher đã dùng cho chính đơn đang tính lại → lượt đó không tính là hết / đã dùng
+    public static string? GetUnusableReason(PromotionVoucher voucher, UserVoucher? userVoucher, DateTime now, SalesChannel channel = SalesChannel.Online,
+        bool ownUsage = false)
     {
         if (!voucher.IsActive)
             return "Voucher đã bị vô hiệu hóa.";
@@ -25,13 +27,13 @@ public static class VoucherUsabilityRules
 
         // Tính cả lượt đang giữ chỗ bởi đơn chưa chốt (ReserveQuantity)
         if (voucher.UsageLimit > 0 &&
-            voucher.UsedCount + voucher.ReserveQuantity >= voucher.UsageLimit)
+            voucher.UsedCount + voucher.ReserveQuantity - (ownUsage ? 1 : 0) >= voucher.UsageLimit)
             return "Voucher đã hết lượt sử dụng.";
 
         if (userVoucher == null)
             return "Bạn không sở hữu voucher này.";
 
-        if (userVoucher.IsUsed)
+        if (userVoucher.IsUsed && !ownUsage)
             return "Bạn đã sử dụng voucher này.";
 
         if (userVoucher.ExpiredAt.HasValue && userVoucher.ExpiredAt.Value < now)

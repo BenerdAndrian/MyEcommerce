@@ -89,7 +89,7 @@ public sealed class InPersonReturnService(
         lifecycle.EnsureAfterSalesAllowed(item);
         if (input.ExchangeReason == ExchangeReason.MindChange)
             OrderItemLifecycleRules.EnsureChangeOfMindAllowed(item);
-        var remaining = item.Quantity - await afterSales.GetTotalAfterSalesQuantityByOrderItemIdAsync(item.Id, ct);
+        var remaining = OrderItemLifecycleRules.ReturnableQuantity(item, await afterSales.GetTotalAfterSalesQuantityByOrderItemIdAsync(item.Id, ct));
         if (input.Quantity > remaining)
             throw new BadRequestException($"Chỉ còn {Math.Max(0, remaining)} sản phẩm có thể trả.");
 

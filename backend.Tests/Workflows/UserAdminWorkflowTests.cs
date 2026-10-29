@@ -61,6 +61,7 @@ public class UserAdminWorkflowTests
         public Task<LoyaltyRedeemOptions> GetRedeemOptionsAsync(int userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task RedeemForOrderAsync(int userId, int orderId, int points, decimal discountAmount, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task ReturnRedeemedAsync(int orderId, CancellationToken cancellationToken = default) { Calls.Add($"return:{orderId}"); return Task.CompletedTask; }
+        public Task<int> ReturnRedeemedPartAsync(int orderId, int points, string key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     [Fact]

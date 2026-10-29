@@ -16,7 +16,9 @@ public enum LoyaltyEntryKind
     // s15q: trả lại điểm đã dùng khi đơn bị hủy / hết hạn thanh toán (không ảnh hưởng hạng)
     RedeemReturn = 4,
     // s15q: phần điểm còn lại của một lô đã hết hạn (ghi để khách thấy; không ảnh hưởng hạng)
-    Expire = 5
+    Expire = 5,
+    // s15v (design/pos-line-cancel.md LC1): trả lại phần điểm đã dùng của phần hàng hủy riêng tại quầy (nhiều dòng / đơn, khóa SourceKey)
+    RedeemPartReturn = 6
 }
 
 // Sổ điểm hạng thành viên: mỗi thay đổi điểm 1 dòng (không sửa / xóa). Điểm của khách = tổng các dòng trong cửa sổ.
@@ -57,6 +59,10 @@ public class LoyaltyPointEntry : Entity
 
     // s15q: đã nhắc khách lô điểm sắp hết hạn
     public DateTime? ExpiryReminderSentAt { get; set; }
+
+    // s15v: khóa idempotency của dòng sinh nhiều lần cho một đơn (RedeemPartReturn: một lần hủy dòng tại quầy)
+    [StringLength(100)]
+    public string? SourceKey { get; set; }
 }
 
 // s15q: một dòng mỗi khách, chỉ để khóa lạc quan (Version) mọi thao tác làm giảm điểm tiêu được: hai lần dùng điểm /
@@ -88,7 +94,8 @@ public class LoyaltyPointEntryConfiguration : IEntityTypeConfiguration<LoyaltyPo
         builder.HasIndex(x => new { x.UserId, x.OccurredAt });
         // ⚙️ Idempotency (handler chạy at-least-once): mỗi đơn cộng 1 lần, mỗi lần hoàn tiền trừ tối đa 1 lần
         // (s15q: dòng không gắn đơn — điều chỉnh, hết hạn — không thuộc ràng buộc này)
-        builder.HasIndex(x => new { x.OrderId, x.Kind }).IsUnique().HasFilter("[PaymentRefundId] IS NULL AND [OrderId] IS NOT NULL");
+        builder.HasIndex(x => new { x.OrderId, x.Kind }).IsUnique().HasFilter("[PaymentRefundId] IS NULL AND [OrderId] IS NOT NULL AND [SourceKey] IS NULL");
+        builder.HasIndex(x => x.SourceKey).IsUnique().HasFilter("[SourceKey] IS NOT NULL");
         builder.Property(x => x.CountsForRank).HasDefaultValue(true);
         builder.HasIndex(x => x.PaymentRefundId).IsUnique().HasFilter("[PaymentRefundId] IS NOT NULL");
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);

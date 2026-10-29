@@ -13,8 +13,9 @@ public class PromotionRepository
     {
     }
  public async Task<List<Promotion>> GetCandidatePromotions(
-    List<PromotionTargetItem> items, SalesChannel channel = SalesChannel.Online)
+    List<PromotionTargetItem> items, SalesChannel channel = SalesChannel.Online, IReadOnlyCollection<int>? ownPromotionIds = null)
 {
+    var own = ownPromotionIds?.ToList() ?? [];
     var channelFlag = PromotionChannelRules.Flag(channel);
     var productIds = items
         .Select(x => x.ProductId)
@@ -59,7 +60,8 @@ public class PromotionRepository
             &&
             (promotion.UsageLimit == null ||
              promotion.UsageLimit <= 0 ||
-             promotion.UsedCount + promotion.Reserve < promotion.UsageLimit)
+             promotion.UsedCount + promotion.Reserve < promotion.UsageLimit ||
+             own.Contains(promotion.Id))
             &&
             (
                 // Item scope

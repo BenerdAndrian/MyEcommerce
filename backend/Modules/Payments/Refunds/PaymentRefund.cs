@@ -100,6 +100,8 @@ public enum PaymentRefundReason
     AfterSaleExchangeGap,
     // s15t (user duyệt 2026-10-23): Admin quyết định hoàn phí một add-on của dòng đổi / trả (AddOnRefundRules)
     AfterSaleAddOn,
+    // s15v (design/pos-line-cancel.md): hủy riêng một dòng (một phần số lượng) tại quầy trong ca — số tiền theo PosLineCancelRules
+    PosLineCancelled,
 }
 
 // Giá trị int giữ nguyên với dữ liệu cũ: 0 = Pending (yêu cầu đã tạo), 1 = Completed (đã hoàn thành công)

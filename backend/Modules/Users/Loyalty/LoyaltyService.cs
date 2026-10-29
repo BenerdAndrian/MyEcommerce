@@ -20,8 +20,10 @@ public interface ILoyaltyService
     Task<LoyaltyRedeemOptions> GetRedeemOptionsAsync(int userId, CancellationToken cancellationToken = default);
     // Trừ điểm cho đơn trong transaction đặt hàng (caller SaveChanges); thiếu điểm → 400
     Task RedeemForOrderAsync(int userId, int orderId, int points, decimal discountAmount, CancellationToken cancellationToken = default);
-    // Đơn bị hủy / hết hạn thanh toán → trả lại điểm đã dùng (idempotent)
+    // Đơn bị hủy / hết hạn thanh toán → trả lại điểm đã dùng (idempotent); đã trả từng phần thì trả phần còn lại
     Task ReturnRedeemedAsync(int orderId, CancellationToken cancellationToken = default);
+    // s15v hủy một dòng tại quầy: trả lại `points` điểm đã dùng cho đơn (không vượt phần chưa trả), idempotent theo key. Caller SaveChanges.
+    Task<int> ReturnRedeemedPartAsync(int orderId, int points, string key, CancellationToken cancellationToken = default);
 }
 
 public sealed record LoyaltyRedeemOptions(bool Enabled, int SpendablePoints, LoyaltyRedeemRules.Terms Terms);
@@ -460,10 +462,15 @@ public class LoyaltyService(
     public async Task ReturnRedeemedAsync(int orderId, CancellationToken cancellationToken = default)
     {
         var entries = await db.Set<LoyaltyPointEntry>().AsNoTracking()
-            .Where(x => x.OrderId == orderId && (x.Kind == LoyaltyEntryKind.Redeem || x.Kind == LoyaltyEntryKind.RedeemReturn))
+            .Where(x => x.OrderId == orderId && (x.Kind == LoyaltyEntryKind.Redeem || x.Kind == LoyaltyEntryKind.RedeemReturn
+                || x.Kind == LoyaltyEntryKind.RedeemPartReturn))
             .ToListAsync(cancellationToken);
         var redeem = entries.FirstOrDefault(x => x.Kind == LoyaltyEntryKind.Redeem);
         if (redeem == null || entries.Any(x => x.Kind == LoyaltyEntryKind.RedeemReturn))
+            return;
+        // s15v: phần đã trả khi hủy từng dòng tại quầy không trả lần hai
+        var left = -redeem.Points - entries.Where(x => x.Kind == LoyaltyEntryKind.RedeemPartReturn).Sum(x => x.Points);
+        if (left <= 0)
             return;
 
         var now = Now;
@@ -472,7 +479,7 @@ public class LoyaltyService(
             UserId = redeem.UserId,
             Kind = LoyaltyEntryKind.RedeemReturn,
             OrderId = orderId,
-            Points = -redeem.Points,
+            Points = left,
             BasisAmount = redeem.BasisAmount,
             CountsForRank = false,
             OccurredAt = now,
@@ -481,6 +488,41 @@ public class LoyaltyService(
             Note = $"Trả lại điểm do đơn hàng #{orderId} bị hủy"
         });
         await TrySaveAsync(cancellationToken);   // unique (OrderId, Kind): xử lý lặp không trả 2 lần
+    }
+
+    public async Task<int> ReturnRedeemedPartAsync(int orderId, int points, string key, CancellationToken cancellationToken = default)
+    {
+        var sourceKey = $"pos-line-cancel:{key}";
+        if (points <= 0 || await db.Set<LoyaltyPointEntry>().AnyAsync(x => x.SourceKey == sourceKey, cancellationToken))
+            return 0;
+        var entries = await db.Set<LoyaltyPointEntry>().AsNoTracking()
+            .Where(x => x.OrderId == orderId && (x.Kind == LoyaltyEntryKind.Redeem || x.Kind == LoyaltyEntryKind.RedeemReturn
+                || x.Kind == LoyaltyEntryKind.RedeemPartReturn))
+            .ToListAsync(cancellationToken);
+        var redeem = entries.FirstOrDefault(x => x.Kind == LoyaltyEntryKind.Redeem);
+        if (redeem == null || entries.Any(x => x.Kind == LoyaltyEntryKind.RedeemReturn))
+            return 0;
+        var give = Math.Min(points, -redeem.Points - entries.Where(x => x.Kind == LoyaltyEntryKind.RedeemPartReturn).Sum(x => x.Points));
+        if (give <= 0)
+            return 0;
+        var now = Now;
+        // Lô trả lại: cùng luật hạn với trả cả đơn (hạn sớm nhất của điểm đã dùng, còn ít nhất 7 ngày)
+        db.Set<LoyaltyPointEntry>().Add(new LoyaltyPointEntry
+        {
+            UserId = redeem.UserId,
+            Kind = LoyaltyEntryKind.RedeemPartReturn,
+            OrderId = orderId,
+            Points = give,
+            BasisAmount = 0m,
+            CountsForRank = false,
+            OccurredAt = now,
+            CreatedAt = now,
+            ExpiresAt = redeem.ExpiresAt is { } at ? (at > now.AddDays(7) ? at : now.AddDays(7)) : null,
+            SourceKey = sourceKey,
+            Note = $"Trả lại điểm do hủy một phần đơn hàng #{orderId} tại quầy"
+        });
+        await TouchAccountAsync(redeem.UserId, cancellationToken);
+        return give;
     }
 
     // C3: nhắc 1 lần trước khi điểm hết hạn (Loyalty.PointExpiryReminderDays), gộp theo khách

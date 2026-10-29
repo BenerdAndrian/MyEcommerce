@@ -104,6 +104,10 @@ public interface IPaymentRefundService
     // offset (s15v đổi hàng tại quầy): phần tiền tối đa được bù thẳng vào đơn mới (đánh dấu Offset; caller hoàn tất không chi tiền).
     Task<List<ReturnRefundPart>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity, decimal offset = 0m);
 
+    // s15v hủy một dòng tại quầy: hoàn `amount` (đã tính bằng PosLineCancelRules, không vượt phần đã phân bổ) cho `quantity` đơn vị của dòng,
+    // chia theo phần thanh toán (tiền mặt trước), không vượt số còn hoàn được của từng payment. Idempotent theo key. Caller SaveChanges.
+    Task<List<ReturnRefundPart>> AddPosLineCancelAsync(OrderItem orderItem, int quantity, decimal amount, string key);
+
     // Đổi hàng rẻ hơn giá đã trả (policy 22): hoàn phần chênh lệch (tiền hàng). Idempotent theo after-sale.
     // Chạy trong transaction của caller. null = đã ghi trước đó hoặc đơn chưa thu tiền.
     Task<PaymentRefund?> AddAfterSaleExchangeGapAsync(int afterSaleId, int orderId, decimal amount);
@@ -400,7 +404,8 @@ public class PaymentRefundService : IPaymentRefundService
             x.Reason == PaymentRefundReason.AfterSaleReturn &&
             x.Status != PaymentRefundStatus.Cancelled));
 
-        var refundedUnits = previous.Sum(x => x.RefundedQuantity ?? 0);
+        // s15v: đơn vị đã hủy tại quầy (PosLineCancelled) là các đơn vị đầu tiên của dòng → trả hàng sau đó chia phần còn lại
+        var refundedUnits = previous.Sum(x => x.RefundedQuantity ?? 0) + orderItem.CancelledQuantity;
 
         // s15t (user 2026-10-23): add-on KHÔNG tự hoàn theo hàng trả — Admin quyết định từng add-on (api/after-sales/{id}/addon-refunds)
         var product = OrderItemPricing.ShareForUnits(
@@ -454,6 +459,57 @@ public class PaymentRefundService : IPaymentRefundService
             };
             await AddRefundAsync(refund);
             created.Add(new ReturnRefundPart(refund, isOffset));
+        }
+        return created;
+    }
+
+    public async Task<List<ReturnRefundPart>> AddPosLineCancelAsync(OrderItem orderItem, int quantity, decimal amount, string key)
+    {
+        var idempotencyKey = $"pos:line-cancel:{key}";
+        if ((await _refundRepository.GetAllAsync(q => q.Where(x =>
+                x.IdempotencyKey == idempotencyKey || x.IdempotencyKey.StartsWith(idempotencyKey + ":")))).Count > 0)
+            return [];
+        if (orderItem.IsFreeLine || quantity <= 0 || amount <= 0m)
+            return [];
+
+        var payments = await _paymentRepository.GetAllAsync(q => q
+            .AsTracking()
+            .Include(x => x.PaymentMethods)
+            .Where(x => x.OrderId == orderItem.OrderID && x.AfterSaleId == null &&
+                (x.PaymentStatus == PaymentStatus.Paid || x.PaymentStatus == PaymentStatus.PartiallyRefunded)));
+        if (payments.Count == 0)
+            return [];
+        var order = await _orderRepository.GetByIdAsync(orderItem.OrderID) ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
+
+        var paymentIds = payments.Select(x => x.Id).ToList();
+        var committed = (await _refundRepository.GetAllAsync(q => q.Where(x =>
+                paymentIds.Contains(x.PaymentId) && x.PaymentTransactionId == null && x.Status != PaymentRefundStatus.Cancelled)))
+            .GroupBy(x => x.PaymentId)
+            .ToDictionary(x => x.Key, x => x.Sum(r => r.Amount));
+        var parts = payments.Select(x => new RefundAllocationRules.Part(
+            x.Id, x.PaymentMethods != null && PaymentMethodRules.RefundsAsCashAtCounter(x.PaymentMethods.PaymentMethodType),
+            Math.Max(0m, x.Amount - committed.GetValueOrDefault(x.Id)))).ToList();
+
+        var created = new List<ReturnRefundPart>();
+        foreach (var (paymentId, share) in RefundAllocationRules.Allocate(amount, parts))
+        {
+            var refund = new PaymentRefund
+            {
+                Payment = payments.Single(x => x.Id == paymentId),
+                OrderId = order.Id,
+                OrderItemId = orderItem.Id,
+                // Số đơn vị ghi ở phần đầu (đếm lũy kế đơn vị đã hoàn theo dòng), các phần sau 0
+                RefundedQuantity = created.Count == 0 ? quantity : 0,
+                Amount = share,
+                ProductAmount = share,
+                ShippingAmount = 0m,
+                OtherAmount = 0m,
+                Currency = order.Currency,
+                Reason = PaymentRefundReason.PosLineCancelled,
+                IdempotencyKey = created.Count == 0 ? idempotencyKey : $"{idempotencyKey}:p{paymentId}"
+            };
+            await AddRefundAsync(refund);
+            created.Add(new ReturnRefundPart(refund, false));
         }
         return created;
     }

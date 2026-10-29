@@ -112,6 +112,10 @@ public static class OrderItemLifecycleRules
         return true;
     }
 
+    // s15v: số còn yêu cầu đổi / trả được = đã mua − đã hủy tại quầy − đã đổi / trả (đang mở hoặc xong). Một chỗ cho online, quầy, tra đơn.
+    public static int ReturnableQuantity(OrderItem item, int afterSalesQuantity) =>
+        Math.Max(0, item.Quantity - item.CancelledQuantity - afterSalesQuantity);
+
     // Return đạt kiểm định: cộng số lượng đã trả, trả hết thì item thành Returned
     public static void RecordReturn(OrderItem item, int quantity)
     {

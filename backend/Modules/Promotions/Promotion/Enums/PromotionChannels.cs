@@ -33,5 +33,14 @@ public static class PromotionChannelRules
 public sealed class PromotionChannelContext
 {
     public SalesChannel Channel { get; set; } = SalesChannel.Online;
+
+    // s15v hủy một dòng tại quầy (design/pos-line-cancel.md LC4): tính lại khuyến mại của một đơn ĐÃ có → lượt dùng của chính đơn đó
+    // (khuyến mại tự động / voucher / coupon đang giữ chỗ hoặc đã chốt) không bị tính là "hết lượt / đã dùng". Rỗng = tính như đơn mới.
+    public PromotionOwnUsage OwnUsage { get; set; } = PromotionOwnUsage.None;
+}
+
+public sealed record PromotionOwnUsage(IReadOnlySet<int> PromotionIds, IReadOnlySet<int> VoucherIds, IReadOnlySet<int> CouponIds)
+{
+    public static readonly PromotionOwnUsage None = new(new HashSet<int>(), new HashSet<int>(), new HashSet<int>());
 }
 

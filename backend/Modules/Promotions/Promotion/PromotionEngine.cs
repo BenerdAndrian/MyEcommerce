@@ -1911,7 +1911,7 @@ public class PromotionEngine : IPromotionEngine
         var userVoucher =
             await _userVoucherRepository.GetByUserIdAndVoucherIdAsync(userId, voucher.Id);
 
-        return VoucherUsabilityRules.GetUnusableReason(voucher, userVoucher, now, _channel.Channel);
+        return VoucherUsabilityRules.GetUnusableReason(voucher, userVoucher, now, _channel.Channel, _channel.OwnUsage.VoucherIds.Contains(voucher.Id));
     }
 
     private async Task<string?> GetCouponInvalidReasonAsync(
@@ -1935,11 +1935,13 @@ public class PromotionEngine : IPromotionEngine
         if (coupon.EndedAt.HasValue && coupon.EndedAt.Value < now)
             return "Coupon đã hết hạn.";
 
+        // Hủy một dòng tại quầy: lượt của chính đơn đang tính lại không tính (PromotionChannelContext.OwnUsage)
+        var own = _channel.OwnUsage.CouponIds.Contains(coupon.Id);
         if (coupon.UsageLimit.HasValue &&
-            coupon.UsedCount + coupon.ReservedCount >= coupon.UsageLimit.Value)
+            coupon.UsedCount + coupon.ReservedCount - (own ? 1 : 0) >= coupon.UsageLimit.Value)
             return "Coupon đã hết lượt sử dụng.";
 
-        if (await _promotionCouponRepository.HasUserUsedCouponAsync(coupon.Id, userId))
+        if (!own && await _promotionCouponRepository.HasUserUsedCouponAsync(coupon.Id, userId))
             return "Bạn đã từng sử dụng coupon này, không thể sử dụng lại.";
 
         return null;

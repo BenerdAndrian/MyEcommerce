@@ -320,7 +320,7 @@ public class AfterSalesService : IAfterSalesService
                     cancellationToken);
 
         var remainingQuantity =
-            orderItem.Quantity - totalAfterSalesQuantity;
+            OrderItemLifecycleRules.ReturnableQuantity(orderItem, totalAfterSalesQuantity);
 
         if (request.Quantity > remainingQuantity)
         {

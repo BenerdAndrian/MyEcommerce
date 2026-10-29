@@ -56,8 +56,10 @@ namespace es
         public DateTime? DeliveredAt{set;get;}
         public DateTime? AfterSalesDeadline{set;get;}
         public DateTime? ReceiptConfirmedAt{set;get;}
-        // Số lượng đã trả (return được kiểm định đạt)
+        // Số lượng đã trả (return được kiểm định đạt). s15v: gồm cả phần hủy tại quầy (CancelledQuantity ⊆ ReturnedQuantity)
         public int ReturnedQuantity{set;get;}
+        // s15v (design/pos-line-cancel.md): phần hủy riêng dòng tại quầy trong ca — không còn đổi / trả được (OrderItemLifecycleRules.ReturnableQuantity)
+        public int CancelledQuantity{set;get;}
 
         // Snapshot lúc đặt (s15e, OrderItemSnapshot): null = đơn trước s15e (đọc dữ liệu sống)
         [System.ComponentModel.DataAnnotations.StringLength(200)]

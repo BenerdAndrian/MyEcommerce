@@ -1011,7 +1011,7 @@ public List<PromotionCandidate> GetUserAppliedPromotionCandidates(
 {
     var promotions =
         await _promotionRepository
-            .GetCandidatePromotions(items, _channel.Channel);
+            .GetCandidatePromotions(items, _channel.Channel, _channel.OwnUsage.PromotionIds);
 
     return promotions
         .Select(promotion =>
