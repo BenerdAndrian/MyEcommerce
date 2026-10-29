@@ -114,6 +114,9 @@ public class InventoryService : IInventoryService
         if (productVariant == null)
             throw new NotFoundException(
                 "Không tìm thấy sản phẩm.");
+        // s15v F&B: món làm khi gọi / không theo dõi không có tồn riêng (mọi đường nhập: tồn đầu, nhập tay, PO)
+        if (!await TracksOwnStockAsync(dto.ProductVariantID))
+            throw new BadRequestException(ProductStockTrackingRules.NoOwnStockMessage);
 
         var warehouse =
             await _warehouseRepository
@@ -222,7 +225,10 @@ public class InventoryService : IInventoryService
 
     }
 
-    public async Task RestockReturnedAsync(int productVariantId, int warehouseId, int quantity, string reason, int? orderId = null)
+    public Task RestockReturnedAsync(int productVariantId, int warehouseId, int quantity, string reason, int? orderId = null) =>
+        RestockAsync(productVariantId, warehouseId, quantity, reason, orderId, countSold: true);
+
+    private async Task RestockAsync(int productVariantId, int warehouseId, int quantity, string reason, int? orderId, bool countSold)
     {
         if (quantity <= 0)
             throw new BadRequestException("Số lượng nhập lại không hợp lệ.");
@@ -252,7 +258,8 @@ public class InventoryService : IInventoryService
         stock.OnHand += quantity;
 
         // Hàng trả về bán lại được → không còn tính là đã bán
-        await ChangeSoldQuantityAsync(productVariantId, -quantity);
+        if (countSold)
+            await ChangeSoldQuantityAsync(productVariantId, -quantity);
 
         await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
         {
@@ -321,7 +328,37 @@ public class InventoryService : IInventoryService
         return _mapper.Map<StockResponseDto>(stock);
     }
 
-    public async Task<StockResponseDto> SaleStockAsync(SaleInventoryDto dto)
+    public Task<StockResponseDto> SaleStockAsync(SaleInventoryDto dto) => SellAsync(dto, countSold: true);
+
+    // s15v F&B: món làm khi gọi — giữ + xuất từng nguyên liệu theo snapshot của dòng đơn (sổ kho theo đơn → giá vốn đơn / lãi gộp đúng).
+    // Số đã bán tính cho MÓN (không cho nguyên liệu). Không SaveChanges (transaction của caller). reserveOnly: chỉ giữ (đơn chờ).
+    public async Task ConsumeIngredientsAsync(int dishVariantId, int dishQuantity, int warehouseId, IReadOnlyCollection<(int IngredientVariantId, int Quantity)> ingredients,
+        int orderId, bool reserveOnly = false)
+    {
+        foreach (var (ingredientId, quantity) in ingredients.OrderBy(x => x.IngredientVariantId))
+        {
+            await ReserveStockAsync(new ReserveInventoryDto { ProductVariantID = ingredientId, WarehouseID = warehouseId, ReservedProductQuantity = quantity });
+            if (!reserveOnly)
+                await SellAsync(new SaleInventoryDto { ProductVariantID = ingredientId, WarehouseID = warehouseId, SaleProductQuantity = quantity, OrderId = orderId }, countSold: false);
+        }
+        if (!reserveOnly)
+            await ChangeSoldQuantityAsync(dishVariantId, dishQuantity);
+    }
+
+    // s15v F&B: hủy món chưa làm — nguyên liệu về lại kho đúng giá vốn đã xuất cho đơn; món bớt số đã bán
+    public async Task RestockIngredientsAsync(int dishVariantId, int dishQuantity, int warehouseId, IReadOnlyCollection<(int IngredientVariantId, int Quantity)> ingredients,
+        string reason, int orderId)
+    {
+        foreach (var (ingredientId, quantity) in ingredients.OrderBy(x => x.IngredientVariantId))
+            await RestockAsync(ingredientId, warehouseId, quantity, reason, orderId, countSold: false);
+        await ChangeSoldQuantityAsync(dishVariantId, -dishQuantity);
+    }
+
+    private Task<bool> TracksOwnStockAsync(int productVariantId) =>
+        _db.Set<ProductVariants>().Where(x => x.Id == productVariantId)
+            .Select(x => x.Product.StockTracking == ProductStockTracking.Stocked).SingleAsync();
+
+    private async Task<StockResponseDto> SellAsync(SaleInventoryDto dto, bool countSold)
     {
         var productVariant = await _productVariantRepository.GetByIdAsync(dto.ProductVariantID);
         if (productVariant == null) throw new NotFoundException("không tìm thấy sản phẩm.");
@@ -350,7 +387,8 @@ public class InventoryService : IInventoryService
         stock.ReservedQuantity -= dto.SaleProductQuantity;
         stock.OnHand -= dto.SaleProductQuantity;
 
-        await ChangeSoldQuantityAsync(dto.ProductVariantID, dto.SaleProductQuantity);
+        if (countSold)
+            await ChangeSoldQuantityAsync(dto.ProductVariantID, dto.SaleProductQuantity);
         var inventoryTransaction = new InventoryTransaction
         {
             Stock = stock,

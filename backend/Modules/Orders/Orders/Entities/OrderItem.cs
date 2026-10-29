@@ -70,5 +70,25 @@ namespace es
         [System.ComponentModel.DataAnnotations.StringLength(OrderNoteRules.ItemNoteMaxLength)]
         public string? CustomerNote{set;get;}
 
+        // s15v F&B: snapshot cách theo dõi tồn lúc bán. Recipe → kho trừ Ingredients (lượng đã trừ, FB10), không trừ chính variant;
+        // None → không đụng kho. Mọi luồng kho của dòng đơn đọc trường này (OrderLineStock).
+        public ProductStockTracking StockTracking{set;get;} = ProductStockTracking.Stocked;
+        public virtual ICollection<OrderItemIngredient> Ingredients{set;get;} = new List<OrderItemIngredient>();
+
+    }
+
+    // s15v F&B (FB10): nguyên liệu đã trừ cho cả dòng (định lượng × số lượng + vật tư tùy chọn sau này). Đổi công thức không ảnh hưởng đơn cũ:
+    // hủy / báo cáo đọc đúng lượng này.
+    [Table("OrderItemIngredients")]
+    [Microsoft.EntityFrameworkCore.Index(nameof(OrderItemId), nameof(IngredientVariantId), IsUnique = true)]
+    public class OrderItemIngredient : Entity
+    {
+        public int OrderItemId{set;get;}
+        [ForeignKey(nameof(OrderItemId))]
+        public virtual OrderItem OrderItem{set;get;} = null!;
+        public int IngredientVariantId{set;get;}
+        [ForeignKey(nameof(IngredientVariantId))]
+        public virtual ProductVariants IngredientVariant{set;get;} = null!;
+        public int Quantity{set;get;}
     }
 }

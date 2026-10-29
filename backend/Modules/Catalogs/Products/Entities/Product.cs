@@ -27,6 +27,8 @@ namespace ef
         public bool IsActive{set;get;}
         // Regular / Gift (không quyết định việc hiển thị, xem IsActive)
         public ProductType ProductType{set;get;} = ProductType.Regular;
+        // s15v F&B: có tồn riêng / làm khi gọi (theo định lượng) / không theo dõi (ProductStockTrackingRules)
+        public ProductStockTracking StockTracking{set;get;} = ProductStockTracking.Stocked;
         // Không map EF: spec của product đi qua PackagingSpec.ProductId (nhiều spec theo Quantity);
         // map navigation này tạo thêm quan hệ 1-1 với cột shadow ProductId1
         [NotMapped]

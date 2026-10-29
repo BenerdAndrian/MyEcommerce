@@ -48,6 +48,12 @@ public interface IInventoryService
     // không lấy hàng đã giữ cho đơn), đích +quantity với giá vốn = giá nguồn + làm thêm (bình quân liên hoàn). Trả giá vốn nguồn lúc chuyển.
     Task<decimal?> ConvertStockAsync(int fromVariantId, int toVariantId, int warehouseId, int quantity, decimal? extraUnitCost, int conversionId, string reason);
 
+    // s15v F&B (không SaveChanges): món làm khi gọi trừ / trả nguyên liệu theo snapshot định lượng của dòng đơn; số đã bán tính cho món
+    Task ConsumeIngredientsAsync(int dishVariantId, int dishQuantity, int warehouseId, IReadOnlyCollection<(int IngredientVariantId, int Quantity)> ingredients,
+        int orderId, bool reserveOnly = false);
+    Task RestockIngredientsAsync(int dishVariantId, int dishQuantity, int warehouseId, IReadOnlyCollection<(int IngredientVariantId, int Quantity)> ingredients,
+        string reason, int orderId);
+
     // Task<StockResponseDto> ReturnStockAsync(ReturnInventoryDto dto);
 }
 

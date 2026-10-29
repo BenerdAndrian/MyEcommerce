@@ -414,6 +414,8 @@ public static class ApplicationServiceRegistration
         // s15v CC1a: phương án theo cách nhận hàng; module Stores thay NoStorePickupPlanner bằng bản thật
         services.AddScoped<ICheckoutShippingPlanner, CheckoutShippingPlanner>();
         services.AddScoped<IStorePickupPlanner, NoStorePickupPlanner>();
+        // s15v F&B: món làm khi gọi; module FoodService thay NoRecipeBook bằng bản thật
+        services.AddScoped<IRecipeBook, NoRecipeBook>();
         services.AddScoped<IStorePickupLifecycle, NoStorePickupLifecycle>();
         // s15v CC1c: giao đơn nhận tại cửa hàng (module POS gọi)
         services.AddScoped<IStorePickupHandover, StorePickupHandover>();
@@ -485,6 +487,7 @@ public static class ApplicationServiceRegistration
         // Module tùy chọn (POS, design/pos.md)
         services.AddStoresModule(workersEnabled);
         services.AddPosModule(workersEnabled);
+        services.AddFoodServiceModule();
         services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPurchaseVerifier, PurchaseVerifier>();

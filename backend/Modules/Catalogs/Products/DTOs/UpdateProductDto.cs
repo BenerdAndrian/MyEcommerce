@@ -16,5 +16,7 @@ public class UpdateProductDto
         public int? BrandId{set;get;}
         // null = giữ nguyên
         public ProductType? ProductType{set;get;}
+        // null = giữ nguyên; đổi sang Recipe / None cần tồn = 0 ở mọi kho (409)
+        public ProductStockTracking? StockTracking{set;get;}
         public bool? IsActive{set;get;}
 }

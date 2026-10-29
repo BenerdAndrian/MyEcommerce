@@ -58,6 +58,10 @@ public class ProductService : IProductService
     public async Task<ProductResponseDto> CreateProduct(CreateProductDto createProductDto)
     {
         await EnsureBrandExistsAsync(createProductDto.BrandId);
+        if (ProductStockTrackingRules.Validate(createProductDto.ProductType, createProductDto.StockTracking) is { } trackingError)
+            throw new BadRequestException(trackingError);
+        if (!ProductStockTrackingRules.TracksOwnStock(createProductDto.StockTracking) && createProductDto.InitialStocks.Count > 0)
+            throw new BadRequestException(ProductStockTrackingRules.NoOwnStockMessage);
 
         // Sản phẩm không tùy chọn bán qua 1 variant mặc định → cần giá ngay; có tùy chọn thì giá/tồn nhập theo từng variant
         if (createProductDto.HasOptions)
@@ -86,6 +90,7 @@ public class ProductService : IProductService
             CategoryID = createProductDto.CategoryID,
             BrandId = createProductDto.BrandId,
             ProductType = createProductDto.ProductType,
+            StockTracking = createProductDto.StockTracking,
             IsActive = createProductDto.IsActive
         };
 
@@ -134,7 +139,7 @@ public class ProductService : IProductService
         var product = (await _ProductRepository.GetForListingAsync([id])).FirstOrDefault();
 
         // Sản phẩm ngừng bán: khách nhận 404 như không tồn tại
-        if (product == null || (sellableOnly && !product.IsActive))
+        if (product == null || (sellableOnly && (!product.IsActive || product.ProductType == ProductType.Ingredient)))
             throw new NotFoundException("product không có thật.");
 
         var dto = ToDto(product, sellableOnly);
@@ -167,8 +172,16 @@ public class ProductService : IProductService
         product.Description = updateProductDto.Description;
         product.CategoryID = updateProductDto.CategoryID;
         product.BrandId = updateProductDto.BrandId;
-        if (updateProductDto.ProductType != null)
-            product.ProductType = updateProductDto.ProductType.Value;
+        var type = updateProductDto.ProductType ?? product.ProductType;
+        var tracking = updateProductDto.StockTracking ?? product.StockTracking;
+        if (ProductStockTrackingRules.Validate(type, tracking) is { } trackingError)
+            throw new BadRequestException(trackingError);
+        // Tồn đang có không được "biến mất" khi sản phẩm thôi có tồn riêng
+        if (!ProductStockTrackingRules.TracksOwnStock(tracking) && ProductStockTrackingRules.TracksOwnStock(product)
+            && await _ProductRepository.HasStockAsync(id))
+            throw new ConflictException(ProductStockTrackingRules.HasStockMessage);
+        product.ProductType = type;
+        product.StockTracking = tracking;
         if (updateProductDto.IsActive != null)
             product.IsActive = updateProductDto.IsActive.Value;
 
@@ -243,7 +256,8 @@ public class ProductService : IProductService
             // Còn hàng = có ít nhất 1 đơn vị bán được (trước đây > 1: còn đúng 1 cái bị báo hết hàng)
             onStock = variants.Any(x => (x.Stock ?? []).Any(s => s.Available > 0)),
             IsActive = product.IsActive,
-            ProductType = product.ProductType
+            ProductType = product.ProductType,
+            StockTracking = product.StockTracking
         };
     }
 }

@@ -14,6 +14,8 @@ public class CreateProductDto
         public int CategoryID{set;get;}
         public int? BrandId{set;get;}
         public ProductType ProductType{set;get;} = ProductType.Regular;
+        // s15v F&B: Recipe / None không có tồn riêng (không nhận InitialStocks)
+        public ProductStockTracking StockTracking{set;get;} = ProductStockTracking.Stocked;
         // Mặc định đang bán (trước đây không set → mọi sản phẩm tạo qua API là IsActive = false)
         public bool IsActive{set;get;} = true;
 

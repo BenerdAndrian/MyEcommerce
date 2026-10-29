@@ -16,6 +16,9 @@ public class ProductRepository
         return await _dbSet.Include(x => x.ProductVariants).FirstOrDefaultAsync(x => x.Id == productId);
     }
 
+    public Task<bool> HasStockAsync(int productId) =>
+        _storeDbContext.Set<Stock>().AnyAsync(x => x.ProductVariants.ProductID == productId && (x.OnHand != 0 || x.ReservedQuantity != 0));
+
     public async Task<Product?> GetByNameAsync(string productName)
     {
         return await _dbSet
@@ -62,7 +65,7 @@ public class ProductRepository
     public async Task<PagedResult<ProductPageRow>> QueryProductPageAsync(ProductQueryDto request, bool sellableOnly)
     {
         var query = _dbSet.AsNoTracking()
-            .ApplyFilter(sellableOnly, x => x.IsActive)
+            .ApplyFilter(sellableOnly, x => x.IsActive && x.ProductType != ProductType.Ingredient)
             .ApplyFilter(!sellableOnly && request.IsActive != null, x => x.IsActive == request.IsActive)
             .ApplyFilter(!sellableOnly && request.ProductType != null, x => x.ProductType == request.ProductType)
             .ApplyFilter(request.CategoryId != null, x => x.CategoryID == request.CategoryId)

@@ -13,4 +13,6 @@ public interface IProductRepository
 
     Task<PagedResult<ProductPageRow>> QueryProductPageAsync(ProductQueryDto request, bool sellableOnly);
     Task<List<Product>> GetForListingAsync(IReadOnlyCollection<int> productIds);
+    // s15v F&B: còn tồn (OnHand / đã giữ) ở bất kỳ kho nào của variant thuộc sản phẩm
+    Task<bool> HasStockAsync(int productId);
 }

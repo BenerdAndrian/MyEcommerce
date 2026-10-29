@@ -10,6 +10,9 @@ public enum PromotionUsageDecision
 // Luật thuần (không DB) của vòng đời item và lượt dùng promotion (decision 8), để unit test
 public static class OrderItemLifecycleRules
 {
+    public const string MadeToOrderNoReturnMessage =
+        "Món làm khi gọi không áp dụng đổi / trả. Món có vấn đề: báo cửa hàng để làm lại món hoặc quản lý hoàn tiền.";
+
     // Item đã giao đủ số lượng: parcel giao hàng (không tính parcel return/after-sale) đã Delivered
     public static bool IsFullyDelivered(OrderItem item, IEnumerable<(int OrderItemId, int Quantity, bool Delivered)> parcelItems)
     {
@@ -46,6 +49,9 @@ public static class OrderItemLifecycleRules
         // s15r: vật tư đã dùng cho add-on (giấy gói…) đi theo dòng cha, không trả/đổi riêng
         if (item.IsAddOnMaterial)
             throw new BadRequestException("Vật tư đi kèm add-on không áp dụng trả/đổi riêng.");
+        // s15v F&B (FB12): món làm khi gọi không đổi trả; phàn nàn chất lượng → cửa hàng làm lại món / quản lý hoàn tiền
+        if (item.StockTracking == ProductStockTracking.Recipe)
+            throw new BadRequestException(MadeToOrderNoReturnMessage);
 
         switch (item.ReceiptStatus)
         {
