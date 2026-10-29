@@ -131,12 +131,13 @@ public sealed class ESmsOtpSender(HttpClient http, IOptions<ESmsOptions> options
             return new OtpSendResult(false, null, "eSMS chưa cấu hình ApiKey / SecretKey / Brandname");
         try
         {
+            // ⚠️ eSMS đọc đúng tên trường PascalCase (ApiKey, SecretKey…): không dùng mặc định web (camelCase) của PostAsJsonAsync
             var response = await http.PostAsJsonAsync("SendMultipleMessage_V4_post_json/", new ESmsRequest
             {
                 ApiKey = o.ApiKey, SecretKey = o.SecretKey, Phone = phone, Content = message, Brandname = o.Brandname, SmsType = o.SmsType,
                 IsUnicode = "0", Sandbox = o.Sandbox ? "1" : "0", RequestId = requestId
-            }, ct);
-            var body = await response.Content.ReadFromJsonAsync<ESmsResponse>(ct);
+            }, ESmsJson, ct);
+            var body = await response.Content.ReadFromJsonAsync<ESmsResponse>(ESmsJson, ct);
             if (response.IsSuccessStatusCode && body?.CodeResult == "100")
                 return new OtpSendResult(true, body.SMSID, null);
             // Không ghi ApiKey / SecretKey / nội dung tin vào log
@@ -149,6 +150,8 @@ public sealed class ESmsOtpSender(HttpClient http, IOptions<ESmsOptions> options
             return new OtpSendResult(false, null, "Không kết nối được nhà cung cấp SMS");
         }
     }
+
+    private static readonly System.Text.Json.JsonSerializerOptions ESmsJson = new() { PropertyNamingPolicy = null, PropertyNameCaseInsensitive = true };
 
     private sealed class ESmsRequest
     {
