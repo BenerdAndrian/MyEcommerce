@@ -102,6 +102,8 @@ public static class BusinessSettingKeys
     public const string PosTransferWaitMinutes = "Pos.TransferWaitMinutes";
     // C3: thu ngân tự giảm giá tay tối đa bao nhiêu % tiền hàng sau khuyến mại (vượt → StoreManager); 0 = chỉ StoreManager
     public const string PosCashierManualDiscountMaxPercent = "Pos.CashierManualDiscountMaxPercent";
+    // s15v (user 2026-10-30): một đơn tại quầy / hóa đơn bàn trả bằng nhiều phần (tiền mặt + chuyển khoản…) — công tắc của shop
+    public const string PosSplitPaymentEnabled = "Pos.SplitPaymentEnabled";
     // R3b: phiếu hẹn nhận hàng đổi tại cửa hàng — chờ hàng về tối đa / giữ hàng chờ khách tới tối đa (ngày)
     public const string PosReplacementPickupWaitDays = "Pos.ReplacementPickupWaitDays";
     public const string PosReplacementPickupHoldDays = "Pos.ReplacementPickupHoldDays";
@@ -169,6 +171,8 @@ public static class BusinessSettingKeys
                 "Thời gian chờ trước khi xóa tài khoản theo yêu cầu của khách (đăng nhập lại để hủy); 0 = xóa ngay"),
             new BusinessSettingDefinition(PosCashierManualDiscountMaxPercent, 0, 0, 100, "percent",
                 "Thu ngân tự giảm giá tay tối đa bao nhiêu % tiền hàng (sau khuyến mại); vượt mức cần quản lý cửa hàng; 0 = chỉ quản lý"),
+            new BusinessSettingDefinition(PosSplitPaymentEnabled, 1, 0, 1, "flag",
+                "Cho phép trả một đơn tại quầy / hóa đơn bàn bằng nhiều phần (tiền mặt + chuyển khoản…) (1 = bật, 0 = mỗi đơn một phương thức)"),
             new BusinessSettingDefinition(InventoryDefaultReorderPoint, 5, 0, 1_000_000, "units",
                 "Ngưỡng tồn tối thiểu mặc định (bán được ≤ ngưỡng = sắp hết) khi variant / sản phẩm không có ngưỡng riêng; 0 = không cảnh báo"),
             new BusinessSettingDefinition(InventoryLowStockAlertsEnabled, 1, 0, 1, "flag",
