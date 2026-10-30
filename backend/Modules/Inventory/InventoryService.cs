@@ -110,6 +110,8 @@ public class InventoryService : IInventoryService
         // Nguồn PurchaseOrder chỉ đi qua phiếu nhập của PO (không nhập tay lách số đặt / phần vượt cần duyệt)
         if (dto.SourceType == InventorySourceType.PurchaseOrder && dto.GoodsReceiptLineId == null)
             throw new BadRequestException("Hàng theo PO phải nhập qua phiếu nhập của PO.");
+        if (dto.SourceType == InventorySourceType.QuickPurchase && dto.QuickPurchaseLineId == null)
+            throw new BadRequestException("Hàng mua nhanh phải nhập qua phiếu mua nhanh.");
 
         var productVariant =
             await _productVariantRepository
@@ -159,6 +161,7 @@ public class InventoryService : IInventoryService
             Reason = string.IsNullOrWhiteSpace(dto.Note) ? "Hàng được nhập về" : dto.Note.Trim(),
             SourceType = dto.SourceType,
             GoodsReceiptLineId = dto.GoodsReceiptLineId,
+            QuickPurchaseLineId = dto.QuickPurchaseLineId,
             UnitCost = unitCost,
             CreatedAt = DateTime.UtcNow
         };

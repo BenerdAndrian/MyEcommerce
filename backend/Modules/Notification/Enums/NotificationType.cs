@@ -71,5 +71,8 @@ public enum NotificationTypes
     // s15v HH2: hàng khách chờ đã về cửa hàng
     BackInStockAvailable,
     // s15v E6e: hộ kinh doanh chạm ngưỡng doanh thu (cập nhật diện hóa đơn)
-    InvoiceRevenueThreshold
+    InvoiceRevenueThreshold,
+    // s15v F&B 1e-2: phiếu mua nhanh vượt hạn mức chờ Admin duyệt / Admin đã quyết định
+    QuickPurchaseReviewPending,
+    QuickPurchaseReviewed
 }

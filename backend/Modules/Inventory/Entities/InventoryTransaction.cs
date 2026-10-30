@@ -37,6 +37,8 @@ public class InventoryTransaction : Entity
     public int? StockConversionId { get; set; }
     // s15v F&B 1c: phiếu hủy / hao hụt của dòng WriteOff
     public int? StockWriteOffId { get; set; }
+    // s15v F&B 1e-2: dòng phiếu mua nhanh (nguồn QuickPurchase)
+    public int? QuickPurchaseLineId { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }

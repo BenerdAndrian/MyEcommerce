@@ -12,5 +12,7 @@ public enum InventorySourceType
     // s15v: hàng chuyển từ kho khác (phiếu điều chuyển)
     Transfer = 8,
     // s15v KS1: hàng tạo ra từ chuyển đổi tồn (phiếu StockConversions)
-    Conversion = 9
+    Conversion = 9,
+    // s15v F&B 1e-2: phiếu mua nhanh / đi chợ (QuickPurchases), không cần nhà cung cấp
+    QuickPurchase = 10
 }

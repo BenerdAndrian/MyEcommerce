@@ -24,6 +24,9 @@ public class ReceiveInventoryDto
     // Do module Procurement gán khi nhập theo phiếu nhập của PO
     public int? GoodsReceiptLineId { get; set; }
 
+    // s15v F&B 1e-2: do phiếu mua nhanh gán (nguồn QuickPurchase); nhập tay luôn bị xóa
+    public int? QuickPurchaseLineId { get; set; }
+
     // P2: giá nhập 1 đơn vị (không gồm VAT). Có → tính lại giá vốn bình quân; không có → giữ bình quân hiện tại.
     // Hàng có sẵn / được tặng: 0 hoặc giá ước tính do admin nhập.
     [Range(typeof(decimal), "0", "9999999999999999.9999", ErrorMessage = "Giá nhập không được âm.")]

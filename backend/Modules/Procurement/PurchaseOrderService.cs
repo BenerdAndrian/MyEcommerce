@@ -198,8 +198,6 @@ public partial class PurchaseOrderService(
             throw new BadRequestException("PO cần ít nhất một dòng hàng.");
         if (lines.Any(x => (x.PurchaseUnitId == null ? x.OrderedQty <= 0 : x.PurchaseQty is null or <= 0) || x.UnitPrice < 0 || x.DiscountAmount < 0 || x.TaxRate is < 0 or > 100))
             throw new BadRequestException("Số lượng phải > 0; đơn giá, chiết khấu không âm; VAT từ 0 đến 100 %.");
-        if (lines.Any(x => x.PurchaseUnitId == null && x.PurchaseQty != null))
-            throw new BadRequestException("Số lượng mua cần đi kèm đơn vị mua.");
         if (lines.Any(x => x.PurchaseUnitId != null && decimal.Round(x.UnitPrice, 2) != x.UnitPrice))
             throw new BadRequestException("Đơn giá mua tối đa 2 chữ số thập phân.");
         if (lines.GroupBy(x => x.ProductVariantId).Any(g => g.Count() > 1))
@@ -234,14 +232,12 @@ public partial class PurchaseOrderService(
                 TaxRate = input.TaxRate
             };
             // 1e-1: đặt theo đơn vị mua → chụp đơn vị + hệ số; số gốc = SL mua × hệ số; giá gốc chỉ để hiển thị
-            if (input.PurchaseUnitId is { } unitId)
+            var quantity = await purchaseUnits.ResolveQuantityAsync(input.ProductVariantId, input.PurchaseUnitId, input.PurchaseQty, input.OrderedQty, cancellationToken);
+            line.OrderedQty = quantity.BaseQty;
+            if (quantity.Unit is { } unit)
             {
-                var unit = await purchaseUnits.ResolveAsync(input.ProductVariantId, unitId, cancellationToken);
                 (line.PurchaseUnitId, line.PurchaseUnitName, line.PurchaseUnitFactor, line.PurchaseQty, line.PurchaseUnitPrice) =
-                    (unit.PurchaseUnitId, unit.Name, unit.Factor, input.PurchaseQty, input.UnitPrice);
-                line.OrderedQty = PurchaseUnitRules.BaseQuantity(input.PurchaseQty!.Value, unit.Factor);
-                if (input.OrderedQty != 0 && input.OrderedQty != line.OrderedQty)
-                    throw new BadRequestException("Số lượng gốc không khớp số lượng mua nhân hệ số quy đổi.");
+                    (unit.PurchaseUnitId, unit.Name, unit.Factor, quantity.PurchaseQty, input.UnitPrice);
                 line.UnitPrice = PurchaseUnitRules.BaseUnitPrice(input.UnitPrice, unit.Factor);
             }
             po.Lines.Add(line);

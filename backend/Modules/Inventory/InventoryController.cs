@@ -87,6 +87,7 @@ public class InventoryController : ControllerBase
     {
         // Nhập tay (s15e P1): client không được tự gắn phiếu nhập PO; hàng theo PO đi qua api/warehouse/purchase-orders
         dto.GoodsReceiptLineId = null;
+        dto.QuickPurchaseLineId = null;
 
         var inventory =
             await _inventoryService.ReceiveStockAsync(dto);

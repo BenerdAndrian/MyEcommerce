@@ -125,6 +125,8 @@ public static class BusinessSettingKeys
     public const string InventoryDefaultReorderPoint = "Inventory.DefaultReorderPoint";
     public const string InventoryLowStockAlertsEnabled = "Inventory.LowStockAlertsEnabled";
     public const string AccountDeletionReminderDays = "Accounts.DeletionReminderDays";
+    // s15v F&B 1e-2 (FB21): phiếu mua nhanh lớn hơn mức này vẫn ghi ngay nhưng chờ Admin duyệt (0 = không cần duyệt)
+    public const string PurchasingQuickPurchaseReviewAmount = "Purchasing.QuickPurchaseReviewAmount";
 
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
         new[]
@@ -195,6 +197,8 @@ public static class BusinessSettingKeys
                 "Chênh lệch tiền mặt cuối ca (thừa hoặc thiếu) tối đa không cần quản lý cửa hàng duyệt"),
             new BusinessSettingDefinition(AccountDeletionReminderDays, 3, 0, 30, "days",
                 "Nhắc khách bao nhiêu ngày trước khi xóa tài khoản theo yêu cầu (đăng nhập để hủy); 0 = không nhắc"),
+            new BusinessSettingDefinition(PurchasingQuickPurchaseReviewAmount, 2_000_000, 0, 1_000_000_000, "currency",
+                "Phiếu mua nhanh (đi chợ) có tổng tiền lớn hơn mức này: vẫn nhập kho ngay nhưng chờ Admin duyệt; 0 = không cần duyệt"),
             new BusinessSettingDefinition(PackingRequireScanBeforeConfirm, 0, 0, 1, "flag",
                 "1 = kho phải quét mã đủ mọi sản phẩm trong kiện trước khi xác nhận đóng gói"),
         }.ToDictionary(x => x.Key, StringComparer.Ordinal);

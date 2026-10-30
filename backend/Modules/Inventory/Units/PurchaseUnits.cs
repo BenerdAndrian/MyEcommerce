@@ -46,6 +46,9 @@ public class PurchaseUnitUpsertDto
 // Đơn vị mua đã giải của một dòng (bản chụp lên dòng mua)
 public sealed record ResolvedPurchaseUnit(int PurchaseUnitId, string Name, int Factor);
 
+// Số lượng của một dòng mua (PO, phiếu mua nhanh): Unit null = nhập theo đơn vị gốc
+public sealed record PurchaseLineQuantity(ResolvedPurchaseUnit? Unit, int? PurchaseQty, int BaseQty);
+
 public static class PurchaseUnitRules
 {
     public const int MaxNameLength = 50;
@@ -93,6 +96,8 @@ public interface IPurchaseUnitService
     Task<List<PurchaseUnitDto>> SetAsync(int productVariantId, List<PurchaseUnitUpsertDto> units, CancellationToken ct = default);
     // Đơn vị đang bật của đúng hàng; sai hàng / đã tắt → 400
     Task<ResolvedPurchaseUnit> ResolveAsync(int productVariantId, int purchaseUnitId, CancellationToken ct = default);
+    // 1e-2: một chỗ cho mọi dòng mua — số gốc, hoặc đơn vị mua + số đơn vị (số gốc = số × hệ số; số gốc gửi kèm ≠ 0 phải khớp)
+    Task<PurchaseLineQuantity> ResolveQuantityAsync(int productVariantId, int? purchaseUnitId, int? purchaseQty, int baseQty, CancellationToken ct = default);
 }
 
 public sealed class PurchaseUnitService(StoreDbContext db) : IPurchaseUnitService
@@ -134,6 +139,23 @@ public sealed class PurchaseUnitService(StoreDbContext db) : IPurchaseUnitServic
             .Where(x => x.Id == purchaseUnitId && x.ProductVariantId == productVariantId && x.IsActive)
             .Select(x => new ResolvedPurchaseUnit(x.Id, x.Name, x.Factor)).SingleOrDefaultAsync(ct)
         ?? throw new BadRequestException("Đơn vị mua không thuộc hàng này hoặc đã tắt.");
+
+    public async Task<PurchaseLineQuantity> ResolveQuantityAsync(int productVariantId, int? purchaseUnitId, int? purchaseQty, int baseQty, CancellationToken ct = default)
+    {
+        if (purchaseUnitId is not { } unitId)
+        {
+            if (purchaseQty != null)
+                throw new BadRequestException("Số lượng mua cần đi kèm đơn vị mua.");
+            return baseQty > 0 ? new PurchaseLineQuantity(null, null, baseQty) : throw new BadRequestException("Số lượng phải lớn hơn 0.");
+        }
+        if (purchaseQty is not { } quantity || quantity <= 0)
+            throw new BadRequestException("Nhập theo đơn vị mua cần số lượng mua lớn hơn 0.");
+        var unit = await ResolveAsync(productVariantId, unitId, ct);
+        var total = PurchaseUnitRules.BaseQuantity(quantity, unit.Factor);
+        if (baseQty != 0 && baseQty != total)
+            throw new BadRequestException("Số lượng gốc không khớp số lượng mua nhân hệ số quy đổi.");
+        return new PurchaseLineQuantity(unit, quantity, total);
+    }
 }
 
 // Admin cấu hình; người lập đơn mua / phiếu nhập (Admin, StoreManager, Warehouse) xem đơn vị đang bật
