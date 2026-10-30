@@ -33,6 +33,10 @@ public class SePayOptions
     // QR ảnh: {bank} {account} {name} {amount} {code} được thay (mặc định dạng qr.sepay.vn — kiểm lại với tài liệu SePay)
     public string QrImageUrlTemplate { get; set; } = "https://qr.sepay.vn/img?acc={account}&bank={bank}&amount={amount}&des={code}";
 
+    // Đối soát chủ động (BankTransferReconcile.cs): API token của SePay (khác khóa webhook; user-secrets) + địa chỉ User API
+    public string? ApiToken { get; set; }
+    public string ApiBaseUrl { get; set; } = "https://my.sepay.vn";
+
     // Có tài khoản nhận để khách chuyển tới (QR / số tài khoản tại quầy)
     public bool HasReceivingAccount => !string.IsNullOrWhiteSpace(BankCode) && !string.IsNullOrWhiteSpace(BankAccountNumber);
 
@@ -144,6 +148,8 @@ public interface IBankTransferNotificationService
     Task<BankTransferNotification?> FindAsync(string provider, long providerTransactionId, CancellationToken ct = default);
     // Giao dịch đã khớp một đơn (một lần): false = đã khớp trước đó
     Task<bool> MarkMatchedAsync(int notificationId, int orderId, CancellationToken ct = default);
+    // Chuyển khoản tay tại quầy: giao dịch tiền vào chưa khớp đơn nào, đúng số tiền, mã tham chiếu / nội dung khớp mã thu ngân nhập (≤ 3 ngày) → id
+    Task<int?> FindForManualReferenceAsync(string reference, decimal amount, CancellationToken ct = default);
     // false = đã nhận trước đó (gửi lại)
     Task<bool> RecordAsync(SePayWebhookPayload payload, string rawJson, CancellationToken ct = default);
     Task<List<BankTransferNotification>> GetAsync(BankTransferStatus? status, int take, CancellationToken ct = default);
@@ -158,6 +164,15 @@ public class BankTransferNotificationService(StoreDbContext db, IDomainEventOutb
     public async Task<bool> MarkMatchedAsync(int notificationId, int orderId, CancellationToken ct = default) =>
         await db.Set<BankTransferNotification>().Where(x => x.Id == notificationId && x.Status == BankTransferStatus.Received)
             .ExecuteUpdateAsync(x => x.SetProperty(n => n.Status, BankTransferStatus.Matched).SetProperty(n => n.MatchedOrderId, orderId), ct) == 1;
+
+    public async Task<int?> FindForManualReferenceAsync(string reference, decimal amount, CancellationToken ct = default)
+    {
+        var since = timeProvider.GetUtcNow().UtcDateTime.AddDays(-3);
+        var candidates = await db.Set<BankTransferNotification>().AsNoTracking()
+            .Where(x => x.Status == BankTransferStatus.Received && x.TransferType == "in" && x.Amount == amount && x.ReceivedAt >= since)
+            .OrderBy(x => x.Id).Select(x => new { x.Id, x.ReferenceCode, x.Content }).Take(200).ToListAsync(ct);
+        return candidates.FirstOrDefault(x => SePayTransactionRules.ReferenceMatches(reference, x.ReferenceCode, x.Content))?.Id;
+    }
 
     public async Task<bool> RecordAsync(SePayWebhookPayload payload, string rawJson, CancellationToken ct = default)
     {

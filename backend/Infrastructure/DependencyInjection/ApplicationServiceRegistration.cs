@@ -228,6 +228,13 @@ public static class ApplicationServiceRegistration
         // P2: webhook SePay (biến động số dư ngân hàng)
         services.Configure<SePayOptions>(configuration.GetSection(SePayOptions.SectionName));
         services.AddScoped<IBankTransferNotificationService, BankTransferNotificationService>();
+        // Đối soát chủ động: nguồn giao dịch (SePay User API) + bộ đối soát; worker chỉ khi bật SePay:Poll:Enabled (mặc định tắt)
+        services.Configure<BankTransferPollOptions>(configuration.GetSection(BankTransferPollOptions.SectionName));
+        services.AddHttpClient<SePayTransactionSource>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<IBankTransactionSource>(sp => sp.GetRequiredService<SePayTransactionSource>());
+        services.AddScoped<IBankTransferReconciler, BankTransferReconciler>();
+        services.AddScoped<IAwaitingBankTransfers, NoAwaitingBankTransfers>();
+        if (workersEnabled && configuration.GetValue("SePay:Poll:Enabled", false)) services.AddHostedService<BankTransferReconcileWorker>();
         // E5: hóa đơn điều chỉnh / thay thế
         services.AddScoped<ISalesInvoiceAdjustmentService, SalesInvoiceAdjustmentService>();
         services.AddScoped<IInvoiceBuyerService, InvoiceBuyerService>();

@@ -104,6 +104,8 @@ public static class BusinessSettingKeys
     public const string PosCashierManualDiscountMaxPercent = "Pos.CashierManualDiscountMaxPercent";
     // s15v (user 2026-10-30): một đơn tại quầy / hóa đơn bàn trả bằng nhiều phần (tiền mặt + chuyển khoản…) — công tắc của shop
     public const string PosSplitPaymentEnabled = "Pos.SplitPaymentEnabled";
+    // Chuyển khoản tay chưa thấy giao dịch ngân hàng khớp: 1 = thu ngân tự xác nhận (shop chịu rủi ro, đối soát cuối ca); 0 = cần quản lý (mặc định)
+    public const string PosManualTransferCashierConfirmEnabled = "Pos.ManualTransferCashierConfirmEnabled";
     // s15v (user 2026-10-30): phụ phí POS ngành F&B (module FoodService) — phụ phí ngày lễ (lịch ngày lễ + công tắc tổng) và phí phục vụ
     // thêm (quản lý thỏa thuận với khách, % ≤ mức tối đa; thu ngân tự thêm chỉ trong ngưỡng)
     public const string FoodHolidaySurchargeEnabled = "Food.HolidaySurchargeEnabled";
@@ -151,6 +153,11 @@ public static class BusinessSettingKeys
     public const string DineInReservationDepositOnBillEnabled = "DineIn.ReservationDepositOnBillEnabled";
     public const string DineInReservationDepositPayMinutes = "DineIn.ReservationDepositPayMinutes";
     public const string DineInReservationFreeCancelHours = "DineIn.ReservationFreeCancelHours";
+    // 2f chia đều hóa đơn (design/dine-in.md §6): công tắc (tắt = không hỗ trợ chia) + bước làm tròn mỗi phần
+    public const string DineInSplitEvenlyEnabled = "DineIn.SplitEvenlyEnabled";
+    public const string DineInSplitRoundingStep = "DineIn.SplitRoundingStep";
+    // Cho quản lý hủy chia khi đã có phần thanh toán (0 = không cho, mặc định — user 2026-10-30)
+    public const string DineInSplitCancelAfterPaymentEnabled = "DineIn.SplitCancelAfterPaymentEnabled";
 
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
         new[]
@@ -165,6 +172,9 @@ public static class BusinessSettingKeys
             new BusinessSettingDefinition(DineInReservationDepositOnBillEnabled, 1, 0, 1, "flag", "Trừ cọc vào hóa đơn bàn khi khách đến ăn"),
             new BusinessSettingDefinition(DineInReservationDepositPayMinutes, 30, 5, 1440, "minutes", "Hạn trả cọc sau khi quán xác nhận (quá hạn tự hủy)"),
             new BusinessSettingDefinition(DineInReservationFreeCancelHours, 24, 0, 720, "hours", "Hủy trước giờ hẹn bao nhiêu giờ thì được hoàn cọc"),
+            new BusinessSettingDefinition(DineInSplitEvenlyEnabled, 1, 0, 1, "flag", "Cho phép chia đều một hóa đơn bàn cho nhiều người (0 = không hỗ trợ)"),
+            new BusinessSettingDefinition(DineInSplitRoundingStep, 1, 1, 1_000_000, "currency", "Bước làm tròn mỗi phần khi chia đều (phần dư dồn vào phần cuối)"),
+            new BusinessSettingDefinition(DineInSplitCancelAfterPaymentEnabled, 0, 0, 1, "flag", "Cho quản lý hủy chia đều khi đã có phần thanh toán (hoàn qua sổ hoàn)"),
             new BusinessSettingDefinition(UnpaidOnlineOrderTimeoutMinutes, 60, 5, 7 * 24 * 60, "minutes",
                 "Thời hạn thanh toán online trước khi đơn bị hủy tự động"),
             new BusinessSettingDefinition(AfterSalesRequestWindowDays, 15, 1, 90, "days",
@@ -199,6 +209,8 @@ public static class BusinessSettingKeys
                 "Thời gian chờ trước khi xóa tài khoản theo yêu cầu của khách (đăng nhập lại để hủy); 0 = xóa ngay"),
             new BusinessSettingDefinition(PosCashierManualDiscountMaxPercent, 0, 0, 100, "percent",
                 "Thu ngân tự giảm giá tay tối đa bao nhiêu % tiền hàng (sau khuyến mại); vượt mức cần quản lý cửa hàng; 0 = chỉ quản lý"),
+            new BusinessSettingDefinition(PosManualTransferCashierConfirmEnabled, 0, 0, 1, "flag",
+                "Thu ngân tự xác nhận chuyển khoản tay khi hệ thống chưa thấy giao dịch ngân hàng khớp (0 = cần quản lý)"),
             new BusinessSettingDefinition(PosSplitPaymentEnabled, 1, 0, 1, "flag",
                 "Cho phép trả một đơn tại quầy / hóa đơn bàn bằng nhiều phần (tiền mặt + chuyển khoản…) (1 = bật, 0 = mỗi đơn một phương thức)"),
             new BusinessSettingDefinition(FoodHolidaySurchargeEnabled, 0, 0, 1, "flag",

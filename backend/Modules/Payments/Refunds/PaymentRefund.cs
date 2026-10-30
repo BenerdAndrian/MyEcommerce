@@ -106,6 +106,8 @@ public enum PaymentRefundReason
     ReservationDepositApplied,
     // DineIn 2e-2: trả lại cọc (khách hủy sớm, quán hủy, ngoại lệ của quản lý, phần dư sau bữa ăn)
     ReservationDepositReturned,
+    // DineIn 2f: quản lý hủy chia đều → phần khách đã trả được hoàn (chờ quản lý trả thật)
+    SplitShareReturned,
 }
 
 // Giá trị int giữ nguyên với dữ liệu cũ: 0 = Pending (yêu cầu đã tạo), 1 = Completed (đã hoàn thành công)
