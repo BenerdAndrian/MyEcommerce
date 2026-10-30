@@ -23,6 +23,8 @@ public class ReceiveInventoryDto
 
     // Do module Procurement gán khi nhập theo phiếu nhập của PO
     public int? GoodsReceiptLineId { get; set; }
+    // F&B 3a: hạn sử dụng của lô nhập (bắt buộc khi bật theo lô và sản phẩm theo hạn; bỏ qua khi không dùng lô)
+    public DateTime? ExpiresAt { get; set; }
 
     // s15v F&B 1e-2: do phiếu mua nhanh gán (nguồn QuickPurchase); nhập tay luôn bị xóa
     public int? QuickPurchaseLineId { get; set; }

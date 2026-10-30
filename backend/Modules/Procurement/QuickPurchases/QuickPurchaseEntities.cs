@@ -49,6 +49,8 @@ public class QuickPurchaseLine : Entity
 {
     public int QuickPurchaseId { get; set; }
     public int ProductVariantId { get; set; }
+    // F&B 3a: hạn sử dụng của lô mua nhanh (khi bật lô)
+    public DateTime? ExpiresAt { get; set; }
     // Số lượng gốc vào kho
     public int Quantity { get; set; }
     // Bản chụp đơn vị mua (1e-1) khi nhập theo thùng / vỉ; null = đơn vị gốc

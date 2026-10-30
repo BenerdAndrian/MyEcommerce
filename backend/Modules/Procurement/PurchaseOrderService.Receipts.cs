@@ -85,7 +85,8 @@ public partial class PurchaseOrderService
                 RejectedQty = input.RejectedQty,
                 RejectReason = rejectReason,
                 ExcessQty = split.Excess,
-                ExcessStatus = split.Excess > 0 ? ExcessStatus.Pending : ExcessStatus.None
+                ExcessStatus = split.Excess > 0 ? ExcessStatus.Pending : ExcessStatus.None,
+                ExpiresAt = input.ExpiresAt
             });
         }
 
@@ -225,6 +226,7 @@ public partial class PurchaseOrderService
             SourceType = InventorySourceType.PurchaseOrder,
             GoodsReceiptLineId = line.Id,
             UnitCost = PurchaseOrderRules.LandedUnitCost(po, line.PurchaseOrderLine),
-            Note = $"{po.Code} đợt {receipt.Number}"
+            Note = $"{po.Code} đợt {receipt.Number}",
+            ExpiresAt = line.ExpiresAt
         });
 }

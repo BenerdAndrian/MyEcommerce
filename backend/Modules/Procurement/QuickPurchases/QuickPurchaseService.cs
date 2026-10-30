@@ -61,7 +61,7 @@ public sealed class QuickPurchaseService(
                 ProductVariantId = input.ProductVariantId, Quantity = quantity.BaseQty, Amount = input.Amount,
                 UnitCost = QuickPurchaseRules.UnitCost(input.Amount, quantity.BaseQty),
                 PurchaseUnitId = quantity.Unit?.PurchaseUnitId, PurchaseUnitName = quantity.Unit?.Name, PurchaseUnitFactor = quantity.Unit?.Factor,
-                PurchaseQty = quantity.PurchaseQty
+                PurchaseQty = quantity.PurchaseQty, ExpiresAt = input.ExpiresAt
             });
         }
         slip.TotalAmount = slip.Lines.Sum(x => x.Amount);
@@ -90,7 +90,7 @@ public sealed class QuickPurchaseService(
                 {
                     ProductVariantID = line.ProductVariantId, WarehouseID = warehouseId, ReceivedProductQuantity = line.Quantity,
                     SourceType = InventorySourceType.QuickPurchase, QuickPurchaseLineId = line.Id, UnitCost = line.UnitCost,
-                    Note = Truncate($"Mua nhanh {label}", 255)
+                    Note = Truncate($"Mua nhanh {label}", 255), ExpiresAt = line.ExpiresAt
                 });
             for (var i = 0; i < slip.Payments.Count; i++)
             {

@@ -114,7 +114,8 @@ public class ProductVariantService : IProductVariantService
                     WarehouseID = stock.WarehouseId,
                     ReceivedProductQuantity = stock.Quantity,
                     SourceType = InventorySourceType.OpeningBalance,
-                    UnitCost = stock.UnitCost
+                    UnitCost = stock.UnitCost,
+                    ExpiresAt = stock.ExpiresAt
                 });
             }
 

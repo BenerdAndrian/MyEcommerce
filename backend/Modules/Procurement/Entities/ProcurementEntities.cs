@@ -190,6 +190,8 @@ public class GoodsReceiptLine : Entity
 
     public int PurchaseOrderLineId { get; set; }
     public PurchaseOrderLine PurchaseOrderLine { get; set; } = null!;
+    // F&B 3a: hạn sử dụng lô của đợt nhận (giữ tới lúc ghi tồn — kể cả phần vượt được duyệt sau)
+    public DateTime? ExpiresAt { get; set; }
 
     public int DeliveredQty { get; set; }
     // Đạt, trong số còn được nhận → đã vào kho

@@ -10,6 +10,8 @@ public class QuickPurchaseLineInputDto
     [Range(1, int.MaxValue)] public int? PurchaseQty { get; set; }
     // Tiền đã trả cho cả dòng
     [Range(typeof(decimal), "0", "9999999999999999.99")] public decimal Amount { get; set; }
+    // F&B 3a: hạn sử dụng của lô (bắt buộc với sản phẩm theo hạn khi bật lô; không dùng lô thì bỏ qua)
+    public DateTime? ExpiresAt { get; set; }
 }
 
 public class QuickPurchasePaymentInputDto

@@ -26,6 +26,8 @@ public class InventoryService : IInventoryService
     private readonly IReasonTemplateService _reasons;
     private readonly ef.StoreDbContext _db;
     private readonly ISellableStock _sellableStock;
+    // F&B 3a: lô + hạn sử dụng (module tùy chọn; mặc định không có lô)
+    private readonly IStockLotLedger _lots;
 
     public InventoryService(
         IStockRepository StockRepository,
@@ -39,8 +41,10 @@ public class InventoryService : IInventoryService
         IVariantCostRepository variantCosts,
         IReasonTemplateService reasons,
         ef.StoreDbContext db,
-        ISellableStock sellableStock)
+        ISellableStock sellableStock,
+        IStockLotLedger lots)
     {
+        _lots = lots;
         _db = db;
         _sellableStock = sellableStock;
         _reasons = reasons;
@@ -168,6 +172,7 @@ public class InventoryService : IInventoryService
 
         await _inventoryTransactionRepository
             .AddAsync(inventoryTransaction);
+        await _lots.ApplyAsync(stock, inventoryTransaction, dto.ReceivedProductQuantity, new StockLotHint(dto.ExpiresAt));
         await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<StockResponseDto>(stock);
     }
@@ -207,6 +212,8 @@ public class InventoryService : IInventoryService
 
         await _inventoryTransactionRepository
             .AddAsync(inventoryTransaction);
+        // Điều chỉnh giảm = hao hụt → lô hết hạn trước; tăng = lô chưa rõ hạn
+        await _lots.ApplyAsync(stock, inventoryTransaction, adjustedQuantity, new StockLotHint(ExpiredFirst: true));
         await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<StockResponseDto>(stock);
     }
@@ -268,7 +275,7 @@ public class InventoryService : IInventoryService
         if (countSold)
             await ChangeSoldQuantityAsync(productVariantId, -quantity);
 
-        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        var entry = new InventoryTransaction
         {
             Stock = stock,
             Type = InventoryTransactionType.Return,
@@ -279,7 +286,10 @@ public class InventoryService : IInventoryService
             OrderID = orderId,
             UnitCost = unitCost,
             CreatedAt = DateTime.UtcNow
-        });
+        };
+        await _inventoryTransactionRepository.AddAsync(entry);
+        // LT8: về đúng lô đã xuất cho đơn
+        await _lots.ApplyAsync(stock, entry, quantity, StockLotHint.None);
     }
 
     public async Task<StockResponseDto> ReserveStockAsync(ReserveInventoryDto dto)
@@ -291,6 +301,7 @@ public class InventoryService : IInventoryService
         var stock = await _StockRepository.GetStockAsync(dto.ProductVariantID, dto.WarehouseID);
         if (stock == null) throw new NotFoundException("Không tìm thấy kho hàng của sản phẩm này.");
         if (dto.ReservedProductQuantity > stock.Available) throw new BadRequestException("Không thể giữ trước số lượng hàng lớn hơn lượng hàng hiện có.");
+        await _lots.EnsureReservableAsync(stock, dto.ReservedProductQuantity);
         stock.ReservedQuantity += dto.ReservedProductQuantity;
         //ghi reason và type vô InventoryTransaction
         var inventoryTransaction = new InventoryTransaction
@@ -357,11 +368,13 @@ public class InventoryService : IInventoryService
     }
 
     public Task<decimal?> WriteOffAsync(int productVariantId, int warehouseId, int quantity, int writeOffId, string reason) =>
-        IssueFreeStockAsync(productVariantId, warehouseId, quantity, reason, "hủy", x => (x.Type, x.StockWriteOffId) = (InventoryTransactionType.WriteOff, writeOffId));
+        IssueFreeStockAsync(productVariantId, warehouseId, quantity, reason, "hủy", x => (x.Type, x.StockWriteOffId) = (InventoryTransactionType.WriteOff, writeOffId),
+            expiredFirst: true);
 
     public Task<decimal?> ProductionConsumeAsync(int productVariantId, int warehouseId, int quantity, int productionId, string reason) =>
         IssueFreeStockAsync(productVariantId, warehouseId, quantity, reason, "dùng nấu mẻ",
-            x => (x.Type, x.SourceType, x.StockProductionId) = (InventoryTransactionType.ProductionOut, InventorySourceType.Production, productionId));
+            x => (x.Type, x.SourceType, x.StockProductionId) = (InventoryTransactionType.ProductionOut, InventorySourceType.Production, productionId),
+            expiredFirst: false);
 
     public async Task<decimal?> ProductionOutputAsync(int productVariantId, int warehouseId, int quantity, decimal? unitCost, int productionId, string reason)
     {
@@ -378,7 +391,7 @@ public class InventoryService : IInventoryService
             await _StockRepository.AddAsync(stock);
         }
         stock.OnHand += quantity;
-        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        var entry = new InventoryTransaction
         {
             Stock = stock,
             Type = InventoryTransactionType.ProductionIn,
@@ -389,13 +402,17 @@ public class InventoryService : IInventoryService
             StockProductionId = productionId,
             UnitCost = cost,
             CreatedAt = DateTime.UtcNow
-        });
+        };
+        await _inventoryTransactionRepository.AddAsync(entry);
+        // LT2: hạn = giờ nấu + thời gian dùng của bán thành phẩm (module lô)
+        await _lots.ApplyAsync(stock, entry, quantity, StockLotHint.None);
         return cost;
     }
 
     // Một chỗ cho mọi lần xuất khỏi phần CÒN TRỐNG (OnHand − Reserved) theo giá vốn bình quân: hủy hàng, nấu mẻ.
     // ⚙️ Stock có concurrency token → quầy / đơn tranh cùng lúc: bên sau 409 ở SaveChanges của caller.
-    private async Task<decimal?> IssueFreeStockAsync(int productVariantId, int warehouseId, int quantity, string reason, string action, Action<InventoryTransaction> link)
+    private async Task<decimal?> IssueFreeStockAsync(int productVariantId, int warehouseId, int quantity, string reason, string action, Action<InventoryTransaction> link,
+        bool expiredFirst)
     {
         if (quantity <= 0)
             throw new BadRequestException($"Số lượng {action} phải lớn hơn 0.");
@@ -417,6 +434,7 @@ public class InventoryService : IInventoryService
         };
         link(entry);
         await _inventoryTransactionRepository.AddAsync(entry);
+        await _lots.ApplyAsync(stock, entry, -quantity, new StockLotHint(ExpiredFirst: expiredFirst));
         return unitCost;
     }
 
@@ -470,6 +488,7 @@ public class InventoryService : IInventoryService
 
         await _inventoryTransactionRepository
             .AddAsync(inventoryTransaction);
+        await _lots.ApplyAsync(stock, inventoryTransaction, -dto.SaleProductQuantity, StockLotHint.None);
         return _mapper.Map<StockResponseDto>(stock);
     }
 
@@ -488,7 +507,7 @@ public class InventoryService : IInventoryService
             throw new ConflictException("Tồn kho giữ chỗ không đủ để xuất điều chuyển, cần đối soát tồn kho.");
         stock.ReservedQuantity -= quantity;
         stock.OnHand -= quantity;
-        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        var entry = new InventoryTransaction
         {
             Stock = stock,
             Type = InventoryTransactionType.TransferOut,
@@ -499,7 +518,9 @@ public class InventoryService : IInventoryService
             StockTransferId = transferId,
             UnitCost = (await _variantCosts.GetTrackedAsync(productVariantId))?.AverageCost,
             CreatedAt = DateTime.UtcNow
-        });
+        };
+        await _inventoryTransactionRepository.AddAsync(entry);
+        await _lots.ApplyAsync(stock, entry, -quantity, StockLotHint.None);
     }
 
     public async Task TransferInAsync(int productVariantId, int warehouseId, int quantity, int transferId, string reason)
@@ -513,7 +534,7 @@ public class InventoryService : IInventoryService
             await _StockRepository.AddAsync(stock);
         }
         stock.OnHand += quantity;
-        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        var entry = new InventoryTransaction
         {
             Stock = stock,
             Type = InventoryTransactionType.TransferIn,
@@ -524,7 +545,10 @@ public class InventoryService : IInventoryService
             StockTransferId = transferId,
             UnitCost = (await _variantCosts.GetTrackedAsync(productVariantId))?.AverageCost,
             CreatedAt = DateTime.UtcNow
-        });
+        };
+        await _inventoryTransactionRepository.AddAsync(entry);
+        // Lô ở kho đến mang hạn của lô đã xuất ở kho đi (module lô)
+        await _lots.ApplyAsync(stock, entry, quantity, StockLotHint.None);
     }
 
     public async Task<decimal?> ConvertStockAsync(int fromVariantId, int toVariantId, int warehouseId, int quantity, decimal? extraUnitCost, int conversionId, string reason)
@@ -536,7 +560,7 @@ public class InventoryService : IInventoryService
             throw new BadRequestException($"Hàng nguồn không đủ: còn trống {Math.Max(0, source.Available)}.");
         var sourceCost = (await _variantCosts.GetTrackedAsync(fromVariantId))?.AverageCost;
         source.OnHand -= quantity;
-        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        var outEntry = new InventoryTransaction
         {
             Stock = source,
             Type = InventoryTransactionType.ConvertOut,
@@ -547,7 +571,9 @@ public class InventoryService : IInventoryService
             StockConversionId = conversionId,
             UnitCost = sourceCost,
             CreatedAt = DateTime.UtcNow
-        });
+        };
+        await _inventoryTransactionRepository.AddAsync(outEntry);
+        await _lots.ApplyAsync(source, outEntry, -quantity, StockLotHint.None);
 
         // Đích nhận như một lần nhập có giá (giá vốn bình quân đích tính lại); giá nguồn giữ nguyên (xuất theo bình quân)
         var existing = await OnHandAllWarehousesAsync(toVariantId);
@@ -559,7 +585,7 @@ public class InventoryService : IInventoryService
             await _StockRepository.AddAsync(target);
         }
         target.OnHand += quantity;
-        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        var inEntry = new InventoryTransaction
         {
             Stock = target,
             Type = InventoryTransactionType.ConvertIn,
@@ -570,7 +596,10 @@ public class InventoryService : IInventoryService
             StockConversionId = conversionId,
             UnitCost = targetCost,
             CreatedAt = DateTime.UtcNow
-        });
+        };
+        await _inventoryTransactionRepository.AddAsync(inEntry);
+        // Hàng đích mang hạn sớm nhất của lô nguồn đã xuất (module lô)
+        await _lots.ApplyAsync(target, inEntry, quantity, StockLotHint.None);
         return sourceCost;
     }
 

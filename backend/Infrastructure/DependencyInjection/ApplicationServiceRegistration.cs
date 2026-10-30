@@ -275,6 +275,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IInventoryService, InventoryService>();
+        // F&B 3a: lô + hạn sử dụng — mặc định không có lô; module StockLots (AddStockLotsModule) thay bản thật
+        services.AddScoped<IStockLotLedger, NoStockLots>();
         // s15v điều chuyển kho + bổ sung hàng + ngưỡng tồn (quyền theo kho: nhân viên kho; module cửa hàng thêm quản lý cửa hàng)
         services.AddScoped<IStockOperatorAccess, WarehouseStaffStockAccess>();
         services.AddScoped<IStockOperators, StockOperators>();
@@ -517,6 +519,8 @@ public static class ApplicationServiceRegistration
         services.AddStoresModule(workersEnabled);
         services.AddPosModule(workersEnabled);
         services.AddFoodServiceModule(workersEnabled);
+        // F&B 3a: lô + hạn sử dụng (thay NoStockLots; chỉ tác động khi bật Inventory.LotTrackingEnabled)
+        services.AddStockLotsModule();
         // s15v F&B 2b: phiếu bếp / màn hình bếp (sau POS: thay nguồn trạng thái món)
         services.AddKitchenModule();
         // s15v DineIn: phục vụ tại bàn (cần POS)

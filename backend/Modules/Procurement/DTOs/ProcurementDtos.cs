@@ -190,6 +190,8 @@ public class GoodsReceiptLineInputDto
     [StringLength(300)] public string? RejectReason { get; set; }
     // s15k: hoặc chọn mẫu lý do (ReasonPurpose.ReceiptLineReject)
     public int? RejectReasonTemplateId { get; set; }
+    // F&B 3a: hạn sử dụng của lô (bắt buộc với sản phẩm theo hạn khi bật lô; không dùng lô thì bỏ qua)
+    public DateTime? ExpiresAt { get; set; }
 }
 
 public class CreateGoodsReceiptDto

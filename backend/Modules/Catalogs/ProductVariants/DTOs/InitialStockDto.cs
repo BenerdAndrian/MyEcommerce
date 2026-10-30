@@ -7,4 +7,6 @@ public class InitialStockDto
 
     // Giá vốn tồn đầu (tùy chọn, P2); không gửi = chưa có giá vốn
     public decimal? UnitCost { get; set; }
+    // F&B 3a: hạn sử dụng của lô (bắt buộc với sản phẩm theo hạn khi bật lô; không dùng lô thì bỏ qua)
+    public DateTime? ExpiresAt { get; set; }
 }
