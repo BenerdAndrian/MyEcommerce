@@ -31,6 +31,9 @@ public sealed class RateLimitSettings
     // Đăng nhập / đăng ký theo IP (chống dò mật khẩu)
     public int AuthPerMinute { get; set; } = 10;
 
+    // s15v DineIn 2d: API QR tại bàn (xem thực đơn + gửi yêu cầu gọi món) theo IP
+    public int GuestOrderPerMinute { get; set; } = 30;
+
     // Tạo link thanh toán theo user (mỗi lần tạo 1 giao dịch ở cổng)
     public int PaymentLinkPerMinute { get; set; } = 10;
 
@@ -52,6 +55,8 @@ public static class RateLimitPolicies
     public const string Auth = "auth";
     public const string PaymentLink = "payment-link";
     public const string ProviderAction = "provider-action";
+    // s15v DineIn 2d: khách quét QR tại bàn (không đăng nhập) — theo IP
+    public const string GuestOrder = "guest-order";
 }
 
 public static class WebHardening
@@ -115,6 +120,9 @@ public static class WebHardening
 
             options.AddPolicy(RateLimitPolicies.ProviderAction, context =>
                 Partition(UserOrIp(context), limits.Enabled, limits.ProviderActionPerMinute));
+
+            options.AddPolicy(RateLimitPolicies.GuestOrder, context =>
+                Partition($"guest:{ClientIp(context)}", limits.Enabled, limits.GuestOrderPerMinute));
         });
 
         var proxies = configuration.GetSection(ReverseProxySettings.SectionName).Get<ReverseProxySettings>() ?? new ReverseProxySettings();

@@ -34,7 +34,9 @@ public class AuthorizationTests
         "LocationController.GetAllCountriesAsync",
         // s15v T3: đăng nhập bằng SĐT + OTP (rate limit Auth; xin mã trả cùng câu cho mọi SĐT)
         "PhoneLoginController.RequestCode",
-        "PhoneLoginController.Login"
+        "PhoneLoginController.Login",
+        // s15v DineIn 2d: khách quét QR tại bàn gửi yêu cầu gọi món (mã bàn 64 ký tự, rate limit GuestOrder, nhân viên xác nhận)
+        "DineInGuestController.Request"
     ];
 
     private static IEnumerable<(Type Controller, MethodInfo Action)> Actions() =>
