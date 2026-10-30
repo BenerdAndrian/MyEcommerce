@@ -66,8 +66,9 @@ public static class PurchaseOrderDocument
             index + 1,
             line.SupplierSku ?? line.ProductVariant?.SKU ?? "",
             line.Description ?? line.ProductVariant?.Product?.ProductName ?? "",
-            line.OrderedQty.ToString("N0", Vi),
-            Money(line.UnitPrice),
+            // 1e-1 (FB4): in theo đơn vị mua — "3 thùng (90)" và giá 1 thùng
+            line.PurchaseQty is { } purchaseQty ? $"{purchaseQty.ToString("N0", Vi)} {line.PurchaseUnitName} ({line.OrderedQty.ToString("N0", Vi)})" : line.OrderedQty.ToString("N0", Vi),
+            Money(line.PurchaseUnitPrice ?? line.UnitPrice),
             Money(line.DiscountAmount),
             line.TaxRate.ToString("0.##", Vi),
             Money(line.LineTotal))).ToList();

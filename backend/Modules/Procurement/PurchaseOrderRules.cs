@@ -12,6 +12,16 @@ public static class PurchaseOrderRules
         return new LineMoney(total, tax);
     }
 
+    // s15v 1e-1: số lượng × đơn giá dùng để tính tiền — theo đơn vị mua khi dòng đặt theo đơn vị mua (không lệch do chia hệ số)
+    public static (int Quantity, decimal UnitPrice) Priced(PurchaseOrderLine line) =>
+        line.PurchaseQty is { } quantity && line.PurchaseUnitPrice is { } price ? (quantity, price) : (line.OrderedQty, line.UnitPrice);
+
+    public static LineMoney LineAmounts(PurchaseOrderLine line, string currency)
+    {
+        var (quantity, price) = Priced(line);
+        return LineAmounts(quantity, price, line.DiscountAmount, line.TaxRate, currency);
+    }
+
     public sealed record Totals(decimal SubTotal, decimal DiscountTotal, decimal TaxTotal, decimal GrandTotal);
 
     public static Totals OrderTotals(IEnumerable<PurchaseOrderLine> lines, decimal otherCosts, string currency)
@@ -19,8 +29,9 @@ public static class PurchaseOrderRules
         decimal sub = 0, discount = 0, tax = 0;
         foreach (var line in lines)
         {
-            var money = LineAmounts(line.OrderedQty, line.UnitPrice, line.DiscountAmount, line.TaxRate, currency);
-            sub += line.OrderedQty * line.UnitPrice;
+            var money = LineAmounts(line, currency);
+            var (quantity, price) = Priced(line);
+            sub += quantity * price;
             discount += line.DiscountAmount;
             tax += money.Tax;
         }
@@ -77,7 +88,7 @@ public static class PurchaseOrderRules
         {
             if (line.ReceivedQty <= 0 || line.OrderedQty <= 0)
                 return 0m;
-            var money = LineAmounts(line.OrderedQty, line.UnitPrice, line.DiscountAmount, line.TaxRate, po.Currency);
+            var money = LineAmounts(line, po.Currency);
             return (money.LineTotal + money.Tax) * line.ReceivedQty / line.OrderedQty;
         });
         if (po.Lines.Any(x => x.ReceivedQty > 0))

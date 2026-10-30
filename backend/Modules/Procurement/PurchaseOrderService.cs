@@ -41,6 +41,7 @@ public partial class PurchaseOrderService(
     StoreDbContext db,
     IUnitOfWork unitOfWork,
     IInventoryService inventory,
+    IPurchaseUnitService purchaseUnits,
     IWarehouseScope warehouseScope,
     ICurrentUserService currentUser,
     IOptions<StoreCurrencyOptions> currency,
@@ -124,6 +125,8 @@ public partial class PurchaseOrderService(
         if (orderedQty < line.ReceivedQty)
             throw new BadRequestException($"Số lượng đặt không được nhỏ hơn số đã nhận ({line.ReceivedQty}).");
 
+        if (line.PurchaseUnitFactor is { } factor)
+            line.PurchaseQty = PurchaseUnitRules.PurchaseQuantity(orderedQty, factor);
         line.OrderedQty = orderedQty;
         Recalculate(po);
         po.Status = PurchaseOrderRules.StatusAfterReceipt(po.Lines);
@@ -193,8 +196,12 @@ public partial class PurchaseOrderService(
         var lines = dto.Lines ?? [];
         if (lines.Count == 0)
             throw new BadRequestException("PO cần ít nhất một dòng hàng.");
-        if (lines.Any(x => x.OrderedQty <= 0 || x.UnitPrice < 0 || x.DiscountAmount < 0 || x.TaxRate is < 0 or > 100))
+        if (lines.Any(x => (x.PurchaseUnitId == null ? x.OrderedQty <= 0 : x.PurchaseQty is null or <= 0) || x.UnitPrice < 0 || x.DiscountAmount < 0 || x.TaxRate is < 0 or > 100))
             throw new BadRequestException("Số lượng phải > 0; đơn giá, chiết khấu không âm; VAT từ 0 đến 100 %.");
+        if (lines.Any(x => x.PurchaseUnitId == null && x.PurchaseQty != null))
+            throw new BadRequestException("Số lượng mua cần đi kèm đơn vị mua.");
+        if (lines.Any(x => x.PurchaseUnitId != null && decimal.Round(x.UnitPrice, 2) != x.UnitPrice))
+            throw new BadRequestException("Đơn giá mua tối đa 2 chữ số thập phân.");
         if (lines.GroupBy(x => x.ProductVariantId).Any(g => g.Count() > 1))
             throw new BadRequestException("Mỗi variant chỉ một dòng trong PO (gộp số lượng).");
 
@@ -216,7 +223,7 @@ public partial class PurchaseOrderService(
 
         foreach (var input in lines)
         {
-            po.Lines.Add(new PurchaseOrderLine
+            var line = new PurchaseOrderLine
             {
                 ProductVariantId = input.ProductVariantId,
                 SupplierSku = string.IsNullOrWhiteSpace(input.SupplierSku) ? null : input.SupplierSku.Trim(),
@@ -225,7 +232,19 @@ public partial class PurchaseOrderService(
                 UnitPrice = input.UnitPrice,
                 DiscountAmount = input.DiscountAmount,
                 TaxRate = input.TaxRate
-            });
+            };
+            // 1e-1: đặt theo đơn vị mua → chụp đơn vị + hệ số; số gốc = SL mua × hệ số; giá gốc chỉ để hiển thị
+            if (input.PurchaseUnitId is { } unitId)
+            {
+                var unit = await purchaseUnits.ResolveAsync(input.ProductVariantId, unitId, cancellationToken);
+                (line.PurchaseUnitId, line.PurchaseUnitName, line.PurchaseUnitFactor, line.PurchaseQty, line.PurchaseUnitPrice) =
+                    (unit.PurchaseUnitId, unit.Name, unit.Factor, input.PurchaseQty, input.UnitPrice);
+                line.OrderedQty = PurchaseUnitRules.BaseQuantity(input.PurchaseQty!.Value, unit.Factor);
+                if (input.OrderedQty != 0 && input.OrderedQty != line.OrderedQty)
+                    throw new BadRequestException("Số lượng gốc không khớp số lượng mua nhân hệ số quy đổi.");
+                line.UnitPrice = PurchaseUnitRules.BaseUnitPrice(input.UnitPrice, unit.Factor);
+            }
+            po.Lines.Add(line);
         }
 
         Recalculate(po);
@@ -234,7 +253,7 @@ public partial class PurchaseOrderService(
     private static void Recalculate(PurchaseOrder po)
     {
         foreach (var line in po.Lines)
-            line.LineTotal = PurchaseOrderRules.LineAmounts(line.OrderedQty, line.UnitPrice, line.DiscountAmount, line.TaxRate, po.Currency).LineTotal;
+            line.LineTotal = PurchaseOrderRules.LineAmounts(line, po.Currency).LineTotal;
 
         var totals = PurchaseOrderRules.OrderTotals(po.Lines, po.OtherCosts, po.Currency);
         po.SubTotal = totals.SubTotal;
@@ -328,6 +347,11 @@ public partial class PurchaseOrderService(
             ReceivedQty = x.ReceivedQty,
             RejectedQty = x.RejectedQty,
             RemainingQty = Math.Max(x.OrderedQty - x.ReceivedQty, 0),
+            PurchaseUnitId = x.PurchaseUnitId,
+            PurchaseUnitName = x.PurchaseUnitName,
+            PurchaseUnitFactor = x.PurchaseUnitFactor,
+            PurchaseQty = x.PurchaseQty,
+            PurchaseUnitPrice = includePrices ? x.PurchaseUnitPrice : null,
             UnitPrice = includePrices ? x.UnitPrice : null,
             DiscountAmount = includePrices ? x.DiscountAmount : null,
             TaxRate = includePrices ? x.TaxRate : null,

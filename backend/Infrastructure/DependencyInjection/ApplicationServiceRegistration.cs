@@ -422,6 +422,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IOrderLineStock, OrderLineStock>();
         services.AddScoped<ISellableStock, SellableStock>();
         services.AddScoped<IStockWriteOffService, StockWriteOffService>();
+        // s15v F&B 1e-1: đơn vị mua quy đổi (FB4)
+        services.AddScoped<IPurchaseUnitService, PurchaseUnitService>();
         services.AddScoped<IStorePickupLifecycle, NoStorePickupLifecycle>();
         // s15v CC1c: giao đơn nhận tại cửa hàng (module POS gọi)
         services.AddScoped<IStorePickupHandover, StorePickupHandover>();

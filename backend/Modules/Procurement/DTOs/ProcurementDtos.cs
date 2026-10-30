@@ -44,7 +44,11 @@ public class PurchaseOrderLineInputDto
     [Range(1, int.MaxValue)] public int ProductVariantId { get; set; }
     [StringLength(100)] public string? SupplierSku { get; set; }
     [StringLength(300)] public string? Description { get; set; }
-    [Range(1, int.MaxValue, ErrorMessage = "Số lượng đặt phải lớn hơn 0.")] public int OrderedQty { get; set; }
+    // Theo đơn vị gốc; bỏ trống khi đặt theo đơn vị mua (PurchaseUnitId + PurchaseQty, UnitPrice = giá 1 đơn vị mua)
+    [Range(0, int.MaxValue)] public int OrderedQty { get; set; }
+    // s15v F&B 1e-1 (FB4): đơn vị mua (api/variants/{id}/purchase-units)
+    public int? PurchaseUnitId { get; set; }
+    [Range(1, int.MaxValue)] public int? PurchaseQty { get; set; }
     [Range(typeof(decimal), "0", "9999999999999999.99")] public decimal UnitPrice { get; set; }
     [Range(typeof(decimal), "0", "9999999999999999.99")] public decimal DiscountAmount { get; set; }
     [Range(typeof(decimal), "0", "100")] public decimal TaxRate { get; set; }
@@ -77,6 +81,12 @@ public class PurchaseOrderLineDto
     public int ReceivedQty { get; set; }
     public int RejectedQty { get; set; }
     public int RemainingQty { get; set; }
+    // s15v F&B 1e-1: đặt theo đơn vị mua (null = đơn vị gốc); giá 1 đơn vị mua ẩn với kho như UnitPrice
+    public int? PurchaseUnitId { get; set; }
+    public string? PurchaseUnitName { get; set; }
+    public int? PurchaseUnitFactor { get; set; }
+    public int? PurchaseQty { get; set; }
+    public decimal? PurchaseUnitPrice { get; set; }
     // null trong DTO cho Warehouse (quyết định 4: kho nhận không thấy giá)
     public decimal? UnitPrice { get; set; }
     public decimal? DiscountAmount { get; set; }

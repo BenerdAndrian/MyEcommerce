@@ -147,6 +147,15 @@ public class PurchaseOrderLine : Entity
     // Đã ghi nhận vào kho (gồm phần vượt đã duyệt) / bị loại khi nhận
     public int ReceivedQty { get; set; }
     public int RejectedQty { get; set; }
+
+    // s15v F&B 1e-1 (FB4): đặt theo đơn vị mua (bản chụp). Có giá trị → tiền dòng = PurchaseQty × PurchaseUnitPrice (chính xác),
+    // OrderedQty = PurchaseQty × hệ số (nhận hàng / giá vốn theo đơn vị gốc), UnitPrice = giá gốc làm tròn (hiển thị). null = theo đơn vị gốc.
+    public int? PurchaseUnitId { get; set; }
+    [StringLength(PurchaseUnitRules.MaxNameLength)]
+    public string? PurchaseUnitName { get; set; }
+    public int? PurchaseUnitFactor { get; set; }
+    public int? PurchaseQty { get; set; }
+    public decimal? PurchaseUnitPrice { get; set; }
 }
 
 // Phiếu nhập (một đợt giao). Bất biến sau khi tạo, trừ quyết định về phần vượt.
