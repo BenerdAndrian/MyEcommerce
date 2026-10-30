@@ -50,6 +50,12 @@ public static class SeedData
             {
                 Id = 8,
                 RoleName = "Kitchen"
+            },
+            // s15v DineIn (TB6 a): nhân viên phục vụ — mở / chuyển / gộp bàn, gọi món, báo đã mang ra; không thu tiền
+            new Role
+            {
+                Id = 9,
+                RoleName = "Waiter"
             }
         );
 

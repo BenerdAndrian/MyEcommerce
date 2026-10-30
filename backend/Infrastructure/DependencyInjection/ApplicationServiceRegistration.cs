@@ -506,6 +506,8 @@ public static class ApplicationServiceRegistration
         services.AddFoodServiceModule(workersEnabled);
         // s15v F&B 2b: phiếu bếp / màn hình bếp (sau POS: thay nguồn trạng thái món)
         services.AddKitchenModule();
+        // s15v DineIn: phục vụ tại bàn (cần POS)
+        services.AddDineInModule();
         services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPurchaseVerifier, PurchaseVerifier>();
