@@ -128,6 +128,27 @@ public static class OrderItemPricing
             addOns[i].LoyaltyDiscountAmount = shares[-(i + 1)];
     }
 
+    // s15v phụ phí tại cửa hàng: chia phụ phí ngày lễ + phí phục vụ thêm cho các dòng có tiền theo tiền hàng sau giảm + add-on của dòng
+    // (cùng cơ sở với phụ phí); quà / vật tư = 0. Cơ sở toàn 0 mà vẫn có phí → chia đều theo dòng
+    public static void ApplySurcharges(IReadOnlyCollection<OrderItem> items, decimal holiday, decimal extraService, string currency)
+    {
+        foreach (var item in items)
+            (item.HolidaySurchargeAmount, item.ServiceChargeAmount) = (0m, 0m);
+        var lines = items.Where(x => !x.IsFreeLine).OrderBy(x => x.ProductVariantID).ToList();
+        if (lines.Count == 0)
+            return;
+        var weights = lines.Select((x, i) => (Key: i, Weight: Math.Max(0m, x.UnitPrice * x.Quantity - x.ProductDiscountAmount) + x.AddOns.Sum(a => a.Amount)))
+            .ToList();
+        if (weights.All(x => x.Weight == 0m))
+            weights = weights.Select(x => (x.Key, Weight: 1m)).ToList();
+        if (holiday > 0)
+            foreach (var (key, share) in MoneyAllocator.Allocate(holiday, weights, currency))
+                lines[key].HolidaySurchargeAmount = share;
+        if (extraService > 0)
+            foreach (var (key, share) in MoneyAllocator.Allocate(extraService, weights, currency))
+                lines[key].ServiceChargeAmount = share;
+    }
+
     // s15r: tiền khách thực trả cho một add-on
     public static decimal PaidAddOnAmount(OrderItemAddOn addOn) =>
         Math.Max(0m, addOn.Amount - addOn.LoyaltyDiscountAmount);

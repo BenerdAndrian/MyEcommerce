@@ -30,6 +30,10 @@ namespace es
         public decimal LoyaltyDiscountAmount{set;get;}
         // Phí ship gốc của dòng (đã chia theo shipment), giảm của reward cấp item, freeship cấp đơn phân bổ
         public decimal ShippingFeeAmount{set;get;}
+        // s15v phụ phí tại cửa hàng (OrderItemPricing.ApplySurcharges): phần phí phục vụ thêm / phụ phí ngày lễ của dòng — hóa đơn điện tử;
+        // hủy dòng chỉ hoàn phần phụ phí ngày lễ
+        public decimal ServiceChargeAmount{set;get;}
+        public decimal HolidaySurchargeAmount{set;get;}
         public decimal ShippingDiscountAmount{set;get;}
         public decimal OrderShippingDiscountAmount{set;get;}
 

@@ -104,6 +104,12 @@ public static class BusinessSettingKeys
     public const string PosCashierManualDiscountMaxPercent = "Pos.CashierManualDiscountMaxPercent";
     // s15v (user 2026-10-30): một đơn tại quầy / hóa đơn bàn trả bằng nhiều phần (tiền mặt + chuyển khoản…) — công tắc của shop
     public const string PosSplitPaymentEnabled = "Pos.SplitPaymentEnabled";
+    // s15v (user 2026-10-30): phụ phí POS ngành F&B (module FoodService) — phụ phí ngày lễ (lịch ngày lễ + công tắc tổng) và phí phục vụ
+    // thêm (quản lý thỏa thuận với khách, % ≤ mức tối đa; thu ngân tự thêm chỉ trong ngưỡng)
+    public const string FoodHolidaySurchargeEnabled = "Food.HolidaySurchargeEnabled";
+    public const string FoodExtraServiceFeeEnabled = "Food.ExtraServiceFeeEnabled";
+    public const string FoodExtraServiceFeeMaxPercent = "Food.ExtraServiceFeeMaxPercent";
+    public const string FoodExtraServiceFeeCashierMaxPercent = "Food.ExtraServiceFeeCashierMaxPercent";
     // R3b: phiếu hẹn nhận hàng đổi tại cửa hàng — chờ hàng về tối đa / giữ hàng chờ khách tới tối đa (ngày)
     public const string PosReplacementPickupWaitDays = "Pos.ReplacementPickupWaitDays";
     public const string PosReplacementPickupHoldDays = "Pos.ReplacementPickupHoldDays";
@@ -173,6 +179,14 @@ public static class BusinessSettingKeys
                 "Thu ngân tự giảm giá tay tối đa bao nhiêu % tiền hàng (sau khuyến mại); vượt mức cần quản lý cửa hàng; 0 = chỉ quản lý"),
             new BusinessSettingDefinition(PosSplitPaymentEnabled, 1, 0, 1, "flag",
                 "Cho phép trả một đơn tại quầy / hóa đơn bàn bằng nhiều phần (tiền mặt + chuyển khoản…) (1 = bật, 0 = mỗi đơn một phương thức)"),
+            new BusinessSettingDefinition(FoodHolidaySurchargeEnabled, 0, 0, 1, "flag",
+                "POS F&B: bật phụ phí ngày lễ cho đơn tại cửa hàng theo lịch ngày lễ (1 = bật, 0 = tắt)"),
+            new BusinessSettingDefinition(FoodExtraServiceFeeEnabled, 0, 0, 1, "flag",
+                "POS F&B: cho phép thêm phí phục vụ thêm vào đơn tại cửa hàng khi khách đồng ý (1 = bật, 0 = tắt)"),
+            new BusinessSettingDefinition(FoodExtraServiceFeeMaxPercent, 10, 1, 50, "percent",
+                "Phí phục vụ thêm tối đa bao nhiêu % tiền hàng (sau khuyến mại / giảm giá)"),
+            new BusinessSettingDefinition(FoodExtraServiceFeeCashierMaxPercent, 0, 0, 50, "percent",
+                "Thu ngân tự thêm phí phục vụ thêm tối đa bao nhiêu %; vượt mức cần quản lý cửa hàng; 0 = chỉ quản lý"),
             new BusinessSettingDefinition(InventoryDefaultReorderPoint, 5, 0, 1_000_000, "units",
                 "Ngưỡng tồn tối thiểu mặc định (bán được ≤ ngưỡng = sắp hết) khi variant / sản phẩm không có ngưỡng riêng; 0 = không cảnh báo"),
             new BusinessSettingDefinition(InventoryLowStockAlertsEnabled, 1, 0, 1, "flag",

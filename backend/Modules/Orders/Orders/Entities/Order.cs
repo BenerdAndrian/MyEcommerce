@@ -41,6 +41,12 @@ namespace es
         public decimal LoyaltyDiscountAmount { get; set; }
         // s15r: tổng add-on (giá đầy đủ, ngoài khuyến mại; đã cộng trong TotalAmount, CheckoutPricing.CalculateOrderTotal)
         public decimal AddOnAmount { get; set; }
+        // s15v phụ phí tại cửa hàng (user 2026-10-30, design/dine-in.md §3), đã cộng trong TotalAmount, chia theo dòng ở OrderItem:
+        // ServiceCharge* = PHÍ PHỤC VỤ THÊM (quản lý thỏa thuận với khách; hủy món không hoàn); HolidaySurcharge* = phụ phí ngày lễ (hủy món hoàn theo phần)
+        public int ServiceChargePercent { get; set; }
+        public decimal ServiceChargeAmount { get; set; }
+        public int HolidaySurchargePercent { get; set; }
+        public decimal HolidaySurchargeAmount { get; set; }
         // ISO 4217 của mọi số tiền trong order (StoreCurrencyOptions.BaseCurrency lúc đặt)
         public string Currency { get; set; } = "VND";
 

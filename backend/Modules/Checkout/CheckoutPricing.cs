@@ -241,6 +241,11 @@ public static class CheckoutPricing
             currency);
     }
 
+    // s15v phụ phí tại cửa hàng (ngày lễ / phục vụ thêm) = làm tròn(tiền hàng sau khuyến mại / giảm tay + add-on, trước điểm × %).
+    // Cộng vào tổng phải trả (CalculateOrderTotal + phụ phí) — một công thức cho bán tại quầy, hóa đơn bàn và tạm tính.
+    public static decimal PercentSurcharge(decimal goodsAmount, int percent, string currency) =>
+        percent <= 0 ? 0m : CurrencyPrecision.Round(Math.Max(0m, goodsAmount) * percent / 100m, currency);
+
     // s15r: id add-on đổi quy cách đóng gói của dòng (sắp xếp, để so sánh / gửi vào phương án ship)
     public static List<int> PackagingAddOnIds(IEnumerable<CheckoutItemAddOn> addOns) =>
         addOns.Where(x => x.PackagingEffect != AddOnPackagingEffect.None).Select(x => x.AddOnId).OrderBy(x => x).ToList();

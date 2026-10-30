@@ -106,7 +106,8 @@ public interface IPaymentRefundService
 
     // s15v hủy một dòng tại quầy: hoàn `amount` (đã tính bằng PosLineCancelRules, không vượt phần đã phân bổ) cho `quantity` đơn vị của dòng,
     // chia theo phần thanh toán (tiền mặt trước), không vượt số còn hoàn được của từng payment. Idempotent theo key. Caller SaveChanges.
-    Task<List<ReturnRefundPart>> AddPosLineCancelAsync(OrderItem orderItem, int quantity, decimal amount, string key);
+    // otherAmount: phần không phải tiền hàng trong amount (phí phục vụ, DineIn 2b) → OtherAmount của khoản hoàn (hóa đơn điều chỉnh "khác")
+    Task<List<ReturnRefundPart>> AddPosLineCancelAsync(OrderItem orderItem, int quantity, decimal amount, string key, decimal otherAmount = 0m);
 
     // Đổi hàng rẻ hơn giá đã trả (policy 22): hoàn phần chênh lệch (tiền hàng). Idempotent theo after-sale.
     // Chạy trong transaction của caller. null = đã ghi trước đó hoặc đơn chưa thu tiền.
@@ -463,7 +464,7 @@ public class PaymentRefundService : IPaymentRefundService
         return created;
     }
 
-    public async Task<List<ReturnRefundPart>> AddPosLineCancelAsync(OrderItem orderItem, int quantity, decimal amount, string key)
+    public async Task<List<ReturnRefundPart>> AddPosLineCancelAsync(OrderItem orderItem, int quantity, decimal amount, string key, decimal otherAmount = 0m)
     {
         var idempotencyKey = $"pos:line-cancel:{key}";
         if ((await _refundRepository.GetAllAsync(q => q.Where(x =>
@@ -491,8 +492,12 @@ public class PaymentRefundService : IPaymentRefundService
             Math.Max(0m, x.Amount - committed.GetValueOrDefault(x.Id)))).ToList();
 
         var created = new List<ReturnRefundPart>();
+        // Tiền hàng trước, phần còn lại là phí (phí phục vụ)
+        var productLeft = Math.Max(0m, amount - otherAmount);
         foreach (var (paymentId, share) in RefundAllocationRules.Allocate(amount, parts))
         {
+            var productPart = Math.Min(productLeft, share);
+            productLeft -= productPart;
             var refund = new PaymentRefund
             {
                 Payment = payments.Single(x => x.Id == paymentId),
@@ -501,9 +506,9 @@ public class PaymentRefundService : IPaymentRefundService
                 // Số đơn vị ghi ở phần đầu (đếm lũy kế đơn vị đã hoàn theo dòng), các phần sau 0
                 RefundedQuantity = created.Count == 0 ? quantity : 0,
                 Amount = share,
-                ProductAmount = share,
+                ProductAmount = productPart,
                 ShippingAmount = 0m,
-                OtherAmount = 0m,
+                OtherAmount = share - productPart,
                 Currency = order.Currency,
                 Reason = PaymentRefundReason.PosLineCancelled,
                 IdempotencyKey = created.Count == 0 ? idempotencyKey : $"{idempotencyKey}:p{paymentId}"
