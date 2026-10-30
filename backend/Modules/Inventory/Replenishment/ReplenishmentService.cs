@@ -315,7 +315,9 @@ public sealed class StockLevelService(
         {
             var missingVariantIds = explicitMissing.Select(x => x.Variant).Distinct().ToList();
             var missingWarehouseIds = explicitMissing.Select(x => x.Warehouse).Distinct().ToList();
-            var variantRows = await db.Set<ProductVariants>().AsNoTracking().Where(x => missingVariantIds.Contains(x.Id) && x.IsActive && x.Product.IsActive)
+            // 1f: ngưỡng của món làm khi gọi là ngưỡng PHẦN (LowPortionAlerts), không phải hàng tồn còn 0
+            var variantRows = await db.Set<ProductVariants>().AsNoTracking().Where(x => missingVariantIds.Contains(x.Id) && x.IsActive && x.Product.IsActive
+                    && x.Product.StockTracking == ProductStockTracking.Stocked)
                 .Select(x => new { x.Id, x.ProductID, x.SKU, Name = x.Product.ProductName }).ToDictionaryAsync(x => x.Id, ct);
             var warehouseRows = await db.Set<Warehouse>().AsNoTracking().Where(x => missingWarehouseIds.Contains(x.Id) && x.IsActive)
                 .ToDictionaryAsync(x => x.Id, x => x.WarehouseName, ct);

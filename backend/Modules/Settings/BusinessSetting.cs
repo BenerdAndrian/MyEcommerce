@@ -129,6 +129,8 @@ public static class BusinessSettingKeys
     public const string PurchasingQuickPurchaseReviewAmount = "Purchasing.QuickPurchaseReviewAmount";
     // s15v F&B 1e-3 (FB20d): khoản ứng chưa hoàn quá bao nhiêu ngày thì nhắc (nhắc lại mỗi N ngày; 0 = không nhắc)
     public const string PurchasingAdvanceReminderDays = "Purchasing.AdvanceReminderDays";
+    // s15v F&B 1f: món còn làm được ≤ N phần → cảnh báo (mặc định khi món / sản phẩm không có ngưỡng riêng; 0 = không cảnh báo)
+    public const string FoodLowPortionsDefault = "Food.LowPortionsDefault";
 
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
         new[]
@@ -203,6 +205,8 @@ public static class BusinessSettingKeys
                 "Phiếu mua nhanh (đi chợ) có tổng tiền lớn hơn mức này: vẫn nhập kho ngay nhưng chờ Admin duyệt; 0 = không cần duyệt"),
             new BusinessSettingDefinition(PurchasingAdvanceReminderDays, 7, 0, 90, "days",
                 "Khoản tiền ứng đi chợ chưa hoàn quá bao nhiêu ngày thì nhắc Admin + người phụ trách kho (nhắc lại mỗi chừng ấy ngày); 0 = không nhắc"),
+            new BusinessSettingDefinition(FoodLowPortionsDefault, 5, 0, 10_000, "portions",
+                "Món làm khi gọi còn làm được bao nhiêu phần trở xuống thì cảnh báo quầy + người phụ trách kho cửa hàng (món / sản phẩm có ngưỡng riêng thì dùng ngưỡng riêng); 0 = không cảnh báo"),
             new BusinessSettingDefinition(PackingRequireScanBeforeConfirm, 0, 0, 1, "flag",
                 "1 = kho phải quét mã đủ mọi sản phẩm trong kiện trước khi xác nhận đóng gói"),
         }.ToDictionary(x => x.Key, StringComparer.Ordinal);

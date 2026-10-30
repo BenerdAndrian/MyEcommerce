@@ -77,5 +77,7 @@ public enum NotificationTypes
     QuickPurchaseReviewed,
     // s15v F&B 1e-3: người ứng được hoàn / chuyển vốn góp / dòng bị đảo; khoản ứng quá hạn chưa hoàn
     ExpenseAdvanceUpdated,
-    ExpenseAdvanceOverdue
+    ExpenseAdvanceOverdue,
+    // s15v F&B 1f: món còn ít phần (chạm ngưỡng)
+    LowPortionsAlert
 }

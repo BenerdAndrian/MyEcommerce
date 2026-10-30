@@ -501,7 +501,7 @@ public static class ApplicationServiceRegistration
         // Module tùy chọn (POS, design/pos.md)
         services.AddStoresModule(workersEnabled);
         services.AddPosModule(workersEnabled);
-        services.AddFoodServiceModule();
+        services.AddFoodServiceModule(workersEnabled);
         services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPurchaseVerifier, PurchaseVerifier>();
