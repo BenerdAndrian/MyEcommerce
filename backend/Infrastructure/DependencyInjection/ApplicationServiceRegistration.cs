@@ -230,7 +230,13 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IBankTransferNotificationService, BankTransferNotificationService>();
         // Đối soát chủ động: nguồn giao dịch (SePay User API) + bộ đối soát; worker chỉ khi bật SePay:Poll:Enabled (mặc định tắt)
         services.Configure<BankTransferPollOptions>(configuration.GetSection(BankTransferPollOptions.SectionName));
-        services.AddHttpClient<SePayTransactionSource>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddHttpClient<SePayTransactionSource>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            // User-Agent trung thực (tên ứng dụng): Cloudflare của SePay chặn client không tự giới thiệu
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("myProjectFullstack-backend/1.0 (+bank-transfer-reconcile)");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        });
         services.AddScoped<IBankTransactionSource>(sp => sp.GetRequiredService<SePayTransactionSource>());
         services.AddScoped<IBankTransferReconciler, BankTransferReconciler>();
         services.AddScoped<IAwaitingBankTransfers, NoAwaitingBankTransfers>();

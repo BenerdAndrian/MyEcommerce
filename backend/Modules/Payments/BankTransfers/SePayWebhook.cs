@@ -35,7 +35,8 @@ public class SePayOptions
 
     // Đối soát chủ động (BankTransferReconcile.cs): API token của SePay (khác khóa webhook; user-secrets) + địa chỉ User API
     public string? ApiToken { get; set; }
-    public string ApiBaseUrl { get; set; } = "https://my.sepay.vn";
+    // API v2: production https://userapi.sepay.vn/v2, sandbox https://userapi-sandbox.sepay.vn/v2 (Development đặt sandbox trong appsettings)
+    public string ApiBaseUrl { get; set; } = "https://userapi.sepay.vn/v2";
 
     // Có tài khoản nhận để khách chuyển tới (QR / số tài khoản tại quầy)
     public bool HasReceivingAccount => !string.IsNullOrWhiteSpace(BankCode) && !string.IsNullOrWhiteSpace(BankAccountNumber);
@@ -150,8 +151,8 @@ public interface IBankTransferNotificationService
     Task<bool> MarkMatchedAsync(int notificationId, int orderId, CancellationToken ct = default);
     // Chuyển khoản tay tại quầy: giao dịch tiền vào chưa khớp đơn nào, đúng số tiền, mã tham chiếu / nội dung khớp mã thu ngân nhập (≤ 3 ngày) → id
     Task<int?> FindForManualReferenceAsync(string reference, decimal amount, CancellationToken ct = default);
-    // false = đã nhận trước đó (gửi lại)
-    Task<bool> RecordAsync(SePayWebhookPayload payload, string rawJson, CancellationToken ct = default);
+    // false = đã nhận trước đó (gửi lại / cùng giao dịch đã có từ nguồn khác). provider: "SEPAY" (webhook) hoặc nguồn đối soát
+    Task<bool> RecordAsync(SePayWebhookPayload payload, string rawJson, CancellationToken ct = default, string provider = "SEPAY");
     Task<List<BankTransferNotification>> GetAsync(BankTransferStatus? status, int take, CancellationToken ct = default);
 }
 
@@ -174,13 +175,20 @@ public class BankTransferNotificationService(StoreDbContext db, IDomainEventOutb
         return candidates.FirstOrDefault(x => SePayTransactionRules.ReferenceMatches(reference, x.ReferenceCode, x.Content))?.Id;
     }
 
-    public async Task<bool> RecordAsync(SePayWebhookPayload payload, string rawJson, CancellationToken ct = default)
+    public async Task<bool> RecordAsync(SePayWebhookPayload payload, string rawJson, CancellationToken ct = default, string provider = "SEPAY")
     {
-        if (await db.Set<BankTransferNotification>().AnyAsync(x => x.Provider == "SEPAY" && x.ProviderTransactionId == payload.Id, ct))
+        if (await db.Set<BankTransferNotification>().AnyAsync(x => x.Provider == provider && x.ProviderTransactionId == payload.Id, ct))
             return false;
         var incoming = string.Equals(payload.TransferType, "in", StringComparison.OrdinalIgnoreCase);
+        // ⚙️ Cùng một khoản tiền có thể tới từ webhook (id số) và từ API đối soát (id UUID): khóa tự nhiên mã tham chiếu ngân hàng + số tiền +
+        // tài khoản + chiều → chỉ ghi một bản (không thể bị hai đơn cùng nhận)
+        var reference = Cut(payload.ReferenceCode, 100);
+        if (!string.IsNullOrWhiteSpace(reference) && await db.Set<BankTransferNotification>().AnyAsync(x => x.ReferenceCode == reference
+                && x.Amount == payload.TransferAmount && x.AccountNumber == Cut(payload.AccountNumber, 50) && x.TransferType == (incoming ? "in" : "out"), ct))
+            return false;
         db.Add(new BankTransferNotification
         {
+            Provider = provider,
             ProviderTransactionId = payload.Id,
             Gateway = Cut(payload.Gateway, 100),
             AccountNumber = Cut(payload.AccountNumber, 50),
@@ -196,7 +204,7 @@ public class BankTransferNotificationService(StoreDbContext db, IDomainEventOutb
             ReceivedAt = timeProvider.GetUtcNow().UtcDateTime
         });
         if (incoming)
-            outbox.Add(new BankTransferReceived("SEPAY", payload.Id));
+            outbox.Add(new BankTransferReceived(provider, payload.Id));
         try
         {
             await db.SaveChangesAsync(ct);
@@ -272,6 +280,11 @@ public class SePayWebhookController(
 [Authorize(Roles = "Admin")]
 public class BankTransferNotificationsController(IBankTransferNotificationService notifications) : ControllerBase
 {
+    // Đối soát ngay (không chờ worker): hỏi các nguồn giao dịch đã cấu hình → { added } (chỉ đọc phía nhà cung cấp)
+    [HttpPost("api/admin/bank-transfers/poll")]
+    public async Task<IActionResult> Poll([FromServices] IBankTransferReconciler reconciler, CancellationToken ct) =>
+        Ok(new { added = await reconciler.PollAsync(ct) });
+
     [HttpGet("api/admin/bank-transfers")]
     public async Task<IActionResult> Get([FromQuery] BankTransferStatus? status, [FromQuery] int take = 50, CancellationToken ct = default) =>
         Ok((await notifications.GetAsync(status, take, ct)).Select(x => new

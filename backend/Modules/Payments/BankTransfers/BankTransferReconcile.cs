@@ -54,7 +54,7 @@ public sealed class BankTransferReconciler(IEnumerable<IBankTransactionSource> s
             try
             {
                 foreach (var payload in await source.RecentAsync(since, ct))
-                    if (payload.Id > 0 && await notifications.RecordAsync(payload, JsonSerializer.Serialize(payload), ct))
+                    if (payload.Id > 0 && await notifications.RecordAsync(payload, JsonSerializer.Serialize(payload), ct, source.Name))
                         added++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -90,32 +90,53 @@ public sealed class BankTransferReconcileWorker(IServiceScopeFactory scopes, IOp
     }
 }
 
-// SePay User API: GET {ApiBaseUrl}/userapi/transactions/list?account_number=&transaction_date_min=&limit= , header Authorization: Bearer <API token>.
-// ⚠️ Tên trường theo tài liệu SePay (developer.sepay.vn, "API giao dịch") — kiểm lại khi có API token thật (live check chỉ đọc).
+// SePay User API v2 (developer.sepay.vn/vi/sepay-api/v2/giao-dich/danh-sach): GET {ApiBaseUrl}/transactions?transfer_type=in&transaction_date_from=
+// (giờ VN "yyyy-MM-dd HH:mm:ss")&per_page=100&page=n, header Authorization: Bearer <token>. Production https://userapi.sepay.vn/v2,
+// sandbox https://userapi-sandbox.sepay.vn/v2 (token riêng từng môi trường). User-Agent trung thực = tên ứng dụng (Cloudflare của SePay chặn client không rõ).
 public sealed class SePayTransactionSource(HttpClient http, IOptions<SePayOptions> options) : IBankTransactionSource
 {
+    private const int MaxPages = 5;
     private static readonly TimeZoneInfo Vietnam = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
-    public string Name => "SEPAY";
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ApiToken) && !string.IsNullOrWhiteSpace(options.Value.BankAccountNumber);
+    public string Name => SePayTransactionRules.ApiProvider;
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(options.Value.ApiToken);
 
     public async Task<IReadOnlyList<SePayWebhookPayload>> RecentAsync(DateTime sinceUtc, CancellationToken ct = default)
     {
         var o = options.Value;
         var since = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(sinceUtc, DateTimeKind.Utc), Vietnam).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-        var url = $"{o.ApiBaseUrl.TrimEnd('/')}/userapi/transactions/list?account_number={Uri.EscapeDataString(o.BankAccountNumber!)}" +
-                  $"&transaction_date_min={Uri.EscapeDataString(since)}&limit=200";
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.ApiToken);
-        using var response = await http.SendAsync(request, ct);
-        response.EnsureSuccessStatusCode();
-        var body = await JsonSerializer.DeserializeAsync<SePayTransactionList>(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-        return (body?.Transactions ?? []).Select(SePayTransactionRules.ToPayload).Where(x => x != null).Select(x => x!).ToList();
+        var result = new List<SePayWebhookPayload>();
+        for (var page = 1; page <= MaxPages; page++)
+        {
+            var url = $"{o.ApiBaseUrl.TrimEnd('/')}/transactions?transfer_type=in&per_page=100&page={page}&transaction_date_sort=asc" +
+                      $"&transaction_date_from={Uri.EscapeDataString(since)}";
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.ApiToken);
+            using var response = await http.SendAsync(request, ct);
+            response.EnsureSuccessStatusCode();
+            var body = await JsonSerializer.DeserializeAsync<SePayTransactionPage>(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            result.AddRange((body?.Data ?? []).Select(SePayTransactionRules.ToPayload).Where(x => x != null).Select(x => x!)
+                .Where(x => o.BankAccountNumber == null || x.AccountNumber == null || x.AccountNumber == o.BankAccountNumber));
+            if (body?.Meta?.Pagination?.HasMore != true)
+                break;
+        }
+        return result;
     }
 }
 
-public sealed class SePayTransactionList
+public sealed class SePayTransactionPage
 {
-    [JsonPropertyName("transactions")] public List<SePayApiTransaction>? Transactions { get; set; }
+    [JsonPropertyName("data")] public List<SePayApiTransaction>? Data { get; set; }
+    [JsonPropertyName("meta")] public SePayPageMeta? Meta { get; set; }
+}
+
+public sealed class SePayPageMeta
+{
+    [JsonPropertyName("pagination")] public SePayPagination? Pagination { get; set; }
+}
+
+public sealed class SePayPagination
+{
+    [JsonPropertyName("has_more")] public bool HasMore { get; set; }
 }
 
 public sealed class SePayApiTransaction
@@ -123,35 +144,44 @@ public sealed class SePayApiTransaction
     [JsonPropertyName("id")] public string? Id { get; set; }
     [JsonPropertyName("bank_brand_name")] public string? BankBrandName { get; set; }
     [JsonPropertyName("account_number")] public string? AccountNumber { get; set; }
+    [JsonPropertyName("va")] public string? Va { get; set; }
     [JsonPropertyName("transaction_date")] public string? TransactionDate { get; set; }
-    [JsonPropertyName("amount_out")] public string? AmountOut { get; set; }
-    [JsonPropertyName("amount_in")] public string? AmountIn { get; set; }
-    [JsonPropertyName("accumulated")] public string? Accumulated { get; set; }
+    [JsonPropertyName("transfer_type")] public string? TransferType { get; set; }
+    [JsonPropertyName("amount_in")] public decimal AmountIn { get; set; }
+    [JsonPropertyName("amount_out")] public decimal AmountOut { get; set; }
+    [JsonPropertyName("accumulated")] public decimal Accumulated { get; set; }
     [JsonPropertyName("transaction_content")] public string? Content { get; set; }
     [JsonPropertyName("reference_number")] public string? ReferenceNumber { get; set; }
     [JsonPropertyName("code")] public string? Code { get; set; }
-    [JsonPropertyName("sub_account")] public string? SubAccount { get; set; }
 }
 
 public static class SePayTransactionRules
 {
-    // API trả số tiền dạng chuỗi ("150000.00"); giao dịch vào: amount_in > 0. Id không đọc được → bỏ qua
-    public static SePayWebhookPayload? ToPayload(SePayApiTransaction x)
+    // Bản ghi từ API mang nhà cung cấp riêng: id API v2 là UUID, id webhook là số → không cùng khóa (trùng lặp chặn bằng khóa tự nhiên)
+    public const string ApiProvider = "SEPAY-API";
+
+    // Id UUID → số 63-bit ổn định (khóa unique (nhà cung cấp, id) chống ghi lại cùng giao dịch API). Id rỗng → bỏ qua
+    public static long StableId(string? id)
     {
-        if (!long.TryParse(x.Id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) || id <= 0)
-            return null;
-        var amountIn = Amount(x.AmountIn);
-        var incoming = amountIn > 0;
-        return new SePayWebhookPayload
-        {
-            Id = id, Gateway = x.BankBrandName, TransactionDate = x.TransactionDate, AccountNumber = x.AccountNumber, SubAccount = x.SubAccount,
-            Code = x.Code, Content = x.Content, TransferType = incoming ? "in" : "out", TransferAmount = incoming ? amountIn : Amount(x.AmountOut),
-            Accumulated = Amount(x.Accumulated), ReferenceCode = x.ReferenceNumber, Description = "SePay API (đối soát chủ động)"
-        };
+        if (string.IsNullOrWhiteSpace(id))
+            return 0;
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(id.Trim().ToLowerInvariant()));
+        return (long)(BitConverter.ToUInt64(hash, 0) & long.MaxValue) is var v && v > 0 ? v : 1;
     }
 
-    private static decimal Amount(string? value) =>
-        decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) ? amount : 0m;
+    public static SePayWebhookPayload? ToPayload(SePayApiTransaction x)
+    {
+        var id = StableId(x.Id);
+        if (id == 0)
+            return null;
+        var incoming = string.Equals(x.TransferType, "in", StringComparison.OrdinalIgnoreCase) || (x.TransferType == null && x.AmountIn > 0);
+        return new SePayWebhookPayload
+        {
+            Id = id, Gateway = x.BankBrandName, TransactionDate = x.TransactionDate, AccountNumber = x.AccountNumber, SubAccount = x.Va,
+            Code = x.Code, Content = x.Content, TransferType = incoming ? "in" : "out", TransferAmount = incoming ? x.AmountIn : x.AmountOut,
+            Accumulated = x.Accumulated, ReferenceCode = x.ReferenceNumber, Description = "SePay API v2 (đối soát chủ động)"
+        };
+    }
 
     // Chuyển khoản tay: mã giao dịch thu ngân nhập khớp mã tham chiếu ngân hàng hoặc nằm trong nội dung chuyển khoản (≥ 6 ký tự)
     public static bool ReferenceMatches(string reference, string? referenceCode, string? content) =>
