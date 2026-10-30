@@ -44,6 +44,12 @@ public static class SeedData
             {
                 Id = 7,
                 RoleName = "Accountant"
+            },
+            // s15v F&B 2b (BK4): nhân viên bếp / pha chế (phiếu bếp theo cửa hàng được phân công)
+            new Role
+            {
+                Id = 8,
+                RoleName = "Kitchen"
             }
         );
 

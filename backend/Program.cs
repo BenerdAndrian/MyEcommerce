@@ -118,7 +118,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 OnMessageReceived = context =>
                 {
                     var token = context.Request.Query["access_token"];
-                    if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments(NotificationHub.Path))
+                    if (!string.IsNullOrEmpty(token) && (context.HttpContext.Request.Path.StartsWithSegments(NotificationHub.Path)
+                                                         || context.HttpContext.Request.Path.StartsWithSegments(KitchenHub.Path)))
                         context.Token = token;
                     return Task.CompletedTask;
                 }
@@ -193,6 +194,7 @@ app.UseRateLimiter();
 app.MapHealthEndpoints();
 app.MapControllers();
 app.MapHub<NotificationHub>(NotificationHub.Path);
+app.MapHub<KitchenHub>(KitchenHub.Path);
 
 
 

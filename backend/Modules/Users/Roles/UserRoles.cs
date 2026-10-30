@@ -240,7 +240,7 @@ public class UserRolesController : ControllerBase
 // Áp khi gán role bổ sung (UserRoleService.AddAsync) và khi đổi role chính (UserService.UpdateUserById).
 public static class PrivilegedRoles
 {
-    public static readonly IReadOnlySet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Admin", "Warehouse", StoreRules.CashierRole, StoreRules.StoreManagerRole, InvoiceSeriesRules.AccountantRole };
+    public static readonly IReadOnlySet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Admin", "Warehouse", StoreRules.CashierRole, StoreRules.StoreManagerRole, InvoiceSeriesRules.AccountantRole, StoreRules.KitchenRole };
 
     public static void EnsureCanHold(User user, string roleName)
     {
