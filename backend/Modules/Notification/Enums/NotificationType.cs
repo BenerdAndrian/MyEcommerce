@@ -74,5 +74,8 @@ public enum NotificationTypes
     InvoiceRevenueThreshold,
     // s15v F&B 1e-2: phiếu mua nhanh vượt hạn mức chờ Admin duyệt / Admin đã quyết định
     QuickPurchaseReviewPending,
-    QuickPurchaseReviewed
+    QuickPurchaseReviewed,
+    // s15v F&B 1e-3: người ứng được hoàn / chuyển vốn góp / dòng bị đảo; khoản ứng quá hạn chưa hoàn
+    ExpenseAdvanceUpdated,
+    ExpenseAdvanceOverdue
 }

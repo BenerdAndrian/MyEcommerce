@@ -127,6 +127,8 @@ public static class BusinessSettingKeys
     public const string AccountDeletionReminderDays = "Accounts.DeletionReminderDays";
     // s15v F&B 1e-2 (FB21): phiếu mua nhanh lớn hơn mức này vẫn ghi ngay nhưng chờ Admin duyệt (0 = không cần duyệt)
     public const string PurchasingQuickPurchaseReviewAmount = "Purchasing.QuickPurchaseReviewAmount";
+    // s15v F&B 1e-3 (FB20d): khoản ứng chưa hoàn quá bao nhiêu ngày thì nhắc (nhắc lại mỗi N ngày; 0 = không nhắc)
+    public const string PurchasingAdvanceReminderDays = "Purchasing.AdvanceReminderDays";
 
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
         new[]
@@ -199,6 +201,8 @@ public static class BusinessSettingKeys
                 "Nhắc khách bao nhiêu ngày trước khi xóa tài khoản theo yêu cầu (đăng nhập để hủy); 0 = không nhắc"),
             new BusinessSettingDefinition(PurchasingQuickPurchaseReviewAmount, 2_000_000, 0, 1_000_000_000, "currency",
                 "Phiếu mua nhanh (đi chợ) có tổng tiền lớn hơn mức này: vẫn nhập kho ngay nhưng chờ Admin duyệt; 0 = không cần duyệt"),
+            new BusinessSettingDefinition(PurchasingAdvanceReminderDays, 7, 0, 90, "days",
+                "Khoản tiền ứng đi chợ chưa hoàn quá bao nhiêu ngày thì nhắc Admin + người phụ trách kho (nhắc lại mỗi chừng ấy ngày); 0 = không nhắc"),
             new BusinessSettingDefinition(PackingRequireScanBeforeConfirm, 0, 0, 1, "flag",
                 "1 = kho phải quét mã đủ mọi sản phẩm trong kiện trước khi xác nhận đóng gói"),
         }.ToDictionary(x => x.Key, StringComparer.Ordinal);
