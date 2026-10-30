@@ -356,28 +356,67 @@ public class InventoryService : IInventoryService
         await ChangeSoldQuantityAsync(dishVariantId, -dishQuantity);
     }
 
-    public async Task<decimal?> WriteOffAsync(int productVariantId, int warehouseId, int quantity, int writeOffId, string reason)
+    public Task<decimal?> WriteOffAsync(int productVariantId, int warehouseId, int quantity, int writeOffId, string reason) =>
+        IssueFreeStockAsync(productVariantId, warehouseId, quantity, reason, "hủy", x => (x.Type, x.StockWriteOffId) = (InventoryTransactionType.WriteOff, writeOffId));
+
+    public Task<decimal?> ProductionConsumeAsync(int productVariantId, int warehouseId, int quantity, int productionId, string reason) =>
+        IssueFreeStockAsync(productVariantId, warehouseId, quantity, reason, "dùng nấu mẻ",
+            x => (x.Type, x.SourceType, x.StockProductionId) = (InventoryTransactionType.ProductionOut, InventorySourceType.Production, productionId));
+
+    public async Task<decimal?> ProductionOutputAsync(int productVariantId, int warehouseId, int quantity, decimal? unitCost, int productionId, string reason)
     {
         if (quantity <= 0)
-            throw new BadRequestException("Số lượng hủy phải lớn hơn 0.");
+            throw new BadRequestException("Sản lượng phải lớn hơn 0.");
+        if (!await TracksOwnStockAsync(productVariantId))
+            throw new BadRequestException(ProductStockTrackingRules.NoOwnStockMessage);
+        var existing = await OnHandAllWarehousesAsync(productVariantId);
+        var cost = await ApplyReceiptCostAsync(productVariantId, existing, quantity, unitCost);
+        var stock = await _StockRepository.GetStockAsync(productVariantId, warehouseId);
+        if (stock == null)
+        {
+            stock = new Stock { ProductVariantID = productVariantId, WarehouseID = warehouseId, OnHand = 0, ReservedQuantity = 0 };
+            await _StockRepository.AddAsync(stock);
+        }
+        stock.OnHand += quantity;
+        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        {
+            Stock = stock,
+            Type = InventoryTransactionType.ProductionIn,
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
+            Quantity = quantity,
+            Reason = reason.Length <= 255 ? reason : reason[..255],
+            SourceType = InventorySourceType.Production,
+            StockProductionId = productionId,
+            UnitCost = cost,
+            CreatedAt = DateTime.UtcNow
+        });
+        return cost;
+    }
+
+    // Một chỗ cho mọi lần xuất khỏi phần CÒN TRỐNG (OnHand − Reserved) theo giá vốn bình quân: hủy hàng, nấu mẻ.
+    // ⚙️ Stock có concurrency token → quầy / đơn tranh cùng lúc: bên sau 409 ở SaveChanges của caller.
+    private async Task<decimal?> IssueFreeStockAsync(int productVariantId, int warehouseId, int quantity, string reason, string action, Action<InventoryTransaction> link)
+    {
+        if (quantity <= 0)
+            throw new BadRequestException($"Số lượng {action} phải lớn hơn 0.");
         var stock = await _StockRepository.GetStockAsync(productVariantId, warehouseId);
         var sku = await _db.Set<ProductVariants>().Where(x => x.Id == productVariantId).Select(x => x.SKU).SingleOrDefaultAsync()
                   ?? throw new NotFoundException("Không tìm thấy sản phẩm.");
         if (stock == null || stock.Available < quantity)
-            throw new BadRequestException($"{sku}: chỉ hủy được phần còn trống ({Math.Max(0, stock?.Available ?? 0)}), không lấy hàng đang giữ cho đơn.");
+            throw new BadRequestException($"{sku}: chỉ {action} được phần còn trống ({Math.Max(0, stock?.Available ?? 0)}), không lấy hàng đang giữ cho đơn.");
         stock.OnHand -= quantity;
         var unitCost = (await _variantCosts.GetTrackedAsync(productVariantId))?.AverageCost;
-        await _inventoryTransactionRepository.AddAsync(new InventoryTransaction
+        var entry = new InventoryTransaction
         {
             Stock = stock,
-            Type = InventoryTransactionType.WriteOff,
             QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
             Quantity = quantity,
             Reason = reason.Length <= 255 ? reason : reason[..255],
             UnitCost = unitCost,
-            StockWriteOffId = writeOffId,
             CreatedAt = DateTime.UtcNow
-        });
+        };
+        link(entry);
+        await _inventoryTransactionRepository.AddAsync(entry);
         return unitCost;
     }
 

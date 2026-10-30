@@ -13,5 +13,8 @@ public enum InventoryTransactionType
     ConvertOut,
     ConvertIn,
     // s15v F&B 1c: hủy hàng / hao hụt (phiếu StockWriteOffs)
-    WriteOff
+    WriteOff,
+    // s15v F&B 2a: phiếu nấu mẻ (StockProductions) — xuất nguyên liệu / nhập bán thành phẩm (đảo phiếu dùng ngược lại)
+    ProductionOut,
+    ProductionIn
 }

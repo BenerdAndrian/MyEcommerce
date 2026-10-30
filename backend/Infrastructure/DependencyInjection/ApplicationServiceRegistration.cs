@@ -422,6 +422,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IOrderLineStock, OrderLineStock>();
         services.AddScoped<ISellableStock, SellableStock>();
         services.AddScoped<IStockWriteOffService, StockWriteOffService>();
+        // s15v F&B 2a: công thức mẻ + phiếu nấu mẻ (bán thành phẩm / thành phẩm)
+        services.AddScoped<IStockProductionService, StockProductionService>();
         // s15v F&B 1e-1: đơn vị mua quy đổi (FB4)
         services.AddScoped<IPurchaseUnitService, PurchaseUnitService>();
         // s15v F&B 1e-2: phiếu mua nhanh; chi từ két = điểm mở rộng (module POS thay NoStoreCashDrawer)

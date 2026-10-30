@@ -58,6 +58,11 @@ public interface IInventoryService
     // giá vốn bình quân lúc hủy (trả về; null = chưa có giá vốn). Bình quân không đổi; không đổi số đã bán.
     Task<decimal?> WriteOffAsync(int productVariantId, int warehouseId, int quantity, int writeOffId, string reason);
 
+    // s15v F&B 2a (không SaveChanges): nấu mẻ — xuất khỏi phần còn trống theo giá vốn bình quân (trả về giá; null = chưa có),
+    // nhập thành phẩm như một lần nhập có giá (bình quân liên hoàn; unitCost null = giữ bình quân) → giá ghi sổ
+    Task<decimal?> ProductionConsumeAsync(int productVariantId, int warehouseId, int quantity, int productionId, string reason);
+    Task<decimal?> ProductionOutputAsync(int productVariantId, int warehouseId, int quantity, decimal? unitCost, int productionId, string reason);
+
     // Task<StockResponseDto> ReturnStockAsync(ReturnInventoryDto dto);
 }
 
