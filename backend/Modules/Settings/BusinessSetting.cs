@@ -139,10 +139,32 @@ public static class BusinessSettingKeys
     public const string PurchasingAdvanceReminderDays = "Purchasing.AdvanceReminderDays";
     // s15v F&B 1f: món còn làm được ≤ N phần → cảnh báo (mặc định khi món / sản phẩm không có ngưỡng riêng; 0 = không cảnh báo)
     public const string FoodLowPortionsDefault = "Food.LowPortionsDefault";
+    public const string DineInReservationDurationMinutes = "DineIn.ReservationDurationMinutes";
+    public const string DineInReservationHoldBeforeMinutes = "DineIn.ReservationHoldBeforeMinutes";
+    public const string DineInReservationLateReleaseMinutes = "DineIn.ReservationLateReleaseMinutes";
+    // Khách tự đặt: tối đa N lượt đang chờ quán xác nhận (mọi cửa hàng) — chống spam lịch
+    public const string DineInReservationMaxPendingPerCustomer = "DineIn.ReservationMaxPendingPerCustomer";
+    // 2e-2 cọc đặt bàn (design/dine-in.md §5.1): công tắc (tắt = không cần cọc), mức, trừ vào hóa đơn, hạn trả, ngưỡng hủy được hoàn
+    public const string DineInReservationDepositEnabled = "DineIn.ReservationDepositEnabled";
+    public const string DineInReservationDepositMode = "DineIn.ReservationDepositMode";
+    public const string DineInReservationDepositAmount = "DineIn.ReservationDepositAmount";
+    public const string DineInReservationDepositOnBillEnabled = "DineIn.ReservationDepositOnBillEnabled";
+    public const string DineInReservationDepositPayMinutes = "DineIn.ReservationDepositPayMinutes";
+    public const string DineInReservationFreeCancelHours = "DineIn.ReservationFreeCancelHours";
 
     public static readonly IReadOnlyDictionary<string, BusinessSettingDefinition> All =
         new[]
         {
+            new BusinessSettingDefinition(DineInReservationDurationMinutes, 120, 15, 1440, "minutes", "Thời lượng một lượt đặt bàn (chụp lúc tạo)"),
+            new BusinessSettingDefinition(DineInReservationHoldBeforeMinutes, 30, 0, 1440, "minutes", "Giữ bàn trước giờ hẹn bao nhiêu phút (chụp lúc tạo)"),
+            new BusinessSettingDefinition(DineInReservationLateReleaseMinutes, 15, 1, 240, "minutes", "Quá giờ hẹn bao nhiêu phút thì ghi không đến và nhả bàn (chụp lúc tạo)"),
+            new BusinessSettingDefinition(DineInReservationMaxPendingPerCustomer, 3, 1, 20, "count", "Khách tự đặt: số lượt đặt bàn chờ xác nhận tối đa của một khách"),
+            new BusinessSettingDefinition(DineInReservationDepositEnabled, 0, 0, 1, "flag", "Đặt bàn cần cọc (0 = không cần cọc)"),
+            new BusinessSettingDefinition(DineInReservationDepositMode, 0, 0, 1, "flag", "Mức cọc: 0 = cố định một lượt, 1 = nhân số khách"),
+            new BusinessSettingDefinition(DineInReservationDepositAmount, 100_000, 0, 100_000_000, "currency", "Tiền cọc đặt bàn (một lượt hoặc mỗi khách)"),
+            new BusinessSettingDefinition(DineInReservationDepositOnBillEnabled, 1, 0, 1, "flag", "Trừ cọc vào hóa đơn bàn khi khách đến ăn"),
+            new BusinessSettingDefinition(DineInReservationDepositPayMinutes, 30, 5, 1440, "minutes", "Hạn trả cọc sau khi quán xác nhận (quá hạn tự hủy)"),
+            new BusinessSettingDefinition(DineInReservationFreeCancelHours, 24, 0, 720, "hours", "Hủy trước giờ hẹn bao nhiêu giờ thì được hoàn cọc"),
             new BusinessSettingDefinition(UnpaidOnlineOrderTimeoutMinutes, 60, 5, 7 * 24 * 60, "minutes",
                 "Thời hạn thanh toán online trước khi đơn bị hủy tự động"),
             new BusinessSettingDefinition(AfterSalesRequestWindowDays, 15, 1, 90, "days",

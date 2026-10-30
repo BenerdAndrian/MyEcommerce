@@ -102,6 +102,10 @@ public enum PaymentRefundReason
     AfterSaleAddOn,
     // s15v (design/pos-line-cancel.md): hủy riêng một dòng (một phần số lượng) tại quầy trong ca — số tiền theo PosLineCancelRules
     PosLineCancelled,
+    // DineIn 2e-2: phần cọc đặt bàn đã trừ vào hóa đơn bàn (bù trừ, hoàn tất không chi tiền)
+    ReservationDepositApplied,
+    // DineIn 2e-2: trả lại cọc (khách hủy sớm, quán hủy, ngoại lệ của quản lý, phần dư sau bữa ăn)
+    ReservationDepositReturned,
 }
 
 // Giá trị int giữ nguyên với dữ liệu cũ: 0 = Pending (yêu cầu đã tạo), 1 = Completed (đã hoàn thành công)

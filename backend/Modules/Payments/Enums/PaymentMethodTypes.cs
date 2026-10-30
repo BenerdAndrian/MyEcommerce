@@ -11,7 +11,9 @@ public enum PaymentMethodType
     // s15v: đổi hàng tại quầy — giá trị hàng trả bù thẳng vào đơn mới (không có tiền đi qua). Không bao giờ chọn được khi bán
     ExchangeCredit = 5,
     // s15v CC1a (CC2 b): đơn online nhận tại cửa hàng, khách trả tại quầy lúc nhận hàng
-    PayAtStore = 6
+    PayAtStore = 6,
+    // DineIn 2e-2: phần cọc đặt bàn trừ vào hóa đơn bàn (hệ thống tự tạo, không chọn được khi bán; tiền thật nằm ở đơn cọc)
+    ReservationDeposit = 7
 }
 
 // Phương thức nào dùng ở kênh nào: một chỗ cho checkout online và quầy POS
@@ -36,5 +38,5 @@ public static class PaymentMethodRules
 
     // Hoàn tại quầy bằng tiền mặt từ két: phần trả tiền mặt và phần bù trừ hàng đổi (giá trị gốc đã nằm ở đơn cũ)
     public static bool RefundsAsCashAtCounter(PaymentMethodType type) =>
-        type is PaymentMethodType.Cash or PaymentMethodType.ExchangeCredit;
+        type is PaymentMethodType.Cash or PaymentMethodType.ExchangeCredit or PaymentMethodType.ReservationDeposit;
 }

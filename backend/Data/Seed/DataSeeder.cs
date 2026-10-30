@@ -758,6 +758,15 @@ public static class SeedData
                 PaymentCode = "PAY_AT_STORE",
                 PaymentMethodType = PaymentMethodType.PayAtStore,
                 isActive = true
+            },
+            // DineIn 2e-2: trừ cọc đặt bàn vào hóa đơn bàn (hệ thống tự tạo)
+            new PaymentMethods
+            {
+                Id = 8,
+                PaymentName = "Trừ cọc đặt bàn",
+                PaymentCode = "RESERVATION_DEPOSIT",
+                PaymentMethodType = PaymentMethodType.ReservationDeposit,
+                isActive = true
             }
         );
 
