@@ -14,7 +14,7 @@ public interface ISellableStock
     Task<IReadOnlySet<int>> MadeToOrderAsync(IReadOnlyCollection<int> variantIds, CancellationToken ct = default);
 }
 
-public sealed class SellableStock(StoreDbContext db, IRecipeBook recipeBook) : ISellableStock
+public sealed class SellableStock(StoreDbContext db, IRecipeBook recipeBook, IStockLotLedger lots) : ISellableStock
 {
     public async Task<IReadOnlySet<int>> MadeToOrderAsync(IReadOnlyCollection<int> variantIds, CancellationToken ct = default)
     {
@@ -30,6 +30,15 @@ public sealed class SellableStock(StoreDbContext db, IRecipeBook recipeBook) : I
         var dishIds = (await MadeToOrderAsync(ids, ct)).ToList();
         var stocked = ids.Except(dishIds).ToList();
         var rows = await db.Set<Stock>().AsNoTracking().Where(x => stocked.Contains(x.ProductVariantID)).ToListAsync(ct);
+        // Hàng theo lô: bỏ phần hết hạn khỏi tồn bán được (giữ hàng không nhận hàng hết hạn) — luật IngredientStock.UsableFree.
+        // Dòng không track, chỉ để lập kế hoạch → sửa OnHand trên bản đọc, không ghi DB.
+        foreach (var warehouse in rows.GroupBy(x => x.WarehouseID).ToList())
+        {
+            var expired = await lots.ExpiredQuantitiesAsync(warehouse.Key, warehouse.Select(x => x.ProductVariantID).ToList());
+            foreach (var row in warehouse)
+                if (expired.GetValueOrDefault(row.ProductVariantID) is var quantity and > 0)
+                    row.OnHand = row.ReservedQuantity + new IngredientStock(row.OnHand, row.ReservedQuantity, quantity).UsableFree;
+        }
         if (dishIds.Count == 0)
             return rows;
 

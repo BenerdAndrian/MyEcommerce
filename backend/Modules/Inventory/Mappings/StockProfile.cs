@@ -8,7 +8,10 @@ public class StockProfile : Profile
         CreateMap<Stock, StockResponseDto>()
             .ForMember(x => x.StockID, opt => opt.MapFrom(x => x.Id))
             .ForMember(x => x.ProductVariantName, opt => opt.MapFrom(x => x.ProductVariants != null ? x.ProductVariants.SKU : string.Empty))
-            .ForMember(x => x.WarehouseName, opt => opt.MapFrom(x => x.Warehouse != null ? x.Warehouse.WarehouseName : string.Empty));
+            .ForMember(x => x.WarehouseName, opt => opt.MapFrom(x => x.Warehouse != null ? x.Warehouse.WarehouseName : string.Empty))
+            // Điền sau bởi InventoryService.WithExpiryAsync (module lô)
+            .ForMember(x => x.Expired, opt => opt.Ignore())
+            .ForMember(x => x.UsableAvailable, opt => opt.Ignore());
 
         // DTO "ProductQuantity" = số tồn (OnHand); trước đây không map nên tồn mới luôn = 0
         CreateMap<CreateStockDto, Stock>()

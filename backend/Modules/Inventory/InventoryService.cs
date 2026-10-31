@@ -75,7 +75,22 @@ public class InventoryService : IInventoryService
         var stocks = await _StockRepository.GetAllAsync();
         if (viewable != null)
             stocks = stocks.Where(x => viewable.Contains(x.WarehouseID)).ToList();
-        return _mapper.Map<List<StockResponseDto>>(stocks);
+        return await WithExpiryAsync(_mapper.Map<List<StockResponseDto>>(stocks));
+    }
+
+    // Màn hình tồn: thêm phần hết hạn + phần dùng được (luật IngredientStock.UsableFree; không theo lô → hết hạn 0)
+    private async Task<List<StockResponseDto>> WithExpiryAsync(List<StockResponseDto> rows)
+    {
+        foreach (var warehouse in rows.GroupBy(x => x.WarehouseID))
+        {
+            var expired = await _lots.ExpiredQuantitiesAsync(warehouse.Key, warehouse.Select(x => x.ProductVariantID).ToList());
+            foreach (var row in warehouse)
+            {
+                row.Expired = expired.GetValueOrDefault(row.ProductVariantID);
+                row.UsableAvailable = new IngredientStock(row.OnHand, row.ReservedQuantity, row.Expired).UsableFree;
+            }
+        }
+        return rows;
     }
 
     public async Task<StockResponseDto> GetByIdAsync(int stockId)
@@ -83,7 +98,7 @@ public class InventoryService : IInventoryService
         var stock = await _StockRepository.GetByIdAsync(stockId);
         if (stock == null) throw new NotFoundException("không tìm thấy stock.");
         await _warehouseScope.EnsureAsync(stock.WarehouseID, WarehouseAccess.View);
-        return _mapper.Map<StockResponseDto>(stock);
+        return (await WithExpiryAsync([_mapper.Map<StockResponseDto>(stock)])).Single();
     }
 
     public async Task<List<StockResponseDto>> GetByProductVariantIdAsync(
@@ -94,7 +109,7 @@ public class InventoryService : IInventoryService
         var viewable = await _warehouseScope.ViewableWarehouseIdsAsync();
         if (viewable != null)
             stock = stock.Where(x => viewable.Contains(x.WarehouseID)).ToList();
-        return _mapper.Map<List<StockResponseDto>>(stock);
+        return await WithExpiryAsync(_mapper.Map<List<StockResponseDto>>(stock));
     }
 
     public async Task<List<StockResponseDto>> GetByWarehouseIdAsync(int warehouseId)
@@ -103,7 +118,7 @@ public class InventoryService : IInventoryService
         if (warehouse == null) throw new NotFoundException("Kho này không tồn tại.");
         await _warehouseScope.EnsureAsync(warehouseId, WarehouseAccess.View);
         var productVariants = await _StockRepository.GetProductVariantsByWarehouseAsync(warehouseId);
-        return _mapper.Map<List<StockResponseDto>>(productVariants);
+        return await WithExpiryAsync(_mapper.Map<List<StockResponseDto>>(productVariants));
     }
 
     public async Task<StockResponseDto> ReceiveStockAsync(

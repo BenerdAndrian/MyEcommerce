@@ -13,7 +13,8 @@ public sealed record DishAvailability(bool HasRecipe, bool SoldOut, int Portions
     public int PortionsHeldForOrders => Math.Max(0, PortionsOnHand - PortionsIncludingExpired);
 }
 
-// Tồn một nguyên liệu tại kho khi tính phần: hiện có, đang giữ cho đơn, đã hết hạn (module lô; 0 khi không theo lô)
+// Tồn một hàng (nguyên liệu hoặc hàng bán thường) tại kho: hiện có, đang giữ cho đơn, đã hết hạn (module lô; 0 khi không theo lô).
+// UsableFree là luật duy nhất cho "còn bán / dùng được" ở thực đơn, quầy, online, màn hình tồn kho.
 public sealed record IngredientStock(int OnHand, int Reserved, int Expired)
 {
     public static readonly IngredientStock None = new(0, 0, 0);
