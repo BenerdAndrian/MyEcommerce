@@ -72,6 +72,8 @@ public static class BusinessSettingKeys
 
     // P4: 1 = phải quét đủ mã mọi đơn vị trong kiện mới xác nhận đóng gói được; 0 = quét là tùy chọn (mặc định)
     public const string PackingRequireScanBeforeConfirm = "Packing.RequireScanBeforeConfirm";
+    // 2026-10-31: label đã mua quá N giờ mà hãng chưa lấy hàng → báo kho + Admin (0 = không báo)
+    public const string ShippingPickupDelayAlertHours = "Shipping.PickupDelayAlertHours";
 
     // P6: thuế suất VAT (%) tách từ giá bán đã gồm thuế khi lập hóa đơn (snapshot trên hóa đơn) — CHỜ kế toán xác nhận
     public const string InvoiceVatRatePercent = "Invoices.VatRatePercent";
@@ -281,5 +283,7 @@ public static class BusinessSettingKeys
                 "Món làm khi gọi còn làm được bao nhiêu phần trở xuống thì cảnh báo quầy + người phụ trách kho cửa hàng (món / sản phẩm có ngưỡng riêng thì dùng ngưỡng riêng); 0 = không cảnh báo"),
             new BusinessSettingDefinition(PackingRequireScanBeforeConfirm, 0, 0, 1, "flag",
                 "1 = kho phải quét mã đủ mọi sản phẩm trong kiện trước khi xác nhận đóng gói"),
+            new BusinessSettingDefinition(ShippingPickupDelayAlertHours, 24, 0, 720, "hours",
+                "Đã mua nhãn vận chuyển quá bao nhiêu giờ mà hãng chưa lấy hàng thì báo kho + Admin (một lần mỗi nhãn); 0 = không báo"),
         }.ToDictionary(x => x.Key, StringComparer.Ordinal);
 }

@@ -482,6 +482,9 @@ public static class ApplicationServiceRegistration
         services.AddScoped<ICarrierTrackingSource, GhnTrackingSource>();
         services.AddScoped<ITrackingReconcileService, TrackingReconcileService>();
         if (workersEnabled) services.AddHostedService<TrackingReconcileWorker>();
+        // Label quá hạn mà hãng chưa lấy hàng → báo kho + Admin (BusinessSettings Shipping.PickupDelayAlertHours, 0 = tắt)
+        services.AddScoped<IShipmentPickupDelayService, ShipmentPickupDelayService>();
+        if (workersEnabled) services.AddHostedService<ShipmentPickupDelayWorker>();
 
         // Fulfillment / packing
         services.AddScoped<IFulfillmentService, FulfillmentService>();

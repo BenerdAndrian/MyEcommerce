@@ -97,16 +97,14 @@ public class GhnWebhookController : ControllerBase
         var status = GhnStatusMapper.Map(detail.Status);
 
         if (status == null)
-        {
-            if (GhnStatusMapper.NeedsManualHandling(detail.Status))
-            {
-                _logger.LogWarning(
-                    "GHN: đơn {OrderCode} ở trạng thái {Status}, cần xử lý thủ công.",
-                    payload.OrderCode,
-                    detail.Status);
-            }
-
             return Ok();
+
+        if (GhnStatusMapper.NeedsManualHandling(detail.Status))
+        {
+            _logger.LogWarning(
+                "GHN: đơn {OrderCode} ở trạng thái {Status}, cần xử lý thủ công.",
+                payload.OrderCode,
+                detail.Status);
         }
 
         await _shipmentTrackingService.ApplyCarrierTrackingUpdateAsync(
@@ -161,7 +159,8 @@ public static class GhnStatusMapper
             or "return_sorting" or "returning" or "return_fail" => ShipmentStatus.DeliveryFailed,
         "returned" => ShipmentStatus.Returned,
         "cancel" => ShipmentStatus.Cancelled,
-        // exception / lost / damage / scrap: trạng thái cuối cần người xử lý, không tự đổi parcel
+        // Sự cố cần người xử lý: không đổi parcel, ghi hành trình + báo Admin / kho (ShipmentTrackingService)
+        "exception" or "lost" or "damage" or "scrap" => ShipmentStatus.Exception,
         _ => null
     };
 

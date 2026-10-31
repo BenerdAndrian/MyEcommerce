@@ -202,6 +202,7 @@ public class TransferShippingTests
         Assert.False(TransferShippingRules.CanMove(TransferParcelStatus.Delivered, TransferParcelStatus.InTransit));
         Assert.Equal(TransferParcelStatus.InTransit, TransferShippingRules.MapCarrierStatus(ShipmentStatus.PickedUp));
         Assert.Null(TransferShippingRules.MapCarrierStatus(ShipmentStatus.PickUpScheduled));
+        Assert.Equal(TransferParcelStatus.Problem, TransferShippingRules.MapCarrierStatus(ShipmentStatus.Exception));   // mất / hỏng → báo như sự cố
         var stale = new StockTransferShipment { Status = TransferLabelStatus.Quoted, QuoteJson = "{}", QuotedAt = DateTime.UtcNow.AddHours(-1) };
         Assert.Throws<BadRequestException>(() => TransferShippingRules.EnsureQuoteFresh(stale, DateTime.UtcNow));
         Assert.Throws<BadRequestException>(() => TransferShippingRules.EnsureParcels([new() { Weight = 0, Length = 1, Width = 1, Height = 1 }]));

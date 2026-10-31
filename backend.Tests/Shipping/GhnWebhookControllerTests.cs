@@ -169,11 +169,19 @@ public class GhnWebhookControllerTests
         Assert.Equal(ShipmentStatus.InTransit, Assert.Single(run.Tracking.Applied).Status);
     }
 
-    // GHN lỗi 5xx → 503 để GHN gửi lại; đơn không có ở GHN / trạng thái cần người xử lý → 200, không đổi parcel
+    // Sự cố (mất / hỏng) đọc lại từ GHN → chuyển cho tracking dưới dạng Exception (hành trình + báo Admin / kho, kiện không đổi)
+    [Fact]
+    public async Task Incident_status_is_forwarded_as_an_exception()
+    {
+        using var run = new Run(_ => Detail("lost"));
+        Assert.Equal(200, Code(await run.PostAsync(Payload())));
+        Assert.Equal(ShipmentStatus.Exception, Assert.Single(run.Tracking.Applied).Status);
+    }
+
+    // GHN lỗi 5xx → 503 để GHN gửi lại; đơn không có ở GHN / trạng thái lạ → 200, không đổi parcel
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError, null, 503)]
     [InlineData(HttpStatusCode.BadRequest, null, 200)]
-    [InlineData(HttpStatusCode.OK, "lost", 200)]
     [InlineData(HttpStatusCode.OK, "some_new_status", 200)]
     public async Task Unverifiable_or_unmapped_states_change_nothing(HttpStatusCode carrierStatus, string? ghnStatus, int expected)
     {

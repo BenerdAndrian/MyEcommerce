@@ -23,4 +23,12 @@ public class ShipmentTrackingEventsRepository : BaseRepository<ShipmentTrackingE
             .OrderBy(x => x.OccuredAt)
             .ToListAsync();
     }
+
+    public Task<ShipmentTrackingEvent?> GetLatestAsync(int orderWarehouseShipmentId) =>
+        _dbSet
+            .AsNoTracking()
+            .Where(x => x.OrderWarehouseShipmentId == orderWarehouseShipmentId)
+            .OrderByDescending(x => x.OccuredAt)
+            .ThenByDescending(x => x.Id)
+            .FirstOrDefaultAsync();
 }

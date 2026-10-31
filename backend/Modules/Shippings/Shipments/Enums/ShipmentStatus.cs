@@ -15,5 +15,8 @@ public enum ShipmentStatus
     Delivered,
     DeliveryFailed,
     Returned,
-    Cancelled
+    Cancelled,
+    // 2026-10-31: hãng báo sự cố (GHN exception / lost / damage / scrap): không đổi trạng thái kiện,
+    // ghi vào hành trình + báo Admin và kho để xử lý (bồi thường, gửi lại, hoàn tiền)
+    Exception
 }

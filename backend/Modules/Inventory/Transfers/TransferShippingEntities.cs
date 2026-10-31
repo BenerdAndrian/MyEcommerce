@@ -248,7 +248,8 @@ public static class TransferShippingRules
     {
         ShipmentStatus.PickedUp or ShipmentStatus.InTransit or ShipmentStatus.OutForDelivery => TransferParcelStatus.InTransit,
         ShipmentStatus.Delivered => TransferParcelStatus.Delivered,
-        ShipmentStatus.DeliveryFailed or ShipmentStatus.Returned or ShipmentStatus.Cancelled => TransferParcelStatus.Problem,
+        // Exception (mất / hỏng): CarrierProblem báo Admin + kho đi như giao thất bại
+        ShipmentStatus.DeliveryFailed or ShipmentStatus.Returned or ShipmentStatus.Cancelled or ShipmentStatus.Exception => TransferParcelStatus.Problem,
         _ => null
     };
 

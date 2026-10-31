@@ -18,6 +18,7 @@ public class ShipmentTrackingService
     private readonly IAfterSalesRepository _afterSalesRepository;
 
     private readonly IEnumerable<ICarrierTrackingTarget> _otherTargets;
+    private readonly IDomainEventOutbox _outbox;
 
     public ShipmentTrackingService(
         IOrderWarehouseShipmentRepository shipmentRepository,
@@ -31,9 +32,11 @@ public class ShipmentTrackingService
         IUnitOfWork unitOfWork,
         IOrderItemLifecycleService orderItemLifecycleService,
         IAfterSalesRepository afterSalesRepository,
-        IEnumerable<ICarrierTrackingTarget> otherTargets)
+        IEnumerable<ICarrierTrackingTarget> otherTargets,
+        IDomainEventOutbox outbox)
     {
         _otherTargets = otherTargets;
+        _outbox = outbox;
         _orderItemLifecycleService = orderItemLifecycleService;
         _afterSalesRepository = afterSalesRepository;
         _parcelProviderRepository = parcelProviderRepository;
@@ -91,8 +94,40 @@ public class ShipmentTrackingService
                 "Bạn không có quyền xem đơn hàng này.");
         }
 
-        return await _shippingTrackingEventsRepository
+        var events = await _shippingTrackingEventsRepository
             .GetByOrderIdAsync(orderId);
+
+        // Dòng sự cố của hãng (mất / hỏng) chỉ nhân viên xem
+        return _currentUserService.IsInRole("Admin")
+            ? events
+            : events.Where(CarrierTimelineRules.VisibleToCustomer).ToList();
+    }
+
+    // Dòng hành trình không đổi trạng thái kiện (CarrierTimelineRules). Sự cố → sự kiện báo Admin + kho (cùng lần lưu, outbox).
+    private async Task RecordTimelineOnlyAsync(Parcel parcel, CarrierTrackingUpdate update, ParcelStatus? mapped, CancellationToken cancellationToken)
+    {
+        if (!CarrierTimelineRules.ShouldRecord(parcel.Status, update.Status, mapped))
+            return;
+
+        var shipment = parcel.OrderWarehouseShipment;
+        var latest = await _shippingTrackingEventsRepository.GetLatestAsync(shipment.Id);
+
+        if (CarrierTimelineRules.IsRepeat(latest, update.Status, update.Description))
+            return;
+
+        await _shippingTrackingEventsRepository.AddAsync(new ShipmentTrackingEvent
+        {
+            OrderWarehouseShipmentId = shipment.Id,
+            status = update.Status,
+            Description = update.Description,
+            OccuredAt = update.EffectiveAt(DateTime.UtcNow)
+        });
+
+        if (update.Status == ShipmentStatus.Exception)
+            _outbox.Add(new CarrierExceptionReported(shipment.OrderWarehouse.OrderId, shipment.Id, shipment.OrderWarehouse.WarehouseId,
+                update.TrackingCode, update.Description));
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     // =========================================================
@@ -112,9 +147,6 @@ public class ShipmentTrackingService
 
         var newStatus = MapToParcelStatus(update.Status);
 
-        if (newStatus == null)
-            return false;
-
         var parcelProvider =
             await _parcelProviderRepository.GetByTrackingNumberAsync(
                 update.TrackingCode);
@@ -131,8 +163,12 @@ public class ShipmentTrackingService
         var parcel = parcelProvider.Parcel;
         var shipment = parcel.OrderWarehouseShipment;
 
-        if (!CanMoveTo(parcel.Status, newStatus.Value))
+        // Không đổi trạng thái kiện: chỉ ghi hành trình (đang tới lấy / chặng con / sự cố) rồi trả false
+        if (newStatus == null || !CanMoveTo(parcel.Status, newStatus.Value))
+        {
+            await RecordTimelineOnlyAsync(parcel, update, newStatus, cancellationToken);
             return false;
+        }
 
         var leavesWarehouse =
             parcel.Status == ParcelStatus.LabelPurchased;

@@ -339,14 +339,17 @@ public class GhnProviderTests
         Assert.Equal(expected, GhnStatusMapper.Map(ghnStatus));
     }
 
+    // 2026-10-31: sự cố → Exception (hành trình + báo Admin / kho; ShipmentTrackingService không đổi kiện); trạng thái lạ → bỏ qua
     [Theory]
-    [InlineData("lost")]
-    [InlineData("damage")]
-    [InlineData("exception")]
-    [InlineData("unknown_new_status")]
-    public void Exceptional_or_unknown_statuses_do_not_change_parcels(string ghnStatus)
+    [InlineData("lost", ShipmentStatus.Exception)]
+    [InlineData("damage", ShipmentStatus.Exception)]
+    [InlineData("exception", ShipmentStatus.Exception)]
+    [InlineData("scrap", ShipmentStatus.Exception)]
+    [InlineData("unknown_new_status", null)]
+    public void Incident_statuses_map_to_exception_and_unknown_ones_are_ignored(string ghnStatus, ShipmentStatus? expected)
     {
-        Assert.Null(GhnStatusMapper.Map(ghnStatus));
+        Assert.Equal(expected, GhnStatusMapper.Map(ghnStatus));
+        Assert.Equal(expected == ShipmentStatus.Exception, GhnStatusMapper.NeedsManualHandling(ghnStatus));
     }
 
     [Fact]
@@ -379,7 +382,8 @@ public class GhnProviderTests
     [Theory]
     [InlineData("delivered", ShipmentStatus.Delivered)]
     [InlineData("transporting", ShipmentStatus.InTransit)]
-    [InlineData("lost", null)]
+    [InlineData("lost", ShipmentStatus.Exception)]
+    [InlineData("some_new_status", null)]
     public async Task Tracking_source_maps_the_current_order_detail_like_the_webhook(string ghnStatus, ShipmentStatus? expected)
     {
         var (provider, handler) = Create((_, _) => Json(

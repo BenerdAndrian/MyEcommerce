@@ -84,5 +84,8 @@ public enum NotificationTypes
     StockLotsExpiryAlert,
     // s15v F&B 3b: phiếu kiểm kê chờ duyệt / đã duyệt hoặc không duyệt
     StocktakeReviewPending,
-    StocktakeReviewed
+    StocktakeReviewed,
+    // 2026-10-31: hãng báo sự cố với kiện (mất / hỏng / ngoại lệ); label đã mua quá hạn mà hãng chưa lấy hàng
+    CarrierShipmentException,
+    ShipmentPickupDelayed
 }

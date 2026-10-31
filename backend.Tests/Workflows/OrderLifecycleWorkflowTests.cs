@@ -82,8 +82,8 @@ public class OrderLifecycleWorkflowTests
         Assert.Equal(OrderFulfillmentStatus.PendingConfirmation, order.OrderFulfillmentStatus);
     }
 
-    // Đơn đã trả tiền, đóng gói, mua label (carrier giả) → mã vận đơn
-    private static async Task<(AppHarness App, int OrderId, string TrackingCode)> LabelledOrderAsync()
+    // Đơn đã trả tiền, đóng gói, mua label (carrier giả) → mã vận đơn (dùng chung cho test tracking khác)
+    internal static async Task<(AppHarness App, int OrderId, string TrackingCode)> LabelledOrderAsync()
     {
         var (app, placed, query) = await PlaceVnPayOrderAsync();
         Assert.Equal("00", await SendIpnAsync(app, Ipn(query, "00")));

@@ -46,11 +46,9 @@ public sealed class GhnTrackingSource(GhnProvider ghn, StoreDbContext db, ILogge
 
         var status = GhnStatusMapper.Map(detail.Status);
         if (status == null)
-        {
-            if (GhnStatusMapper.NeedsManualHandling(detail.Status))
-                logger.LogWarning("GHN: đơn {OrderCode} ở trạng thái {Status}, cần xử lý thủ công.", trackingNumber, detail.Status);
             return null;
-        }
+        if (GhnStatusMapper.NeedsManualHandling(detail.Status))
+            logger.LogWarning("GHN: đơn {OrderCode} ở trạng thái {Status}, cần xử lý thủ công.", trackingNumber, detail.Status);
 
         return GhnStatusMapper.ToUpdate(trackingNumber, detail.Status, status.Value, detail.UpdatedDate);
     }

@@ -76,6 +76,9 @@ public class OrderWarehouseShipment : Entity
 
     public DateTime? LabelPurchasedAt { get; set; }
 
+    // ⚙️ Lần báo "hãng chưa lấy hàng" gần nhất (ShipmentPickupDelayService). Báo lại khi mua label mới (< LabelPurchasedAt)
+    public DateTime? PickupDelayAlertedAt { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
