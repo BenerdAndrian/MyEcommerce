@@ -520,7 +520,7 @@ public static class ApplicationServiceRegistration
         services.AddPosModule(workersEnabled);
         services.AddFoodServiceModule(workersEnabled);
         // F&B 3a: lô + hạn sử dụng (thay NoStockLots; chỉ tác động khi bật Inventory.LotTrackingEnabled)
-        services.AddStockLotsModule();
+        services.AddStockLotsModule(workersEnabled);
         // s15v F&B 2b: phiếu bếp / màn hình bếp (sau POS: thay nguồn trạng thái món)
         services.AddKitchenModule();
         // s15v DineIn: phục vụ tại bàn (cần POS)

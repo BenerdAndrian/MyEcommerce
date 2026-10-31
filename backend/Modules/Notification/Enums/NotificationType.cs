@@ -79,5 +79,7 @@ public enum NotificationTypes
     ExpenseAdvanceUpdated,
     ExpenseAdvanceOverdue,
     // s15v F&B 1f: món còn ít phần (chạm ngưỡng)
-    LowPortionsAlert
+    LowPortionsAlert,
+    // s15v F&B 3a-2: lô sắp / đã hết hạn (module StockLots)
+    StockLotsExpiryAlert
 }

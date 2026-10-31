@@ -30,6 +30,14 @@ public class StockLot : Entity
     public InventoryTransactionType? SourceType { get; set; }
     // Lô ở kho đi khi nhận điều chuyển (mang hạn theo)
     public int? SourceLotId { get; set; }
+    // 3a-2 LT9: đã báo sắp hết hạn / đã hết hạn (mỗi loại một lần; đổi hạn → xóa)
+    public DateTime? ExpiryAlertedAt { get; set; }
+    public DateTime? ExpiredAlertedAt { get; set; }
+    // 3a-2 LT5: quản lý đổi hạn (ngoại lệ / sửa nhập sai) — hạn gốc + người, lúc, lý do
+    public DateTime? OriginalExpiresAt { get; set; }
+    public DateTime? ExpiryChangedAt { get; set; }
+    public int? ExpiryChangedByUserId { get; set; }
+    public string? ExpiryChangeReason { get; set; }
 }
 
 // Lần nhập / xuất nào chạm lô nào bao nhiêu (+ nhập, − xuất) — trả hàng về đúng lô (LT8), truy vết
@@ -43,7 +51,18 @@ public class StockLotMovement : Entity
     public DateTime CreatedAt { get; set; }
 }
 
-public class StockLotConfiguration : IEntityTypeConfiguration<StockLot>, IEntityTypeConfiguration<StockLotMovement>, IEntityTypeConfiguration<StockLotProduct>
+// Nhật ký bất biến: mỗi lần đổi hạn giữ cả trước / sau, kể cả hạn gốc chưa rõ (null).
+public class StockLotExpiryChange : Entity
+{
+    public int StockLotId { get; set; }
+    public DateTime? PreviousExpiresAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime ChangedAt { get; set; }
+    public int ChangedByUserId { get; set; }
+    public string Reason { get; set; } = "";
+}
+
+public class StockLotConfiguration : IEntityTypeConfiguration<StockLot>, IEntityTypeConfiguration<StockLotMovement>, IEntityTypeConfiguration<StockLotProduct>, IEntityTypeConfiguration<StockLotExpiryChange>
 {
     public void Configure(EntityTypeBuilder<StockLot> b)
     {
@@ -51,6 +70,9 @@ public class StockLotConfiguration : IEntityTypeConfiguration<StockLot>, IEntity
         b.HasIndex(x => new { x.WarehouseId, x.ProductVariantId, x.Remaining, x.ExpiresAt });
         b.HasIndex(x => new { x.Remaining, x.ExpiresAt });
         b.HasIndex(x => x.SourceLotId);
+        b.Property(x => x.ExpiryChangeReason).HasMaxLength(500);
+        // Xuất kho đọc hạn cũ rồi quản lý đổi hạn → không cho xuất dựa trên hạn đã lỗi thời.
+        b.Property(x => x.ExpiresAt).IsConcurrencyToken();
         b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<ProductVariants>().WithMany().HasForeignKey(x => x.ProductVariantId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -68,6 +90,14 @@ public class StockLotConfiguration : IEntityTypeConfiguration<StockLot>, IEntity
         b.ToTable("StockLotProducts");
         b.HasIndex(x => x.ProductId).IsUnique();
         b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    public void Configure(EntityTypeBuilder<StockLotExpiryChange> b)
+    {
+        b.ToTable("StockLotExpiryChanges");
+        b.Property(x => x.Reason).HasMaxLength(500);
+        b.HasIndex(x => new { x.StockLotId, x.Id });
+        b.HasOne<StockLot>().WithMany().HasForeignKey(x => x.StockLotId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -88,11 +118,22 @@ public class StockLotDto
     public DateTime ReceivedAt { get; set; }
     public int Quantity { get; set; }
     public int Remaining { get; set; }
+    public DateTime? OriginalExpiresAt { get; set; }
+    public DateTime? ExpiryChangedAt { get; set; }
+    public int? ExpiryChangedByUserId { get; set; }
+    public string? ExpiryChangeReason { get; set; }
 }
 
 // Luật thuần (unit test được)
 public static class StockLotRules
 {
+    public static StockLotDto ToDto(StockLot lot, string? sku, DateTime now) => new()
+    {
+        LotId = lot.Id, WarehouseId = lot.WarehouseId, ProductVariantId = lot.ProductVariantId, Sku = sku,
+        ExpiresAt = lot.ExpiresAt, Expired = Expired(lot.ExpiresAt, now), ReceivedAt = lot.ReceivedAt,
+        Quantity = lot.Quantity, Remaining = lot.Remaining, OriginalExpiresAt = lot.OriginalExpiresAt,
+        ExpiryChangedAt = lot.ExpiryChangedAt, ExpiryChangedByUserId = lot.ExpiryChangedByUserId, ExpiryChangeReason = lot.ExpiryChangeReason
+    };
     public const string ExpiredOnlyMessage = "phần còn hạn không đủ — hàng hết hạn chỉ hủy được (LT5).";
 
     public static bool Expired(DateTime? expiresAt, DateTime now) => expiresAt is { } e && e <= now;

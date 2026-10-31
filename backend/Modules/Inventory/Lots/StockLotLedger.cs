@@ -70,9 +70,7 @@ public sealed class StockLotLedger(StoreDbContext db, IBusinessSettingsService s
                 quantity = await ReceiveTransferAsync(stock, entry, quantity, transferId);
                 break;
             case InventoryTransactionType.ConvertIn when entry.StockConversionId is { } conversionId:
-                var expiry = await db.Set<StockLotMovement>().Where(m => m.Quantity < 0 && m.InventoryTransaction!.StockConversionId == conversionId
-                        && m.InventoryTransaction.Type == InventoryTransactionType.ConvertOut).MinAsync(m => m.StockLot.ExpiresAt);
-                Add(stock, entry, quantity, expiry);
+                Add(stock, entry, quantity, await ConversionExpiryAsync(conversionId));
                 return;
             case InventoryTransactionType.ProductionIn:
                 Add(stock, entry, quantity, shelfLifeMinutes is { } minutes ? Now.AddMinutes(minutes) : hint.ExpiresAt);
@@ -87,6 +85,17 @@ public sealed class StockLotLedger(StoreDbContext db, IBusinessSettingsService s
         }
         if (quantity > 0)
             Add(stock, entry, quantity, hint.ExpiresAt);
+    }
+
+    private async Task<DateTime?> ConversionExpiryAsync(int conversionId)
+    {
+        // ConvertOut và ConvertIn lưu cùng lần: SQL chưa thấy movement vừa xuất, cần đọc cả phần Added trong unit of work.
+        var pending = db.ChangeTracker.Entries<StockLotMovement>().Where(x => x.State == EntityState.Added)
+            .Select(x => x.Entity).Where(x => x.Quantity < 0 && x.InventoryTransaction is { Type: InventoryTransactionType.ConvertOut } entry
+                && entry.StockConversionId == conversionId).Select(x => x.StockLot.ExpiresAt).ToList();
+        pending.Add(await db.Set<StockLotMovement>().Where(m => m.Quantity < 0 && m.InventoryTransaction!.StockConversionId == conversionId
+            && m.InventoryTransaction.Type == InventoryTransactionType.ConvertOut).MinAsync(m => m.StockLot.ExpiresAt));
+        return pending.Min();
     }
 
     // LT8: về đúng các lô đã xuất cho đơn (trừ phần đã trả trước đó); còn lại → lô chưa rõ hạn. Trả → số còn chưa xếp lô
@@ -170,7 +179,7 @@ public interface IStockLotService
     Task<List<StockLotDto>> ListAsync(int warehouseId, int? productVariantId, int? expiringWithinDays, CancellationToken ct = default);
 }
 
-public sealed class StockLotService(StoreDbContext db, IWarehouseScope warehouses, TimeProvider time) : IStockLotService
+public sealed class StockLotService(StoreDbContext db, IWarehouseScope warehouses, IStockOperators operators, TimeProvider time) : IStockLotService
 {
     public async Task<StockLotProductDto> SetProductAsync(int productId, StockLotProductDto dto, CancellationToken ct = default)
     {
@@ -186,7 +195,7 @@ public sealed class StockLotService(StoreDbContext db, IWarehouseScope warehouse
 
     public async Task<List<StockLotDto>> ListAsync(int warehouseId, int? productVariantId, int? expiringWithinDays, CancellationToken ct = default)
     {
-        if (!await warehouses.CanAsync(warehouseId, WarehouseAccess.View, ct))
+        if (!await warehouses.CanAsync(warehouseId, WarehouseAccess.View, ct) && !await operators.CanOperateAsync(warehouseId, ct))
             throw new ForbiddenException("Không có quyền xem kho này.");
         var now = time.GetUtcNow().UtcDateTime;
         var query = db.Set<StockLot>().AsNoTracking().Where(x => x.WarehouseId == warehouseId && x.Remaining > 0);
@@ -199,11 +208,7 @@ public sealed class StockLotService(StoreDbContext db, IWarehouseScope warehouse
         }
         var rows = await query.OrderBy(x => x.ExpiresAt == null).ThenBy(x => x.ExpiresAt).ThenBy(x => x.Id).Take(500)
             .Join(db.Set<ProductVariants>(), l => l.ProductVariantId, v => v.Id, (l, v) => new { l, v.SKU }).ToListAsync(ct);
-        return rows.Select(x => new StockLotDto
-        {
-            LotId = x.l.Id, WarehouseId = x.l.WarehouseId, ProductVariantId = x.l.ProductVariantId, Sku = x.SKU, ExpiresAt = x.l.ExpiresAt,
-            Expired = StockLotRules.Expired(x.l.ExpiresAt, now), ReceivedAt = x.l.ReceivedAt, Quantity = x.l.Quantity, Remaining = x.l.Remaining
-        }).ToList();
+        return rows.Select(x => StockLotRules.ToDto(x.l, x.SKU, now)).ToList();
     }
 }
 
@@ -215,8 +220,25 @@ public class StockLotsController(IStockLotService lots) : ControllerBase
     [HttpPut("api/inventory/lots/products/{productId:int}")]
     public async Task<IActionResult> SetProduct(int productId, StockLotProductDto dto, CancellationToken ct) => Ok(await lots.SetProductAsync(productId, dto, ct));
 
+    // 3a-2: quét hạn ngay (worker chạy mỗi giờ) → { alerted }
+    [Authorize(Roles = "Admin")]
+    [HttpPost("api/inventory/lots/expiry-check")]
+    public async Task<IActionResult> ExpiryCheck([FromServices] IStockLotAlertService alerts, CancellationToken ct) =>
+        Ok(new { alerted = await alerts.CheckAsync(ct) });
+
+    // 3a-2 LT5: người thao tác kho / quản lý cửa hàng của kho đổi hạn một lô (lý do bắt buộc, giữ hạn gốc)
+    [Authorize]
+    [HttpPost("api/inventory/lots/{lotId:int}/expiry")]
+    public async Task<IActionResult> ChangeExpiry(int lotId, ChangeStockLotExpiryDto dto, [FromServices] IStockLotAlertService alerts, CancellationToken ct) =>
+        Ok(await alerts.ChangeExpiryAsync(lotId, dto, ct));
+
+    [Authorize]
+    [HttpGet("api/inventory/lots/{lotId:int}/expiry-history")]
+    public async Task<IActionResult> ExpiryHistory(int lotId, [FromServices] IStockLotAlertService alerts, CancellationToken ct) =>
+        Ok(await alerts.HistoryAsync(lotId, ct));
+
     // Lô còn hàng của một kho (FEFO); expiringWithinDays = sắp / đã hết hạn trong N ngày
-    [Authorize(Roles = "Admin,Warehouse")]
+    [Authorize]
     [HttpGet("api/inventory/lots")]
     public async Task<IActionResult> List([FromQuery] int warehouseId, [FromQuery] int? productVariantId, [FromQuery] int? expiringWithinDays, CancellationToken ct) =>
         Ok(await lots.ListAsync(warehouseId, productVariantId, expiringWithinDays, ct));
@@ -225,10 +247,12 @@ public class StockLotsController(IStockLotService lots) : ControllerBase
 public static class StockLotsModule
 {
     // Đăng ký SAU lõi kho: thay NoStockLots
-    public static IServiceCollection AddStockLotsModule(this IServiceCollection services)
+    public static IServiceCollection AddStockLotsModule(this IServiceCollection services, bool workersEnabled = false)
     {
         services.AddScoped<IStockLotLedger, StockLotLedger>();
         services.AddScoped<IStockLotService, StockLotService>();
+        services.AddScoped<IStockLotAlertService, StockLotAlertService>();
+        if (workersEnabled) services.AddHostedService<StockLotAlertWorker>();
         return services;
     }
 }
