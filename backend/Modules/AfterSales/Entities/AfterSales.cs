@@ -78,6 +78,14 @@ public class AfterSales : Entity
     // (mọi cửa hàng đều nhận được). Không FK tới module cửa hàng (tùy chọn): IAfterSaleReturnMethod kiểm.
     public ReturnMethod ReturnMethod { get; set; }
     public int? ReturnStoreId { get; set; }
+    // 2026-11-01 (design/change-of-mind-returns.md): snapshot lúc tạo — khách chịu phí ship trả (đổi ý / không giống hình);
+    // phí ship ước tính lúc gửi yêu cầu; phần khách phải trả thêm trước khi mua nhãn (giá nhãn > tiền hoàn trừ được)
+    public bool CustomerPaysReturnShipping { get; set; }
+    public decimal? ReturnShippingQuote { get; set; }
+    public decimal? ReturnShippingDifferenceAmount { get; set; }
+    // Khách tự gửi (ReturnMethod.SelfShip): hãng + mã vận đơn khách khai
+    public string? SelfShipCarrier { get; set; }
+    public string? SelfShipTrackingCode { get; set; }
     // R3b: hàng đổi được hẹn nhận tại cửa hàng này (cửa hàng hết hàng lúc nhận hàng trả) → kho không gửi hàng đổi;
     // null = gửi tới địa chỉ nhận hàng đổi. Module cửa hàng giữ phiếu hẹn, lõi chỉ biết sự thật này.
     public int? ReplacementPickupStoreId { get; set; }

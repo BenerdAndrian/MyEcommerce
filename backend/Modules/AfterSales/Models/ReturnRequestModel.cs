@@ -10,8 +10,10 @@ public class ReturnRequestModel
     public List<IFormFile>? ImageFiles{set;get;}
      // R3: bỏ trống khi mang tới cửa hàng (nơi bàn giao = cửa hàng)
      public int? PickUpAddressId{set;get;}
-    // R3: 0 Carrier (vận đơn trả hàng) | 1 InStore (mang tới cửa hàng, ReturnStoreId = cửa hàng dự kiến)
+    // R3: 0 Carrier (vận đơn trả hàng) | 1 InStore (mang tới cửa hàng, ReturnStoreId = cửa hàng dự kiến) | 2 SelfShip (khách tự gửi)
     public ReturnMethod ReturnMethod{set;get;}
     public int? ReturnStoreId{set;get;}
+    // 2026-11-01 (CM7): lý do phía khách, phí gửi trả ≥ tiền hoàn → khách đồng ý trả trước phần chênh để hãng tới lấy
+    public bool PayShippingDifference{set;get;}
 
 }

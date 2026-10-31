@@ -57,7 +57,9 @@ public sealed class OrderStatusNotificationRule(INotificationPublisher publisher
         [OrderFulfillmentStatus.OutForDelivery] = (NotificationTypes.OrderShipping, "Đơn hàng sắp được giao", "Đơn hàng #{0} đang được giao tới bạn."),
         [OrderFulfillmentStatus.Delivered] = (NotificationTypes.OrderDelivered, "Đơn hàng đã giao", "Đơn hàng #{0} đã giao thành công. Hãy kiểm tra và xác nhận đã nhận hàng."),
         [OrderFulfillmentStatus.Completed] = (NotificationTypes.OrderCompleted, "Đơn hàng hoàn tất", "Đơn hàng #{0} đã hoàn tất. Hãy đánh giá sản phẩm bạn đã mua."),
-        [OrderFulfillmentStatus.Cancelled] = (NotificationTypes.OrderCancelled, "Đơn hàng đã bị hủy", "Đơn hàng #{0} đã bị hủy.")
+        [OrderFulfillmentStatus.Cancelled] = (NotificationTypes.OrderCancelled, "Đơn hàng đã bị hủy", "Đơn hàng #{0} đã bị hủy."),
+        [OrderFulfillmentStatus.DeliveryFailed] = (NotificationTypes.OrderDeliveryFailed, "Giao hàng chưa thành công",
+            "Đơn vị vận chuyển chưa giao được đơn hàng #{0}. Shop sẽ liên hệ bạn để giao lại hoặc hoàn tiền.")
     };
 
     public async Task HandleAsync(OrderStatusChanged e, CancellationToken cancellationToken)
@@ -71,6 +73,24 @@ public sealed class OrderStatusNotificationRule(INotificationPublisher publisher
                 OrderNotification.Key(e, rule, "customer"), text.Type, text.Title,
                 string.Format(System.Globalization.CultureInfo.InvariantCulture, text.Message, e.OrderId),
                 [customerId], OrderNotification.Data(e.OrderId)), cancellationToken);
+        }
+
+        // Giao thất bại: kho giao + Admin quyết định giao lại (hãng) hay nhận hàng hoàn
+        if (e.To == OrderFulfillmentStatus.DeliveryFailed)
+        {
+            var failedWarehouseIds = await db.Set<OrderWarehouse>()
+                .Where(x => x.OrderId == e.OrderId && x.Status == OrderWarehouseStatus.DeliveryFailed)
+                .Select(x => x.WarehouseId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+
+            await publisher.PublishAsync(new NotificationRequest(
+                OrderNotification.Key(e, rule, "staff"), NotificationTypes.OrderDeliveryFailed,
+                "Giao hàng thất bại", $"Hãng chưa giao được đơn hàng #{e.OrderId}: liên hệ khách, rồi yêu cầu hãng giao lại hoặc nhận hàng hoàn.",
+                (await recipients.WarehouseStaffAsync(failedWarehouseIds, cancellationToken))
+                    .Union(await recipients.AdminsAsync(cancellationToken)).ToList(),
+                new { entityType = "packing", entityId = e.OrderId, warehouseIds = failedWarehouseIds, link = $"/warehouse/orders/{e.OrderId}" }),
+                cancellationToken);
         }
 
         if (e.To == OrderFulfillmentStatus.Confirmed)

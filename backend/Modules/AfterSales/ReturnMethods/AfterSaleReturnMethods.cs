@@ -5,7 +5,9 @@ public enum ReturnMethod
     // Vận đơn trả hàng (khách → kho) qua hãng vận chuyển
     Carrier = 0,
     // Khách mang tới cửa hàng; nhân viên nhận + kiểm tại quầy
-    InStore = 1
+    InStore = 1,
+    // 2026-11-01 (CM7): khách tự gửi bằng hãng bất kỳ tới kho, tự trả cước, khai mã vận đơn; shop không mua nhãn
+    SelfShip = 2
 }
 
 public interface IAfterSaleReturnMethod
@@ -26,6 +28,20 @@ public sealed class CarrierReturnMethod : IAfterSaleReturnMethod
 
     public Task ValidateDropOffAsync(int? dropOffId, CancellationToken ct = default) =>
         dropOffId == null ? Task.CompletedTask : throw new BadRequestException("Gửi qua hãng vận chuyển không chọn cửa hàng.");
+
+    public Task<AfterSaleAddressSnapshot?> HandOverAddressAsync(int? dropOffId, CancellationToken ct = default) =>
+        Task.FromResult<AfterSaleAddressSnapshot?>(null);
+}
+
+// Khách tự gửi: không chọn cửa hàng, không có vận đơn của shop; địa chỉ khách nhập là nơi gửi đi (snapshot pickup).
+// Kho nhận = kho đã giao món hàng, gán lúc duyệt (AfterSaleService) để khách biết gửi về đâu.
+public sealed class SelfShipReturnMethod : IAfterSaleReturnMethod
+{
+    public ReturnMethod Method => ReturnMethod.SelfShip;
+    public bool UsesCarrierShipment => false;
+
+    public Task ValidateDropOffAsync(int? dropOffId, CancellationToken ct = default) =>
+        dropOffId == null ? Task.CompletedTask : throw new BadRequestException("Tự gửi hàng không chọn cửa hàng.");
 
     public Task<AfterSaleAddressSnapshot?> HandOverAddressAsync(int? dropOffId, CancellationToken ct = default) =>
         Task.FromResult<AfterSaleAddressSnapshot?>(null);

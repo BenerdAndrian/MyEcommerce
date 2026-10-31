@@ -63,6 +63,10 @@ public class RefundObligationTests
         // IPN lặp lại sau khi hủy không tạo nghĩa vụ thứ 2 cho cùng tiền
         Assert.Equal("02", await IpnAsync(app, query));
         Assert.Single(await app.RunAsync(sp => refunds(sp).GetAsync(null, 50)));
+        // Lọc theo đơn (live 2026-10-31: Admin không tra được khoản hoàn của một đơn)
+        Assert.Single(await app.RunAsync(sp => refunds(sp).GetAsync(null, 50, orderId: placed.OrderId)));
+        Assert.Empty(await app.RunAsync(sp => refunds(sp).GetAsync(null, 50, orderId: placed.OrderId + 999)));
+        Assert.Empty(await app.RunAsync(sp => refunds(sp).GetAsync(null, 50, afterSaleId: 1)));   // hủy đơn: không thuộc after-sale
 
         // Tách tiền hàng / phí ship theo snapshot item
         Assert.Equal(refund.Amount, refund.ProductAmount + refund.ShippingAmount + refund.OtherAmount);

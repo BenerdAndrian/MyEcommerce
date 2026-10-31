@@ -29,6 +29,8 @@ namespace ef
         public ProductType ProductType{set;get;} = ProductType.Regular;
         // s15v F&B: có tồn riêng / làm khi gọi (theo định lượng) / không theo dõi (ProductStockTrackingRules)
         public ProductStockTracking StockTracking{set;get;} = ProductStockTracking.Stocked;
+        // 2026-11-01 (CM6): false = không nhận trả vì đổi ý / không giống hình (đồ lót, mỹ phẩm đã mở…); lỗi / giao sai vẫn nhận
+        public bool ChangeOfMindReturnable{set;get;} = true;
         // Không map EF: spec của product đi qua PackagingSpec.ProductId (nhiều spec theo Quantity);
         // map navigation này tạo thêm quan hệ 1-1 với cột shadow ProductId1
         [NotMapped]

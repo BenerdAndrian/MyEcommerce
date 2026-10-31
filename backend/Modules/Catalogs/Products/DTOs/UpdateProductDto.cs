@@ -18,5 +18,7 @@ public class UpdateProductDto
         public ProductType? ProductType{set;get;}
         // null = giữ nguyên; đổi sang Recipe / None cần tồn = 0 ở mọi kho (409)
         public ProductStockTracking? StockTracking{set;get;}
+        // 2026-11-01 (CM6): null = giữ nguyên
+        public bool? ChangeOfMindReturnable{set;get;}
         public bool? IsActive{set;get;}
 }

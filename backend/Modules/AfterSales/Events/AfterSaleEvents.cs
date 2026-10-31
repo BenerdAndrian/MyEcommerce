@@ -34,9 +34,13 @@ public sealed class AfterSaleChangeEventSource : IEntityChangeEventSource
                      EntityChanges.Changed<PaymentStatus>(entry, nameof(es.Payment.PaymentStatus), out _) &&
                      payment.PaymentStatus == PaymentStatus.Paid)
             {
-                yield return new AfterSaleReadyToShip(afterSaleId, payment.Purpose == PaymentPurpose.AfterSaleShipping
-                    ? AfterSaleShipmentPurpose.SendBack
-                    : AfterSaleShipmentPurpose.Replacement, AfterPayment: true);
+                yield return new AfterSaleReadyToShip(afterSaleId, payment.Purpose switch
+                {
+                    PaymentPurpose.AfterSaleShipping => AfterSaleShipmentPurpose.SendBack,
+                    // 2026-11-01: khách đã trả phần chênh phí gửi trả → kho mua nhãn trả hàng
+                    PaymentPurpose.AfterSaleReturnShippingDifference => AfterSaleShipmentPurpose.Return,
+                    _ => AfterSaleShipmentPurpose.Replacement
+                }, AfterPayment: true);
             }
         }
     }
@@ -70,6 +74,12 @@ public sealed class AfterSaleChangeEventSource : IEntityChangeEventSource
             yield return afterSale.PriceGapAmount > 0m
                 ? new AfterSalePaymentRequired(afterSale.Id, PaymentPurpose.AfterSalePriceGap, afterSale.PriceGapAmount.Value)
                 : new AfterSaleReadyToShip(afterSale.Id, AfterSaleShipmentPurpose.Replacement, AfterPayment: false);
+        }
+
+        if (EntityChanges.BecameSet(entry, nameof(AfterSales.ReturnShippingDifferenceAmount)) && afterSale.ReturnShippingDifferenceAmount > 0m)
+        {
+            yield return new AfterSalePaymentRequired(
+                afterSale.Id, PaymentPurpose.AfterSaleReturnShippingDifference, afterSale.ReturnShippingDifferenceAmount!.Value);
         }
 
         if (EntityChanges.BecameSet(entry, nameof(AfterSales.SendBackShippingAmount)) && afterSale.SendBackShippingAmount > 0m)

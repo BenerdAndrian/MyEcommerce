@@ -20,9 +20,11 @@ public class PaymentRefundController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get(
         [FromQuery] PaymentRefundStatus? status,
-        [FromQuery] int take = 50)
+        [FromQuery] int take = 50,
+        [FromQuery] int? orderId = null,
+        [FromQuery] int? afterSaleId = null)
     {
-        return Ok(await _paymentRefundService.GetAsync(status, take));
+        return Ok(await _paymentRefundService.GetAsync(status, take, orderId, afterSaleId));
     }
 
     // Lịch sử sự kiện (audit/đối soát)

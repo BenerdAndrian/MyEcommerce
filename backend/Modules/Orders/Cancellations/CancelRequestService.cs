@@ -172,6 +172,8 @@ public class CancelRequestService : ICancelRequestService
 
             case OrderFulfillmentStatus.InTransit:
             case OrderFulfillmentStatus.OutForDelivery:
+            // Hàng đang ở hãng / đang hoàn về: shop xử lý (giao lại hoặc nhận hàng hoàn), không hủy-nhả-tồn như đơn chưa giao
+            case OrderFulfillmentStatus.DeliveryFailed:
                 throw new BadRequestException(
                     "Đơn hàng đang được vận chuyển, không thể hủy.");
         }
@@ -181,7 +183,9 @@ public class CancelRequestService : ICancelRequestService
             .SelectMany(x => x.Parcels)
             .Any(x => x.Status is ParcelStatus.InTransit
                 or ParcelStatus.OutForDelivery
-                or ParcelStatus.Delivered))
+                or ParcelStatus.Delivered
+                or ParcelStatus.DeliveryFailed
+                or ParcelStatus.Returned))
         {
             throw new BadRequestException(
                 "Đơn hàng có kiện đã được vận chuyển, không thể hủy.");

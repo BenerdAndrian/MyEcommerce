@@ -91,6 +91,7 @@ public class ProductService : IProductService
             BrandId = createProductDto.BrandId,
             ProductType = createProductDto.ProductType,
             StockTracking = createProductDto.StockTracking,
+            ChangeOfMindReturnable = createProductDto.ChangeOfMindReturnable,
             IsActive = createProductDto.IsActive
         };
 
@@ -182,6 +183,8 @@ public class ProductService : IProductService
             throw new ConflictException(ProductStockTrackingRules.HasStockMessage);
         product.ProductType = type;
         product.StockTracking = tracking;
+        if (updateProductDto.ChangeOfMindReturnable != null)
+            product.ChangeOfMindReturnable = updateProductDto.ChangeOfMindReturnable.Value;
         if (updateProductDto.IsActive != null)
             product.IsActive = updateProductDto.IsActive.Value;
 
@@ -257,7 +260,8 @@ public class ProductService : IProductService
             onStock = variants.Any(x => (x.Stock ?? []).Any(s => s.Available > 0)),
             IsActive = product.IsActive,
             ProductType = product.ProductType,
-            StockTracking = product.StockTracking
+            StockTracking = product.StockTracking,
+            ChangeOfMindReturnable = product.ChangeOfMindReturnable
         };
     }
 }

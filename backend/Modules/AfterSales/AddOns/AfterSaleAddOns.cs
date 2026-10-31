@@ -211,7 +211,8 @@ public class AfterSaleAddOnService(
         }
 
         var ids = created.Select(x => x.Id).ToHashSet();
-        return (await refunds.GetAsync(null, 200)).Where(x => ids.Contains(x.Id)).ToList();
+        // Lọc theo after-sale (trước: 200 khoản đầu của cả hệ thống, sắp cũ trước → shop nhiều khoản hoàn thì trả về rỗng)
+        return (await refunds.GetAsync(null, 200, afterSaleId: afterSale.Id)).Where(x => ids.Contains(x.Id)).ToList();
     }
 
     private async Task<(AfterSales AfterSale, OrderItem Line, string Currency)> LoadAsync(int afterSaleId, CancellationToken ct)

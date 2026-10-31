@@ -54,6 +54,17 @@ public class OrderFulfillmentStatusCalculator
 
 
         // ============================================================
+        // 2b. DELIVERY FAILED
+        // ============================================================
+
+        if (statuses.Any(
+            x => x == OrderWarehouseStatus.DeliveryFailed))
+        {
+            return OrderFulfillmentStatus.DeliveryFailed;
+        }
+
+
+        // ============================================================
         // 3. DELIVERED
         // ============================================================
 

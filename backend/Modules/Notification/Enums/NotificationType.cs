@@ -87,5 +87,7 @@ public enum NotificationTypes
     StocktakeReviewed,
     // 2026-10-31: hãng báo sự cố với kiện (mất / hỏng / ngoại lệ); label đã mua quá hạn mà hãng chưa lấy hàng
     CarrierShipmentException,
-    ShipmentPickupDelayed
+    ShipmentPickupDelayed,
+    // Hãng giao không thành công (khách + kho / Admin)
+    OrderDeliveryFailed
 }

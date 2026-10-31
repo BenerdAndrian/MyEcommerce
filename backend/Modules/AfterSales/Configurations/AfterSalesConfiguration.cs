@@ -38,6 +38,11 @@ public class AfterSalesConfiguration : IEntityTypeConfiguration<AfterSales>
             .WithMany()
             .HasForeignKey(x => x.OptedWarehouseId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(x => x.ReturnShippingQuote).HasPrecision(18, 2);
+        builder.Property(x => x.ReturnShippingDifferenceAmount).HasPrecision(18, 2);
+        builder.Property(x => x.SelfShipCarrier).HasMaxLength(100);
+        builder.Property(x => x.SelfShipTrackingCode).HasMaxLength(100);
     }
 }
 

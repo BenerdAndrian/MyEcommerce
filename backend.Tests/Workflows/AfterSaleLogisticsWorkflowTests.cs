@@ -460,6 +460,23 @@ public class AfterSaleLogisticsWorkflowTests
         Assert.Equal("Customer", Roles(nameof(InteractHub.Api.Controllers.AfterSalesController.CreatePaymentUrl)));
     }
 
+    // P5 2026-10-31: đổi hàng dùng chung quy tắc số lượng với trả hàng (ReturnableQuantity) — trước đây bỏ qua số đã hủy theo dòng
+    [Fact]
+    public async Task Exchange_cannot_exceed_the_quantity_left_after_line_cancellations()
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        await using var _ = app;
+        await using (var db = app.CreateDbContext())
+        {
+            var item = await db.OrderItems.SingleAsync(x => x.OrderID == orderId && x.ProductVariantID == 1);
+            item.CancelledQuantity = item.Quantity;
+            await db.SaveChangesAsync();
+        }
+
+        var error = await Assert.ThrowsAsync<BadRequestException>(() => CreateExchangeAsync(app, orderId, toVariant: 2));
+        Assert.Contains("Chỉ còn 0", error.Message);
+    }
+
     // s15p: hàng thay thế chỉ cho yêu cầu đổi đã đạt kiểm định và đủ tồn; thiếu tồn thì không tạo gì, không giữ tồn
     [Fact]
     public async Task Replacement_needs_an_inspected_exchange_and_enough_stock()

@@ -169,32 +169,42 @@ public sealed class AfterSaleProgressNotificationRule(INotificationPublisher pub
             var amount = AfterSaleNotification.Money(e.Amount, currency);
 
             await ToCustomer(e, info, NotificationTypes.AfterSalePaymentRequired, "Cần thanh toán",
-                e.Purpose == PaymentPurpose.AfterSaleShipping
-                    ? $"Vui lòng thanh toán phí gửi trả {amount} để nhận lại hàng của yêu cầu #{info.Id}."
-                    : $"Hàng đổi có giá cao hơn: vui lòng thanh toán {amount} để shop gửi hàng thay thế (yêu cầu #{info.Id}).",
+                e.Purpose switch
+                {
+                    PaymentPurpose.AfterSaleShipping => $"Vui lòng thanh toán phí gửi trả {amount} để nhận lại hàng của yêu cầu #{info.Id}.",
+                    PaymentPurpose.AfterSaleReturnShippingDifference =>
+                        $"Phí gửi trả hàng vượt số tiền được hoàn: vui lòng thanh toán thêm {amount} để đơn vị vận chuyển tới lấy hàng (yêu cầu #{info.Id}).",
+                    _ => $"Hàng đổi có giá cao hơn: vui lòng thanh toán {amount} để shop gửi hàng thay thế (yêu cầu #{info.Id})."
+                },
                 cancellationToken);
         });
 
     public Task HandleAsync(AfterSaleReadyToShip e, CancellationToken cancellationToken) =>
         WithInfo(e.AfterSaleId, cancellationToken, async info =>
         {
-            var sendBack = e.Purpose == AfterSaleShipmentPurpose.SendBack;
+            var (paidText, staffTitle, staffText) = e.Purpose switch
+            {
+                AfterSaleShipmentPurpose.SendBack => (
+                    $"Đã nhận phí gửi trả của yêu cầu #{info.Id}, shop sẽ gửi lại hàng cho bạn.",
+                    "Cần gửi trả hàng cho khách",
+                    $"Yêu cầu #{info.Id} (đơn hàng #{info.OrderId}): tạo vận đơn gửi trả hàng không đạt kiểm định."),
+                AfterSaleShipmentPurpose.Return => (
+                    $"Đã nhận phần chênh phí gửi trả của yêu cầu #{info.Id}, đơn vị vận chuyển sẽ tới lấy hàng.",
+                    "Có thể mua nhãn trả hàng",
+                    $"Yêu cầu #{info.Id} (đơn hàng #{info.OrderId}): khách đã trả phần chênh phí gửi trả, mua nhãn vận đơn trả hàng."),
+                _ => (
+                    $"Đã nhận tiền chênh lệch của yêu cầu #{info.Id}, shop sẽ gửi hàng thay thế.",
+                    "Cần gửi hàng đổi",
+                    $"Yêu cầu #{info.Id} (đơn hàng #{info.OrderId}): tạo vận đơn gửi hàng thay thế.")
+            };
 
             if (e.AfterPayment)
-            {
-                await ToCustomer(e, info, NotificationTypes.AfterSalePaymentRequired, "Thanh toán thành công",
-                    sendBack
-                        ? $"Đã nhận phí gửi trả của yêu cầu #{info.Id}, shop sẽ gửi lại hàng cho bạn."
-                        : $"Đã nhận tiền chênh lệch của yêu cầu #{info.Id}, shop sẽ gửi hàng thay thế.",
-                    cancellationToken);
-            }
+                await ToCustomer(e, info, NotificationTypes.AfterSalePaymentRequired, "Thanh toán thành công", paidText, cancellationToken);
 
             await publisher.PublishAsync(new NotificationRequest(
                 OrderNotification.Key(e, Rule, "warehouse"), NotificationTypes.AfterSaleReadyToShip,
-                sendBack ? "Cần gửi trả hàng cho khách" : "Cần gửi hàng đổi",
-                sendBack
-                    ? $"Yêu cầu #{info.Id} (đơn hàng #{info.OrderId}): tạo vận đơn gửi trả hàng không đạt kiểm định."
-                    : $"Yêu cầu #{info.Id} (đơn hàng #{info.OrderId}): tạo vận đơn gửi hàng thay thế.",
+                staffTitle,
+                staffText,
                 await recipients.WarehouseStaffAsync(await AfterSaleNotification.WarehouseIdsAsync(db, info, cancellationToken), cancellationToken),
                 AfterSaleNotification.WarehouseData(info)), cancellationToken);
         });

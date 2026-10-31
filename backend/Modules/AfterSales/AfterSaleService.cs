@@ -264,7 +264,7 @@ public class AfterSalesService : IAfterSalesService
 
         if (order.UserID != userId)
             throw new ForbiddenException(
-                "Order không thuộc về người dùng hiện tại.");
+                "Đơn hàng không thuộc về bạn.");
 
 
         // ============================================================
@@ -330,6 +330,31 @@ public class AfterSalesService : IAfterSalesService
 
 
         // ============================================================
+        // 9. LÝ DO PHÍA KHÁCH (đổi ý / không giống hình, 2026-11-01): hạn riêng, cờ sản phẩm, phí gửi trả do khách chịu
+        // ============================================================
+
+        var customerPaid = CustomerPaidReturnRules.IsCustomerPaid(request.Reason);
+        decimal? returnShippingQuote = null;
+
+        if (customerPaid)
+        {
+            var variant = await _productVariantRepository.GetByIdAsync(orderItem.ProductVariantID, q => q.Include(x => x.Product))
+                ?? throw new NotFoundException("Không tìm thấy sản phẩm.");
+            CustomerPaidReturnRules.EnsureAllowed(orderItem, variant.Product.ChangeOfMindReturnable,
+                await _businessSettings.GetIntAsync(BusinessSettingKeys.AfterSalesChangeOfMindWindowDays, cancellationToken), Now());
+
+            // Hãng tới lấy: báo phí trước; phí ≥ tiền hoàn thì khách chọn cửa hàng / tự gửi / trả trước phần chênh (CM7)
+            if (returnMethod.UsesCarrierShipment)
+            {
+                var refund = CustomerPaidReturnRules.ProductRefund(orderItem, request.Quantity, order.Currency);
+                returnShippingQuote = await _logistics.QuoteCustomerReturnAsync(orderItem, request.Quantity, pickupAddressSnapshot, order.Currency, cancellationToken);
+                if (!CustomerPaidReturnRules.CarrierDeductionCovers(returnShippingQuote.Value, refund) && !request.PayShippingDifference)
+                    throw new BadRequestException(CustomerPaidReturnRules.CarrierNotCoveredMessage(returnShippingQuote.Value, refund, order.Currency));
+            }
+        }
+
+
+        // ============================================================
         // 10. CREATE AFTER-SALES
         // ============================================================
 
@@ -345,6 +370,8 @@ public class AfterSalesService : IAfterSalesService
 
             ReturnMethod = request.ReturnMethod,
             ReturnStoreId = request.ReturnStoreId,
+            CustomerPaysReturnShipping = customerPaid,
+            ReturnShippingQuote = returnShippingQuote,
 
             Note = request.Note,
 
@@ -420,19 +447,19 @@ public class AfterSalesService : IAfterSalesService
 
         if (request.ProductExchangeFrom == null)
             throw new BadRequestException(
-                "Product exchange from is required.");
+                "Cần chọn sản phẩm muốn đổi.");
 
         if (request.ProductExchangeTo == null)
             throw new BadRequestException(
-                "Product exchange to is required.");
+                "Cần chọn sản phẩm muốn nhận thay thế.");
 
         if (request.ProductExchangeFrom.Quantity <= 0)
             throw new BadRequestException(
-                "Exchange quantity must be greater than zero.");
+                "Số lượng đổi phải lớn hơn 0.");
 
         if (request.ProductExchangeTo.Quantity <= 0)
             throw new BadRequestException(
-                "Replacement quantity must be greater than zero.");
+                "Số lượng hàng thay thế phải lớn hơn 0.");
 
 
         // ============================================================
@@ -444,7 +471,7 @@ public class AfterSalesService : IAfterSalesService
 
         if (order == null)
             throw new NotFoundException(
-                "Order not found.");
+                "Không tìm thấy đơn hàng.");
 
 
         // ============================================================
@@ -453,7 +480,7 @@ public class AfterSalesService : IAfterSalesService
 
         if (order.UserID != userId)
             throw new ForbiddenException(
-                "You are not allowed to create an exchange request for this order.");
+                "Đơn hàng không thuộc về bạn.");
 
 
         // ============================================================
@@ -515,15 +542,15 @@ public class AfterSalesService : IAfterSalesService
         // 12. CHECK EXISTING AFTER-SALES QUANTITY
         // ============================================================
 
+        // Cùng quy tắc với trả hàng (một nơi): trừ số đã hủy theo dòng và mọi yêu cầu đổi / trả còn hiệu lực
         var exchangedQuantity =
             await _afterSalesRepository
-                .GetAfterSaleQuantityAsync(
-                    order.Id,
+                .GetTotalAfterSalesQuantityByOrderItemIdAsync(
                     orderItem.Id,
                     cancellationToken);
 
         var remainingQuantity =
-            orderItem.Quantity - exchangedQuantity;
+            OrderItemLifecycleRules.ReturnableQuantity(orderItem, exchangedQuantity);
 
         if (request.ProductExchangeFrom.Quantity >
             remainingQuantity)
@@ -543,7 +570,7 @@ public class AfterSalesService : IAfterSalesService
 
         if (originalProductVariant == null)
             throw new NotFoundException(
-                "Original product variant not found.");
+                "Không tìm thấy sản phẩm muốn đổi.");
 
 
         // ============================================================
@@ -556,7 +583,7 @@ public class AfterSalesService : IAfterSalesService
 
         if (replacementProductVariant == null)
             throw new NotFoundException(
-                "Replacement product variant not found.");
+                "Không tìm thấy sản phẩm thay thế.");
 
         // s15t (business rule 37): add-on cũ không tự chuyển; add-on mới cho món thay thế kiểm + tính như lúc mua
         var replacementAddOns = await _addOns.ResolveAsync(
@@ -710,6 +737,9 @@ public class AfterSalesService : IAfterSalesService
             await _businessSettings.GetIntAsync(
                 BusinessSettingKeys.AfterSalesReturnHandoverDays,
                 cancellationToken));
+
+        // Khách tự gửi: gán kho nhận ngay khi duyệt để khách biết gửi về đâu
+        await _logistics.AssignSelfShipWarehouseAsync(afterSale, cancellationToken);
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -1073,10 +1103,31 @@ public class AfterSalesService : IAfterSalesService
             await _orderItemRepository.GetByIdAsync(afterSale.Item.OrderItemId)
             ?? throw new NotFoundException("Không tìm thấy sản phẩm của yêu cầu trả hàng.");
 
+        if (!afterSale.CustomerPaysReturnShipping)
+        {
+            await _paymentRefundService.AddAfterSaleReturnAsync(
+                afterSale.Id,
+                orderItem,
+                afterSale.Item.ReturnQuantity);
+            return;
+        }
+
+        // Lý do phía khách: không hoàn phí ship lượt giao (CM3), trừ phí nhãn gửi trả chưa được khách trả riêng (CM1/CM7)
+        var currency = (await _afterSalesRepository.GetOrderCurrencyAsync(afterSale.OrderId)) ?? "VND";
+        var productRefund = CustomerPaidReturnRules.ProductRefund(orderItem, afterSale.Item.ReturnQuantity, currency);
+        var deduction = await _logistics.CustomerReturnShippingDeductionAsync(afterSale, productRefund, CancellationToken.None);
         await _paymentRefundService.AddAfterSaleReturnAsync(
             afterSale.Id,
             orderItem,
-            afterSale.Item.ReturnQuantity);
+            afterSale.Item.ReturnQuantity,
+            includeShipping: false,
+            deduction: deduction,
+            deductionNote: deduction switch
+            {
+                > 0m => $"Trừ phí gửi trả {deduction:N0} {currency} (khách chịu: {ReasonCatalog.ReturnLabel(afterSale.ReturnReason!.Value)})",
+                < 0m => $"Hoàn lại phí gửi trả khách đã trả dư {-deduction:N0} {currency} (phí nhãn thật thấp hơn giá báo)",
+                _ => null
+            });
     }
 
     // Cùng profile với GET chi tiết (AfterSalesProfile): bản map tay cũ bỏ sót trạng thái request/kiểm định,

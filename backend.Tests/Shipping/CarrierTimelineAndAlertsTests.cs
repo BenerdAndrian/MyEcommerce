@@ -82,6 +82,35 @@ public class CarrierTimelineAndAlertsTests
         Assert.Equal(ParcelStatus.Delivered, await ParcelStatusAsync(app));
     }
 
+    // Live 2026-10-31 (GHN LYLN6T → return): đơn giao thất bại bị tính thành Packing, khách vẫn gửi được yêu cầu hủy, không ai được báo
+    [Fact]
+    public async Task Failed_delivery_is_an_order_status_that_alerts_and_blocks_cancellation_until_redelivered()
+    {
+        var (app, orderId, code) = await OrderLifecycleWorkflowTests.LabelledOrderAsync();
+        await using var _ = app;
+        Assert.True(await TrackAsync(app, code, ShipmentStatus.InTransit, "GHN: picked"));
+        Assert.True(await TrackAsync(app, code, ShipmentStatus.DeliveryFailed, "GHN: delivery_fail"));
+
+        await using (var db = app.CreateDbContext())
+        {
+            var order = await db.Orders.AsNoTracking().SingleAsync(x => x.Id == orderId);
+            Assert.Equal(OrderFulfillmentStatus.DeliveryFailed, order.OrderFulfillmentStatus);
+            Assert.Equal(OrderWarehouseStatus.DeliveryFailed, (await db.Set<OrderWarehouse>().AsNoTracking().SingleAsync(x => x.OrderId == orderId)).Status);
+        }
+        var inbox = await InboxAsync(app);
+        Assert.Contains(inbox, x => x.UserId == CustomerId && x.Type == NotificationTypes.OrderDeliveryFailed);
+        Assert.Contains(inbox, x => x.UserId == AdminId && x.Type == NotificationTypes.OrderDeliveryFailed);
+
+        app.ActAs(CustomerId, "Customer");
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>()
+            .CancelOrderRequestAsync(orderId, new CancelOrderRequestDto { Content = "không nhận được hàng" })));
+
+        // Hãng giao lại thành công → Delivered như thường
+        Assert.True(await TrackAsync(app, code, ShipmentStatus.Delivered, "GHN: delivered"));
+        await using (var db = app.CreateDbContext())
+            Assert.Equal(OrderFulfillmentStatus.Delivered, (await db.Orders.AsNoTracking().SingleAsync(x => x.Id == orderId)).OrderFulfillmentStatus);
+    }
+
     [Fact]
     public async Task Overdue_pickup_alerts_once_per_label_purchase_and_respects_the_setting()
     {

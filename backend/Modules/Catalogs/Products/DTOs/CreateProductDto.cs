@@ -16,6 +16,8 @@ public class CreateProductDto
         public ProductType ProductType{set;get;} = ProductType.Regular;
         // s15v F&B: Recipe / None không có tồn riêng (không nhận InitialStocks)
         public ProductStockTracking StockTracking{set;get;} = ProductStockTracking.Stocked;
+        // 2026-11-01 (CM6): false = không nhận trả vì đổi ý / không giống hình
+        public bool ChangeOfMindReturnable{set;get;} = true;
         // Mặc định đang bán (trước đây không set → mọi sản phẩm tạo qua API là IsActive = false)
         public bool IsActive{set;get;} = true;
 

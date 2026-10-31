@@ -46,6 +46,8 @@ public static class ReasonCatalog
     {
         ReturnReason.SpoiledProduct => "Sản phẩm bị hư hỏng / lỗi",
         ReturnReason.ProductMisMatch => "Giao sai sản phẩm",
+        ReturnReason.ChangeOfMind => "Đổi ý (sản phẩm còn nguyên vẹn, khách chịu phí gửi trả)",
+        ReturnReason.NotAsPictured => "Không giống hình ảnh / mô tả (khách chịu phí gửi trả)",
         _ => reason.ToString()
     };
 

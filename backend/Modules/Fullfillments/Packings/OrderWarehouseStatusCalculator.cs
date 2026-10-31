@@ -54,6 +54,19 @@ public class OrderWarehouseStatusCalculator
 
 
         // ============================================================
+        // 2b. DELIVERY FAILED — cần shop xử lý (giao lại / nhận hàng hoàn), không được rơi về Packing
+        // ============================================================
+
+        if (statuses.Any(
+            x =>
+                x == OrderWarehouseShipmentStatus.DeliveryFailed ||
+                x == OrderWarehouseShipmentStatus.PartiallyFailed))
+        {
+            return OrderWarehouseStatus.DeliveryFailed;
+        }
+
+
+        // ============================================================
         // 3. DELIVERED
         // ============================================================
 

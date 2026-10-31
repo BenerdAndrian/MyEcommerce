@@ -18,5 +18,7 @@ public enum OrderWarehouseStatus
   Returned,
   // After-sale
   Return,
-  Exchange
+  Exchange,
+  // 2026-10-31: có shipment giao thất bại / đang hoàn về (thêm cuối, giữ giá trị int đã lưu)
+  DeliveryFailed
 }

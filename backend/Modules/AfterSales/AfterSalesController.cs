@@ -138,6 +138,12 @@ public class AfterSalesController : ControllerBase
     public async Task<IActionResult> SetDeliveryAddress(int afterSalesId, [FromBody] AfterSaleDeliveryAddressDto dto, CancellationToken cancellationToken) =>
         Ok(await _afterSalesService.SetReplacementDeliveryAddressAsync(afterSalesId, dto.AddressId, null, cancellationToken));
 
+    // 2026-11-01 (CM7): khách tự gửi hàng trả (ReturnMethod.SelfShip) — khai hãng + mã vận đơn sau khi được duyệt (ghi đã bàn giao)
+    [HttpPut("{afterSalesId:int}/self-ship")]
+    [Authorize(Roles = "Customer")]
+    public async Task<IActionResult> SubmitSelfShip(int afterSalesId, [FromBody] SelfShipSubmitDto dto, CancellationToken cancellationToken) =>
+        Ok(await _logistics.SubmitSelfShipAsync(afterSalesId, dto, cancellationToken));
+
     // ============================================================
     // APPROVE RETURN / EXCHANGE REQUEST
     // Admin

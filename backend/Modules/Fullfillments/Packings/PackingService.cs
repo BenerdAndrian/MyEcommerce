@@ -41,6 +41,8 @@ public partial class PackingService : IPackingService
     private readonly ILogger<PackingService> _logger;
     private readonly IBusinessSettingsService _businessSettings;
     private readonly IVariantLookupService _variantLookup;
+    // 2026-11-01: kiểm nghiệp vụ trước khi mua nhãn shipment after-sale (module after-sales cắm vào)
+    private readonly IEnumerable<IAfterSaleLabelPurchaseGuard> _labelGuards;
 
     public PackingService(
         IPackingRepository packingRepository,
@@ -63,8 +65,10 @@ public partial class PackingService : IPackingService
         ILogger<PackingService> logger,
         IBusinessSettingsService businessSettings,
         IVariantLookupService variantLookup,
-        IStorePickupLifecycle storePickupLifecycle)
+        IStorePickupLifecycle storePickupLifecycle,
+        IEnumerable<IAfterSaleLabelPurchaseGuard> labelGuards)
     {
+        _labelGuards = labelGuards;
         _storePickupLifecycle = storePickupLifecycle;
         _variantLookup = variantLookup;
         _businessSettings = businessSettings;

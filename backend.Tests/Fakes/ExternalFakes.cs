@@ -97,6 +97,8 @@ public sealed class FakeShippingProvider : IShippingProvider
     ];
 
     public string Currency { get; set; } = "USD";
+    // Giá nhãn khi mua (hãng có thể tính khác giá đã báo)
+    public decimal LabelRate { get; set; } = 5.00m;
     public Exception? FailRatesWith { get; set; }
     public Exception? FailBuyWith { get; set; }
 
@@ -168,7 +170,7 @@ public sealed class FakeShippingProvider : IShippingProvider
                 ParcelId = p.ParcelId,
                 ExternalShipmentId = p.ExternalShipmentId,
                 ExternalRateId = p.ExternalRateId,
-                Rate = 5.00m,
+                Rate = LabelRate,
                 Currency = Currency,
                 Carrier = "TestCarrier",
                 Service = "TestGround",

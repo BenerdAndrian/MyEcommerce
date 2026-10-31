@@ -290,29 +290,6 @@ public class AfterSalesRepository
         return ids.ToHashSet();
     }
 
-    // =========================================================
-    // QUANTITY REQUESTED FOR AN ORDER ITEM IN A SPECIFIC ORDER
-    // =========================================================
-
-    public async Task<int> GetAfterSaleQuantityAsync(
-        int orderId,
-        int orderItemId,
-        CancellationToken cancellationToken)
-    {
-        return await _dbSet
-            .Where(x =>
-                x.OrderId == orderId &&
-                x.Item.OrderItemId == orderItemId &&
-                x.AfterSaleRequestStatus !=
-                    AfterSaleRequestStatus.Cancelled &&
-                x.AfterSaleRequestStatus !=
-                    AfterSaleRequestStatus.Declined &&
-                x.AfterSaleRequestStatus !=
-                    AfterSaleRequestStatus.ClosedNotReturned)
-            .SumAsync(
-                x => (int?)x.Item.ReturnQuantity,
-                cancellationToken) ?? 0;
-    }
 
     public async Task<string?> GetOrderCurrencyAsync(int orderId)
     {

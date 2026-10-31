@@ -517,7 +517,10 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IAfterSaleLogisticsService, AfterSaleLogisticsService>();
         // R3: cách gửi trả (lõi: hãng vận chuyển; module cửa hàng thêm InStore)
         services.AddScoped<IAfterSaleReturnMethod, CarrierReturnMethod>();
+        services.AddScoped<IAfterSaleReturnMethod, SelfShipReturnMethod>();
         services.AddScoped<IAfterSaleReturnMethods, AfterSaleReturnMethods>();
+        // 2026-11-01: trả hàng do khách — chặn mua nhãn trả khi phí thật vượt phần trừ được (khách trả phần chênh trước)
+        services.AddScoped<IAfterSaleLabelPurchaseGuard, CustomerPaidReturnLabelGuard>();
 
         // Reviews / social
         services.AddScoped<ICommentRepository, CommentRepository>();

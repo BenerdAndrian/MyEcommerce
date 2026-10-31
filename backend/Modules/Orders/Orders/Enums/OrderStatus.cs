@@ -23,5 +23,8 @@ public enum OrderFulfillmentStatus
     CustomerReceived,
     // s15v DineIn (TB2): hóa đơn bàn đang mở tại cửa hàng — gọi thêm món được, chưa thanh toán, hàng / nguyên liệu đang giữ ở kho
     // cửa hàng; thanh toán xong → Delivered như đơn tại quầy. Luồng online (xác nhận, đóng gói, hết hạn) không đụng trạng thái này.
-    Open
+    Open,
+    // 2026-10-31 (live GHN LYLN6T): hãng giao không thành công / đang hoàn về — shop quyết định giao lại hay nhận hàng hoàn.
+    // Trước đây không có giá trị này → bộ tính trạng thái rơi về Packing (khách thấy "đang đóng gói", vẫn gửi được yêu cầu hủy).
+    DeliveryFailed
 }

@@ -17,6 +17,7 @@ public class ProductResponseDto
         public bool IsActive{set;get;}
         public ProductType ProductType{set;get;}
         public ProductStockTracking StockTracking{set;get;}
+        public bool ChangeOfMindReturnable{set;get;}
         // Chỉ có trong kết quả tạo sản phẩm không tùy chọn: Id variant mặc định vừa tạo (s15d)
         public int? DefaultVariantId{set;get;}
         // Chỉ có ở chi tiết sản phẩm (GET api/Product/{id}): thông số kỹ thuật cấp sản phẩm (s15e)

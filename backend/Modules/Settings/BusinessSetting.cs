@@ -64,6 +64,8 @@ public static class BusinessSettingKeys
 
     // Hạn khách bàn giao hàng trả cho carrier sau khi yêu cầu được duyệt (snapshot vào request)
     public const string AfterSalesReturnHandoverDays = "AfterSales.ReturnHandoverDays";
+    // 2026-11-01 (CM4): hạn trả hàng vì đổi ý / không giống hình, tính từ lúc giao; 0 = shop không nhận loại trả này
+    public const string AfterSalesChangeOfMindWindowDays = "AfterSales.ChangeOfMindWindowDays";
     // POS (R2): hạn yêu cầu đổi / trả của đơn mua tại cửa hàng (SalesChannelRules)
     public const string AfterSalesStoreRequestWindowDays = "AfterSales.Store.RequestWindowDays";
 
@@ -195,6 +197,8 @@ public static class BusinessSettingKeys
                 "Thời hạn mở yêu cầu trả/đổi của đơn mua tại cửa hàng, tính từ lúc khách nhận hàng tại quầy"),
             new BusinessSettingDefinition(AfterSalesReturnHandoverDays, 6, 1, 30, "days",
                 "Thời hạn bàn giao hàng trả cho đơn vị vận chuyển sau khi yêu cầu được duyệt"),
+            new BusinessSettingDefinition(AfterSalesChangeOfMindWindowDays, 7, 0, 90, "days",
+                "Thời hạn trả hàng vì đổi ý / không giống hình (khách chịu phí gửi trả), tính từ lúc giao; 0 = không nhận loại trả này"),
             new BusinessSettingDefinition(LoyaltyMoneyPerPoint, 10_000, 1, 100_000_000, "currency",
                 "Số tiền hàng khách đã trả (không gồm phí ship) để được 1 điểm hạng thành viên"),
             new BusinessSettingDefinition(LoyaltyRedeemEnabled, 1, 0, 1, "flag",

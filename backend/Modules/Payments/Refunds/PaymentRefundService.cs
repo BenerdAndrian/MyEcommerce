@@ -102,7 +102,9 @@ public interface IPaymentRefundService
     // (chưa thanh toán, quà tặng, giá 0) hoặc đã ghi trước đó. ✏️ s15v: đơn nhiều phần thanh toán (tại quầy) → một
     // khoản / phần, tiền mặt trước (RefundAllocationRules); đơn một payment như cũ.
     // offset (s15v đổi hàng tại quầy): phần tiền tối đa được bù thẳng vào đơn mới (đánh dấu Offset; caller hoàn tất không chi tiền).
-    Task<List<ReturnRefundPart>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity, decimal offset = 0m);
+    // includeShipping = false: trả hàng vì lý do phía khách không hoàn phí ship lượt giao; deduction: trừ vào tiền hàng (phí gửi trả khách chịu), ghi deductionNote
+    Task<List<ReturnRefundPart>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity, decimal offset = 0m,
+        bool includeShipping = true, decimal deduction = 0m, string? deductionNote = null);
 
     // s15v hủy một dòng tại quầy: hoàn `amount` (đã tính bằng PosLineCancelRules, không vượt phần đã phân bổ) cho `quantity` đơn vị của dòng,
     // chia theo phần thanh toán (tiền mặt trước), không vượt số còn hoàn được của từng payment. Idempotent theo key. Caller SaveChanges.
@@ -123,7 +125,8 @@ public interface IPaymentRefundService
     // s15t: add-on đã có nghĩa vụ hoàn cho after-sale này (mọi trạng thái, khớp khóa idempotency → không ghi lần 2)
     Task<HashSet<int>> GetAddOnIdsRecordedForAfterSaleAsync(int afterSaleId);
 
-    Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take);
+    // Lọc tùy chọn theo đơn / yêu cầu đổi trả (Admin tra khoản hoàn của một đơn; luồng add-on đọc lại khoản vừa tạo)
+    Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take, int? orderId = null, int? afterSaleId = null);
     Task<PaymentRefundDto> GetByIdAsync(int refundId, CancellationToken cancellationToken = default);
 
     // s15v HT3: ghi tài khoản nhận hoàn của khách (đã chuẩn hóa) + một dòng lịch sử. Chỉ khi Pending / Approved / Failed (409).
@@ -374,7 +377,8 @@ public class PaymentRefundService : IPaymentRefundService
         .Select(x => x.OrderItemAddOnId!.Value)
         .ToHashSet();
 
-    public async Task<List<ReturnRefundPart>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity, decimal offset = 0m)
+    public async Task<List<ReturnRefundPart>> AddAfterSaleReturnAsync(int afterSaleId, OrderItem orderItem, int quantity, decimal offset = 0m,
+        bool includeShipping = true, decimal deduction = 0m, string? deductionNote = null)
     {
         var idempotencyKey = $"aftersale:{afterSaleId}:return";
 
@@ -412,8 +416,17 @@ public class PaymentRefundService : IPaymentRefundService
         var product = OrderItemPricing.ShareForUnits(
             OrderItemPricing.PaidProductAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);
 
-        var shipping = OrderItemPricing.ShareForUnits(
-            OrderItemPricing.PaidShippingAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency);
+        var shipping = includeShipping
+            ? OrderItemPricing.ShareForUnits(
+                OrderItemPricing.PaidShippingAmount(orderItem), orderItem.Quantity, refundedUnits, quantity, order.Currency)
+            : 0m;
+
+        // Phí gửi trả khách chịu: dương = trừ vào tiền hàng (không bao giờ âm); âm = hoàn lại phí ship khách đã trả dư
+        // (vào phần phí ship của khoản hoàn). Money trail: ghi chú trên khoản hoàn
+        if (deduction > 0m)
+            product -= Math.Min(product, deduction);
+        else
+            shipping += -deduction;
 
         // Không hoàn vượt số tiền đã thu của từng payment
         var paymentIds = payments.Select(x => x.Id).ToList();
@@ -433,6 +446,9 @@ public class PaymentRefundService : IPaymentRefundService
         string? note = allocated < wanted
             ? $"Giới hạn theo số tiền còn có thể hoàn của payment ({parts.Sum(x => x.Available)})."
             : null;
+        note = string.Join(" ", new[] { deductionNote, note }.Where(x => !string.IsNullOrEmpty(x)));
+        if (note.Length == 0)
+            note = null;
 
         var created = new List<ReturnRefundPart>();
         var productLeft = Math.Min(product, allocated);
@@ -519,10 +535,12 @@ public class PaymentRefundService : IPaymentRefundService
         return created;
     }
 
-    public async Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take)
+    public async Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take, int? orderId = null, int? afterSaleId = null)
     {
         var refunds = await _refundRepository.GetAllAsync(q => q
             .Where(x => status == null || x.Status == status)
+            .Where(x => orderId == null || x.OrderId == orderId)
+            .Where(x => afterSaleId == null || x.AfterSaleId == afterSaleId)
             .OrderBy(x => x.Status)
             .ThenBy(x => x.CreatedAt)
             .Take(Math.Clamp(take, 1, MaxTake)));
