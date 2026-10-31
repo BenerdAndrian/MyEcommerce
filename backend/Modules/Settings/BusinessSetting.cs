@@ -80,6 +80,9 @@ public static class BusinessSettingKeys
     public const string ShippingFailedDeliveryReminderHours = "Shipping.FailedDeliveryReminderHours";
     // 2026-11-01 (DF3): khách từ chối nhận → trừ phí hoàn này vào tiền hàng hoàn lại (theo tiền tệ đơn)
     public const string ShippingRefusedDeliveryReturnFee = "Shipping.RefusedDeliveryReturnFee";
+    // 2026-11-01 (OF5): gói offline của máy POS dùng được bao nhiêu giờ / tổng tiền tối đa bán offline mỗi gói
+    public const string PosOfflineMaxHours = "Pos.OfflineMaxHours";
+    public const string PosOfflineMaxAmount = "Pos.OfflineMaxAmount";
 
     // P6: thuế suất VAT (%) tách từ giá bán đã gồm thuế khi lập hóa đơn (snapshot trên hóa đơn) — CHỜ kế toán xác nhận
     public const string InvoiceVatRatePercent = "Invoices.VatRatePercent";
@@ -297,5 +300,9 @@ public static class BusinessSettingKeys
                 "Đơn giao thất bại quá bao nhiêu giờ mà chưa ai yêu cầu giao lại / cho hoàn / nhận hàng hoàn thì nhắc kho + Admin; 0 = không nhắc"),
             new BusinessSettingDefinition(ShippingRefusedDeliveryReturnFee, 0, 0, 10_000_000, "currency",
                 "Khách từ chối nhận hàng (lỗi phía khách): phí hoàn trừ vào tiền hàng hoàn lại; phí ship lượt giao không hoàn"),
+            new BusinessSettingDefinition(PosOfflineMaxHours, 12, 1, 72, "hours",
+                "Gói dữ liệu offline của máy POS dùng được bao nhiêu giờ (hết hạn → máy khóa bán offline; bán sau hạn → ngoại lệ khi đồng bộ)"),
+            new BusinessSettingDefinition(PosOfflineMaxAmount, 20_000_000, 0, 2_000_000_000, "currency",
+                "Tổng tiền tối đa bán offline mỗi gói (vượt → máy khóa; đơn vượt khi đồng bộ → ngoại lệ cho quản lý)"),
         }.ToDictionary(x => x.Key, StringComparer.Ordinal);
 }
