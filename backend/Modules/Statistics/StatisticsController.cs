@@ -27,6 +27,12 @@ public class StatisticsController(IStatisticsService statistics) : ControllerBas
     public async Task<IActionResult> Profit([FromQuery] StatisticsQueryDto query, CancellationToken cancellationToken) =>
         Ok(await statistics.GetProfitAsync(query, cancellationToken));
 
+    // VX8d GET api/admin/statistics/revenue-breakdown?from=&to=&salesChannel=&storeId= : gộp, giảm giá theo loại, sau bán, hoàn theo lý do,
+    // thuần, đơn hủy (đã trả / chưa trả), điều chỉnh (hủy món trước thanh toán, giảm tay, lệch / chi / nộp két)
+    [HttpGet("revenue-breakdown")]
+    public async Task<IActionResult> RevenueBreakdown([FromQuery] StatisticsQueryDto query, CancellationToken cancellationToken) =>
+        Ok(await statistics.GetRevenueBreakdownAsync(query, cancellationToken));
+
     // GET api/admin/statistics/low-stock?threshold=5&warehouseId=&limit=50
     [HttpGet("low-stock")]
     public async Task<IActionResult> LowStock([FromQuery] LowStockQueryDto query, CancellationToken cancellationToken) =>

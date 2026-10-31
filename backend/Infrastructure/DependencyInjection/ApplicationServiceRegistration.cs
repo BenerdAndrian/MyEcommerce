@@ -448,6 +448,11 @@ public static class ApplicationServiceRegistration
         // R2: đơn → bàn, mã QR → bàn (module DineIn thay)
         services.AddScoped<IOrderTableLookup, NoOrderTables>();
         services.AddScoped<IGuestTableTokens, NoGuestTables>();
+        // VX8b: nhật ký đơn bất biến (bộ chặn scoped: biết người thao tác) — module Stores thay kiểm quyền cửa hàng
+        services.AddScoped<OrderAuditContext>();
+        services.AddScoped<OrderAuditInterceptor>();
+        services.AddScoped<IOrderAuditService, OrderAuditService>();
+        services.AddScoped<IStoreAccessCheck, NoStoreAccessCheck>();
         // 3c: ca bán cho phiếu kiểm kê cuối ca — module POS thay bằng ca thật
         services.AddScoped<IStocktakeShiftScope, NoStocktakeShifts>();
         // s15v F&B 2a: công thức mẻ + phiếu nấu mẻ (bán thành phẩm / thành phẩm)

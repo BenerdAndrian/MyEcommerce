@@ -15,7 +15,8 @@ public sealed class StorePickupCancellation(
     IOrderService orderService,
     IPaymentRepository payments,
     IPaymentTransactionRepository transactions,
-    IPaymentRefundService refunds) : IStorePickupCancellation
+    IPaymentRefundService refunds,
+    OrderAuditContext audit) : IStorePickupCancellation
 {
     public async Task<bool> CancelUncollectedAsync(int orderId, CancellationToken ct = default)
     {
@@ -27,6 +28,7 @@ public sealed class StorePickupCancellation(
 
         var payment = await payments.GetPaymentByOrderId(orderId) ?? throw new NotFoundException("Không tìm thấy khoản thanh toán của đơn.");
         // Lõi hủy khóa dòng đơn + kiểm lại đã hủy chưa → hủy lặp / cùng lúc với yêu cầu hủy của khách: 409, không nhả hàng hai lần
+        audit.Use("Quá hạn nhận tại cửa hàng (khách không đến nhận)");
         await orderService.DeleteOrderByOrderEntityAsync(order);
 
         if (payment.PaymentStatus == PaymentStatus.Paid)

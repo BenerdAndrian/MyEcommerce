@@ -123,6 +123,9 @@ public static class BusinessSettingKeys
     public const string PickupReminderHoursBefore = "Pickup.ReminderHoursBefore";
     // s15v HH2: phiếu báo khi có hàng — chờ tối đa bao nhiêu ngày; hàng đang chuyển chưa có ngày → gợi ý hẹn sau bao nhiêu ngày
     public const string PosBackInStockWaitDays = "Pos.BackInStockWaitDays";
+    // VX8: báo cáo ngoại lệ theo nhân viên — cờ khi tỷ lệ một loại > N% tỷ lệ chung cửa hàng và đủ số lần tối thiểu
+    public const string PosStaffExceptionRateMultiplierPercent = "Pos.StaffExceptionRateMultiplierPercent";
+    public const string PosStaffExceptionMinCount = "Pos.StaffExceptionMinCount";
     // s15v E6e: hộ kinh doanh khai dưới 1 tỷ — báo khi doanh thu năm đạt bao nhiêu % ngưỡng
     public const string InvoiceRevenueAlertPercent = "Invoice.RevenueAlertPercent";
     public const string PosIncomingTransitDays = "Pos.IncomingTransitDays";
@@ -268,6 +271,10 @@ public static class BusinessSettingKeys
             new BusinessSettingDefinition(InventoryExpiryAlertDays, 3, 0, 60, "days", "Cảnh báo lô sắp hết hạn trong N ngày"),
             new BusinessSettingDefinition(InventoryStocktakeAdminApprovalAmount, 1_000_000, 0, 1_000_000_000, "currency",
                 "Phiếu kiểm kê có tổng chênh lệch (thiếu + thừa, theo giá vốn) lớn hơn mức này: chỉ Admin duyệt; 0 = quản lý kho / cửa hàng duyệt mọi phiếu"),
+            new BusinessSettingDefinition(PosStaffExceptionRateMultiplierPercent, 200, 100, 1000, "percent",
+                "Báo cáo ngoại lệ theo nhân viên: gắn cờ khi tỷ lệ một loại (lần / đơn bán) vượt bao nhiêu % tỷ lệ chung của cửa hàng"),
+            new BusinessSettingDefinition(PosStaffExceptionMinCount, 3, 1, 1000, "count",
+                "Báo cáo ngoại lệ theo nhân viên: số lần tối thiểu của một loại mới gắn cờ (tránh cờ do quá ít dữ liệu)"),
             new BusinessSettingDefinition(FoodShiftStocktakeRequired, 0, 0, 1, "flag",
                 "Đóng ca bán cần phiếu kiểm kê cuối ca đã nộp (hàng \"đếm mỗi ca\" của kho cửa hàng); 0 = không bắt buộc"),
             new BusinessSettingDefinition(FoodLowPortionsDefault, 5, 0, 10_000, "portions",

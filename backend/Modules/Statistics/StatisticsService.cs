@@ -13,14 +13,17 @@ public interface IStatisticsService
     Task<List<TopProductDto>> GetTopProductsAsync(TopProductsQueryDto query, CancellationToken cancellationToken = default);
     Task<List<LowStockItemDto>> GetLowStockAsync(LowStockQueryDto query, CancellationToken cancellationToken = default);
     Task<ProfitReportDto> GetProfitAsync(StatisticsQueryDto query, CancellationToken cancellationToken = default);
+    // VX8d: đối soát doanh thu (gộp / giảm giá / sau bán / hoàn theo lý do / thuần / hủy / điều chỉnh)
+    Task<RevenueBreakdownDto> GetRevenueBreakdownAsync(StatisticsQueryDto query, CancellationToken cancellationToken = default);
 }
 
-public class StatisticsService(
+public partial class StatisticsService(
     StoreDbContext db,
     IOptions<StatisticsOptions> options,
     IOptions<StoreCurrencyOptions> currency,
     TimeProvider timeProvider,
-    IStockLevelService stockLevels) : IStatisticsService
+    IStockLevelService stockLevels,
+    IEnumerable<IRevenueAdjustmentSource> adjustmentSources) : IStatisticsService
 {
     // Tiền đã vào (kể cả sau đó hoàn một phần / toàn bộ: phần hoàn tính ở Refunds)
     private static readonly PaymentStatus[] MoneyReceived = [PaymentStatus.Paid, PaymentStatus.PartiallyRefunded, PaymentStatus.Refunded];

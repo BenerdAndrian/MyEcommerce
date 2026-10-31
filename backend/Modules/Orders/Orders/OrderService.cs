@@ -47,6 +47,8 @@ public partial class OrderService : IOrderService
     private readonly IAddOnSelectionResolver _addOnResolver;
     private readonly TimeProvider _timeProvider;
     private readonly ICurrentUserService _currentUserService;
+    // VX8b: lý do cho nhật ký đơn của lần lưu kế tiếp
+    private readonly OrderAuditContext _audit;
     private readonly IDomainEventOutbox _domainEvents;
     private readonly IRedisService _redisService;
     private readonly IOnlinePaymentService _vnPayService;
@@ -96,9 +98,11 @@ public partial class OrderService : IOrderService
         IUnitOfWork unitOfWork,
         IMapper mapper,
         IOptions<StoreCurrencyOptions> storeCurrencyOptions,
-        CounterCheckoutContext counter)
+        CounterCheckoutContext counter,
+        OrderAuditContext audit)
     {
         _counter = counter;
+        _audit = audit;
         _orderCurrency = CurrencyPrecision.Normalize(storeCurrencyOptions.Value.BaseCurrency);
         _shipmentMethodRepository = shipmentMethodRepository;
         _paymentMethodRepository = paymentMethodRepository;
@@ -1253,6 +1257,7 @@ public partial class OrderService : IOrderService
 
         if (order.OrderFulfillmentStatus == OrderFulfillmentStatus.Cancelled)
             return;
+        _audit.Use("Khách hủy đơn khi chờ xác nhận");
 
         if (order.OrderFulfillmentStatus is OrderFulfillmentStatus.Delivered
             or OrderFulfillmentStatus.CustomerReceived
@@ -1383,6 +1388,7 @@ public partial class OrderService : IOrderService
                 return false;
             }
 
+            _audit.Use("Hệ thống: quá hạn thanh toán");
             await CancelOrderCoreAsync(order);
 
             payment.PaymentStatus = PaymentStatus.Failed;

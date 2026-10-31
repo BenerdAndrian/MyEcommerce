@@ -4,6 +4,8 @@ using es;
 //user request hủy -> nếu mọi shipment đều chưa buylabel -> hệ thống hủy cho user luôn, còn nếu có thì hiện nút void label -> admin bấm void -> hệ thống void các label -> nếu void đc hết -> hiện nút approve, admin bấm vô là xong -> ko void hết, admin bấm lại vài lần nếu vẫn ko đc-> có nút reject, admin bấm reject là xong-> nếu reject hệ thống sẽ kiểm tra các shipment bị void và báo cho admin kho để buy label lại. user chỉ đc gửi request hủy order đúng 1 lần
 public class CancelRequestService : ICancelRequestService
 {
+    // VX8b: lý do cho nhật ký đơn
+    private readonly OrderAuditContext _audit;
     private readonly ICancelRequestRepository _cancelRequestRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IOrderService _orderService;
@@ -29,8 +31,10 @@ public class CancelRequestService : ICancelRequestService
         IPaymentRefundService paymentRefundService,
         IShipmentLabelVoidService labelVoider,
         IDomainEventOutbox domainEvents,
-        IReasonTemplateService reasons)
+        IReasonTemplateService reasons,
+        OrderAuditContext audit)
     {
+        _audit = audit;
         _reasons = reasons;
         _domainEvents = domainEvents;
         _labelVoider = labelVoider;
@@ -319,6 +323,7 @@ public class CancelRequestService : ICancelRequestService
             await _paymentRepository.GetPaymentByOrderId(order.Id)
             ?? throw new NotFoundException("Không tìm thấy thông tin thanh toán.");
 
+        _audit.Use($"Duyệt yêu cầu hủy #{cancelRequest.Id} ({cancelRequest.Reason})");
         await _orderService.DeleteOrderByOrderEntityAsync(order);
 
         cancelRequest.CancellationRequestState =
