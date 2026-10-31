@@ -41,6 +41,8 @@ public class InventoryTransaction : Entity
     public int? QuickPurchaseLineId { get; set; }
     // s15v F&B 2a: phiếu nấu mẻ của dòng ProductionOut / ProductionIn
     public int? StockProductionId { get; set; }
+    // s15v F&B 3b: phiếu kiểm kê của dòng StocktakeOut / StocktakeIn
+    public int? StocktakeId { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }

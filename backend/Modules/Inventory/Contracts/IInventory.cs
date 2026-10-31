@@ -63,6 +63,10 @@ public interface IInventoryService
     Task<decimal?> ProductionConsumeAsync(int productVariantId, int warehouseId, int quantity, int productionId, string reason);
     Task<decimal?> ProductionOutputAsync(int productVariantId, int warehouseId, int quantity, decimal? unitCost, int productionId, string reason);
 
+    // s15v F&B 3b (không SaveChanges): ghi chênh lệch phiếu kiểm kê đã duyệt vào tồn hiện tại. delta < 0 = hao hụt (lô hết hạn trước,
+    // không xuống dưới phần đang giữ cho đơn → 409); > 0 = kiểm kê thừa (expiresAt cho hàng theo hạn). Giá vốn bình quân không đổi → giá ghi sổ.
+    Task<decimal?> StocktakeAdjustAsync(int productVariantId, int warehouseId, int delta, int stocktakeId, string reason, DateTime? expiresAt);
+
     // Task<StockResponseDto> ReturnStockAsync(ReturnInventoryDto dto);
 }
 

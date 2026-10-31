@@ -17,10 +17,13 @@ public interface IStockLotLedger
     Task ApplyAsync(Stock stock, InventoryTransaction entry, int signedQuantity, StockLotHint hint);
     // Trước khi giữ hàng: phần CÒN HẠN đủ cho thêm quantity (LT5: không nhận đơn bằng hàng hết hạn)
     Task EnsureReservableAsync(Stock stock, int quantity);
+    // Trong các hàng này, hàng nào đang theo lô (shop bật + sản phẩm theo hạn) — kiểm kê thừa cần hạn (KK5)
+    Task<IReadOnlySet<int>> ExpiryTrackedAsync(IReadOnlyCollection<int> productVariantIds);
 }
 
 public sealed class NoStockLots : IStockLotLedger
 {
     public Task ApplyAsync(Stock stock, InventoryTransaction entry, int signedQuantity, StockLotHint hint) => Task.CompletedTask;
     public Task EnsureReservableAsync(Stock stock, int quantity) => Task.CompletedTask;
+    public Task<IReadOnlySet<int>> ExpiryTrackedAsync(IReadOnlyCollection<int> productVariantIds) => Task.FromResult<IReadOnlySet<int>>(new HashSet<int>());
 }

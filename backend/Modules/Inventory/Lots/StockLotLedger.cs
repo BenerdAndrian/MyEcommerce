@@ -36,6 +36,15 @@ public sealed class StockLotLedger(StoreDbContext db, IBusinessSettingsService s
         }
     }
 
+    public async Task<IReadOnlySet<int>> ExpiryTrackedAsync(IReadOnlyCollection<int> productVariantIds)
+    {
+        if (productVariantIds.Count == 0 || await settings.GetIntAsync(BusinessSettingKeys.InventoryLotTrackingEnabled) != 1)
+            return new HashSet<int>();
+        var tracked = db.Set<StockLotProduct>().Where(x => x.TracksExpiry).Select(x => x.ProductId);
+        return (await db.Set<ProductVariants>().Where(x => productVariantIds.Contains(x.Id) && tracked.Contains(x.ProductID))
+            .Select(x => x.Id).ToListAsync()).ToHashSet();
+    }
+
     // null = không theo lô (shop tắt, hoặc sản phẩm không theo hạn)
     private async Task<StockLotProduct?> ConfigAsync(int variantId)
     {
@@ -81,6 +90,10 @@ public sealed class StockLotLedger(StoreDbContext db, IBusinessSettingsService s
                     throw new BadRequestException("Sản phẩm theo hạn sử dụng: nhập hạn sử dụng (ExpiresAt) cho lô hàng.");
                 Add(stock, entry, quantity, StockLotRules.Expired(hint.ExpiresAt, Now)
                     ? throw new BadRequestException("Hạn sử dụng đã qua: không nhập hàng hết hạn.") : hint.ExpiresAt);
+                return;
+            case InventoryTransactionType.StocktakeIn:
+                // KK5: kiểm kê thừa phải có hạn; hàng tìm thấy đã hết hạn vẫn ghi (thành lô hết hạn, chỉ hủy được)
+                Add(stock, entry, quantity, hint.ExpiresAt ?? throw new BadRequestException("Sản phẩm theo hạn sử dụng: kiểm kê thừa cần hạn sử dụng."));
                 return;
         }
         if (quantity > 0)

@@ -409,6 +409,44 @@ public class InventoryService : IInventoryService
         return cost;
     }
 
+    public async Task<decimal?> StocktakeAdjustAsync(int productVariantId, int warehouseId, int delta, int stocktakeId, string reason, DateTime? expiresAt)
+    {
+        if (delta == 0)
+            throw new BadRequestException("Chênh lệch kiểm kê phải khác 0.");
+        if (!await TracksOwnStockAsync(productVariantId))
+            throw new BadRequestException(ProductStockTrackingRules.NoOwnStockMessage);
+        var stock = await _StockRepository.GetStockAsync(productVariantId, warehouseId);
+        if (stock == null)
+        {
+            if (delta < 0)
+                throw new BadRequestException("Kho chưa có tồn của sản phẩm này để ghi hao hụt.");
+            stock = new Stock { ProductVariantID = productVariantId, WarehouseID = warehouseId, OnHand = 0, ReservedQuantity = 0 };
+            await _StockRepository.AddAsync(stock);
+        }
+        if (stock.OnHand + delta < stock.ReservedQuantity)
+        {
+            var sku = await _db.Set<ProductVariants>().Where(x => x.Id == productVariantId).Select(x => x.SKU).SingleAsync();
+            throw new ConflictException($"{sku}: tồn sau kiểm kê ({stock.OnHand + delta}) thấp hơn phần đang giữ cho đơn ({stock.ReservedQuantity}) — xử lý đơn đang giữ trước.");
+        }
+        stock.OnHand += delta;
+        // Thừa / thiếu không có giá nhập → bình quân giữ nguyên, sổ ghi bình quân hiện tại (KK6)
+        var unitCost = (await _variantCosts.GetTrackedAsync(productVariantId))?.AverageCost;
+        var entry = new InventoryTransaction
+        {
+            Stock = stock,
+            Type = delta < 0 ? InventoryTransactionType.StocktakeOut : InventoryTransactionType.StocktakeIn,
+            QuantityType = new List<InventoryQuantityType>() { InventoryQuantityType.OnHand },
+            Quantity = Math.Abs(delta),
+            Reason = reason.Length <= 255 ? reason : reason[..255],
+            StocktakeId = stocktakeId,
+            UnitCost = unitCost,
+            CreatedAt = DateTime.UtcNow
+        };
+        await _inventoryTransactionRepository.AddAsync(entry);
+        await _lots.ApplyAsync(stock, entry, delta, new StockLotHint(expiresAt, ExpiredFirst: true));
+        return unitCost;
+    }
+
     // Một chỗ cho mọi lần xuất khỏi phần CÒN TRỐNG (OnHand − Reserved) theo giá vốn bình quân: hủy hàng, nấu mẻ.
     // ⚙️ Stock có concurrency token → quầy / đơn tranh cùng lúc: bên sau 409 ở SaveChanges của caller.
     private async Task<decimal?> IssueFreeStockAsync(int productVariantId, int warehouseId, int quantity, string reason, string action, Action<InventoryTransaction> link,

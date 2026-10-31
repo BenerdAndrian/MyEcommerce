@@ -16,5 +16,8 @@ public enum InventoryTransactionType
     WriteOff,
     // s15v F&B 2a: phiếu nấu mẻ (StockProductions) — xuất nguyên liệu / nhập bán thành phẩm (đảo phiếu dùng ngược lại)
     ProductionOut,
-    ProductionIn
+    ProductionIn,
+    // s15v F&B 3b: phiếu kiểm kê đã duyệt — thiếu (hao hụt kiểm kê) / thừa (kiểm kê thừa)
+    StocktakeOut,
+    StocktakeIn
 }

@@ -144,6 +144,8 @@ public static class BusinessSettingKeys
     // F&B 3a (design/food-step3.md LT0, LT9): lô + hạn sử dụng — tắt = kho như cũ (shop nhỏ); cảnh báo sắp hết hạn trong N ngày
     public const string InventoryLotTrackingEnabled = "Inventory.LotTrackingEnabled";
     public const string InventoryExpiryAlertDays = "Inventory.ExpiryAlertDays";
+    // F&B 3b (KK4): phiếu kiểm kê có tổng giá trị chênh lệch (thiếu + thừa, theo giá vốn) lớn hơn mức này → chỉ Admin duyệt
+    public const string InventoryStocktakeAdminApprovalAmount = "Inventory.StocktakeAdminApprovalAmount";
     public const string DineInReservationDurationMinutes = "DineIn.ReservationDurationMinutes";
     public const string DineInReservationHoldBeforeMinutes = "DineIn.ReservationHoldBeforeMinutes";
     public const string DineInReservationLateReleaseMinutes = "DineIn.ReservationLateReleaseMinutes";
@@ -262,6 +264,8 @@ public static class BusinessSettingKeys
                 "Khoản tiền ứng đi chợ chưa hoàn quá bao nhiêu ngày thì nhắc Admin + người phụ trách kho (nhắc lại mỗi chừng ấy ngày); 0 = không nhắc"),
             new BusinessSettingDefinition(InventoryLotTrackingEnabled, 0, 0, 1, "flag", "Quản lý lô + hạn sử dụng (0 = không dùng lô, kho như cũ)"),
             new BusinessSettingDefinition(InventoryExpiryAlertDays, 3, 0, 60, "days", "Cảnh báo lô sắp hết hạn trong N ngày"),
+            new BusinessSettingDefinition(InventoryStocktakeAdminApprovalAmount, 1_000_000, 0, 1_000_000_000, "currency",
+                "Phiếu kiểm kê có tổng chênh lệch (thiếu + thừa, theo giá vốn) lớn hơn mức này: chỉ Admin duyệt; 0 = quản lý kho / cửa hàng duyệt mọi phiếu"),
             new BusinessSettingDefinition(FoodLowPortionsDefault, 5, 0, 10_000, "portions",
                 "Món làm khi gọi còn làm được bao nhiêu phần trở xuống thì cảnh báo quầy + người phụ trách kho cửa hàng (món / sản phẩm có ngưỡng riêng thì dùng ngưỡng riêng); 0 = không cảnh báo"),
             new BusinessSettingDefinition(PackingRequireScanBeforeConfirm, 0, 0, 1, "flag",

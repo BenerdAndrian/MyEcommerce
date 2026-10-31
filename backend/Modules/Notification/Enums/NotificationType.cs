@@ -81,5 +81,8 @@ public enum NotificationTypes
     // s15v F&B 1f: món còn ít phần (chạm ngưỡng)
     LowPortionsAlert,
     // s15v F&B 3a-2: lô sắp / đã hết hạn (module StockLots)
-    StockLotsExpiryAlert
+    StockLotsExpiryAlert,
+    // s15v F&B 3b: phiếu kiểm kê chờ duyệt / đã duyệt hoặc không duyệt
+    StocktakeReviewPending,
+    StocktakeReviewed
 }
