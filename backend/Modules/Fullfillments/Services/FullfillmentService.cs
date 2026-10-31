@@ -126,7 +126,7 @@ public class FulfillmentService : IFulfillmentService
 }
 
 //hàm tính lại các status sau khi webhook gửi event mới (parcel → shipment → warehouse → order)
-public Task RecalculateStatuses(Order order)
+public Task RecalculateStatuses(Order order, DateTime? occurredAt = null)
 {
     foreach (var warehouse in order.OrderWarehouses)
     {
@@ -173,7 +173,7 @@ public Task RecalculateStatuses(Order order)
         OrderCompletionRules.ResolveRecalculated(
             order,
             computed,
-            DateTime.UtcNow);
+            occurredAt ?? DateTime.UtcNow);
 
     return Task.CompletedTask;
 }

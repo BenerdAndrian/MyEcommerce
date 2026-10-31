@@ -382,24 +382,26 @@ public sealed class TransferCarrierTrackingTarget(StoreDbContext db, IStockTrans
             return true;   // của mình, nhưng sự kiện cũ / không đổi trạng thái
         var shipment = await db.Set<StockTransferShipment>().Include(x => x.Parcels).SingleAsync(x => x.StockTransferId == parcel.StockTransferId, cancellationToken);
         var tracked = shipment.Parcels.Single(x => x.Id == parcel.Id);
-        (tracked.Status, tracked.StatusAt) = (next, update.OccurredAt);
+        var at = update.EffectiveAt(DateTime.UtcNow);
+        (tracked.Status, tracked.StatusAt) = (next, at);
         StockTransferAction? action = null;
-        if (next == TransferParcelStatus.InTransit && shipment.PickedUpAt == null)
-            (shipment.PickedUpAt, action) = (update.OccurredAt, StockTransferAction.CarrierPickedUp);
+        // Lỡ các sự kiện lấy hàng (app tắt; webhook đọc lại GHN thấy luôn "delivered") → giao tới cũng là đã lấy hàng
+        if (next is TransferParcelStatus.InTransit or TransferParcelStatus.Delivered && shipment.PickedUpAt == null)
+            (shipment.PickedUpAt, action) = (at, StockTransferAction.CarrierPickedUp);
         if (next == TransferParcelStatus.Delivered && shipment.Parcels.All(x => x.Status == TransferParcelStatus.Delivered))
-            (shipment.DeliveredAt, action) = (update.OccurredAt, StockTransferAction.CarrierDelivered);
+            (shipment.DeliveredAt, action) = (at, StockTransferAction.CarrierDelivered);
         if (next == TransferParcelStatus.Problem)
             action = StockTransferAction.CarrierProblem;
-        shipment.UpdatedAt = update.OccurredAt;
+        shipment.UpdatedAt = at;
         if (action is { } a)
         {
-            db.Add(new StockTransferEvent { StockTransferId = parcel.StockTransferId, Action = a, UserId = 0, At = update.OccurredAt, Note = $"{update.TrackingCode}: {update.Status} {update.Description}".Trim() });
+            db.Add(new StockTransferEvent { StockTransferId = parcel.StockTransferId, Action = a, UserId = 0, At = at, Note = $"{update.TrackingCode}: {update.Status} {update.Description}".Trim() });
             outbox.Add(new StockTransferChanged(parcel.StockTransferId, a));
         }
         await db.SaveChangesAsync(cancellationToken);
         // Hãng đã lấy / giao mà kho đi chưa bấm xuất → ghi xuất (trừ tồn kho đi) theo giờ hãng
         if (next is TransferParcelStatus.InTransit or TransferParcelStatus.Delivered)
-            await transfers.MarkShippedByCarrierAsync(parcel.StockTransferId, shipment.PickedUpAt ?? update.OccurredAt, cancellationToken);
+            await transfers.MarkShippedByCarrierAsync(parcel.StockTransferId, shipment.PickedUpAt ?? at, cancellationToken);
         return true;
     }
 }

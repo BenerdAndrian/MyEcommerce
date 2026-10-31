@@ -112,6 +112,29 @@ public class TransferShippingTests
         Assert.False(await TrackAsync(app, "UNKNOWN-TRACK", ShipmentStatus.Delivered));
     }
 
+    // Live 2026-10-31 (GHN staging LYQNAT): app tắt lúc hãng lấy hàng; webhook đọc lại GHN → sự kiện đầu tiên đã là Delivered.
+    // Trước đây PickedUpAt mãi NULL.
+    [Fact]
+    public async Task Delivered_as_the_first_carrier_event_also_records_the_pick_up()
+    {
+        var (app, id, w1, w2, from0) = await ApprovedTransferAsync();
+        await using var _ = app;
+        app.ActAs(w1, "Warehouse");
+        var quoted = await app.RunAsync(sp => Shipping(sp).QuoteAsync(id, OneParcel));
+        var tracking = Assert.Single((await app.RunAsync(sp => Shipping(sp).BuyLabelAsync(id, new TransferBuyLabelDto { RateId = quoted.Rates[0].RateId }))).Parcels).TrackingCode!;
+
+        Assert.True(await TrackAsync(app, tracking, ShipmentStatus.Delivered));
+
+        app.ActAs(w2, "Warehouse");
+        var shipment = await app.RunAsync(sp => Shipping(sp).GetAsync(id));
+        Assert.NotNull(shipment.PickedUpAt);
+        Assert.NotNull(shipment.DeliveredAt);
+        var transfer = await app.RunAsync(sp => Transfers(sp).GetAsync(id));
+        Assert.Equal(StockTransferStatus.Shipped, transfer.Status);
+        Assert.Contains(transfer.Events, x => x.Action == StockTransferAction.CarrierDelivered);
+        Assert.Equal((from0.OnHand - 2, from0.Reserved), await StockAsync(app, 1));   // xuất kho đi đúng một lần
+    }
+
     [Fact]
     public async Task Voided_label_can_be_rebought_or_the_transfer_goes_internal()
     {

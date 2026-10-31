@@ -9,12 +9,13 @@ public class CloudStorageService : ICloudStorageService
     private readonly Cloudinary _cloudinary;
     private readonly ResiliencePipeline _retryPipeline; //dùng polly để retry
     public CloudStorageService(IOptions<CloudinarySettings> options)
+        : this(new Cloudinary(new Account(options.Value.CloudName, options.Value.ApiKey, options.Value.ApiSecret)))
     {
-        var account = new Account(options.Value.CloudName,
-        options.Value.ApiKey,
-        options.Value.ApiSecret);
+    }
 
-        _cloudinary = new Cloudinary(account);
+    internal CloudStorageService(Cloudinary client)
+    {
+        _cloudinary = client;
 
         //Polly configs
         _retryPipeline = new ResiliencePipelineBuilder()

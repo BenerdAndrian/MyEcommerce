@@ -178,7 +178,10 @@ public class ShipmentTrackingService
                     shipment.OrderWarehouse.OrderId)
                 ?? throw new NotFoundException("Không tìm thấy order của parcel.");
 
-            await _fulfillmentService.RecalculateStatuses(order);
+            // Mốc giao theo giờ hãng (callback có thể tới trễ hàng giờ khi app tắt / GHN gửi lại)
+            var eventAt = update.EffectiveAt(DateTime.UtcNow);
+
+            await _fulfillmentService.RecalculateStatuses(order, eventAt);
 
             // Hàng đổi / hàng gửi trả lại đã giao hết tới khách → after-sale hoàn tất
             if (shipment.AftersaleId is { } afterSaleId &&
@@ -200,7 +203,7 @@ public class ShipmentTrackingService
             }
 
             // Item giao đủ -> bắt đầu hạn after-sale 5 ngày (decision 8)
-            await _orderItemLifecycleService.MarkDeliveredItemsAsync(order);
+            await _orderItemLifecycleService.MarkDeliveredItemsAsync(order, eventAt);
 
             order.UpdatedAt = DateTime.UtcNow;
 

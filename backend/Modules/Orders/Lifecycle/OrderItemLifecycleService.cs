@@ -6,7 +6,8 @@ public interface IOrderItemLifecycleService
     // Tracking: item đã giao đủ -> Delivered + hạn after-sale (snapshot từ BusinessSetting
     // "AfterSales.RequestWindowDays" lúc giao). Order phải load kèm parcel item.
     // Không SaveChanges (chạy trong transaction tracking của caller).
-    Task MarkDeliveredItemsAsync(Order order);
+    // deliveredAt = giờ hãng báo giao (webhook): hạn after-sale tính từ đó, không từ lúc xử lý; null = bây giờ
+    Task MarkDeliveredItemsAsync(Order order, DateTime? deliveredAt = null);
 
     // Khách xác nhận đã nhận và hài lòng với 1 item (tự mở transaction)
     Task ConfirmReceiptAsync(int orderId, int orderItemId);
@@ -66,9 +67,9 @@ public class OrderItemLifecycleService : IOrderItemLifecycleService
         _businessSettings = businessSettings;
     }
 
-    public async Task MarkDeliveredItemsAsync(Order order)
+    public async Task MarkDeliveredItemsAsync(Order order, DateTime? deliveredAt = null)
     {
-        var now = Now();
+        var now = deliveredAt ?? Now();
         var windowDays = await _businessSettings.GetIntAsync(SalesChannelRules.AfterSalesRequestWindowKey(order.SalesChannel));
 
         var parcelItems = order.OrderWarehouses

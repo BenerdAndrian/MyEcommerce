@@ -82,6 +82,57 @@ public class OrderLifecycleWorkflowTests
         Assert.Equal(OrderFulfillmentStatus.PendingConfirmation, order.OrderFulfillmentStatus);
     }
 
+    // Đơn đã trả tiền, đóng gói, mua label (carrier giả) → mã vận đơn
+    private static async Task<(AppHarness App, int OrderId, string TrackingCode)> LabelledOrderAsync()
+    {
+        var (app, placed, query) = await PlaceVnPayOrderAsync();
+        Assert.Equal("00", await SendIpnAsync(app, Ipn(query, "00")));
+        await app.ActAsAdminOperatorAsync(AdminId);
+        await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().ConfirmOrderAsync(placed.OrderId));
+        var packing = (IServiceProvider sp) => sp.GetRequiredService<IPackingService>();
+        var shipmentId = (await app.RunAsync(sp => packing(sp).GetShipmentsAsync(placed.OrderId, WarehouseId, default))).Single().ShipmentId;
+        await app.RunAsync(sp => packing(sp).ConfirmPackingShipmentAsync(shipmentId, default));
+        var rates = await app.RunAsync(sp => packing(sp).GetRatesAsync(shipmentId, default));
+        await app.RunAsync(sp => packing(sp).BuyLabelAsync(shipmentId, rates.AvailableRates!.Rates.OrderBy(x => x.Rate).First().RateId, default));
+        await using var db = app.CreateDbContext();
+        return (app, placed.OrderId, (await db.Set<OrderWarehouseShipmentParcelProvider>().SingleAsync()).TrackingNumber!);
+    }
+
+    // Live 2026-10-31 (GHN LYLNGU): DeliveredAt + hạn đổi/trả lấy giờ xử lý webhook. Callback có thể tới trễ hàng giờ
+    // (app tắt, GHN gửi lại) → mốc phải là giờ hãng báo giao; giờ hãng ở tương lai (đồng hồ lệch) → bây giờ.
+    [Theory]
+    [InlineData(-180)]
+    [InlineData(600)]
+    public async Task Delivery_time_and_after_sale_deadline_follow_the_carrier_event_time(int minutesFromNow)
+    {
+        var (app, orderId, trackingCode) = await LabelledOrderAsync();
+        await using var _ = app;
+        var deliveredAt = DateTime.UtcNow.AddMinutes(minutesFromNow);
+        Task<bool> Track(ShipmentStatus status, DateTime at) => app.RunAsync(sp => sp.GetRequiredService<IShipmentTrackingService>()
+            .ApplyCarrierTrackingUpdateAsync(new CarrierTrackingUpdate { TrackingCode = trackingCode, Status = status, OccurredAt = at }, default));
+
+        var before = DateTime.UtcNow;
+        Assert.True(await Track(ShipmentStatus.InTransit, deliveredAt.AddMinutes(-60)));
+        Assert.True(await Track(ShipmentStatus.Delivered, deliveredAt));
+        var after = DateTime.UtcNow;
+
+        var windowDays = await app.RunAsync(sp => sp.GetRequiredService<IBusinessSettingsService>()
+            .GetIntAsync(SalesChannelRules.AfterSalesRequestWindowKey(SalesChannel.Online)));
+        await using var db = app.CreateDbContext();
+        var order = await db.Orders.AsNoTracking().SingleAsync(x => x.Id == orderId);
+        var items = await db.OrderItems.AsNoTracking().Where(x => x.OrderID == orderId).ToListAsync();
+        if (minutesFromNow < 0)
+        {
+            Assert.Equal(deliveredAt, order.DeliveredAt!.Value, TimeSpan.FromMilliseconds(1));
+            Assert.All(items, x => Assert.Equal(deliveredAt.AddDays(windowDays), x.AfterSalesDeadline!.Value, TimeSpan.FromMilliseconds(1)));
+        }
+        else
+        {
+            Assert.InRange(order.DeliveredAt!.Value, before, after);
+            Assert.All(items, x => Assert.InRange(x.AfterSalesDeadline!.Value, before.AddDays(windowDays), after.AddDays(windowDays)));
+        }
+    }
+
     [Fact]
     public async Task Paid_order_goes_from_confirmation_to_delivery_with_one_label_and_stock_sold_once()
     {

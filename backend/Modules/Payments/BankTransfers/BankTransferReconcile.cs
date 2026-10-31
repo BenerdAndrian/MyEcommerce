@@ -93,7 +93,7 @@ public sealed class BankTransferReconcileWorker(IServiceScopeFactory scopes, IOp
 // SePay User API v2 (developer.sepay.vn/vi/sepay-api/v2/giao-dich/danh-sach): GET {ApiBaseUrl}/transactions?transfer_type=in&transaction_date_from=
 // (giờ VN "yyyy-MM-dd HH:mm:ss")&per_page=100&page=n, header Authorization: Bearer <token>. Production https://userapi.sepay.vn/v2,
 // sandbox https://userapi-sandbox.sepay.vn/v2 (token riêng từng môi trường). User-Agent trung thực = tên ứng dụng (Cloudflare của SePay chặn client không rõ).
-public sealed class SePayTransactionSource(HttpClient http, IOptions<SePayOptions> options) : IBankTransactionSource
+public sealed class SePayTransactionSource(HttpClient http, IOptions<SePayOptions> options, ILogger<SePayTransactionSource> logger) : IBankTransactionSource
 {
     private const int MaxPages = 5;
     private static readonly TimeZoneInfo Vietnam = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
@@ -103,11 +103,14 @@ public sealed class SePayTransactionSource(HttpClient http, IOptions<SePayOption
     public async Task<IReadOnlyList<SePayWebhookPayload>> RecentAsync(DateTime sinceUtc, CancellationToken ct = default)
     {
         var o = options.Value;
+        // Cấu hình rỗng ("") = không lọc tài khoản (trước đây "" lọc bỏ mọi giao dịch có số tài khoản)
+        var account = string.IsNullOrWhiteSpace(o.BankAccountNumber) ? null : o.BankAccountNumber.Trim();
         var since = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(sinceUtc, DateTimeKind.Utc), Vietnam).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
         var result = new List<SePayWebhookPayload>();
+        // Mới nhất trước: vượt giới hạn trang thì bỏ giao dịch CŨ nhất (trước đây asc → bỏ đúng giao dịch mới mà người chờ tiền cần)
         for (var page = 1; page <= MaxPages; page++)
         {
-            var url = $"{o.ApiBaseUrl.TrimEnd('/')}/transactions?transfer_type=in&per_page=100&page={page}&transaction_date_sort=asc" +
+            var url = $"{o.ApiBaseUrl.TrimEnd('/')}/transactions?transfer_type=in&per_page=100&page={page}&transaction_date_sort=desc" +
                       $"&transaction_date_from={Uri.EscapeDataString(since)}";
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.ApiToken);
@@ -115,10 +118,15 @@ public sealed class SePayTransactionSource(HttpClient http, IOptions<SePayOption
             response.EnsureSuccessStatusCode();
             var body = await JsonSerializer.DeserializeAsync<SePayTransactionPage>(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
             result.AddRange((body?.Data ?? []).Select(SePayTransactionRules.ToPayload).Where(x => x != null).Select(x => x!)
-                .Where(x => o.BankAccountNumber == null || x.AccountNumber == null || x.AccountNumber == o.BankAccountNumber));
+                .Where(x => account == null || x.AccountNumber == null || x.AccountNumber == account));
             if (body?.Meta?.Pagination?.HasMore != true)
                 break;
+            if (page == MaxPages)
+                logger.LogWarning("Đối soát SePay: hơn {Max} giao dịch từ {Since} (giờ VN); chỉ lấy {Max} giao dịch mới nhất. Giảm SePay:Poll:LookbackMinutes.",
+                    MaxPages * 100, since, MaxPages * 100);
         }
+        // Ghi theo thứ tự thời gian (cũ → mới) như webhook
+        result.Reverse();
         return result;
     }
 }

@@ -28,9 +28,14 @@ public class CloudinaryPrivateDocumentStorage : IPrivateDocumentStorage
         .Build();
 
     public CloudinaryPrivateDocumentStorage(IOptions<CloudinarySettings> options)
+        : this(options, null)
+    {
+    }
+
+    internal CloudinaryPrivateDocumentStorage(IOptions<CloudinarySettings> options, Cloudinary? client)
     {
         _settings = options.Value;
-        _cloudinary = new Lazy<Cloudinary>(() => new Cloudinary(new Account(_settings.CloudName, _settings.ApiKey, _settings.ApiSecret)));
+        _cloudinary = new Lazy<Cloudinary>(() => client ?? new Cloudinary(new Account(_settings.CloudName, _settings.ApiKey, _settings.ApiSecret)));
     }
 
     // Fail closed: thiếu khóa thì không tải lên / không cấp link (không rơi về chế độ công khai)
@@ -50,14 +55,21 @@ public class CloudinaryPrivateDocumentStorage : IPrivateDocumentStorage
         // Public id ngẫu nhiên (không lộ tên file / số hóa đơn trên kho), giữ đuôi để file tải về mở được
         var publicId = $"{Guid.NewGuid():N}.{format}";
 
+        // SDK đóng stream sau mỗi HTTP request. Giữ một bản byte trong phạm vi lần upload,
+        // mỗi retry dùng stream riêng trên cùng buffer; caller vẫn sở hữu stream đầu vào.
+        // PurchaseDocumentService đã kiểm MaxFileSizeBytes (mặc định 10 MB) trước khi gọi.
+        await using var payload = new MemoryStream();
+        if (content.CanSeek)
+            content.Position = 0;
+        await content.CopyToAsync(payload, cancellationToken);
+
         return await _retry.ExecuteAsync(async ct =>
         {
-            if (content.CanSeek)
-                content.Position = 0;
+            await using var attempt = new MemoryStream(payload.GetBuffer(), 0, checked((int)payload.Length), writable: false);
 
             var result = await client.UploadAsync(new RawUploadParams
             {
-                File = new FileDescription(fileName, content),
+                File = new FileDescription(fileName, attempt),
                 Folder = folder,
                 PublicId = publicId,
                 Type = DeliveryType,
@@ -86,6 +98,8 @@ public class CloudinaryPrivateDocumentStorage : IPrivateDocumentStorage
 
     public async Task DeleteAsync(StoredDocumentRef document, CancellationToken cancellationToken = default)
     {
+        // SDK 1.29.2 DestroyAsync không nhận token: chặn trước khi bắt đầu side effect.
+        cancellationToken.ThrowIfCancellationRequested();
         var result = await Client.DestroyAsync(new DeletionParams(document.PublicId)
         {
             ResourceType = Enum.Parse<CloudinaryDotNet.Actions.ResourceType>(document.ResourceType, ignoreCase: true),
