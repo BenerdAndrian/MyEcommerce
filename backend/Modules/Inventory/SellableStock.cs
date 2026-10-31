@@ -35,20 +35,13 @@ public sealed class SellableStock(StoreDbContext db, IRecipeBook recipeBook) : I
 
         var recipes = await recipeBook.GetRecipesAsync(dishIds, ct);
         var ingredientIds = recipes.Values.SelectMany(x => x).Select(x => x.IngredientVariantId).Distinct().ToList();
-        var ingredientStock = await db.Set<Stock>().AsNoTracking().Where(x => ingredientIds.Contains(x.ProductVariantID))
-            .Select(x => new { x.WarehouseID, x.ProductVariantID, Available = x.OnHand - x.ReservedQuantity })
-            .ToListAsync(ct);
-        foreach (var warehouse in ingredientStock.GroupBy(x => x.WarehouseID))
-        {
-            var available = warehouse.ToDictionary(x => x.ProductVariantID, x => x.Available);
-            var soldOut = await recipeBook.SoldOutAsync(warehouse.Key, dishIds, ct);
-            foreach (var (dishId, recipe) in recipes)
-            {
-                var portions = soldOut.Contains(dishId) ? 0 : OrderLineStockRules.PortionsLeft(recipe, available);
-                if (portions > 0)
-                    rows.Add(new Stock { ProductVariantID = dishId, WarehouseID = warehouse.Key, OnHand = portions });
-            }
-        }
+        var warehouses = await db.Set<Stock>().AsNoTracking().Where(x => ingredientIds.Contains(x.ProductVariantID))
+            .Select(x => x.WarehouseID).Distinct().ToListAsync(ct);
+        // Một luật cho mọi kênh: phần dùng được (cấu hình mặc định, bỏ hàng đang giữ + hàng hết hạn) — IRecipeBook / PortionRules
+        foreach (var warehouseId in warehouses)
+            foreach (var (dishId, availability) in await recipeBook.AvailabilityAsync(warehouseId, recipes.Keys.ToList(), ct))
+                if (availability is { HasRecipe: true, SoldOut: false, PortionsLeft: > 0 })
+                    rows.Add(new Stock { ProductVariantID = dishId, WarehouseID = warehouseId, OnHand = availability.PortionsLeft });
         return rows;
     }
 }

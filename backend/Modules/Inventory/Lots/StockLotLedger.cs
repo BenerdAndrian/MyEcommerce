@@ -45,6 +45,18 @@ public sealed class StockLotLedger(StoreDbContext db, IBusinessSettingsService s
             .Select(x => x.Id).ToListAsync()).ToHashSet();
     }
 
+    public async Task<IReadOnlyDictionary<int, int>> ExpiredQuantitiesAsync(int warehouseId, IReadOnlyCollection<int> productVariantIds)
+    {
+        var tracked = (await ExpiryTrackedAsync(productVariantIds)).ToList();
+        if (tracked.Count == 0)
+            return new Dictionary<int, int>();
+        var now = Now;
+        return (await db.Set<StockLot>().AsNoTracking()
+                .Where(x => x.WarehouseId == warehouseId && tracked.Contains(x.ProductVariantId) && x.Remaining > 0 && x.ExpiresAt != null && x.ExpiresAt <= now)
+                .Select(x => new { x.ProductVariantId, x.Remaining }).ToListAsync())
+            .GroupBy(x => x.ProductVariantId).ToDictionary(g => g.Key, g => g.Sum(x => x.Remaining));
+    }
+
     // null = không theo lô (shop tắt, hoặc sản phẩm không theo hạn)
     private async Task<StockLotProduct?> ConfigAsync(int variantId)
     {

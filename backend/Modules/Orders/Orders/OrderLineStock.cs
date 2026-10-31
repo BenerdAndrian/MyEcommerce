@@ -58,15 +58,6 @@ public static class OrderLineStockRules
         return needs;
     }
 
-    // FB6: còn làm được bao nhiêu phần = min theo nguyên liệu của ⌊còn trống / định lượng⌋; công thức rỗng → 0
-    public static int PortionsLeft(IReadOnlyList<RecipeComponent> recipe, IReadOnlyDictionary<int, int> available)
-    {
-        var perPortion = Ingredients(recipe, 1);
-        if (perPortion.Count == 0)
-            return 0;
-        return perPortion.Min(x => Math.Max(0, available.GetValueOrDefault(x.IngredientVariantId)) / x.Quantity);
-    }
-
     public const string MadeToOrderNoDeliveryMessage =
         "Món làm khi gọi chỉ giao hỏa tốc trong bán kính của cửa hàng / kho còn làm được món; địa chỉ này hiện không giao được món.";
 
