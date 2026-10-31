@@ -18,6 +18,8 @@ public interface IStoreScreenPush
     // R2 khách QR (ẩn danh): bàn của khách / mọi khách đang mở thực đơn của cửa hàng — chỉ tên thực thể, không id
     Task GuestTableChangedAsync(int tableId, string entity, CancellationToken ct = default);
     Task GuestStoreChangedAsync(int storeId, string entity, CancellationToken ct = default);
+    // R3 khách đã đăng nhập (RT7): qua NotificationHub có sẵn, sự kiện "changed" { entity, id } tới chính khách
+    Task ShopperChangedAsync(int userId, string entity, int id, CancellationToken ct = default);
 }
 
 public sealed class NoStoreScreenPush : IStoreScreenPush
@@ -25,6 +27,7 @@ public sealed class NoStoreScreenPush : IStoreScreenPush
     public Task ChangedAsync(int storeId, string topic, string entity, IReadOnlyCollection<int> ids, CancellationToken ct = default) => Task.CompletedTask;
     public Task GuestTableChangedAsync(int tableId, string entity, CancellationToken ct = default) => Task.CompletedTask;
     public Task GuestStoreChangedAsync(int storeId, string entity, CancellationToken ct = default) => Task.CompletedTask;
+    public Task ShopperChangedAsync(int userId, string entity, int id, CancellationToken ct = default) => Task.CompletedTask;
 }
 
 // R2: đơn nào đang là hóa đơn của bàn nào (module DineIn cài; mặc định không có bàn) — để bếp / quầy chỉ cần biết đơn
@@ -56,6 +59,7 @@ public interface IStoreScreens
     Task ChangedAsync(int storeId, string topic, string entity, params int[] ids);
     Task GuestTableChangedAsync(int tableId, string entity);
     Task GuestStoreChangedAsync(int storeId, string entity);
+    Task ShopperChangedAsync(int userId, string entity, int id);
     // Đơn đổi (món ra, thanh toán…): sơ đồ bàn + khách của bàn đang dùng đơn đó
     Task OrdersChangedAsync(int storeId, string entity, IReadOnlyCollection<int> orderIds);
 }
@@ -70,6 +74,9 @@ public sealed class StoreScreens(IAfterCommit afterCommit, IStoreScreenPush push
 
     public Task GuestStoreChangedAsync(int storeId, string entity) =>
         afterCommit.RunAsync(ct => push.GuestStoreChangedAsync(storeId, entity, ct));
+
+    public Task ShopperChangedAsync(int userId, string entity, int id) =>
+        afterCommit.RunAsync(ct => push.ShopperChangedAsync(userId, entity, id, ct));
 
     // Tra bàn NGAY (cùng transaction / dữ liệu đang ghi); chỉ việc gửi đợi sau commit — callback sau commit không truy vấn DB
     public async Task OrdersChangedAsync(int storeId, string entity, IReadOnlyCollection<int> orderIds)

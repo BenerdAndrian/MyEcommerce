@@ -8,6 +8,8 @@ public sealed class NotificationHub : Hub
 {
     public const string Path = "/hubs/notifications";
     public const string ClientMethod = "notification";
+    // Realtime R3: gợi ý "tải lại" trang đơn / đổi trả của chính khách { entity, id } (module Realtime gửi)
+    public const string ChangedMethod = "changed";
 }
 
 public sealed class SignalRNotificationChannel(IHubContext<NotificationHub> hub) : INotificationPushChannel

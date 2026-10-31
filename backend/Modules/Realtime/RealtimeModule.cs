@@ -32,7 +32,7 @@ public sealed class StoreHub(IStoreScope scope, ICurrentUserService currentUser)
     public Task Leave(int storeId, string topic) => Groups.RemoveFromGroupAsync(Context.ConnectionId, Group(storeId, topic));
 }
 
-public sealed class SignalRStoreScreenPush(IHubContext<StoreHub> hub, IHubContext<GuestHub> guests) : IStoreScreenPush
+public sealed class SignalRStoreScreenPush(IHubContext<StoreHub> hub, IHubContext<GuestHub> guests, IHubContext<NotificationHub> shoppers) : IStoreScreenPush
 {
     public Task ChangedAsync(int storeId, string topic, string entity, IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
         hub.Clients.Group(StoreHub.Group(storeId, topic)).SendAsync(StoreHub.ClientMethod, new { storeId, topic, entity, ids }, ct);
@@ -42,6 +42,10 @@ public sealed class SignalRStoreScreenPush(IHubContext<StoreHub> hub, IHubContex
 
     public Task GuestStoreChangedAsync(int storeId, string entity, CancellationToken ct = default) =>
         guests.Clients.Group(GuestHub.StoreGroup(storeId)).SendAsync(GuestHub.ClientMethod, new { entity }, ct);
+
+    // R3: khách đã đăng nhập — cùng kết nối /hubs/notifications, sự kiện thứ hai "changed" (bên cạnh "notification")
+    public Task ShopperChangedAsync(int userId, string entity, int id, CancellationToken ct = default) =>
+        shoppers.Clients.User(userId.ToString(System.Globalization.CultureInfo.InvariantCulture)).SendAsync(NotificationHub.ChangedMethod, new { entity, id }, ct);
 }
 
 public static class RealtimeModule
