@@ -86,7 +86,7 @@ public sealed class AppHarness : IAsyncDisposable
         builder.Configuration.AddInMemoryCollection(settings);
 
         builder.Services.AddSingleton<IConnectionMultiplexer>(_ => throw new InvalidOperationException("no redis in tests"));
-        builder.Services.AddScoped(sp => _db.CreateContext(SaveFailure, sp.GetRequiredService<DomainEventOutboxInterceptor>()));
+        builder.Services.AddScoped(sp => _db.CreateContext(SaveFailure, sp.GetRequiredService<DomainEventOutboxInterceptor>(), sp.GetRequiredService<AfterCommitInterceptor>()));
         builder.Services.AddApplicationServices(builder.Configuration);
 
         builder.Services.RemoveAll<IRedisService>();

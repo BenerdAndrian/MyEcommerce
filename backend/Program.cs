@@ -71,7 +71,7 @@ builder.Services.AddDbContext<StoreDbContext>((sp, options) =>
         builder.Configuration.GetConnectionString("DefaultConnection")
     )
     // Thay đổi trạng thái entity → sự kiện trong outbox, cùng SaveChanges (Common/Events)
-    .AddInterceptors(sp.GetRequiredService<DomainEventOutboxInterceptor>()));
+    .AddInterceptors(sp.GetRequiredService<DomainEventOutboxInterceptor>(), sp.GetRequiredService<AfterCommitInterceptor>()));
 // Controller + validator FluentValidation + hợp đồng ngày giờ UTC (Infrastructure/Web/UtcDateTime.cs)
 builder.Services.AddApiControllers();
 
@@ -195,6 +195,7 @@ app.MapHealthEndpoints();
 app.MapControllers();
 app.MapHub<NotificationHub>(NotificationHub.Path);
 app.MapHub<KitchenHub>(KitchenHub.Path);
+app.MapHub<StoreHub>(StoreHub.Path);
 
 
 

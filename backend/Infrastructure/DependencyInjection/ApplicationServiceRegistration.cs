@@ -273,6 +273,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IProductVariantService, ProductVariantService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<HubCallerPrincipal>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IInventoryService, InventoryService>();
         // F&B 3a: lô + hạn sử dụng — mặc định không có lô; module StockLots (AddStockLotsModule) thay bản thật
@@ -439,6 +440,11 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IStockWriteOffService, StockWriteOffService>();
         // s15v F&B 3b: phiếu kiểm kê (đếm mù, duyệt, ghi sổ) — lõi kho, không cần module lô
         services.AddScoped<IStocktakeService, StocktakeService>();
+        // Realtime (design/realtime.md): việc sau commit + gợi ý màn hình cửa hàng (mặc định không đẩy; module Realtime thay)
+        services.AddSingleton<AfterCommitInterceptor>();
+        services.AddScoped<IAfterCommit, AfterCommit>();
+        services.AddScoped<IStoreScreenPush, NoStoreScreenPush>();
+        services.AddScoped<IStoreScreens, StoreScreens>();
         // 3c: ca bán cho phiếu kiểm kê cuối ca — module POS thay bằng ca thật
         services.AddScoped<IStocktakeShiftScope, NoStocktakeShifts>();
         // s15v F&B 2a: công thức mẻ + phiếu nấu mẻ (bán thành phẩm / thành phẩm)
@@ -529,6 +535,8 @@ public static class ApplicationServiceRegistration
         services.AddKitchenModule();
         // s15v DineIn: phục vụ tại bàn (cần POS)
         services.AddDineInModule(workersEnabled);
+        // Realtime: gợi ý màn hình cửa hàng (thay NoStoreScreenPush; cần Stores cho kiểm quyền vào nhóm)
+        services.AddRealtimeModule();
         services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPurchaseVerifier, PurchaseVerifier>();
@@ -536,7 +544,8 @@ public static class ApplicationServiceRegistration
         // Dispatcher bật/tắt riêng được (vd. chạy kiểm thử song song app khác mà không nhân đôi worker gọi provider)
         services.AddDomainEvents(configuration.GetValue("DomainEvents:WorkerEnabled", workersEnabled));
         // Realtime cùng hợp đồng ngày giờ với API (UTC kèm "Z")
-        services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter()));
+        // HubCallerFilter: kiểm quyền trong hub (StoreHub, KitchenHub) theo đúng người gọi
+        services.AddSignalR(o => Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter<HubCallerFilter>(o)).AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter()));
         services.AddScoped<INotificationPublisher, NotificationPublisher>();
         services.AddScoped<INotificationRecipients, NotificationRecipients>();
         services.AddScoped<INotificationPushChannel, SignalRNotificationChannel>();
