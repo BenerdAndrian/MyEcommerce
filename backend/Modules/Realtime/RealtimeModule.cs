@@ -44,6 +44,10 @@ public sealed class SignalRStoreScreenPush(IHubContext<StoreHub> hub, IHubContex
         guests.Clients.Group(GuestHub.StoreGroup(storeId)).SendAsync(GuestHub.ClientMethod, new { entity }, ct);
 
     // R3: khách đã đăng nhập — cùng kết nối /hubs/notifications, sự kiện thứ hai "changed" (bên cạnh "notification")
+    // DV4: màn hình khách của quầy (đã vào nhóm bằng khóa máy qua GuestHub.JoinDisplay)
+    public Task RegisterDisplayAsync(int registerId, PosDisplayStateDto? state, CancellationToken ct = default) =>
+        guests.Clients.Group(GuestHub.DisplayGroup(registerId)).SendAsync(GuestHub.DisplayMethod, state, ct);
+
     public Task ShopperChangedAsync(int userId, string entity, int id, CancellationToken ct = default) =>
         shoppers.Clients.User(userId.ToString(System.Globalization.CultureInfo.InvariantCulture)).SendAsync(NotificationHub.ChangedMethod, new { entity, id }, ct);
 }

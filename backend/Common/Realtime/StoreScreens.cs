@@ -20,10 +20,13 @@ public interface IStoreScreenPush
     Task GuestStoreChangedAsync(int storeId, string entity, CancellationToken ct = default);
     // R3 khách đã đăng nhập (RT7): qua NotificationHub có sẵn, sự kiện "changed" { entity, id } tới chính khách
     Task ShopperChangedAsync(int userId, string entity, int id, CancellationToken ct = default);
+    // DV4 (2026-11-01): màn hình phía khách của quầy — gửi trạng thái giỏ (có dữ liệu: chính là thứ khách nhìn thấy), null = xóa
+    Task RegisterDisplayAsync(int registerId, PosDisplayStateDto? state, CancellationToken ct = default);
 }
 
 public sealed class NoStoreScreenPush : IStoreScreenPush
 {
+    public Task RegisterDisplayAsync(int registerId, PosDisplayStateDto? state, CancellationToken ct = default) => Task.CompletedTask;
     public Task ChangedAsync(int storeId, string topic, string entity, IReadOnlyCollection<int> ids, CancellationToken ct = default) => Task.CompletedTask;
     public Task GuestTableChangedAsync(int tableId, string entity, CancellationToken ct = default) => Task.CompletedTask;
     public Task GuestStoreChangedAsync(int storeId, string entity, CancellationToken ct = default) => Task.CompletedTask;
@@ -51,6 +54,41 @@ public interface IGuestTableTokens
 public sealed class NoGuestTables : IGuestTableTokens
 {
     public Task<(int TableId, int StoreId)?> ResolveAsync(string token, CancellationToken ct = default) => Task.FromResult<(int, int)?>(null);
+}
+
+// DV4 (2026-11-01): khóa máy của màn hình phía khách → quầy + trạng thái hiện tại (module POS cài; tắt → không có màn hình)
+public interface IPosDisplayDevices
+{
+    Task<PosDisplayJoin?> ResolveAsync(string key, CancellationToken ct = default);
+}
+
+public sealed record PosDisplayJoin(int RegisterId, int StoreId, PosDisplayStateDto? Current);
+
+public sealed class NoPosDisplayDevices : IPosDisplayDevices
+{
+    public Task<PosDisplayJoin?> ResolveAsync(string key, CancellationToken ct = default) => Task.FromResult<PosDisplayJoin?>(null);
+}
+
+// Trạng thái màn hình khách do máy POS gửi (giá tính ở POS / server, màn hình chỉ hiển thị)
+public class PosDisplayStateDto
+{
+    public List<PosDisplayLineDto> Lines { get; set; } = [];
+    public decimal Subtotal { get; set; }
+    public decimal Discount { get; set; }
+    public decimal Total { get; set; }
+    public string Currency { get; set; } = "VND";
+    // Chuỗi QR chuyển khoản (nếu đang chờ chuyển khoản) + lời nhắn ("Cảm ơn quý khách")
+    public string? TransferQr { get; set; }
+    public string? Message { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+}
+
+public class PosDisplayLineDto
+{
+    public string Name { get; set; } = "";
+    public int Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal Amount { get; set; }
 }
 
 // Điểm gọi duy nhất của nghiệp vụ: gửi sau commit, lỗi chỉ log
