@@ -32,10 +32,16 @@ public sealed class StoreHub(IStoreScope scope, ICurrentUserService currentUser)
     public Task Leave(int storeId, string topic) => Groups.RemoveFromGroupAsync(Context.ConnectionId, Group(storeId, topic));
 }
 
-public sealed class SignalRStoreScreenPush(IHubContext<StoreHub> hub) : IStoreScreenPush
+public sealed class SignalRStoreScreenPush(IHubContext<StoreHub> hub, IHubContext<GuestHub> guests) : IStoreScreenPush
 {
     public Task ChangedAsync(int storeId, string topic, string entity, IReadOnlyCollection<int> ids, CancellationToken ct = default) =>
         hub.Clients.Group(StoreHub.Group(storeId, topic)).SendAsync(StoreHub.ClientMethod, new { storeId, topic, entity, ids }, ct);
+
+    public Task GuestTableChangedAsync(int tableId, string entity, CancellationToken ct = default) =>
+        guests.Clients.Group(GuestHub.TableGroup(tableId)).SendAsync(GuestHub.ClientMethod, new { entity }, ct);
+
+    public Task GuestStoreChangedAsync(int storeId, string entity, CancellationToken ct = default) =>
+        guests.Clients.Group(GuestHub.StoreGroup(storeId)).SendAsync(GuestHub.ClientMethod, new { entity }, ct);
 }
 
 public static class RealtimeModule

@@ -196,6 +196,7 @@ app.MapControllers();
 app.MapHub<NotificationHub>(NotificationHub.Path);
 app.MapHub<KitchenHub>(KitchenHub.Path);
 app.MapHub<StoreHub>(StoreHub.Path);
+app.MapHub<GuestHub>(GuestHub.Path);
 
 
 

@@ -445,6 +445,9 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IAfterCommit, AfterCommit>();
         services.AddScoped<IStoreScreenPush, NoStoreScreenPush>();
         services.AddScoped<IStoreScreens, StoreScreens>();
+        // R2: đơn → bàn, mã QR → bàn (module DineIn thay)
+        services.AddScoped<IOrderTableLookup, NoOrderTables>();
+        services.AddScoped<IGuestTableTokens, NoGuestTables>();
         // 3c: ca bán cho phiếu kiểm kê cuối ca — module POS thay bằng ca thật
         services.AddScoped<IStocktakeShiftScope, NoStocktakeShifts>();
         // s15v F&B 2a: công thức mẻ + phiếu nấu mẻ (bán thành phẩm / thành phẩm)

@@ -1,10 +1,10 @@
-// Realtime (design/realtime.md RT3–RT5, RT10; user duyệt 2026-10-31): gợi ý "màn hình X của cửa hàng Y cần tải lại" — KHÔNG chứa dữ liệu,
+// Realtime (design/realtime.md RT3–RT6, RT10; user duyệt 2026-10-31): gợi ý "màn hình X cần tải lại" — KHÔNG chứa dữ liệu,
 // màn hình tải lại qua REST (REST là sự thật). Lõi gọi IStoreScreens ở bất kỳ đâu (kể cả trong transaction: chỉ gửi sau commit).
 // Mặc định NoStoreScreenPush (gói không dùng realtime); module Realtime thay bằng SignalR.
 public static class StoreScreenTopics
 {
     public const string Pos = "pos";        // quầy: yêu cầu chuyển khoản, đơn chờ / hóa đơn mở
-    public const string Floor = "floor";    // sơ đồ bàn, yêu cầu gọi món QR, đặt bàn
+    public const string Floor = "floor";    // sơ đồ bàn, yêu cầu gọi món QR, đặt bàn, món ra
     public const string Pickup = "pickup";  // quầy nhận hàng
     public const string Menu = "menu";      // tạm hết món, số phần
 
@@ -13,22 +13,77 @@ public static class StoreScreenTopics
 
 public interface IStoreScreenPush
 {
+    // Nhân viên: nhóm (cửa hàng, chủ đề)
     Task ChangedAsync(int storeId, string topic, string entity, IReadOnlyCollection<int> ids, CancellationToken ct = default);
+    // R2 khách QR (ẩn danh): bàn của khách / mọi khách đang mở thực đơn của cửa hàng — chỉ tên thực thể, không id
+    Task GuestTableChangedAsync(int tableId, string entity, CancellationToken ct = default);
+    Task GuestStoreChangedAsync(int storeId, string entity, CancellationToken ct = default);
 }
 
 public sealed class NoStoreScreenPush : IStoreScreenPush
 {
     public Task ChangedAsync(int storeId, string topic, string entity, IReadOnlyCollection<int> ids, CancellationToken ct = default) => Task.CompletedTask;
+    public Task GuestTableChangedAsync(int tableId, string entity, CancellationToken ct = default) => Task.CompletedTask;
+    public Task GuestStoreChangedAsync(int storeId, string entity, CancellationToken ct = default) => Task.CompletedTask;
+}
+
+// R2: đơn nào đang là hóa đơn của bàn nào (module DineIn cài; mặc định không có bàn) — để bếp / quầy chỉ cần biết đơn
+public interface IOrderTableLookup
+{
+    Task<IReadOnlyDictionary<int, int>> TablesAsync(IReadOnlyCollection<int> orderIds, CancellationToken ct = default);
+}
+
+public sealed class NoOrderTables : IOrderTableLookup
+{
+    public Task<IReadOnlyDictionary<int, int>> TablesAsync(IReadOnlyCollection<int> orderIds, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyDictionary<int, int>>(new Dictionary<int, int>());
+}
+
+// R2 RT6: mã QR bàn → (bàn, cửa hàng) nếu bàn còn hoạt động (module DineIn cài)
+public interface IGuestTableTokens
+{
+    Task<(int TableId, int StoreId)?> ResolveAsync(string token, CancellationToken ct = default);
+}
+
+public sealed class NoGuestTables : IGuestTableTokens
+{
+    public Task<(int TableId, int StoreId)?> ResolveAsync(string token, CancellationToken ct = default) => Task.FromResult<(int, int)?>(null);
 }
 
 // Điểm gọi duy nhất của nghiệp vụ: gửi sau commit, lỗi chỉ log
 public interface IStoreScreens
 {
     Task ChangedAsync(int storeId, string topic, string entity, params int[] ids);
+    Task GuestTableChangedAsync(int tableId, string entity);
+    Task GuestStoreChangedAsync(int storeId, string entity);
+    // Đơn đổi (món ra, thanh toán…): sơ đồ bàn + khách của bàn đang dùng đơn đó
+    Task OrdersChangedAsync(int storeId, string entity, IReadOnlyCollection<int> orderIds);
 }
 
-public sealed class StoreScreens(IAfterCommit afterCommit, IStoreScreenPush push) : IStoreScreens
+public sealed class StoreScreens(IAfterCommit afterCommit, IStoreScreenPush push, IOrderTableLookup tables) : IStoreScreens
 {
     public Task ChangedAsync(int storeId, string topic, string entity, params int[] ids) =>
         afterCommit.RunAsync(ct => push.ChangedAsync(storeId, topic, entity, ids, ct));
+
+    public Task GuestTableChangedAsync(int tableId, string entity) =>
+        afterCommit.RunAsync(ct => push.GuestTableChangedAsync(tableId, entity, ct));
+
+    public Task GuestStoreChangedAsync(int storeId, string entity) =>
+        afterCommit.RunAsync(ct => push.GuestStoreChangedAsync(storeId, entity, ct));
+
+    // Tra bàn NGAY (cùng transaction / dữ liệu đang ghi); chỉ việc gửi đợi sau commit — callback sau commit không truy vấn DB
+    public async Task OrdersChangedAsync(int storeId, string entity, IReadOnlyCollection<int> orderIds)
+    {
+        if (orderIds.Count == 0)
+            return;
+        var byTable = await tables.TablesAsync(orderIds);
+        if (byTable.Count == 0)
+            return;
+        await afterCommit.RunAsync(async ct =>
+        {
+            await push.ChangedAsync(storeId, StoreScreenTopics.Floor, entity, byTable.Keys.ToList(), ct);
+            foreach (var tableId in byTable.Values.Distinct())
+                await push.GuestTableChangedAsync(tableId, entity, ct);
+        });
+    }
 }
