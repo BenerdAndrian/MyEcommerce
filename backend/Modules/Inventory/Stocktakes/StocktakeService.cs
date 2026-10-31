@@ -20,6 +20,12 @@ public interface IStocktakeService
     Task<StocktakeDto> CancelAsync(int id, CancellationToken ct = default);
     // KK6: hao hụt theo kỳ / kho / hàng
     Task<List<StocktakeVarianceReportRowDto>> VarianceReportAsync(int warehouseId, DateTime? from, DateTime? to, CancellationToken ct = default);
+    // 3c (KK7): danh sách "đếm mỗi ca" (Admin), trạng thái phiếu cuối ca, cổng đóng ca (module POS gọi)
+    Task<StocktakeShiftProductDto> SetShiftProductAsync(int productId, StocktakeShiftProductDto dto, CancellationToken ct = default);
+    Task<List<StocktakeShiftProductDto>> ListShiftProductsAsync(CancellationToken ct = default);
+    Task<StocktakeShiftStatusDto> ShiftStatusAsync(int shiftId, CancellationToken ct = default);
+    // Công tắc Food.ShiftStocktakeRequired bật + kho có hàng "đếm mỗi ca" mà ca chưa nộp phiếu đếm đủ → 409
+    Task EnsureShiftCountedAsync(int shiftId, int warehouseId, CancellationToken ct = default);
 }
 
 // Người thao tác kho (nhân viên kho được phân công / quản lý cửa hàng bán từ kho — IStockOperators) lập, đếm, nộp, duyệt;
@@ -30,6 +36,7 @@ public sealed class StocktakeService(
     IStockLotLedger lots,
     IStockOperators operators,
     IWarehouseScope warehouses,
+    IStocktakeShiftScope shifts,
     IBusinessSettingsService settings,
     IDomainEventOutbox outbox,
     ICurrentUserService currentUser,
@@ -40,7 +47,18 @@ public sealed class StocktakeService(
 
     public async Task<StocktakeDto> CreateAsync(CreateStocktakeDto dto, CancellationToken ct = default)
     {
-        await EnsureCanOperateAsync(dto.WarehouseId, ct);
+        // 3c: phiếu cuối ca → người bán được ở cửa hàng của ca (thu ngân) lập được; kho = kho cửa hàng của ca
+        if (dto.ShiftId is { } shiftId)
+        {
+            var shift = await shifts.ResolveAsync(shiftId, ct);
+            if (dto.WarehouseId != 0 && dto.WarehouseId != shift.WarehouseId)
+                throw new BadRequestException("Kho không phải kho cửa hàng của ca này.");
+            if (!shift.IsOpen)
+                throw new ConflictException("Ca đã đóng.");
+            dto.WarehouseId = shift.WarehouseId;
+        }
+        else
+            await EnsureCanOperateAsync(dto.WarehouseId, ct);
         var key = dto.IdempotencyKey?.Trim();
         if (string.IsNullOrEmpty(key) || key.Length > StocktakeRules.MaxKeyLength)
             throw new BadRequestException($"Khóa idempotency là bắt buộc (tối đa {StocktakeRules.MaxKeyLength} ký tự).");
@@ -56,22 +74,45 @@ public sealed class StocktakeService(
             throw new BadRequestException($"Phiếu kiểm kê tối đa {StocktakeRules.MaxLines} hàng — chia theo nhóm.");
         var sheet = new Stocktake
         {
-            WarehouseId = dto.WarehouseId, Status = StocktakeStatus.Counting, Note = Trim(dto.Note, 500), IdempotencyKey = key,
+            WarehouseId = dto.WarehouseId, Status = StocktakeStatus.Counting, ShiftId = dto.ShiftId, Note = Trim(dto.Note, 500), IdempotencyKey = key,
             CreatedByUserId = currentUser.UserId, CreatedAt = Now,
             Lines = variantIds.Select(v => new StocktakeLine { WarehouseId = dto.WarehouseId, ProductVariantId = v }).ToList()
         };
-        db.Add(sheet);
+        var ownsTransaction = db.Database.CurrentTransaction == null;
+        await using var transaction = ownsTransaction ? await db.Database.BeginTransactionAsync(ct) : null;
         try
         {
+            // Đóng dòng của phiếu cũ đang chờ duyệt TRƯỚC khi thêm dòng mở mới (unique lọc IsOpen)
+            var taken = await TakeOverAsync(dto.WarehouseId, variantIds, null, ct);
             await db.SaveChangesAsync(ct);
+            db.Add(sheet);
+            await db.SaveChangesAsync(ct);
+            foreach (var line in taken)
+                line.SupersededByStocktakeId = sheet.Id;
+            await db.SaveChangesAsync(ct);
+            if (transaction != null)
+                await transaction.CommitAsync(ct);
         }
-        catch (DbUpdateException ex) when (DbConstraintErrors.IsUniqueViolation(ex))
+        catch (DbUpdateConcurrencyException) when (transaction != null)
         {
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            throw new ConflictException("Phiếu kiểm kê cũ của hàng này vừa thay đổi, vui lòng thử lại.");
+        }
+        catch (DbUpdateException ex) when (transaction != null && DbConstraintErrors.IsUniqueViolation(ex))
+        {
+            await transaction.RollbackAsync(ct);
             db.ChangeTracker.Clear();
             // Cùng khóa gửi song song → trả phiếu bên trước; còn lại: hàng đang nằm trong phiếu mở khác
             if (await FindIdAsync(dto.WarehouseId, key, ct) is { } winner)
                 return await LoadDtoAsync(winner, ct);
             throw await OpenElsewhereAsync(dto.WarehouseId, variantIds, ct);
+        }
+        catch when (transaction != null)
+        {
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            throw;
         }
         return await LoadDtoAsync(sheet.Id, ct);
     }
@@ -99,7 +140,7 @@ public sealed class StocktakeService(
         if (StocktakeRules.ValidateCounts(counts) is { } error)
             throw new BadRequestException(error);
         var sheet = await LoadTrackedAsync(id, ct);
-        await EnsureCanOperateAsync(sheet.WarehouseId, ct);
+        await EnsureCanCountAsync(sheet, ct);
         EnsureStatus(sheet, StocktakeStatus.Counting, "Phiếu không còn ở bước đếm.");
 
         var newIds = counts.Select(x => x.ProductVariantId).Except(sheet.Lines.Select(x => x.ProductVariantId)).ToList();
@@ -110,31 +151,51 @@ public sealed class StocktakeService(
             var stocked = await StockedVariants(newIds).ToListAsync(ct);
             if (stocked.Count != newIds.Count)
                 throw new BadRequestException("Có hàng không tồn tại hoặc không có tồn riêng (món làm khi gọi / không theo dõi tồn).");
-            sheet.Lines.AddRange(newIds.Select(v => new StocktakeLine { WarehouseId = sheet.WarehouseId, ProductVariantId = v }));
         }
-        var ids = counts.Select(x => x.ProductVariantId).ToList();
-        var book = await db.Stocks.AsNoTracking().Where(x => x.WarehouseID == sheet.WarehouseId && ids.Contains(x.ProductVariantID))
-            .ToDictionaryAsync(x => x.ProductVariantID, x => x.OnHand, ct);
-        var now = Now;
-        foreach (var count in counts)
-        {
-            var line = sheet.Lines.Single(x => x.ProductVariantId == count.ProductVariantId);
-            (line.CountedQuantity, line.BookQuantity, line.CountedAt, line.CountedByUserId, line.ExpiresAt) =
-                (count.CountedQuantity, book.GetValueOrDefault(count.ProductVariantId), now, currentUser.UserId, StocktakeRules.Utc(count.ExpiresAt));
-        }
-        sheet.Version++;
+        var ownsTransaction = db.Database.CurrentTransaction == null;
+        await using var transaction = ownsTransaction ? await db.Database.BeginTransactionAsync(ct) : null;
         try
         {
+            if (newIds.Count > 0)
+            {
+                // Hàng mới thêm: đóng dòng phiếu cũ chờ duyệt trước, rồi mới thêm dòng mở (unique lọc IsOpen)
+                foreach (var taken in await TakeOverAsync(sheet.WarehouseId, newIds, sheet.Id, ct))
+                    taken.SupersededByStocktakeId = sheet.Id;
+                await db.SaveChangesAsync(ct);
+                sheet.Lines.AddRange(newIds.Select(v => new StocktakeLine { WarehouseId = sheet.WarehouseId, ProductVariantId = v }));
+            }
+            var ids = counts.Select(x => x.ProductVariantId).ToList();
+            var book = await db.Stocks.AsNoTracking().Where(x => x.WarehouseID == sheet.WarehouseId && ids.Contains(x.ProductVariantID))
+                .ToDictionaryAsync(x => x.ProductVariantID, x => x.OnHand, ct);
+            var now = Now;
+            foreach (var count in counts)
+            {
+                var line = sheet.Lines.Single(x => x.ProductVariantId == count.ProductVariantId);
+                (line.CountedQuantity, line.BookQuantity, line.CountedAt, line.CountedByUserId, line.ExpiresAt) =
+                    (count.CountedQuantity, book.GetValueOrDefault(count.ProductVariantId), now, currentUser.UserId, StocktakeRules.Utc(count.ExpiresAt));
+            }
+            sheet.Version++;
             await db.SaveChangesAsync(ct);
+            if (transaction != null)
+                await transaction.CommitAsync(ct);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException) when (transaction != null)
         {
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
             throw new ConflictException("Phiếu kiểm kê vừa thay đổi (đã nộp / người khác vừa nhập), vui lòng tải lại.");
         }
-        catch (DbUpdateException ex) when (DbConstraintErrors.IsUniqueViolation(ex))
+        catch (DbUpdateException ex) when (transaction != null && DbConstraintErrors.IsUniqueViolation(ex))
         {
+            await transaction.RollbackAsync(ct);
             db.ChangeTracker.Clear();
             throw await OpenElsewhereAsync(sheet.WarehouseId, newIds, ct);
+        }
+        catch when (transaction != null)
+        {
+            await transaction.RollbackAsync(ct);
+            db.ChangeTracker.Clear();
+            throw;
         }
         return await LoadDtoAsync(id, ct);
     }
@@ -142,7 +203,7 @@ public sealed class StocktakeService(
     public async Task<StocktakeDto> SubmitAsync(int id, CancellationToken ct = default)
     {
         var sheet = await LoadTrackedAsync(id, ct);
-        await EnsureCanOperateAsync(sheet.WarehouseId, ct);
+        await EnsureCanCountAsync(sheet, ct);
         EnsureStatus(sheet, StocktakeStatus.Counting, "Phiếu không còn ở bước đếm.");
         var counted = sheet.Lines.Where(x => x.CountedQuantity != null).ToList();
         if (counted.Count == 0)
@@ -168,7 +229,8 @@ public sealed class StocktakeService(
         await EnsureCanReviewAsync(sheet, ct);
         EnsureStatus(sheet, StocktakeStatus.Submitted, "Phiếu không ở trạng thái chờ duyệt.");
         var overrides = (dto.SurplusExpiries ?? []).GroupBy(x => x.ProductVariantId).ToDictionary(g => g.Key, g => StocktakeRules.Utc(g.Last().ExpiresAt));
-        var changes = sheet.Lines.Where(x => StocktakeRules.Variance(x.CountedQuantity, x.BookQuantity) is { } v && v != 0)
+        // Dòng đã được phiếu mới hơn đếm lại (3c) không ghi sổ
+        var changes = sheet.Lines.Where(x => x.SupersededByStocktakeId == null && StocktakeRules.Variance(x.CountedQuantity, x.BookQuantity) is { } v && v != 0)
             .OrderBy(x => x.ProductVariantId).ToList();
         foreach (var line in changes)
             if (overrides.TryGetValue(line.ProductVariantId, out var expiresAt))
@@ -232,7 +294,7 @@ public sealed class StocktakeService(
     public async Task<StocktakeDto> CancelAsync(int id, CancellationToken ct = default)
     {
         var sheet = await LoadTrackedAsync(id, ct);
-        await EnsureCanOperateAsync(sheet.WarehouseId, ct);
+        await EnsureCanCountAsync(sheet, ct);
         EnsureStatus(sheet, StocktakeStatus.Counting, "Chỉ hủy được phiếu đang đếm (phiếu đã nộp: không duyệt).");
         sheet.Status = StocktakeStatus.Cancelled;
         foreach (var line in sheet.Lines)
@@ -277,7 +339,106 @@ public sealed class StocktakeService(
         }).OrderByDescending(x => x.NetLossValue).ThenBy(x => x.Sku).ToList();
     }
 
+    public async Task<StocktakeShiftProductDto> SetShiftProductAsync(int productId, StocktakeShiftProductDto dto, CancellationToken ct = default)
+    {
+        var tracking = await db.Set<Product>().AsNoTracking().Where(x => x.Id == productId).Select(x => (ProductStockTracking?)x.StockTracking).SingleOrDefaultAsync(ct)
+                       ?? throw new NotFoundException("Không tìm thấy sản phẩm.");
+        if (dto.CountEveryShift && tracking != ProductStockTracking.Stocked)
+            throw new BadRequestException(ProductStockTrackingRules.NoOwnStockMessage);
+        var row = await db.Set<StocktakeShiftProduct>().SingleOrDefaultAsync(x => x.ProductId == productId, ct);
+        if (dto.CountEveryShift && row == null)
+            db.Add(new StocktakeShiftProduct { ProductId = productId, CreatedAt = Now });
+        else if (!dto.CountEveryShift && row != null)
+            db.Remove(row);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (DbConstraintErrors.IsUniqueViolation(ex)) { db.ChangeTracker.Clear(); }   // hai lần bật cùng lúc: đã đúng
+        return new StocktakeShiftProductDto { ProductId = productId, CountEveryShift = dto.CountEveryShift };
+    }
+
+    public async Task<List<StocktakeShiftProductDto>> ListShiftProductsAsync(CancellationToken ct = default) =>
+        await db.Set<StocktakeShiftProduct>().AsNoTracking().OrderBy(x => x.ProductId)
+            .Select(x => new StocktakeShiftProductDto { ProductId = x.ProductId, CountEveryShift = true }).ToListAsync(ct);
+
+    public async Task<StocktakeShiftStatusDto> ShiftStatusAsync(int shiftId, CancellationToken ct = default)
+    {
+        var shift = await shifts.ResolveAsync(shiftId, ct);
+        return await ShiftStatusCoreAsync(shiftId, shift.WarehouseId, ct);
+    }
+
+    public async Task EnsureShiftCountedAsync(int shiftId, int warehouseId, CancellationToken ct = default)
+    {
+        var status = await ShiftStatusCoreAsync(shiftId, warehouseId, ct);
+        if (!status.Required || status.Done)
+            return;
+        throw new ConflictException(status.StocktakeId == null || status.Status == StocktakeStatus.Counting
+            ? "Cần nộp phiếu kiểm kê cuối ca (hàng \"đếm mỗi ca\") trước khi đóng ca."
+            : $"Phiếu kiểm kê cuối ca chưa đếm: {string.Join(", ", status.MissingSkus)}.");
+    }
+
+    // Bắt buộc = công tắc bật + kho có hàng "đếm mỗi ca"; xong = phiếu cuối ca mới nhất (bỏ phiếu hủy / không duyệt) đã nộp hoặc đã duyệt
+    // và đã đếm đủ danh sách hiện tại
+    private async Task<StocktakeShiftStatusDto> ShiftStatusCoreAsync(int shiftId, int warehouseId, CancellationToken ct)
+    {
+        var result = new StocktakeShiftStatusDto { ShiftId = shiftId };
+        if (await settings.GetIntAsync(BusinessSettingKeys.FoodShiftStocktakeRequired, ct) != 1)
+            return result;
+        var list = await ShiftVariants(warehouseId).ToListAsync(ct);
+        if (list.Count == 0)
+            return result;
+        result.Required = true;
+        var sheet = await db.Set<Stocktake>().AsNoTracking()
+            .Where(x => x.ShiftId == shiftId && x.WarehouseId == warehouseId && x.Status != StocktakeStatus.Cancelled && x.Status != StocktakeStatus.Rejected)
+            .OrderByDescending(x => x.Id).Select(x => new { x.Id, x.Status }).FirstOrDefaultAsync(ct);
+        var counted = sheet == null ? [] : await db.Set<StocktakeLine>().AsNoTracking()
+            .Where(x => x.StocktakeId == sheet.Id && x.CountedQuantity != null).Select(x => x.ProductVariantId).ToListAsync(ct);
+        result.MissingSkus = await SkusAsync(list.Except(counted).ToList(), ct);
+        (result.StocktakeId, result.Status) = (sheet?.Id, sheet?.Status);
+        result.Done = sheet is { Status: StocktakeStatus.Submitted or StocktakeStatus.Approved } && result.MissingSkus.Count == 0;
+        return result;
+    }
+
+    // Hàng "đếm mỗi ca" có dòng tồn ở kho này (cửa hàng không bán thì không bắt đếm)
+    private IQueryable<int> ShiftVariants(int warehouseId)
+    {
+        var flagged = db.Set<StocktakeShiftProduct>().Select(x => x.ProductId);
+        var inWarehouse = db.Stocks.Where(s => s.WarehouseID == warehouseId).Select(s => s.ProductVariantID);
+        return db.Set<ProductVariants>().Where(x => flagged.Contains(x.ProductID) && x.Product.StockTracking == ProductStockTracking.Stocked
+                                                    && inWarehouse.Contains(x.Id)).OrderBy(x => x.Id).Select(x => x.Id);
+    }
+
     // ---------- helpers ----------
+
+    // 3c: hàng đang ở phiếu khác của kho — phiếu đang đếm → 409; phiếu đã nộp chờ duyệt → phiếu mới thay các dòng đó
+    // (dòng cũ đóng, không ghi sổ khi duyệt phiếu cũ: tránh ghi chênh lệch hai lần). ⚙️ Version phiếu cũ tăng → duyệt phiếu cũ đồng thời: 409.
+    private async Task<List<StocktakeLine>> TakeOverAsync(int warehouseId, IReadOnlyCollection<int> variantIds, int? exceptId, CancellationToken ct)
+    {
+        var except = exceptId ?? 0;
+        var busy = await db.Set<StocktakeLine>()
+            .Where(x => x.WarehouseId == warehouseId && x.IsOpen && variantIds.Contains(x.ProductVariantId) && x.StocktakeId != except).ToListAsync(ct);
+        if (busy.Count == 0)
+            return busy;
+        var ownerIds = busy.Select(x => x.StocktakeId).Distinct().ToList();
+        var owners = await db.Set<Stocktake>().Where(x => ownerIds.Contains(x.Id)).ToListAsync(ct);
+        var counting = owners.Where(x => x.Status != StocktakeStatus.Submitted).Select(x => x.Id).ToHashSet();
+        if (counting.Count > 0)
+            throw await OpenElsewhereAsync(warehouseId, busy.Where(x => counting.Contains(x.StocktakeId)).Select(x => x.ProductVariantId).ToList(), ct);
+        foreach (var line in busy)
+            line.IsOpen = false;
+        foreach (var owner in owners)
+            owner.Version++;
+        return busy;
+    }
+
+    // Đếm / nộp / hủy: Admin, người thao tác kho; phiếu cuối ca: thêm người bán được ở cửa hàng của ca khi ca còn mở
+    private async Task EnsureCanCountAsync(Stocktake sheet, CancellationToken ct)
+    {
+        if (IsAdmin || await operators.CanOperateAsync(sheet.WarehouseId, ct))
+            return;
+        if (sheet.ShiftId is not { } shiftId)
+            throw new ForbiddenException("Bạn không phụ trách kho này.");
+        if (!(await shifts.ResolveAsync(shiftId, ct)).IsOpen)
+            throw new ConflictException("Ca đã đóng: chỉ quản lý kho / cửa hàng sửa phiếu này.");
+    }
 
     private void Close(Stocktake sheet, StocktakeStatus status, string? note)
     {
@@ -301,9 +462,11 @@ public sealed class StocktakeService(
 
     private async Task<List<int>> SelectVariantsAsync(CreateStocktakeDto dto, CancellationToken ct)
     {
-        var modes = (dto.ProductVariantIds is { Count: > 0 } ? 1 : 0) + (dto.CategoryId != null ? 1 : 0) + (dto.AllStocked ? 1 : 0);
+        var modes = (dto.ProductVariantIds is { Count: > 0 } ? 1 : 0) + (dto.CategoryId != null ? 1 : 0) + (dto.AllStocked ? 1 : 0) + (dto.ShiftList ? 1 : 0);
         if (modes != 1)
-            throw new BadRequestException("Chọn đúng một cách lấy hàng: danh sách hàng, một nhóm, hoặc mọi hàng đang có tồn.");
+            throw new BadRequestException("Chọn đúng một cách lấy hàng: danh sách hàng, một nhóm, mọi hàng đang có tồn, hoặc hàng \"đếm mỗi ca\".");
+        if (dto.ShiftList)
+            return await ShiftVariants(dto.WarehouseId).Take(StocktakeRules.MaxLines + 1).ToListAsync(ct);
         if (dto.ProductVariantIds is { Count: > 0 } list)
         {
             var distinct = list.Distinct().ToList();
@@ -390,7 +553,8 @@ public sealed class StocktakeService(
                 ProductName = names.GetValueOrDefault(x.ProductVariantId)?.ProductName ?? "", TracksExpiry = tracked.Contains(x.ProductVariantId),
                 CountedQuantity = x.CountedQuantity, CountedAt = x.CountedAt, ExpiresAt = x.ExpiresAt,
                 BookQuantity = blind ? null : x.BookQuantity, Variance = variance, UnitCost = blind ? null : x.UnitCost,
-                VarianceValue = variance is { } v ? v * (x.UnitCost ?? 0m) : null, PostedDelta = x.PostedDelta
+                VarianceValue = variance is { } v ? v * (x.UnitCost ?? 0m) : null, PostedDelta = x.PostedDelta,
+                SupersededByStocktakeId = x.SupersededByStocktakeId
             };
         }).ToList();
         return dto;
@@ -398,7 +562,7 @@ public sealed class StocktakeService(
 
     private static StocktakeDto ToDto(Stocktake x, int total, int counted) => new()
     {
-        StocktakeId = x.Id, Code = StocktakeRules.Code(x.Id), WarehouseId = x.WarehouseId, Status = x.Status, Note = x.Note,
+        StocktakeId = x.Id, Code = StocktakeRules.Code(x.Id), WarehouseId = x.WarehouseId, Status = x.Status, ShiftId = x.ShiftId, Note = x.Note,
         CreatedByUserId = x.CreatedByUserId, CreatedAt = x.CreatedAt, SubmittedByUserId = x.SubmittedByUserId, SubmittedAt = x.SubmittedAt,
         VarianceValue = x.Status == StocktakeStatus.Counting ? null : x.VarianceValue,
         ApprovalThreshold = x.Status == StocktakeStatus.Counting ? null : x.ApprovalThreshold, RequiresAdmin = x.RequiresAdmin,
@@ -422,6 +586,19 @@ public class StocktakesController(IStocktakeService service) : ControllerBase
     [HttpGet("api/inventory/stocktakes/variance-report")]
     public async Task<IActionResult> VarianceReport([FromQuery] int warehouseId, [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct) =>
         Ok(await service.VarianceReportAsync(warehouseId, from, to, ct));
+
+    // 3c: hàng "đếm mỗi ca" (Admin bật / tắt theo sản phẩm)
+    [HttpGet("api/inventory/stocktakes/shift-products")]
+    public async Task<IActionResult> ShiftProducts(CancellationToken ct) => Ok(await service.ListShiftProductsAsync(ct));
+
+    [Authorize(Roles = "Admin")]
+    [HttpPut("api/inventory/stocktakes/shift-products/{productId:int}")]
+    public async Task<IActionResult> SetShiftProduct(int productId, StocktakeShiftProductDto dto, CancellationToken ct) =>
+        Ok(await service.SetShiftProductAsync(productId, dto, ct));
+
+    // 3c: ca này có phải nộp phiếu cuối ca không / đã đủ chưa (màn hình đóng ca)
+    [HttpGet("api/inventory/stocktakes/shift-status/{shiftId:int}")]
+    public async Task<IActionResult> ShiftStatus(int shiftId, CancellationToken ct) => Ok(await service.ShiftStatusAsync(shiftId, ct));
 
     [HttpGet("api/inventory/stocktakes/{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Ok(await service.GetAsync(id, ct));

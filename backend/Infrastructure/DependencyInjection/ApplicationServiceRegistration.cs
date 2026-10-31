@@ -439,6 +439,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IStockWriteOffService, StockWriteOffService>();
         // s15v F&B 3b: phiếu kiểm kê (đếm mù, duyệt, ghi sổ) — lõi kho, không cần module lô
         services.AddScoped<IStocktakeService, StocktakeService>();
+        // 3c: ca bán cho phiếu kiểm kê cuối ca — module POS thay bằng ca thật
+        services.AddScoped<IStocktakeShiftScope, NoStocktakeShifts>();
         // s15v F&B 2a: công thức mẻ + phiếu nấu mẻ (bán thành phẩm / thành phẩm)
         services.AddScoped<IStockProductionService, StockProductionService>();
         // s15v F&B 1e-1: đơn vị mua quy đổi (FB4)

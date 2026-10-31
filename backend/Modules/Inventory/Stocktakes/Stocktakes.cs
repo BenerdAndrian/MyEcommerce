@@ -1,3 +1,4 @@
+using ef;
 using es;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -18,6 +19,8 @@ public class Stocktake : Entity
 {
     public int WarehouseId { get; set; }
     public StocktakeStatus Status { get; set; }
+    // 3c (KK7): phiếu kiểm kê cuối ca của ca bán này (ca POS — module tùy chọn, không FK); null = phiếu thường
+    public int? ShiftId { get; set; }
     public string? Note { get; set; }
     // ⚙️ Idempotency lập phiếu: gửi lại cùng khóa → trả phiếu đã có
     public string IdempotencyKey { get; set; } = null!;
@@ -58,12 +61,21 @@ public class StocktakeLine : Entity
     public decimal? UnitCost { get; set; }
     // Chênh lệch đã ghi sổ (âm = thiếu); null = chưa ghi / không lệch
     public int? PostedDelta { get; set; }
+    // 3c: phiếu mới hơn đã đếm lại hàng này khi phiếu này còn chờ duyệt → dòng này không ghi sổ (tránh ghi chênh lệch hai lần)
+    public int? SupersededByStocktakeId { get; set; }
     // ⚙️ true khi phiếu đang Counting / Submitted → unique lọc (WarehouseId, ProductVariantId): hai phiếu mở không đếm trùng một hàng
     // (nếu không, duyệt cả hai sẽ ghi chênh lệch hai lần)
     public bool IsOpen { get; set; } = true;
 }
 
-public class StocktakeConfiguration : IEntityTypeConfiguration<Stocktake>, IEntityTypeConfiguration<StocktakeLine>
+// 3c (KK7): hàng "đếm mỗi ca" (theo sản phẩm; mọi variant có tồn riêng). Bảng riêng của kiểm kê, danh mục lõi không đổi.
+public class StocktakeShiftProduct : Entity
+{
+    public int ProductId { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class StocktakeConfiguration : IEntityTypeConfiguration<Stocktake>, IEntityTypeConfiguration<StocktakeLine>, IEntityTypeConfiguration<StocktakeShiftProduct>
 {
     public void Configure(EntityTypeBuilder<Stocktake> b)
     {
@@ -78,6 +90,7 @@ public class StocktakeConfiguration : IEntityTypeConfiguration<Stocktake>, IEnti
         b.Property(x => x.Version).IsConcurrencyToken();
         b.HasIndex(x => new { x.WarehouseId, x.IdempotencyKey }).IsUnique();
         b.HasIndex(x => new { x.WarehouseId, x.Status, x.Id });
+        b.HasIndex(x => x.ShiftId);
         b.HasOne<Warehouse>().WithMany().HasForeignKey(x => x.WarehouseId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.StocktakeId).OnDelete(DeleteBehavior.Cascade);
     }
@@ -90,6 +103,28 @@ public class StocktakeConfiguration : IEntityTypeConfiguration<Stocktake>, IEnti
         b.HasIndex(x => new { x.WarehouseId, x.ProductVariantId }).IsUnique().HasFilter("[IsOpen] = 1");
         b.HasOne<ProductVariants>().WithMany().HasForeignKey(x => x.ProductVariantId).OnDelete(DeleteBehavior.Restrict);
     }
+
+    public void Configure(EntityTypeBuilder<StocktakeShiftProduct> b)
+    {
+        b.ToTable("StocktakeShiftProducts");
+        b.HasIndex(x => x.ProductId).IsUnique();
+        b.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+// 3c: điểm mở rộng "ca bán" cho phiếu cuối ca. Lõi không biết POS; module POS thay NoStocktakeShifts.
+// ResolveAsync: 404 không có ca, 403 người đang đăng nhập không bán được ở cửa hàng của ca → (ca, kho của cửa hàng, ca còn mở?)
+public sealed record StocktakeShift(int ShiftId, int WarehouseId, bool IsOpen);
+
+public interface IStocktakeShiftScope
+{
+    Task<StocktakeShift> ResolveAsync(int shiftId, CancellationToken ct = default);
+}
+
+public sealed class NoStocktakeShifts : IStocktakeShiftScope
+{
+    public Task<StocktakeShift> ResolveAsync(int shiftId, CancellationToken ct = default) =>
+        throw new BadRequestException("Shop chưa dùng ca bán (POS): không lập được phiếu kiểm kê cuối ca.");
 }
 
 // Sự kiện → thông báo (StocktakeNotificationRule): đã nộp chờ duyệt / đã duyệt hoặc không duyệt
@@ -103,6 +138,9 @@ public class CreateStocktakeDto
     public List<int>? ProductVariantIds { get; set; }
     public int? CategoryId { get; set; }
     public bool AllStocked { get; set; }
+    // 3c: danh sách "đếm mỗi ca"; ShiftId = phiếu cuối ca của ca này (thu ngân của ca lập / đếm / nộp được; kho lấy theo ca nếu WarehouseId = 0)
+    public bool ShiftList { get; set; }
+    public int? ShiftId { get; set; }
     public string? Note { get; set; }
     public string IdempotencyKey { get; set; } = "";
 }
@@ -152,6 +190,24 @@ public class StocktakeLineDto
     public decimal? UnitCost { get; set; }
     public decimal? VarianceValue { get; set; }
     public int? PostedDelta { get; set; }
+    public int? SupersededByStocktakeId { get; set; }
+}
+
+public class StocktakeShiftProductDto
+{
+    public int ProductId { get; set; }
+    public bool CountEveryShift { get; set; }
+}
+
+// Ca này có phải nộp phiếu cuối ca không, đã nộp chưa (màn hình đóng ca)
+public class StocktakeShiftStatusDto
+{
+    public int ShiftId { get; set; }
+    public bool Required { get; set; }
+    public bool Done { get; set; }
+    public int? StocktakeId { get; set; }
+    public StocktakeStatus? Status { get; set; }
+    public List<string> MissingSkus { get; set; } = [];
 }
 
 public class StocktakeDto
@@ -160,6 +216,7 @@ public class StocktakeDto
     public string Code { get; set; } = "";
     public int WarehouseId { get; set; }
     public StocktakeStatus Status { get; set; }
+    public int? ShiftId { get; set; }
     public string? Note { get; set; }
     public int CreatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; }

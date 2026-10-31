@@ -141,6 +141,8 @@ public static class BusinessSettingKeys
     public const string PurchasingAdvanceReminderDays = "Purchasing.AdvanceReminderDays";
     // s15v F&B 1f: món còn làm được ≤ N phần → cảnh báo (mặc định khi món / sản phẩm không có ngưỡng riêng; 0 = không cảnh báo)
     public const string FoodLowPortionsDefault = "Food.LowPortionsDefault";
+    // F&B 3c (KK7): bật → đóng ca POS cần phiếu kiểm kê cuối ca đã nộp cho hàng "đếm mỗi ca" của kho cửa hàng
+    public const string FoodShiftStocktakeRequired = "Food.ShiftStocktakeRequired";
     // F&B 3a (design/food-step3.md LT0, LT9): lô + hạn sử dụng — tắt = kho như cũ (shop nhỏ); cảnh báo sắp hết hạn trong N ngày
     public const string InventoryLotTrackingEnabled = "Inventory.LotTrackingEnabled";
     public const string InventoryExpiryAlertDays = "Inventory.ExpiryAlertDays";
@@ -266,6 +268,8 @@ public static class BusinessSettingKeys
             new BusinessSettingDefinition(InventoryExpiryAlertDays, 3, 0, 60, "days", "Cảnh báo lô sắp hết hạn trong N ngày"),
             new BusinessSettingDefinition(InventoryStocktakeAdminApprovalAmount, 1_000_000, 0, 1_000_000_000, "currency",
                 "Phiếu kiểm kê có tổng chênh lệch (thiếu + thừa, theo giá vốn) lớn hơn mức này: chỉ Admin duyệt; 0 = quản lý kho / cửa hàng duyệt mọi phiếu"),
+            new BusinessSettingDefinition(FoodShiftStocktakeRequired, 0, 0, 1, "flag",
+                "Đóng ca bán cần phiếu kiểm kê cuối ca đã nộp (hàng \"đếm mỗi ca\" của kho cửa hàng); 0 = không bắt buộc"),
             new BusinessSettingDefinition(FoodLowPortionsDefault, 5, 0, 10_000, "portions",
                 "Món làm khi gọi còn làm được bao nhiêu phần trở xuống thì cảnh báo quầy + người phụ trách kho cửa hàng (món / sản phẩm có ngưỡng riêng thì dùng ngưỡng riêng); 0 = không cảnh báo"),
             new BusinessSettingDefinition(PackingRequireScanBeforeConfirm, 0, 0, 1, "flag",
