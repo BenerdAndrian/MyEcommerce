@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 //  - Đối soát: GET v2/shipping-order/detail-by-client-code. Hủy: POST v2/switch-status/cancel.
 //  - Trạng thái: GET v2/shipping-order/detail (webhook dùng để xác minh lại trạng thái).
 // Token/ShopId không bao giờ được ghi log/exception.
-public class GhnProvider : IShippingProvider
+public class GhnProvider : IShippingProvider, ICarrierFailedDeliveryActions
 {
     public const string Code = "GHN";
 
@@ -297,6 +297,33 @@ public class GhnProvider : IShippingProvider
         }
 
         return result;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // GIAO THẤT BẠI (DF1, 2026-11-01): docs Orders → Return (switch-status/return) + giao lại (switch-status/storing).
+    // Chỉ chạy được khi đơn GHN ở delivery_fail / storing / waiting_to_return / return; trạng thái khác → result=false từng mã.
+    // ---------------------------------------------------------------------------------------------
+
+    public string ProviderCode => Code;
+
+    public Task<IReadOnlyList<CarrierActionResult>> RequestRedeliveryAsync(IReadOnlyList<string> trackingCodes, string? providerShopId, CancellationToken cancellationToken) =>
+        SwitchStatusAsync("v2/switch-status/storing", trackingCodes, providerShopId, cancellationToken);
+
+    public Task<IReadOnlyList<CarrierActionResult>> RequestReturnAsync(IReadOnlyList<string> trackingCodes, string? providerShopId, CancellationToken cancellationToken) =>
+        SwitchStatusAsync("v2/switch-status/return", trackingCodes, providerShopId, cancellationToken);
+
+    private async Task<IReadOnlyList<CarrierActionResult>> SwitchStatusAsync(string path, IReadOnlyList<string> trackingCodes, string? providerShopId,
+        CancellationToken cancellationToken)
+    {
+        if (trackingCodes.Count == 0)
+            return [];
+        var data = await SendAsync<List<GhnCancelResult>>(HttpMethod.Post, path, new { order_codes = trackingCodes }, providerShopId, cancellationToken);
+        // HTTP 200 kể cả khi mọi mã thất bại: luôn đọc result từng mã; mã GHN không trả về = không chấp nhận
+        return trackingCodes
+            .Select(code => data.FirstOrDefault(x => x.OrderCode == code) is { } entry
+                ? new CarrierActionResult(code, entry.Result, entry.Message)
+                : new CarrierActionResult(code, false, "GHN không trả kết quả cho mã này"))
+            .ToList();
     }
 
     // ---------------------------------------------------------------------------------------------

@@ -34,3 +34,15 @@ public sealed class ShipmentPickupDelayedNotificationRule(INotificationPublisher
             await ShippingNotification.StaffAsync(recipients, e.WarehouseId, cancellationToken),
             ShippingNotification.Data(e.OrderId, e.ShipmentId, e.WarehouseId)), cancellationToken);
 }
+
+public sealed class FailedDeliveryUnhandledNotificationRule(INotificationPublisher publisher, INotificationRecipients recipients)
+    : IDomainEventHandler<FailedDeliveryUnhandled>
+{
+    public async Task HandleAsync(FailedDeliveryUnhandled e, CancellationToken cancellationToken) =>
+        await publisher.PublishAsync(new NotificationRequest(
+            OrderNotification.Key(e, nameof(FailedDeliveryUnhandledNotificationRule), "staff"), NotificationTypes.FailedDeliveryUnhandled,
+            "Giao thất bại chưa xử lý",
+            $"Đơn hàng #{e.OrderId} giao thất bại hơn {e.Hours} giờ mà chưa ai xử lý: liên hệ khách, rồi yêu cầu hãng giao lại hoặc cho hoàn.",
+            await ShippingNotification.StaffAsync(recipients, e.WarehouseId, cancellationToken),
+            ShippingNotification.Data(e.OrderId, e.ShipmentId, e.WarehouseId)), cancellationToken);
+}

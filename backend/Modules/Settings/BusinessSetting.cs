@@ -76,6 +76,10 @@ public static class BusinessSettingKeys
     public const string PackingRequireScanBeforeConfirm = "Packing.RequireScanBeforeConfirm";
     // 2026-10-31: label đã mua quá N giờ mà hãng chưa lấy hàng → báo kho + Admin (0 = không báo)
     public const string ShippingPickupDelayAlertHours = "Shipping.PickupDelayAlertHours";
+    // 2026-11-01 (DF6): đơn giao thất bại chưa ai xử lý quá N giờ → nhắc kho + Admin (0 = không nhắc)
+    public const string ShippingFailedDeliveryReminderHours = "Shipping.FailedDeliveryReminderHours";
+    // 2026-11-01 (DF3): khách từ chối nhận → trừ phí hoàn này vào tiền hàng hoàn lại (theo tiền tệ đơn)
+    public const string ShippingRefusedDeliveryReturnFee = "Shipping.RefusedDeliveryReturnFee";
 
     // P6: thuế suất VAT (%) tách từ giá bán đã gồm thuế khi lập hóa đơn (snapshot trên hóa đơn) — CHỜ kế toán xác nhận
     public const string InvoiceVatRatePercent = "Invoices.VatRatePercent";
@@ -289,5 +293,9 @@ public static class BusinessSettingKeys
                 "1 = kho phải quét mã đủ mọi sản phẩm trong kiện trước khi xác nhận đóng gói"),
             new BusinessSettingDefinition(ShippingPickupDelayAlertHours, 24, 0, 720, "hours",
                 "Đã mua nhãn vận chuyển quá bao nhiêu giờ mà hãng chưa lấy hàng thì báo kho + Admin (một lần mỗi nhãn); 0 = không báo"),
+            new BusinessSettingDefinition(ShippingFailedDeliveryReminderHours, 24, 0, 720, "hours",
+                "Đơn giao thất bại quá bao nhiêu giờ mà chưa ai yêu cầu giao lại / cho hoàn / nhận hàng hoàn thì nhắc kho + Admin; 0 = không nhắc"),
+            new BusinessSettingDefinition(ShippingRefusedDeliveryReturnFee, 0, 0, 10_000_000, "currency",
+                "Khách từ chối nhận hàng (lỗi phía khách): phí hoàn trừ vào tiền hàng hoàn lại; phí ship lượt giao không hoàn"),
         }.ToDictionary(x => x.Key, StringComparer.Ordinal);
 }

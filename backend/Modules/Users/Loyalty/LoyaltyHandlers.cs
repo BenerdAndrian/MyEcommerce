@@ -10,6 +10,8 @@ public sealed class LoyaltyOrderCompletedHandler(ILoyaltyService loyalty) : IDom
         {
             OrderFulfillmentStatus.Completed => loyalty.AwardForOrderAsync(domainEvent.OrderId, cancellationToken),
             OrderFulfillmentStatus.Cancelled => loyalty.ReturnRedeemedAsync(domainEvent.OrderId, cancellationToken),
+            // 2026-11-01 (DF4): giao thất bại, hàng hoàn hết về shop → trả điểm đã dùng như hủy
+            OrderFulfillmentStatus.Returned => loyalty.ReturnRedeemedAsync(domainEvent.OrderId, cancellationToken),
             _ => Task.CompletedTask
         };
 }

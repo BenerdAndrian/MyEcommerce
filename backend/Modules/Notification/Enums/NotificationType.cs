@@ -89,5 +89,7 @@ public enum NotificationTypes
     CarrierShipmentException,
     ShipmentPickupDelayed,
     // Hãng giao không thành công (khách + kho / Admin)
-    OrderDeliveryFailed
+    OrderDeliveryFailed,
+    // DF6: giao thất bại chưa ai xử lý
+    FailedDeliveryUnhandled
 }

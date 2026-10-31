@@ -324,6 +324,29 @@ public class GhnProviderTests
         Assert.Equal([true, false], result.ExternalRefunds.Select(x => x.Success).ToArray());
     }
 
+    // DF1 (2026-11-01): giao lại = switch-status/storing, cho hoàn = switch-status/return; HTTP 200 nhưng đọc result từng mã;
+    // mã GHN không trả về = không chấp nhận; shop của kho gửi qua header ShopId
+    [Theory]
+    [InlineData(true, "/shiip/public-api/v2/switch-status/storing")]
+    [InlineData(false, "/shiip/public-api/v2/switch-status/return")]
+    public async Task Failed_delivery_actions_map_each_order_result(bool redeliver, string path)
+    {
+        var (ghn, handler) = Create((_, _) => Json("""
+        { "code": 200, "message": "Success", "data": [ { "order_code": "A1", "result": true, "message": "OK" }, { "order_code": "A2", "result": false, "message": "Trạng thái đơn hàng không hợp lệ" } ] }
+        """));
+
+        var results = redeliver
+            ? await ghn.RequestRedeliveryAsync(["A1", "A2", "A3"], "999", default)
+            : await ghn.RequestReturnAsync(["A1", "A2", "A3"], "999", default);
+
+        var call = Assert.Single(handler.Calls);
+        Assert.Equal((path, "999"), (call.Path, call.ShopId));
+        Assert.Contains("\"order_codes\":[\"A1\",\"A2\",\"A3\"]", call.Body);
+        Assert.Equal([true, false, false], results.Select(x => x.Accepted).ToArray());
+        Assert.Equal("Trạng thái đơn hàng không hợp lệ", results[1].Message);
+        Assert.Empty(await ghn.RequestReturnAsync([], null, default));
+    }
+
     [Theory]
     [InlineData("ready_to_pick", ShipmentStatus.PickUpScheduled)]
     [InlineData("picked", ShipmentStatus.InTransit)]

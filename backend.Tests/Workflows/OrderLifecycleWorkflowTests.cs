@@ -15,9 +15,9 @@ public class OrderLifecycleWorkflowTests
 
     private sealed record Placed(AppHarness App, PlaceOrderResultDto Order, Dictionary<string, string> PaymentQuery);
 
-    private static async Task<Placed> PlaceVnPayOrderAsync()
+    private static async Task<Placed> PlaceVnPayOrderAsync(Action<IServiceCollection>? services = null)
     {
-        var app = new AppHarness();
+        var app = services == null ? new AppHarness() : AppHarness.WithServices(null, services);
         await using (var db = app.CreateDbContext())
             await TestFixtures.AddShippingConfigAsync(db);
 
@@ -83,9 +83,9 @@ public class OrderLifecycleWorkflowTests
     }
 
     // Đơn đã trả tiền, đóng gói, mua label (carrier giả) → mã vận đơn (dùng chung cho test tracking khác)
-    internal static async Task<(AppHarness App, int OrderId, string TrackingCode)> LabelledOrderAsync()
+    internal static async Task<(AppHarness App, int OrderId, string TrackingCode)> LabelledOrderAsync(Action<IServiceCollection>? services = null)
     {
-        var (app, placed, query) = await PlaceVnPayOrderAsync();
+        var (app, placed, query) = await PlaceVnPayOrderAsync(services);
         Assert.Equal("00", await SendIpnAsync(app, Ipn(query, "00")));
         await app.ActAsAdminOperatorAsync(AdminId);
         await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().ConfirmOrderAsync(placed.OrderId));

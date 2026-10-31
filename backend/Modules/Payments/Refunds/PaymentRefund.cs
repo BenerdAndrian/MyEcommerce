@@ -108,6 +108,8 @@ public enum PaymentRefundReason
     ReservationDepositReturned,
     // DineIn 2f: quản lý hủy chia đều → phần khách đã trả được hoàn (chờ quản lý trả thật)
     SplitShareReturned,
+    // 2026-11-01 (design/failed-delivery.md DF3): hàng giao thất bại đã hoàn về shop — Admin chốt lỗi của ai
+    FailedDelivery,
 }
 
 // Giá trị int giữ nguyên với dữ liệu cũ: 0 = Pending (yêu cầu đã tạo), 1 = Completed (đã hoàn thành công)

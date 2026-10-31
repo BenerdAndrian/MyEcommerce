@@ -422,6 +422,8 @@ public static class ApplicationServiceRegistration
         // Shipping
         services.AddScoped<IShippingProvider>(sp => sp.GetRequiredService<EasyPostProvider>());
         services.AddScoped<IShippingProvider>(sp => sp.GetRequiredService<GhnProvider>());
+        // DF1: GHN hỗ trợ giao lại / cho hoàn khi giao thất bại
+        services.AddScoped<ICarrierFailedDeliveryActions>(sp => sp.GetRequiredService<GhnProvider>());
         services.AddScoped<IShippingProviderFactory, ShippingProviderFactory>();
         services.AddScoped<IShippingProviderAvailability, ShippingProviderAvailability>();
         services.AddScoped<IShippingRateService, ShippingRateService>();
@@ -485,6 +487,10 @@ public static class ApplicationServiceRegistration
         // Label quá hạn mà hãng chưa lấy hàng → báo kho + Admin (BusinessSettings Shipping.PickupDelayAlertHours, 0 = tắt)
         services.AddScoped<IShipmentPickupDelayService, ShipmentPickupDelayService>();
         if (workersEnabled) services.AddHostedService<ShipmentPickupDelayWorker>();
+        // Giao thất bại (design/failed-delivery.md): giao lại / cho hoàn / nhận hàng hoàn / chốt tiền + nhắc việc (DF6)
+        services.AddScoped<IFailedDeliveryService, FailedDeliveryService>();
+        services.AddScoped<IFailedDeliveryReminderService, FailedDeliveryReminderService>();
+        if (workersEnabled) services.AddHostedService<FailedDeliveryReminderWorker>();
 
         // Fulfillment / packing
         services.AddScoped<IFulfillmentService, FulfillmentService>();

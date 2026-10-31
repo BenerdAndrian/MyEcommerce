@@ -79,6 +79,9 @@ public class OrderWarehouseShipment : Entity
     // ⚙️ Lần báo "hãng chưa lấy hàng" gần nhất (ShipmentPickupDelayService). Báo lại khi mua label mới (< LabelPurchasedAt)
     public DateTime? PickupDelayAlertedAt { get; set; }
 
+    // ⚙️ DF6: lần nhắc "giao thất bại chưa xử lý" (một lần mỗi shipment)
+    public DateTime? FailedDeliveryRemindedAt { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
