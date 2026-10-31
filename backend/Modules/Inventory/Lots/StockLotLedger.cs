@@ -12,10 +12,24 @@ public sealed class StockLotLedger(StoreDbContext db, IBusinessSettingsService s
 
     public async Task ApplyAsync(Stock stock, InventoryTransaction entry, int signedQuantity, StockLotHint hint)
     {
-        if (signedQuantity == 0 || await ConfigAsync(stock.ProductVariantID) is not { } config)
+        var targeted = hint.Targets is { Count: > 0 };
+        if ((signedQuantity == 0 && !targeted) || await ConfigAsync(stock.ProductVariantID) is not { } config)
             return;
         var lots = await OpenLotsAsync(stock);
         Heal(stock, lots, stock.OnHand - signedQuantity, entry);
+        if (targeted)
+        {
+            signedQuantity = await ApplyTargetsAsync(stock, lots, entry, signedQuantity, hint.Targets!);
+            if (signedQuantity == 0)
+                return;
+            if (signedQuantity < 0)
+            {
+                IssueResidual(stock, lots, entry, -signedQuantity, hint.Targets!);
+                return;
+            }
+            Add(stock, entry, signedQuantity, hint.ExpiresAt);   // phần dư (lô vừa bị xuất bớt sau lúc đếm…) → lô chưa rõ hạn
+            return;
+        }
         if (signedQuantity > 0)
             await ReceiveAsync(stock, entry, signedQuantity, hint, config.ShelfLifeMinutes);
         else
@@ -43,6 +57,64 @@ public sealed class StockLotLedger(StoreDbContext db, IBusinessSettingsService s
         var tracked = db.Set<StockLotProduct>().Where(x => x.TracksExpiry).Select(x => x.ProductId);
         return (await db.Set<ProductVariants>().Where(x => productVariantIds.Contains(x.Id) && tracked.Contains(x.ProductID))
             .Select(x => x.Id).ToListAsync()).ToHashSet();
+    }
+
+    public async Task<IReadOnlyList<StockLotRef>> LotsForCountAsync(int warehouseId, int productVariantId)
+    {
+        if ((await ExpiryTrackedAsync([productVariantId])).Count == 0)
+            return [];
+        return await db.Set<StockLot>().AsNoTracking()
+            .Where(x => x.WarehouseId == warehouseId && x.ProductVariantId == productVariantId && x.Remaining > 0)
+            .OrderBy(x => x.ExpiresAt == null).ThenBy(x => x.ExpiresAt).ThenBy(x => x.Id)
+            .Select(x => new StockLotRef(x.Id, x.ExpiresAt, x.Remaining)).ToListAsync();
+    }
+
+    // 3b-2: từng lô đếm được — lệch + → cộng đúng lô (lô mới tìm thấy → lô mới theo hạn), − → bớt đúng lô (lô đã vơi hơn lúc đếm → chỉ bớt
+    // phần còn). Trả phần chênh lệch chưa ghi (hàng "chưa rõ hạn" lúc đếm, phần không bớt được)
+    private async Task<int> ApplyTargetsAsync(Stock stock, List<StockLot> lots, InventoryTransaction entry, int signedQuantity, IReadOnlyList<StockLotTarget> targets)
+    {
+        foreach (var target in targets.Where(x => x.Delta != 0))
+        {
+            if (target.StockLotId is not { } lotId)
+            {
+                if (target.Delta < 0)
+                    continue;
+                Add(stock, entry, target.Delta, target.ExpiresAt ?? throw new BadRequestException("Lô mới tìm thấy khi kiểm kê cần hạn sử dụng."));
+                signedQuantity -= target.Delta;
+                continue;
+            }
+            var lot = lots.FirstOrDefault(x => x.Id == lotId) ?? await db.Set<StockLot>()
+                .SingleOrDefaultAsync(x => x.Id == lotId && x.WarehouseId == stock.WarehouseID && x.ProductVariantId == stock.ProductVariantID);
+            if (lot == null)
+                continue;
+            if (!lots.Contains(lot))
+                lots.Add(lot);
+            var change = target.Delta > 0 ? target.Delta : -Math.Min(-target.Delta, lot.Remaining);
+            if (change == 0)
+                continue;
+            lot.Remaining += change;
+            Move(lot, entry, change);
+            signedQuantity -= change;
+        }
+        return signedQuantity;
+    }
+
+    // Phần thiếu còn lại sau khi ghi theo lô: trước hết là lô chưa rõ hạn KHÔNG được đếm (hàng chưa xếp lô lúc đếm), rồi hết hạn trước
+    private void IssueResidual(Stock stock, List<StockLot> lots, InventoryTransaction entry, int quantity, IReadOnlyList<StockLotTarget> targets)
+    {
+        var counted = targets.Where(x => x.StockLotId != null).Select(x => x.StockLotId!.Value).ToHashSet();
+        var unknown = lots.Where(x => x.ExpiresAt == null && x.Remaining > 0 && !counted.Contains(x.Id)).OrderBy(x => x.Id).ToList();
+        foreach (var lot in unknown)
+        {
+            if (quantity == 0)
+                return;
+            var take = Math.Min(quantity, lot.Remaining);
+            lot.Remaining -= take;
+            Move(lot, entry, -take);
+            quantity -= take;
+        }
+        if (quantity > 0)
+            Issue(stock, lots, entry, quantity, expiredFirst: true);
     }
 
     public async Task<IReadOnlyDictionary<int, int>> ExpiredQuantitiesAsync(int warehouseId, IReadOnlyCollection<int> productVariantIds)

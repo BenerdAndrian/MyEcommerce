@@ -409,9 +409,10 @@ public class InventoryService : IInventoryService
         return cost;
     }
 
-    public async Task<decimal?> StocktakeAdjustAsync(int productVariantId, int warehouseId, int delta, int stocktakeId, string reason, DateTime? expiresAt)
+    public async Task<decimal?> StocktakeAdjustAsync(int productVariantId, int warehouseId, int delta, int stocktakeId, string reason, DateTime? expiresAt,
+        IReadOnlyList<StockLotTarget>? lotTargets = null)
     {
-        if (delta == 0)
+        if (delta == 0 && lotTargets is not { Count: > 0 })
             throw new BadRequestException("Chênh lệch kiểm kê phải khác 0.");
         if (!await TracksOwnStockAsync(productVariantId))
             throw new BadRequestException(ProductStockTrackingRules.NoOwnStockMessage);
@@ -443,7 +444,7 @@ public class InventoryService : IInventoryService
             CreatedAt = DateTime.UtcNow
         };
         await _inventoryTransactionRepository.AddAsync(entry);
-        await _lots.ApplyAsync(stock, entry, delta, new StockLotHint(expiresAt, ExpiredFirst: true));
+        await _lots.ApplyAsync(stock, entry, delta, new StockLotHint(expiresAt, ExpiredFirst: true, lotTargets));
         return unitCost;
     }
 

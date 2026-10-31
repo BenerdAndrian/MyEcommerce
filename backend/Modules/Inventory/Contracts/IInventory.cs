@@ -65,7 +65,9 @@ public interface IInventoryService
 
     // s15v F&B 3b (không SaveChanges): ghi chênh lệch phiếu kiểm kê đã duyệt vào tồn hiện tại. delta < 0 = hao hụt (lô hết hạn trước,
     // không xuống dưới phần đang giữ cho đơn → 409); > 0 = kiểm kê thừa (expiresAt cho hàng theo hạn). Giá vốn bình quân không đổi → giá ghi sổ.
-    Task<decimal?> StocktakeAdjustAsync(int productVariantId, int warehouseId, int delta, int stocktakeId, string reason, DateTime? expiresAt);
+    // 3b-2 lotTargets: chênh lệch theo từng lô (delta = 0 vẫn ghi được khi chỉ chuyển giữa các lô)
+    Task<decimal?> StocktakeAdjustAsync(int productVariantId, int warehouseId, int delta, int stocktakeId, string reason, DateTime? expiresAt,
+        IReadOnlyList<StockLotTarget>? lotTargets = null);
 
     // Task<StockResponseDto> ReturnStockAsync(ReturnInventoryDto dto);
 }

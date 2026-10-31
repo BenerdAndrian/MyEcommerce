@@ -5,11 +5,18 @@ using es;
 // Module tùy chọn StockLots (Modules/Inventory/Lots, AddStockLotsModule) thay bằng bản thật — chỉ tác động khi bật công tắc shop
 // Inventory.LotTrackingEnabled VÀ sản phẩm được đánh dấu theo hạn.
 
-// ExpiresAt: hạn của hàng nhập (phiếu nhập, mua nhanh, tồn đầu, điều chỉnh); ExpiredFirst: xuất lô hết hạn trước (hủy hàng, kiểm kê thiếu)
-public sealed record StockLotHint(DateTime? ExpiresAt = null, bool ExpiredFirst = false)
+// ExpiresAt: hạn của hàng nhập (phiếu nhập, mua nhanh, tồn đầu, điều chỉnh); ExpiredFirst: xuất lô hết hạn trước (hủy hàng, kiểm kê thiếu);
+// Targets (3b-2 kiểm kê theo lô): chênh lệch đếm − sổ của từng lô — ghi đúng vào lô đó trước, phần còn lại theo luật chung
+public sealed record StockLotHint(DateTime? ExpiresAt = null, bool ExpiredFirst = false, IReadOnlyList<StockLotTarget>? Targets = null)
 {
     public static readonly StockLotHint None = new();
 }
+
+// 3b-2: StockLotId = lô đang có; null = lô mới tìm thấy khi đếm (cần ExpiresAt). Delta = đếm − sổ của lô lúc đếm
+public sealed record StockLotTarget(int? StockLotId, DateTime? ExpiresAt, int Delta);
+
+// Lô còn hàng để chọn khi đếm (không lộ cho người đếm — Remaining chỉ dùng chụp sổ)
+public sealed record StockLotRef(int LotId, DateTime? ExpiresAt, int Remaining);
 
 public interface IStockLotLedger
 {
@@ -21,6 +28,8 @@ public interface IStockLotLedger
     Task<IReadOnlySet<int>> ExpiryTrackedAsync(IReadOnlyCollection<int> productVariantIds);
     // Lượng đã hết hạn còn tồn theo hàng tại kho (chỉ hàng đang theo lô) — số phần hiển thị bỏ phần này
     Task<IReadOnlyDictionary<int, int>> ExpiredQuantitiesAsync(int warehouseId, IReadOnlyCollection<int> productVariantIds);
+    // 3b-2: lô còn hàng của một hàng tại kho (hàng không theo lô → rỗng)
+    Task<IReadOnlyList<StockLotRef>> LotsForCountAsync(int warehouseId, int productVariantId);
 }
 
 public sealed class NoStockLots : IStockLotLedger
@@ -30,4 +39,5 @@ public sealed class NoStockLots : IStockLotLedger
     public Task<IReadOnlySet<int>> ExpiryTrackedAsync(IReadOnlyCollection<int> productVariantIds) => Task.FromResult<IReadOnlySet<int>>(new HashSet<int>());
     public Task<IReadOnlyDictionary<int, int>> ExpiredQuantitiesAsync(int warehouseId, IReadOnlyCollection<int> productVariantIds) =>
         Task.FromResult<IReadOnlyDictionary<int, int>>(new Dictionary<int, int>());
+    public Task<IReadOnlyList<StockLotRef>> LotsForCountAsync(int warehouseId, int productVariantId) => Task.FromResult<IReadOnlyList<StockLotRef>>([]);
 }

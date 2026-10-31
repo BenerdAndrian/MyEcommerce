@@ -63,9 +63,22 @@ public class StocktakeLine : Entity
     public int? PostedDelta { get; set; }
     // 3c: phiếu mới hơn đã đếm lại hàng này khi phiếu này còn chờ duyệt → dòng này không ghi sổ (tránh ghi chênh lệch hai lần)
     public int? SupersededByStocktakeId { get; set; }
+    // 3b-2: hàng theo hạn đếm theo lô → số đếm dòng = Σ lô; duyệt ghi chênh lệch đúng từng lô
+    public List<StocktakeLotCount> Lots { get; set; } = [];
     // ⚙️ true khi phiếu đang Counting / Submitted → unique lọc (WarehouseId, ProductVariantId): hai phiếu mở không đếm trùng một hàng
     // (nếu không, duyệt cả hai sẽ ghi chênh lệch hai lần)
     public bool IsOpen { get; set; } = true;
+}
+
+// 3b-2 (KK1 "theo lô nếu theo hạn"): số đếm một lô. StockLotId = lô đang có (module lô, không FK); null = lô mới tìm thấy (cần hạn)
+public class StocktakeLotCount : Entity
+{
+    public int StocktakeLineId { get; set; }
+    public int? StockLotId { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public int CountedQuantity { get; set; }
+    // Còn lại của lô lúc đếm (0 với lô mới)
+    public int BookQuantity { get; set; }
 }
 
 // 3c (KK7): hàng "đếm mỗi ca" (theo sản phẩm; mọi variant có tồn riêng). Bảng riêng của kiểm kê, danh mục lõi không đổi.
@@ -75,7 +88,8 @@ public class StocktakeShiftProduct : Entity
     public DateTime CreatedAt { get; set; }
 }
 
-public class StocktakeConfiguration : IEntityTypeConfiguration<Stocktake>, IEntityTypeConfiguration<StocktakeLine>, IEntityTypeConfiguration<StocktakeShiftProduct>
+public class StocktakeConfiguration : IEntityTypeConfiguration<Stocktake>, IEntityTypeConfiguration<StocktakeLine>, IEntityTypeConfiguration<StocktakeShiftProduct>,
+    IEntityTypeConfiguration<StocktakeLotCount>
 {
     public void Configure(EntityTypeBuilder<Stocktake> b)
     {
@@ -102,6 +116,13 @@ public class StocktakeConfiguration : IEntityTypeConfiguration<Stocktake>, IEnti
         b.HasIndex(x => new { x.StocktakeId, x.ProductVariantId }).IsUnique();
         b.HasIndex(x => new { x.WarehouseId, x.ProductVariantId }).IsUnique().HasFilter("[IsOpen] = 1");
         b.HasOne<ProductVariants>().WithMany().HasForeignKey(x => x.ProductVariantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(x => x.Lots).WithOne().HasForeignKey(x => x.StocktakeLineId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    public void Configure(EntityTypeBuilder<StocktakeLotCount> b)
+    {
+        b.ToTable("StocktakeLotCounts");
+        b.HasIndex(x => x.StocktakeLineId);
     }
 
     public void Configure(EntityTypeBuilder<StocktakeShiftProduct> b)
@@ -148,7 +169,34 @@ public class CreateStocktakeDto
 public class StocktakeCountDto
 {
     public int ProductVariantId { get; set; }
+    // Có Lots (hàng theo hạn) → số đếm dòng = Σ lô, giá trị này bỏ qua
     public int CountedQuantity { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public List<StocktakeLotCountInputDto>? Lots { get; set; }
+}
+
+public class StocktakeLotCountInputDto
+{
+    // Lô đang có (từ countableLots); null = lô mới tìm thấy → cần ExpiresAt
+    public int? StockLotId { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public int CountedQuantity { get; set; }
+}
+
+public class StocktakeLotCountDto
+{
+    public int? StockLotId { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public int CountedQuantity { get; set; }
+    // Đếm mù: null khi phiếu đang đếm
+    public int? BookQuantity { get; set; }
+    public int? Variance { get; set; }
+}
+
+// Lô để chọn khi đếm (chỉ hạn, không lộ số sổ)
+public class StocktakeCountableLotDto
+{
+    public int StockLotId { get; set; }
     public DateTime? ExpiresAt { get; set; }
 }
 
@@ -191,6 +239,9 @@ public class StocktakeLineDto
     public decimal? VarianceValue { get; set; }
     public int? PostedDelta { get; set; }
     public int? SupersededByStocktakeId { get; set; }
+    public List<StocktakeLotCountDto> Lots { get; set; } = [];
+    // Chỉ khi phiếu đang đếm và hàng theo lô
+    public List<StocktakeCountableLotDto> CountableLots { get; set; } = [];
 }
 
 public class StocktakeShiftProductDto
@@ -258,6 +309,7 @@ public static class StocktakeRules
     public const int MaxLines = 500;
     public const int MaxKeyLength = 100;
     public const int MaxQuantity = 1_000_000_000;
+    public const int MaxLotsPerLine = 100;
 
     public static string Code(int id) => $"KK{id:D6}";
 
@@ -280,9 +332,27 @@ public static class StocktakeRules
             return $"Tối đa {MaxLines} dòng mỗi lần.";
         if (lines.GroupBy(x => x.ProductVariantId).Any(g => g.Count() > 1))
             return "Mỗi hàng chỉ một dòng số đếm.";
-        return lines.Any(x => x.ProductVariantId <= 0 || x.CountedQuantity < 0 || x.CountedQuantity > MaxQuantity)
-            ? "Mã hàng phải hợp lệ và số đếm không được âm." : null;
+        if (lines.Any(x => x.ProductVariantId <= 0 || x.CountedQuantity < 0 || x.CountedQuantity > MaxQuantity))
+            return "Mã hàng phải hợp lệ và số đếm không được âm.";
+        foreach (var lots in lines.Where(x => x.Lots != null).Select(x => x.Lots!))
+        {
+            if (lots.Count == 0 || lots.Count > MaxLotsPerLine)
+                return $"Đếm theo lô: 1–{MaxLotsPerLine} lô mỗi hàng.";
+            if (lots.Any(x => x.CountedQuantity < 0 || x.CountedQuantity > MaxQuantity))
+                return "Số đếm của lô không được âm.";
+            if (lots.Where(x => x.StockLotId != null).GroupBy(x => x.StockLotId).Any(g => g.Count() > 1))
+                return "Mỗi lô chỉ một dòng số đếm.";
+            if (lots.Any(x => x.StockLotId == null && x.ExpiresAt == null))
+                return "Lô mới tìm thấy khi kiểm kê cần hạn sử dụng.";
+            if ((long)lots.Sum(x => (long)x.CountedQuantity) > MaxQuantity)
+                return "Tổng số đếm quá lớn.";
+        }
+        return null;
     }
+
+    // 3b-2: chênh lệch từng lô (đếm − sổ lúc đếm) gửi cho ledger lô
+    public static List<StockLotTarget> LotTargets(IEnumerable<StocktakeLotCount> lots) =>
+        lots.Select(x => new StockLotTarget(x.StockLotId, x.ExpiresAt, x.CountedQuantity - x.BookQuantity)).ToList();
 
     public static DateTime? Utc(DateTime? value) => value is not { } v ? null
         : v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : DateTime.SpecifyKind(v, DateTimeKind.Utc);

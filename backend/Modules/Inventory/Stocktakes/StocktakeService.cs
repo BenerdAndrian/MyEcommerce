@@ -167,12 +167,35 @@ public sealed class StocktakeService(
             var ids = counts.Select(x => x.ProductVariantId).ToList();
             var book = await db.Stocks.AsNoTracking().Where(x => x.WarehouseID == sheet.WarehouseId && ids.Contains(x.ProductVariantID))
                 .ToDictionaryAsync(x => x.ProductVariantID, x => x.OnHand, ct);
+            var byLot = counts.Where(x => x.Lots != null).Select(x => x.ProductVariantId).ToList();
+            var tracked = await lots.ExpiryTrackedAsync(byLot);
+            if (byLot.FirstOrDefault(x => !tracked.Contains(x)) is var untracked and > 0)
+                throw new BadRequestException($"{string.Join(", ", await SkusAsync([untracked], ct))}: không theo lô, đếm theo tổng số.");
             var now = Now;
             foreach (var count in counts)
             {
                 var line = sheet.Lines.Single(x => x.ProductVariantId == count.ProductVariantId);
+                line.Lots.Clear();
+                var counted = count.CountedQuantity;
+                if (count.Lots != null)
+                {
+                    // 3b-2: sổ từng lô = còn lại lúc đếm; lô phải là lô còn hàng của đúng hàng / kho
+                    var open = (await lots.LotsForCountAsync(sheet.WarehouseId, count.ProductVariantId)).ToDictionary(x => x.LotId);
+                    foreach (var input in count.Lots)
+                    {
+                        StockLotRef? lot = null;
+                        if (input.StockLotId is { } lotId && !open.TryGetValue(lotId, out lot))
+                            throw new BadRequestException($"Lô {lotId} không còn hàng ở kho này (chọn lại lô hoặc ghi là lô mới).");
+                        line.Lots.Add(new StocktakeLotCount
+                        {
+                            StockLotId = input.StockLotId, ExpiresAt = lot?.ExpiresAt ?? StocktakeRules.Utc(input.ExpiresAt),
+                            CountedQuantity = input.CountedQuantity, BookQuantity = lot?.Remaining ?? 0
+                        });
+                    }
+                    counted = count.Lots.Sum(x => x.CountedQuantity);
+                }
                 (line.CountedQuantity, line.BookQuantity, line.CountedAt, line.CountedByUserId, line.ExpiresAt) =
-                    (count.CountedQuantity, book.GetValueOrDefault(count.ProductVariantId), now, currentUser.UserId, StocktakeRules.Utc(count.ExpiresAt));
+                    (counted, book.GetValueOrDefault(count.ProductVariantId), now, currentUser.UserId, StocktakeRules.Utc(count.ExpiresAt));
             }
             sheet.Version++;
             await db.SaveChangesAsync(ct);
@@ -230,13 +253,15 @@ public sealed class StocktakeService(
         EnsureStatus(sheet, StocktakeStatus.Submitted, "Phiếu không ở trạng thái chờ duyệt.");
         var overrides = (dto.SurplusExpiries ?? []).GroupBy(x => x.ProductVariantId).ToDictionary(g => g.Key, g => StocktakeRules.Utc(g.Last().ExpiresAt));
         // Dòng đã được phiếu mới hơn đếm lại (3c) không ghi sổ
-        var changes = sheet.Lines.Where(x => x.SupersededByStocktakeId == null && StocktakeRules.Variance(x.CountedQuantity, x.BookQuantity) is { } v && v != 0)
+        var changes = sheet.Lines.Where(x => x.SupersededByStocktakeId == null && StocktakeRules.Variance(x.CountedQuantity, x.BookQuantity) is { } v
+                && (v != 0 || x.Lots.Any(l => l.CountedQuantity != l.BookQuantity)))
             .OrderBy(x => x.ProductVariantId).ToList();
         foreach (var line in changes)
             if (overrides.TryGetValue(line.ProductVariantId, out var expiresAt))
                 line.ExpiresAt = expiresAt;
         // KK5: hàng theo hạn bị thừa phải có hạn trước khi ghi sổ (báo một lần mọi dòng thiếu hạn)
-        var surplus = changes.Where(x => x.CountedQuantity > x.BookQuantity).ToList();
+        // Đếm theo lô: lô mới đã có hạn, phần dư không gắn lô → lô chưa rõ hạn (cần kiểm tra lại) — chỉ dòng đếm tổng cần hạn
+        var surplus = changes.Where(x => x.CountedQuantity > x.BookQuantity && x.Lots.Count == 0).ToList();
         var tracked = await lots.ExpiryTrackedAsync(surplus.Select(x => x.ProductVariantId).ToList());
         var missing = surplus.Where(x => x.ExpiresAt == null && tracked.Contains(x.ProductVariantId)).Select(x => x.ProductVariantId).ToList();
         if (missing.Count > 0)
@@ -254,7 +279,8 @@ public sealed class StocktakeService(
             foreach (var line in changes)
             {
                 var delta = StocktakeRules.Variance(line.CountedQuantity, line.BookQuantity)!.Value;
-                line.UnitCost = await inventory.StocktakeAdjustAsync(line.ProductVariantId, sheet.WarehouseId, delta, id, reason, line.ExpiresAt);
+                line.UnitCost = await inventory.StocktakeAdjustAsync(line.ProductVariantId, sheet.WarehouseId, delta, id, reason, line.ExpiresAt,
+                    line.Lots.Count > 0 ? StocktakeRules.LotTargets(line.Lots) : null);
                 line.PostedDelta = delta;
             }
             sheet.LossValue = changes.Where(x => x.PostedDelta < 0).Sum(x => -x.PostedDelta!.Value * (x.UnitCost ?? 0m));
@@ -497,7 +523,7 @@ public sealed class StocktakeService(
         await db.Set<ProductVariants>().AsNoTracking().Where(x => variantIds.Contains(x.Id)).OrderBy(x => x.Id).Select(x => x.SKU).ToListAsync(ct);
 
     private async Task<Stocktake> LoadTrackedAsync(int id, CancellationToken ct) =>
-        await db.Set<Stocktake>().Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == id, ct)
+        await db.Set<Stocktake>().Include(x => x.Lines).ThenInclude(x => x.Lots).SingleOrDefaultAsync(x => x.Id == id, ct)
         ?? throw new NotFoundException("Không tìm thấy phiếu kiểm kê.");
 
     private Task<int?> FindIdAsync(int warehouseId, string key, CancellationToken ct) =>
@@ -537,12 +563,17 @@ public sealed class StocktakeService(
     // Một chỗ map phiếu → DTO (đếm mù: phiếu đang đếm không lộ sổ / chênh lệch)
     private async Task<StocktakeDto> LoadDtoAsync(int id, CancellationToken ct)
     {
-        var sheet = await db.Set<Stocktake>().AsNoTracking().Include(x => x.Lines).SingleAsync(x => x.Id == id, ct);
+        var sheet = await db.Set<Stocktake>().AsNoTracking().Include(x => x.Lines).ThenInclude(x => x.Lots).SingleAsync(x => x.Id == id, ct);
         var variantIds = sheet.Lines.Select(x => x.ProductVariantId).ToList();
         var names = await db.Set<ProductVariants>().AsNoTracking().Where(x => variantIds.Contains(x.Id))
             .Select(x => new { x.Id, x.SKU, x.Product.ProductName }).ToDictionaryAsync(x => x.Id, ct);
         var tracked = await lots.ExpiryTrackedAsync(variantIds);
         var blind = sheet.Status == StocktakeStatus.Counting;
+        // Đang đếm: lô để chọn cho hàng theo lô (chỉ hạn)
+        var countable = new Dictionary<int, IReadOnlyList<StockLotRef>>();
+        if (blind)
+            foreach (var variantId in variantIds.Where(tracked.Contains))
+                countable[variantId] = await lots.LotsForCountAsync(sheet.WarehouseId, variantId);
         var dto = ToDto(sheet, sheet.Lines.Count, sheet.Lines.Count(x => x.CountedQuantity != null));
         dto.Lines = sheet.Lines.OrderBy(x => x.ProductVariantId).Select(x =>
         {
@@ -554,7 +585,13 @@ public sealed class StocktakeService(
                 CountedQuantity = x.CountedQuantity, CountedAt = x.CountedAt, ExpiresAt = x.ExpiresAt,
                 BookQuantity = blind ? null : x.BookQuantity, Variance = variance, UnitCost = blind ? null : x.UnitCost,
                 VarianceValue = variance is { } v ? v * (x.UnitCost ?? 0m) : null, PostedDelta = x.PostedDelta,
-                SupersededByStocktakeId = x.SupersededByStocktakeId
+                SupersededByStocktakeId = x.SupersededByStocktakeId,
+                Lots = x.Lots.OrderBy(l => l.ExpiresAt == null).ThenBy(l => l.ExpiresAt).ThenBy(l => l.Id).Select(l => new StocktakeLotCountDto
+                {
+                    StockLotId = l.StockLotId, ExpiresAt = l.ExpiresAt, CountedQuantity = l.CountedQuantity,
+                    BookQuantity = blind ? null : l.BookQuantity, Variance = blind ? null : l.CountedQuantity - l.BookQuantity
+                }).ToList(),
+                CountableLots = countable.GetValueOrDefault(x.ProductVariantId)?.Select(l => new StocktakeCountableLotDto { StockLotId = l.LotId, ExpiresAt = l.ExpiresAt }).ToList() ?? []
             };
         }).ToList();
         return dto;
