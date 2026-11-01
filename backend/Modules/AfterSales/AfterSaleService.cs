@@ -1082,6 +1082,8 @@ public class AfterSalesService : IAfterSalesService
         afterSale.InspectionReason = reason;
         afterSale.InspectedAt = DateTime.UtcNow;
         afterSale.InspectionNote = note;
+        // Rule 33: khách thấy lý do bị từ chối (live 2026-11-02: trước đây khách chỉ thấy ghi chú lúc kho nhận hàng)
+        afterSale.ResolutionNote = InspectionRules.RejectedNote(reason, note);
 
 
         await SaveAndFinalizeOrderAsync(

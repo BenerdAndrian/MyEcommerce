@@ -19,6 +19,8 @@ public class AfterSaleDetailDto
 
     public InspectionStatus InspectionStatus{set;get;}
     public InspectionReason InspectionReason{set;get;}
+    // Ghi chú kiểm định của kho (khách xem được lý do không đạt)
+    public string? InspectionNote{set;get;}
     public AfterSaleRequestStatus AfterSaleRequestStatus{set;get;}
     public AfterSaleAddressSnapshotDto PickUpAddress{set;get;}
     public AfterSaleAddressSnapshotDto DeliveryAddress{set;get;}

@@ -379,6 +379,11 @@ public class AfterSaleLogisticsWorkflowTests
 
         app.Carrier.RateRequests.Clear();
         await app.RunAsync(sp => AfterSales(sp).RejectInspection(afterSaleId, "trầy xước", InspectionReason.CustomerDamage));
+        // Rule 33 (live 2026-11-02): khách thấy lý do không đạt (nhãn + ghi chú của kho), không phải ghi chú lúc nhận hàng
+        app.ActAs(CustomerId, "Customer");
+        var seen = await app.RunAsync(sp => AfterSales(sp).GetAfterSalesByIdAsync(afterSaleId, default));
+        Assert.Equal(("Không đạt kiểm định: Hư hỏng do khách hàng. trầy xước", "trầy xước"), (seen.ResolutionNote, seen.InspectionNote));
+        await app.ActAsAdminOperatorAsync(AdminId);
         // s13: báo giá gửi trả khai báo giá trị thực trả như label gửi trả (phí khách trả = phí carrier thu)
         var quotedValue = app.Carrier.RateRequests.Last().ParcelSpec.Sum(p => p.DeclaredValue ?? 0m);
         Assert.True(quotedValue > 0);
