@@ -4,13 +4,13 @@ using Microsoft.Extensions.Options;
 
 // Đối soát tracking định kỳ (dự phòng khi webhook carrier bị mất/trễ): kiện đã có label, chưa ở trạng thái cuối và
 // lâu không có cập nhật → hỏi trạng thái hiện tại ở carrier (CHỈ ĐỌC) → áp qua cùng đường với webhook
-// (ApplyCarrierTrackingUpdateAsync: bỏ qua trùng lặp / lùi trạng thái). Mặc định TẮT: bật khi carrier production
-// đã cấu hình (Tracking:Reconcile:Enabled). Không tạo/hủy đơn ở carrier.
+// (ApplyCarrierTrackingUpdateAsync: bỏ qua trùng lặp / lùi trạng thái). Mặc định BẬT (user 2026-11-02: live P4 GHN staging bỏ sót
+// mọi callback của 2 đơn); tắt bằng Tracking:Reconcile:Enabled=false. Provider chưa cấu hình → bỏ qua. Không tạo/hủy đơn ở carrier.
 public sealed class TrackingReconcileOptions
 {
     public const string SectionName = "Tracking:Reconcile";
 
-    public bool Enabled { get; set; }
+    public bool Enabled { get; set; } = true;
     public int IntervalMinutes { get; set; } = 60;
     // Kiện không có sự kiện tracking nào mới hơn ngần này mới được hỏi lại
     public int StaleAfterMinutes { get; set; } = 360;
