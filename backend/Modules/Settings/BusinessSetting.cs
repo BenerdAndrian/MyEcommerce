@@ -68,6 +68,8 @@ public static class BusinessSettingKeys
     public const string AfterSalesChangeOfMindWindowDays = "AfterSales.ChangeOfMindWindowDays";
     // 2026-11-01: phạm vi hàng được đổi sang (ExchangeScopeRules): 0 cùng sản phẩm, 1 cùng danh mục, 2 bất kỳ
     public const string AfterSalesExchangeScope = "AfterSales.ExchangeScope";
+    // 2026-11-01: ai trả phí ship khi đổi hàng vì đổi ý (ExchangeShippingRules): 0 shop, 1 khách chiều gửi về, 2 khách cả hai chiều
+    public const string AfterSalesChangeOfMindExchangeShipping = "AfterSales.ChangeOfMindExchangeShipping";
     // POS (R2): hạn yêu cầu đổi / trả của đơn mua tại cửa hàng (SalesChannelRules)
     public const string AfterSalesStoreRequestWindowDays = "AfterSales.Store.RequestWindowDays";
 
@@ -219,6 +221,8 @@ public static class BusinessSettingKeys
                 "Thời hạn trả hàng vì đổi ý / không giống hình (khách chịu phí gửi trả), tính từ lúc giao; 0 = không nhận loại trả này"),
             new BusinessSettingDefinition(AfterSalesExchangeScope, 2, 0, 2, "mode",
                 "Phạm vi hàng được đổi sang: 0 = phân loại khác của cùng sản phẩm, 1 = sản phẩm cùng danh mục, 2 = sản phẩm bất kỳ"),
+            new BusinessSettingDefinition(AfterSalesChangeOfMindExchangeShipping, 2, 0, 2, "mode",
+                "Phí ship khi đổi hàng vì đổi ý: 0 = shop chịu, 1 = khách chịu chiều gửi hàng về, 2 = khách chịu cả hai chiều (trả trước khi mua nhãn)"),
             new BusinessSettingDefinition(LoyaltyMoneyPerPoint, 10_000, 1, 100_000_000, "currency",
                 "Số tiền hàng khách đã trả (không gồm phí ship) để được 1 điểm hạng thành viên"),
             new BusinessSettingDefinition(LoyaltyRedeemEnabled, 1, 0, 1, "flag",

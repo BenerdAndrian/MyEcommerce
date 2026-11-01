@@ -41,6 +41,7 @@ public class AfterSalesConfiguration : IEntityTypeConfiguration<AfterSales>
 
         builder.Property(x => x.ReturnShippingQuote).HasPrecision(18, 2);
         builder.Property(x => x.ReturnShippingDifferenceAmount).HasPrecision(18, 2);
+        builder.Property(x => x.ReplacementShippingAmount).HasPrecision(18, 2);
         builder.Property(x => x.SelfShipCarrier).HasMaxLength(100);
         builder.Property(x => x.SelfShipTrackingCode).HasMaxLength(100);
     }

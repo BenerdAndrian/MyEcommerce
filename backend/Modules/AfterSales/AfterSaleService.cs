@@ -596,6 +596,15 @@ public class AfterSalesService : IAfterSalesService
                 throw new BadRequestException(ExchangeScopeRules.RefusedMessage(exchangeScope));
         }
 
+        // Phí ship khi đổi vì đổi ý do shop chọn (AfterSales.ChangeOfMindExchangeShipping), snapshot lên yêu cầu; khách trả trước khi mua nhãn
+        var shippingPayer = ExchangeShippingRules.FromSetting(
+            await _businessSettings.GetIntAsync(BusinessSettingKeys.AfterSalesChangeOfMindExchangeShipping, cancellationToken));
+        var customerPaysReturn = ExchangeShippingRules.CustomerPaysReturn(request.Reason, shippingPayer);
+        var customerPaysReplacement = ExchangeShippingRules.CustomerPaysReplacement(request.Reason, shippingPayer, returnMethod.UsesCarrierShipment);
+        decimal? returnShippingQuote = customerPaysReturn && returnMethod.UsesCarrierShipment
+            ? await _logistics.QuoteCustomerReturnAsync(orderItem, request.ProductExchangeFrom.Quantity, pickupAddressSnapshot, order.Currency, cancellationToken)
+            : null;
+
         // s15t (business rule 37): add-on cũ không tự chuyển; add-on mới cho món thay thế kiểm + tính như lúc mua
         var replacementAddOns = await _addOns.ResolveAsync(
             replacementProductVariant.ProductID,
@@ -620,6 +629,9 @@ public class AfterSalesService : IAfterSalesService
 
             ReturnMethod = request.ReturnMethod,
             ReturnStoreId = request.ReturnStoreId,
+            CustomerPaysReturnShipping = customerPaysReturn,
+            CustomerPaysReplacementShipping = customerPaysReplacement,
+            ReturnShippingQuote = returnShippingQuote,
 
             Note = request.Note,
 

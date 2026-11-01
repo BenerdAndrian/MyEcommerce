@@ -82,6 +82,12 @@ public sealed class AfterSaleChangeEventSource : IEntityChangeEventSource
                 afterSale.Id, PaymentPurpose.AfterSaleReturnShippingDifference, afterSale.ReturnShippingDifferenceAmount!.Value);
         }
 
+        if (EntityChanges.BecameSet(entry, nameof(AfterSales.ReplacementShippingAmount)) && afterSale.ReplacementShippingAmount > 0m)
+        {
+            yield return new AfterSalePaymentRequired(
+                afterSale.Id, PaymentPurpose.AfterSaleReplacementShipping, afterSale.ReplacementShippingAmount!.Value);
+        }
+
         if (EntityChanges.BecameSet(entry, nameof(AfterSales.SendBackShippingAmount)) && afterSale.SendBackShippingAmount > 0m)
         {
             yield return new AfterSalePaymentRequired(

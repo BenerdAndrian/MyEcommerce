@@ -229,6 +229,7 @@ public class AfterSaleLogisticsWorkflowTests
     {
         var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
         await using var _ = app;
+        await ExchangeShippingTests.SetPayerAsync(app, ExchangeShippingPayer.Shop);   // test về tồn / chênh lệch, không về phí ship
         var orderBefore = await OrderStateAsync(app, orderId);
 
         // Variant 3 chỉ có tồn ở kho 2 (kho chưa từng giao đơn này)
@@ -337,6 +338,7 @@ public class AfterSaleLogisticsWorkflowTests
     {
         var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
         await using var _ = app;
+        await ExchangeShippingTests.SetPayerAsync(app, ExchangeShippingPayer.Shop);   // test về tồn / chênh lệch, không về phí ship
         await using (var db = app.CreateDbContext())
         {
             // Variant 3: kho 2 còn 1, kho 1 có 1 → 2 đơn vị phải lấy từ 2 kho
@@ -483,6 +485,7 @@ public class AfterSaleLogisticsWorkflowTests
     {
         var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
         await using var _ = app;
+        await ExchangeShippingTests.SetPayerAsync(app, ExchangeShippingPayer.Shop);   // test về tồn / chênh lệch, không về phí ship
 
         var returnId = await CreateReturnAsync(app, orderId);
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Logistics(sp).CreateReplacementShipmentsAsync(returnId, default)));

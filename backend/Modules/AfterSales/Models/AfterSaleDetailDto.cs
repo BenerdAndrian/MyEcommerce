@@ -19,9 +19,6 @@ public class AfterSaleDetailDto
 
     public InspectionStatus InspectionStatus{set;get;}
     public InspectionReason InspectionReason{set;get;}
-    public bool? IsPriceGapPaid{set;get;}
-    public bool? IsShipmentPaid{set;get;}
-    public DeliveryStatus? DeliveryStatus{set;get;}
     public AfterSaleRequestStatus AfterSaleRequestStatus{set;get;}
     public AfterSaleAddressSnapshotDto PickUpAddress{set;get;}
     public AfterSaleAddressSnapshotDto DeliveryAddress{set;get;}

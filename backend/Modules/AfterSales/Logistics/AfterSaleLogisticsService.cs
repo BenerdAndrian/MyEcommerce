@@ -37,6 +37,8 @@ public interface IAfterSaleLogisticsService
     Task<AfterSaleLogisticsDto> SubmitSelfShipAsync(int afterSaleId, SelfShipSubmitDto dto, CancellationToken cancellationToken);
     // Trước khi mua nhãn trả hàng: phí thật vượt tiền hoàn → tạo khoản khách trả phần chênh (VNPay) và chặn mua (409)
     Task EnsureReturnLabelCoveredAsync(int afterSaleId, decimal rate, string rateCurrency, CancellationToken cancellationToken);
+    // Trước khi mua nhãn hàng đổi: khách chịu phí gửi hàng đổi (đổi ý, ExchangeShippingRules) mà chưa trả đủ → khoản VNPay + 409
+    Task EnsureReplacementLabelCoveredAsync(int afterSaleId, decimal rate, string rateCurrency, CancellationToken cancellationToken);
     // Lúc ghi nghĩa vụ hoàn: số trừ = phí nhãn trả chưa được khách trả riêng, tối đa bằng tiền hàng
     Task<decimal> CustomerReturnShippingDeductionAsync(AfterSales afterSale, decimal productRefund, CancellationToken cancellationToken);
     // AS1: đóng yêu cầu khi khách không gửi trả — khách đã trả trước phần chênh phí ship và nhãn trả chưa mua / đã hủy → ghi khoản
@@ -925,28 +927,57 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         var currency = (await _afterSalesRepository.GetOrderCurrencyAsync(afterSale.OrderId)) ?? "VND";
         var cost = await ToCurrencyAsync(rate, rateCurrency, currency, cancellationToken)
             ?? throw new BadRequestException("Chưa quy đổi được phí gửi trả sang tiền tệ của đơn, thử lại sau.");
-        var orderItem = await _orderItemRepository.GetByIdAsync(afterSale.Item.OrderItemId)
-            ?? throw new NotFoundException("Không tìm thấy sản phẩm của yêu cầu trả hàng.");
-        var need = CustomerPaidReturnRules.DifferenceToPay(cost, CustomerPaidReturnRules.ProductRefund(orderItem, afterSale.Item.ReturnQuantity, currency));
+        // Trả hàng: trừ được vào tiền hoàn; đổi hàng (đổi ý, ExchangeShippingRules): không có tiền hoàn để trừ → khách trả đủ phí thật
+        var deductible = 0m;
+        if (afterSale.AfterSaleType == AfterSaleType.Return)
+        {
+            var orderItem = await _orderItemRepository.GetByIdAsync(afterSale.Item.OrderItemId)
+                ?? throw new NotFoundException("Không tìm thấy sản phẩm của yêu cầu trả hàng.");
+            deductible = CustomerPaidReturnRules.ProductRefund(orderItem, afterSale.Item.ReturnQuantity, currency);
+        }
+        await EnsureCustomerPrepaidAsync(afterSale, PaymentPurpose.AfterSaleReturnShippingDifference,
+            ExchangeShippingRules.AmountDue(cost, deductible), cost, currency, "gửi trả",
+            amount => afterSale.ReturnShippingDifferenceAmount = amount, cancellationToken);
+    }
+
+    public async Task EnsureReplacementLabelCoveredAsync(int afterSaleId, decimal rate, string rateCurrency, CancellationToken cancellationToken)
+    {
+        var afterSale = await LoadAsync(afterSaleId, cancellationToken);
+        if (!afterSale.CustomerPaysReplacementShipping)
+            return;
+
+        var currency = (await _afterSalesRepository.GetOrderCurrencyAsync(afterSale.OrderId)) ?? "VND";
+        var cost = await ToCurrencyAsync(rate, rateCurrency, currency, cancellationToken)
+            ?? throw new BadRequestException("Chưa quy đổi được phí gửi hàng đổi sang tiền tệ của đơn, thử lại sau.");
+        await EnsureCustomerPrepaidAsync(afterSale, PaymentPurpose.AfterSaleReplacementShipping,
+            ExchangeShippingRules.AmountDue(cost, 0m), cost, currency, "gửi hàng đổi",
+            amount => afterSale.ReplacementShippingAmount = amount, cancellationToken);
+    }
+
+    // Khoản khách phải trả trước khi mua nhãn (phí thật của nhãn sắp mua): chưa có → tạo khoản VNPay + 409; chưa trả / trả thiếu → 409.
+    // Không bao giờ mua nhãn khi phần của khách chưa thu đủ (user 2026-11-01). setAmount: snapshot số yêu cầu lên after-sale (sự kiện báo khách)
+    private async Task EnsureCustomerPrepaidAsync(AfterSales afterSale, PaymentPurpose purpose, decimal need, decimal cost, string currency,
+        string leg, Action<decimal> setAmount, CancellationToken cancellationToken)
+    {
         if (need <= 0m)
             return;
 
-        var payment = await _paymentRepository.GetAfterSalePaymentAsync(afterSaleId, PaymentPurpose.AfterSaleReturnShippingDifference);
+        var payment = await _paymentRepository.GetAfterSalePaymentAsync(afterSale.Id, purpose);
         if (payment is { PaymentStatus: PaymentStatus.Paid } && payment.Amount >= need)
             return;
         if (payment == null)
         {
             // VNPay thu VND nguyên: làm tròn lên
             var amount = Math.Ceiling(CurrencyPrecision.Round(need, currency));
-            afterSale.ReturnShippingDifferenceAmount = amount;
-            await AddAfterSalePaymentAsync(afterSale, PaymentPurpose.AfterSaleReturnShippingDifference, amount, Now());
+            setAmount(amount);
+            await AddAfterSalePaymentAsync(afterSale, purpose, amount, Now());
             await SaveIdempotentAsync(cancellationToken);
             throw new ConflictException(
-                $"Phí gửi trả thực tế {cost:N0} {currency} vượt tiền hoàn: đã yêu cầu khách trả trước {amount:N0} {currency}. Mua nhãn sau khi khách thanh toán.");
+                $"Phí {leg} thực tế {cost:N0} {currency}: đã yêu cầu khách trả trước {amount:N0} {currency}. Mua nhãn sau khi khách thanh toán.");
         }
         throw new ConflictException(payment.PaymentStatus == PaymentStatus.Paid
-            ? "Phí gửi trả đã tăng so với khoản khách đã trả: chọn dịch vụ rẻ hơn hoặc Admin liên hệ khách."
-            : "Khách chưa trả phần chênh lệch phí gửi trả.");
+            ? $"Phí {leg} đã tăng so với khoản khách đã trả: chọn dịch vụ rẻ hơn hoặc Admin liên hệ khách."
+            : $"Khách chưa trả phí {leg}.");
     }
 
     public async Task<decimal> CustomerReturnShippingDeductionAsync(AfterSales afterSale, decimal productRefund, CancellationToken cancellationToken)
@@ -1018,6 +1049,8 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             CustomerPaysReturnShipping = afterSale.CustomerPaysReturnShipping,
             ReturnShippingQuote = afterSale.ReturnShippingQuote,
             ReturnShippingDifferenceAmount = afterSale.ReturnShippingDifferenceAmount,
+            CustomerPaysReplacementShipping = afterSale.CustomerPaysReplacementShipping,
+            ReplacementShippingAmount = afterSale.ReplacementShippingAmount,
             SelfShipCarrier = afterSale.SelfShipCarrier,
             SelfShipTrackingCode = afterSale.SelfShipTrackingCode,
             Shipments = shipments.Select(x => new AfterSaleShipmentDto
@@ -1068,6 +1101,9 @@ public class AfterSaleLogisticsDto
     public bool CustomerPaysReturnShipping { get; set; }
     public decimal? ReturnShippingQuote { get; set; }
     public decimal? ReturnShippingDifferenceAmount { get; set; }
+    // Đổi vì đổi ý: khách chịu phí gửi hàng đổi + số đã yêu cầu trả trước (ExchangeShippingRules)
+    public bool CustomerPaysReplacementShipping { get; set; }
+    public decimal? ReplacementShippingAmount { get; set; }
     public string? SelfShipCarrier { get; set; }
     public string? SelfShipTrackingCode { get; set; }
 

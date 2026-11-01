@@ -13,11 +13,7 @@ public class AfterSalesProfile : Profile
             .ForMember(x => x.AfterSaleItems, opt => opt.MapFrom(x => x.Item))
             .ForMember(x => x.AfterSaleExchangeItems, opt => opt.MapFrom(x => x.ExchangeItem))
             .ForMember(x => x.PickUpAddress, opt => opt.MapFrom(x => x.AfterSalePickUpAddressSnapshot))
-            .ForMember(x => x.DeliveryAddress, opt => opt.MapFrom(x => x.AfterSaleDeliveryAddressSnapshot))
-            // Chưa có nguồn dữ liệu cho các trường thanh toán/giao hàng này
-            .ForMember(x => x.IsPriceGapPaid, opt => opt.Ignore())
-            .ForMember(x => x.IsShipmentPaid, opt => opt.Ignore())
-            .ForMember(x => x.DeliveryStatus, opt => opt.Ignore());
+            .ForMember(x => x.DeliveryAddress, opt => opt.MapFrom(x => x.AfterSaleDeliveryAddressSnapshot));
 
         CreateMap<AfterSalesItem, AfterSaleItemDto>();
 

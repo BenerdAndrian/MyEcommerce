@@ -1,8 +1,13 @@
-// Trả hàng do khách (CM7): nhãn trả hàng chỉ mua khi tiền hoàn + phần khách đã trả đủ phí thật (shop không bù)
+// Phí ship do khách chịu (trả hàng CM7, đổi hàng vì đổi ý — ExchangeShippingRules): nhãn chỉ mua khi phần của khách đã trả đủ (shop không bù)
 public sealed class CustomerPaidReturnLabelGuard(IAfterSaleLogisticsService logistics) : IAfterSaleLabelPurchaseGuard
 {
     public Task EnsureCanBuyAsync(OrderWarehouseShipment shipment, decimal rate, string currency, CancellationToken cancellationToken) =>
-        shipment is { AftersaleId: { } afterSaleId, AfterSalePurpose: AfterSaleShipmentPurpose.Return }
-            ? logistics.EnsureReturnLabelCoveredAsync(afterSaleId, rate, currency, cancellationToken)
-            : Task.CompletedTask;
+        shipment switch
+        {
+            { AftersaleId: { } id, AfterSalePurpose: AfterSaleShipmentPurpose.Return } =>
+                logistics.EnsureReturnLabelCoveredAsync(id, rate, currency, cancellationToken),
+            { AftersaleId: { } id, AfterSalePurpose: AfterSaleShipmentPurpose.Replacement } =>
+                logistics.EnsureReplacementLabelCoveredAsync(id, rate, currency, cancellationToken),
+            _ => Task.CompletedTask
+        };
 }

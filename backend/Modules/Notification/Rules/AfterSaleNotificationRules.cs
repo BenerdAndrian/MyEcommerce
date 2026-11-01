@@ -173,7 +173,9 @@ public sealed class AfterSaleProgressNotificationRule(INotificationPublisher pub
                 {
                     PaymentPurpose.AfterSaleShipping => $"Vui lòng thanh toán phí gửi trả {amount} để nhận lại hàng của yêu cầu #{info.Id}.",
                     PaymentPurpose.AfterSaleReturnShippingDifference =>
-                        $"Phí gửi trả hàng vượt số tiền được hoàn: vui lòng thanh toán thêm {amount} để đơn vị vận chuyển tới lấy hàng (yêu cầu #{info.Id}).",
+                        $"Phí gửi trả hàng do bạn chịu: vui lòng thanh toán {amount} để đơn vị vận chuyển tới lấy hàng (yêu cầu #{info.Id}).",
+                    PaymentPurpose.AfterSaleReplacementShipping =>
+                        $"Phí gửi hàng đổi do bạn chịu: vui lòng thanh toán {amount} để shop gửi hàng thay thế (yêu cầu #{info.Id}).",
                     _ => $"Hàng đổi có giá cao hơn: vui lòng thanh toán {amount} để shop gửi hàng thay thế (yêu cầu #{info.Id})."
                 },
                 cancellationToken);
