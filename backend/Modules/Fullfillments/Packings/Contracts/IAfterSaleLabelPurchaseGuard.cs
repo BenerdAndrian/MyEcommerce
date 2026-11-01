@@ -2,5 +2,6 @@
 // (vd. trả hàng do khách: phí thật vượt tiền hoàn → khách trả phần chênh trước). Ném lỗi = không mua; không áp cho shipment của đơn gốc.
 public interface IAfterSaleLabelPurchaseGuard
 {
-    Task EnsureCanBuyAsync(OrderWarehouseShipment shipment, decimal rate, string currency, CancellationToken cancellationToken);
+    // rate: đúng giá đang mua (hãng, dịch vụ, số tiền, tiền tệ) — guard so được cả dịch vụ đã báo phí cho khách
+    Task EnsureCanBuyAsync(OrderWarehouseShipment shipment, ShippingRateResultClassified rate, CancellationToken cancellationToken);
 }

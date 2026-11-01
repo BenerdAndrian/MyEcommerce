@@ -253,7 +253,7 @@ public partial class PackingService
         // Shipment after-sale: điều kiện nghiệp vụ trước khi gọi hãng (vd. khách chưa trả phần chênh phí gửi trả)
         if (shipment.AftersaleId != null)
             foreach (var guard in _labelGuards)
-                await guard.EnsureCanBuyAsync(shipment, selectedRate.Rate, selectedRate.Currency, cancellationToken);
+                await guard.EnsureCanBuyAsync(shipment, selectedRate, cancellationToken);
 
         var parcels = shipment.Parcels
             .OrderBy(x => x.Id)

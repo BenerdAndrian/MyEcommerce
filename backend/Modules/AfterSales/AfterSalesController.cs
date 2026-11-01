@@ -283,6 +283,23 @@ public class AfterSalesController : ControllerBase
         return Ok(await _logistics.ReceiveReturnAsync(afterSalesId, dto?.Note, cancellationToken));
     }
 
+    // Giá chốt: nhãn hàng đổi vượt ngưỡng an toàn → Admin duyệt mua tới MaxLabelCost (shop chịu phần vượt, có lý do)
+    [HttpPost("{afterSalesId:int}/shipments/{shipmentId:int}/shipping-variance/approve")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> ApproveShippingVariance(int afterSalesId, int shipmentId, [FromBody] ApproveShippingVarianceDto dto,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _logistics.ApproveShippingVarianceAsync(afterSalesId, shipmentId, dto, cancellationToken));
+    }
+
+    // Sổ chênh lệch phí ship đổi hàng: tổng + từng dòng trong khoảng thời gian (báo cáo cho shop)
+    [HttpGet("shipping-variances")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> GetShippingVariances([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken cancellationToken)
+    {
+        return Ok(await _logistics.GetShippingVarianceReportAsync(from, to, cancellationToken));
+    }
+
     // Hàng đổi: giữ tồn + tạo vận đơn (sau khi chênh lệch giá đã xử lý); idempotent
     [HttpPost("{afterSalesId:int}/replacement-shipments")]
     [Authorize(Roles = "Admin,Warehouse")]

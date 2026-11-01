@@ -13,15 +13,17 @@ public class ExchangeShippingTests
 
     private static IAfterSaleLogisticsService Logistics(IServiceProvider sp) => sp.GetRequiredService<IAfterSaleLogisticsService>();
 
-    internal static async Task SetPayerAsync(AppHarness app, ExchangeShippingPayer payer)
+    internal static Task SetPayerAsync(AppHarness app, ExchangeShippingPayer payer) =>
+        SetSettingAsync(app, BusinessSettingKeys.AfterSalesChangeOfMindExchangeShipping, (int)payer);
+
+    private static async Task SetSettingAsync(AppHarness app, string key, int value)
     {
         await using var db = app.CreateDbContext();
-        var value = ((int)payer).ToString();
-        var row = await db.Set<BusinessSetting>().SingleOrDefaultAsync(x => x.Key == BusinessSettingKeys.AfterSalesChangeOfMindExchangeShipping);
+        var row = await db.Set<BusinessSetting>().SingleOrDefaultAsync(x => x.Key == key);
         if (row is null)
-            db.Set<BusinessSetting>().Add(new() { Key = BusinessSettingKeys.AfterSalesChangeOfMindExchangeShipping, Value = value, UpdatedAt = DateTime.UtcNow });
+            db.Set<BusinessSetting>().Add(new() { Key = key, Value = value.ToString(), UpdatedAt = DateTime.UtcNow });
         else
-            row.Value = value;
+            row.Value = value.ToString();
         await db.SaveChangesAsync();
     }
 
@@ -99,6 +101,8 @@ public class ExchangeShippingTests
         await app.RunAsync(sp => sp.GetRequiredService<IDomainEventDispatcher>().DispatchDueAsync());
         await using (var db = app.CreateDbContext())
             Assert.False(await db.PaymentRefunds.AnyAsync(x => x.AfterSaleId == afterSaleId && x.Reason == PaymentRefundReason.AfterSaleChargeOverpaid));
+        var settled = Assert.Single((await app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default))).ShippingVariances);
+        Assert.Equal((ShippingVarianceKind.Settled, LabelCost, LabelCost, 0m), (settled.Kind, settled.ChargedAmount, settled.ActualAmount, settled.Variance));
     }
 
     // Hàng đổi chia 2 kho: một lần thanh toán cho 2 dòng phí gửi; trả xong mua được cả 2 nhãn
@@ -140,6 +144,11 @@ public class ExchangeShippingTests
 
         var view = await app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default));
         Assert.True(view.PriceGapAmount > 0m);
+        // Báo phí khai giá HÀNG ĐỔI như nhãn sẽ khai (live 2026-11-01: khai giá hàng trả → phí bảo hiểm thấp hơn nhãn)
+        decimal replacementPrice;
+        await using (var db = app.CreateDbContext())
+            replacementPrice = (await db.Set<ProductVariants>().AsNoTracking().SingleAsync(x => x.Id == 5)).Price;
+        Assert.Equal(replacementPrice, Assert.Single(app.Carrier.RateRequests[^1].ParcelSpec).DeclaredValue);
         Assert.DoesNotContain(view.Payments, x => x.Purpose == PaymentPurpose.AfterSalePriceGap);
         var gapLine = Assert.Single(view.ChargeLines, x => x.Kind == AfterSaleChargeKind.PriceGap);
         var shipLine = Assert.Single(view.ChargeLines, x => x.Kind == AfterSaleChargeKind.ReplacementShipping);
@@ -152,12 +161,13 @@ public class ExchangeShippingTests
         Assert.True((await app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default))).IsPriceGapProcessed);
     }
 
-    // Giá nhãn lúc mua cao hơn giá đã thu → phần bù (dòng + khoản riêng), chưa trả không mua; nhãn thật rẻ hơn → hoàn phần dư lúc hoàn tất
+    // Chế độ theo phí thật: giá nhãn lúc mua cao hơn giá đã thu → phần bù (dòng + khoản riêng), chưa trả không mua; nhãn thật rẻ hơn → hoàn phần dư lúc hoàn tất
     [Fact]
-    public async Task Higher_rate_needs_a_top_up_and_a_cheaper_label_is_refunded_on_completion()
+    public async Task Actual_cost_mode_needs_a_top_up_and_refunds_a_cheaper_label_on_completion()
     {
         var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
         await using var _ = app;
+        await SetSettingAsync(app, BusinessSettingKeys.AfterSalesExchangeShippingPricing, (int)ExchangeShippingPricing.ActualCost);
 
         var afterSaleId = await AfterSaleLogisticsWorkflowTests.CreateExchangeAsync(app, orderId, toVariant: 3);
         await PrepayAndShipReturnAsync(app, afterSaleId);
@@ -185,6 +195,108 @@ public class ExchangeShippingTests
         var refund = Assert.Single(await db.PaymentRefunds.AsNoTracking()
             .Where(x => x.AfterSaleId == afterSaleId && x.Reason == PaymentRefundReason.AfterSaleChargeOverpaid).ToListAsync());
         Assert.Equal((3m * TestFixtures.TestUsdToVndRate, refund.Amount), (refund.ShippingAmount, 3m * TestFixtures.TestUsdToVndRate));
+    }
+
+    // Giá chốt (mặc định): hãng tăng giá trong ngưỡng an toàn → mua được ngay, khách không bù; lệch ghi sổ lúc hoàn tất
+    [Fact]
+    public async Task Quoted_price_is_final_drift_within_tolerance_is_absorbed_and_recorded()
+    {
+        var (app, afterSaleId) = await PaidCombinedChargeAsync();
+        await using var _ = app;
+
+        app.Carrier.RateTemplates = [("TestGround", "TestCarrier", 5.40m, 5)];   // +8 % < 10 %
+        app.Carrier.LabelRate = 5.40m;
+        var tracking = Assert.Single(await ShipReplacementAsync(app, afterSaleId));
+        var view = await app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default));
+        Assert.True(view.ShippingQuoteIsFinal);
+        Assert.DoesNotContain(view.ChargeLines, x => x.Kind == AfterSaleChargeKind.ReplacementShippingTopUp);
+
+        Assert.True(await AfterSaleLogisticsWorkflowTests.TrackAsync(app, tracking, ShipmentStatus.Delivered));
+        await app.RunAsync(sp => sp.GetRequiredService<IDomainEventDispatcher>().DispatchDueAsync());
+        await app.RunAsync(sp => sp.GetRequiredService<IDomainEventDispatcher>().DispatchDueAsync());   // chạy lại: không ghi 2 dòng
+        var settled = Assert.Single((await app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default))).ShippingVariances);
+        Assert.Equal((LabelCost, 5.40m * TestFixtures.TestUsdToVndRate), (settled.ChargedAmount, settled.ActualAmount));
+        Assert.Equal(0.40m * TestFixtures.TestUsdToVndRate, settled.Variance);
+
+        await app.ActAsAdminOperatorAsync(1);
+        var report = await app.RunAsync(sp => Logistics(sp).GetShippingVarianceReportAsync(null, null, default));
+        Assert.Equal((1, settled.Variance), (report.SettledCount, report.Variance));
+    }
+
+    // Giá chốt: vượt ngưỡng an toàn → không mua; Admin duyệt (lý do bắt buộc, tối đa bao nhiêu) → mua được, sổ ghi ai duyệt
+    [Fact]
+    public async Task Quoted_price_is_final_above_tolerance_needs_admin_approval()
+    {
+        var (app, afterSaleId) = await PaidCombinedChargeAsync();
+        await using var _ = app;
+
+        app.Carrier.RateTemplates = [("TestGround", "TestCarrier", 7.00m, 5)];   // +40 %
+        await app.ActAsAdminOperatorAsync(1);
+        var created = await app.RunAsync(sp => Logistics(sp).CreateReplacementShipmentsAsync(afterSaleId, default));
+        var replacement = Assert.Single(created.Shipments, x => x.Purpose == AfterSaleShipmentPurpose.Replacement);
+        Assert.Contains("Admin duyệt", (await Assert.ThrowsAsync<ConflictException>(() => AfterSaleLogisticsWorkflowTests.BuyLabelAsync(app, replacement))).Message);
+        Assert.DoesNotContain((await app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default))).Payments, x => x.Purpose == PaymentPurpose.AfterSaleReplacementShipping);
+
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Logistics(sp).ApproveShippingVarianceAsync(afterSaleId, replacement.ShipmentId,
+            new ApproveShippingVarianceDto { MaxLabelCost = 7m * TestFixtures.TestUsdToVndRate, Reason = " " }, default)));
+        var approved = await app.RunAsync(sp => Logistics(sp).ApproveShippingVarianceAsync(afterSaleId, replacement.ShipmentId,
+            new ApproveShippingVarianceDto { MaxLabelCost = 7m * TestFixtures.TestUsdToVndRate, Reason = "Hãng tăng giá vùng xa" }, default));
+        var row = Assert.Single(approved.ShippingVariances);
+        Assert.Equal((ShippingVarianceKind.Approved, 2m * TestFixtures.TestUsdToVndRate, 1), (row.Kind, row.Variance, row.ByUserId!.Value));
+        Assert.NotNull(await AfterSaleLogisticsWorkflowTests.BuyLabelAsync(app, replacement));
+    }
+
+    // Giá chốt: phải mua đúng dịch vụ đã báo (dịch vụ khác đắt hơn → 409); khách mở link khi báo phí đã quá hạn → báo lại theo giá mới
+    [Fact]
+    public async Task Same_service_is_enforced_and_a_stale_quote_is_refreshed_before_payment()
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        await using var _ = app;
+        var afterSaleId = await AfterSaleLogisticsWorkflowTests.CreateExchangeAsync(app, orderId, toVariant: 3);
+        await PrepayAndShipReturnAsync(app, afterSaleId);
+        var line = Assert.Single((await app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default))).ChargeLines);
+        Assert.Equal(AfterSaleChargeRules.ServiceKey("EasyPost", "TestCarrier", "TestGround"), line.QuotedServiceKey);
+
+        // Quá hạn 24 giờ + hãng tăng lên 6 USD → khoản gộp được báo lại trước khi khách trả
+        await using (var db = app.CreateDbContext())
+        {
+            var stored = await db.Set<AfterSaleChargeLine>().SingleAsync(x => x.Id == line.Id);
+            stored.QuotedAt = DateTime.UtcNow.AddHours(-25);
+            await db.SaveChangesAsync();
+        }
+        app.Carrier.RateTemplates = [("TestGround", "TestCarrier", 6.00m, 5), ("TestExpress", "TestCarrier", 12.00m, 2)];
+        await AfterSaleLogisticsWorkflowTests.PayAfterSaleAsync(app, afterSaleId);
+        var view = await app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default));
+        var charge = Assert.Single(view.Payments, x => x.Purpose == PaymentPurpose.AfterSaleExchangeCharge);
+        Assert.Equal((PaymentStatus.Paid, 6m * TestFixtures.TestUsdToVndRate), (charge.Status, charge.Amount));
+        Assert.Equal(6m * TestFixtures.TestUsdToVndRate, Assert.Single(view.ChargeLines).Amount);
+
+        // Dịch vụ nhanh (12 USD) không phải dịch vụ đã báo → 409; đúng dịch vụ → mua được
+        await app.ActAsAdminOperatorAsync(1);
+        var created = await app.RunAsync(sp => Logistics(sp).CreateReplacementShipmentsAsync(afterSaleId, default));
+        var replacement = Assert.Single(created.Shipments, x => x.Purpose == AfterSaleShipmentPurpose.Replacement);
+        Assert.Contains("đúng dịch vụ", (await Assert.ThrowsAsync<ConflictException>(() => BuyLabelWithServiceAsync(app, replacement, "TestExpress"))).Message);
+        Assert.NotNull(await AfterSaleLogisticsWorkflowTests.BuyLabelAsync(app, replacement));
+    }
+
+    // Khoản gộp đã trả (hàng đổi rẻ hơn, phí gửi 5 USD)
+    private static async Task<(AppHarness App, int AfterSaleId)> PaidCombinedChargeAsync()
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        var afterSaleId = await AfterSaleLogisticsWorkflowTests.CreateExchangeAsync(app, orderId, toVariant: 3);
+        await PrepayAndShipReturnAsync(app, afterSaleId);
+        await AfterSaleLogisticsWorkflowTests.PayAfterSaleAsync(app, afterSaleId);
+        return (app, afterSaleId);
+    }
+
+    private static async Task<string> BuyLabelWithServiceAsync(AppHarness app, AfterSaleShipmentDto shipment, string service)
+    {
+        await app.ActAsAdminOperatorAsync(1);
+        var packing = (Func<IServiceProvider, IPackingService>)(sp => sp.GetRequiredService<IPackingService>());
+        await app.RunAsync(sp => packing(sp).EnsureShipmentScopeAsync(shipment.OrderId, shipment.WarehouseId, shipment.ShipmentId, default));
+        var rates = await app.RunAsync(sp => packing(sp).GetRatesAsync(shipment.ShipmentId, default));
+        await app.RunAsync(sp => packing(sp).BuyLabelAsync(shipment.ShipmentId, rates.AvailableRates!.Rates.Single(x => x.Service == service).RateId, default));
+        return "";
     }
 
     private static async Task PrepayAndShipReturnAsync(AppHarness app, int afterSaleId)

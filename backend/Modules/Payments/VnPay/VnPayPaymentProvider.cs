@@ -33,7 +33,9 @@ public class VnPayPaymentProvider : IPaymentProvider
             ? "VNPay chỉ nhận thanh toán bằng VND."
             : amount <= 0 || amount != decimal.Truncate(amount)
                 ? "Số tiền thanh toán không hợp lệ cho VNPay (phải là VND nguyên)."
-                : null;
+                : amount < _options.MinAmount || amount > _options.MaxAmount
+                    ? $"VNPay chỉ nhận giao dịch từ {_options.MinAmount:N0} đến {_options.MaxAmount:N0} VND."
+                    : null;
 
     public string BuildPaymentLink(PaymentLinkRequest request)
     {

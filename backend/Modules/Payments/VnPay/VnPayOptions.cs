@@ -18,6 +18,11 @@ public class VnPayOptions
 
     public int ExpireMinutes { get; set; } = 15;
 
+    // Hạn mức một giao dịch của cổng (tài liệu VNPay: tối thiểu 5.000 VND, dưới 1 tỷ). Live 2026-11-01: 1.500 VND bị trang
+    // thanh toán từ chối "Số tiền giao dịch không hợp lệ" → kiểm trước khi tạo link
+    public decimal MinAmount { get; set; } = 5_000m;
+    public decimal MaxAmount { get; set; } = 999_999_999m;
+
     // API truy vấn/hoàn tiền (QueryDR) của merchant, mặc định sandbox
     public string ApiUrl { get; set; } =
         "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction";

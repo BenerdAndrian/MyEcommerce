@@ -87,6 +87,8 @@ public class AfterSales : Entity
     // (chênh lệch + phí gửi mọi kho, AfterSaleCharges); ReplacementShippingAmount = phần bù vừa yêu cầu (giá nhãn thật > số đã thu)
     public bool CustomerPaysReplacementShipping { get; set; }
     public decimal? ExchangeChargeAmount { get; set; }
+    // Snapshot chế độ lúc báo phí khoản gộp: true = giá đã báo là giá chốt (ExchangeShippingPricing.QuotedPriceFinal)
+    public bool ShippingQuoteIsFinal { get; set; }
     public decimal? ReplacementShippingAmount { get; set; }
     // Khách tự gửi (ReturnMethod.SelfShip): hãng + mã vận đơn khách khai
     public string? SelfShipCarrier { get; set; }

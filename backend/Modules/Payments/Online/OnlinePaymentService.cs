@@ -110,6 +110,9 @@ public class OnlinePaymentService : IOnlinePaymentService
     private readonly IPaymentRefundService _paymentRefundService;
     private readonly UnpaidOrderOptions _reconcileOptions;
 
+    // 2026-11-01: module after-sales cập nhật khoản thu trước khi mở link (vd. báo lại phí gửi hàng đổi quá hạn) — Payments không biết chi tiết
+    private readonly IEnumerable<IAfterSalePaymentPreparer> _afterSalePreparers;
+
     public OnlinePaymentService(
         IPaymentProviderRegistry providers,
         IPaymentRepository paymentRepository,
@@ -120,8 +123,10 @@ public class OnlinePaymentService : IOnlinePaymentService
         ICurrentUserService currentUserService,
         ILogger<OnlinePaymentService> logger,
         IPaymentRefundService paymentRefundService,
-        IOptions<UnpaidOrderOptions> reconcileOptions)
+        IOptions<UnpaidOrderOptions> reconcileOptions,
+        IEnumerable<IAfterSalePaymentPreparer>? afterSalePreparers = null)
     {
+        _afterSalePreparers = afterSalePreparers ?? [];
         _providers = providers;
         _paymentRepository = paymentRepository;
         _paymentMethodRepository = paymentMethodRepository;
@@ -215,6 +220,10 @@ public class OnlinePaymentService : IOnlinePaymentService
 
         if (order.UserID != _currentUserService.UserId)
             throw new ForbiddenException("Yêu cầu after-sale không thuộc về bạn.");
+
+        foreach (var preparer in _afterSalePreparers)
+            await preparer.PrepareAsync(afterSaleId, CancellationToken.None);
+        due = (await _paymentRepository.GetAfterSalePaymentsAsync(afterSaleId)).Single(x => x.Id == due.Id);
 
         if (provider.ValidateAmount(due.Amount, order.Currency) is { } invalid)
             throw new BadRequestException(invalid);

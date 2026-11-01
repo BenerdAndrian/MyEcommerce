@@ -80,6 +80,19 @@ public class VnPayIpnTests : IDisposable
         public bool IsInRole(string role) => role == "Customer";
     }
 
+    // Hạn mức một giao dịch của VNPay (live 2026-11-01: 1.500 VND bị cổng từ chối) → báo lỗi trước khi tạo link
+    [Theory]
+    [InlineData(1_500, false)]
+    [InlineData(5_000, true)]
+    [InlineData(1_000_000_000, false)]
+    [InlineData(5_000.5, false)]
+    public void Amount_must_be_within_the_gateway_limits(double amount, bool valid)
+    {
+        var provider = new VnPayPaymentProvider(Options.Create(new VnPayOptions { TmnCode = "TMN", HashSecret = Secret }),
+            new UnusedQueryClient(), NullLogger<VnPayPaymentProvider>.Instance);
+        Assert.Equal(valid, provider.ValidateAmount((decimal)amount, "VND") == null);
+    }
+
     private VnPayService CreateService(ef.StoreDbContext context)
     {
         var options = Options.Create(new VnPayOptions { TmnCode = "TMN", HashSecret = Secret, ReturnUrl = "https://shop/return" });

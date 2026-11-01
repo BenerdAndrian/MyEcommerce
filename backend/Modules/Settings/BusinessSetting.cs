@@ -70,6 +70,10 @@ public static class BusinessSettingKeys
     public const string AfterSalesExchangeScope = "AfterSales.ExchangeScope";
     // 2026-11-01: ai trả phí ship khi đổi hàng vì đổi ý (ExchangeShippingRules): 0 shop, 1 khách chiều gửi về, 2 khách cả hai chiều
     public const string AfterSalesChangeOfMindExchangeShipping = "AfterSales.ChangeOfMindExchangeShipping";
+    // 2026-11-01 (khoản thu gộp): 0 giá đã báo là giá chốt, 1 theo phí thật (bù / hoàn); ngưỡng an toàn %; hạn hiệu lực báo phí (giờ)
+    public const string AfterSalesExchangeShippingPricing = "AfterSales.ExchangeShippingPricing";
+    public const string AfterSalesShippingVarianceTolerancePercent = "AfterSales.ShippingVarianceTolerancePercent";
+    public const string AfterSalesExchangeQuoteValidHours = "AfterSales.ExchangeQuoteValidHours";
     // POS (R2): hạn yêu cầu đổi / trả của đơn mua tại cửa hàng (SalesChannelRules)
     public const string AfterSalesStoreRequestWindowDays = "AfterSales.Store.RequestWindowDays";
 
@@ -223,6 +227,12 @@ public static class BusinessSettingKeys
                 "Phạm vi hàng được đổi sang: 0 = phân loại khác của cùng sản phẩm, 1 = sản phẩm cùng danh mục, 2 = sản phẩm bất kỳ"),
             new BusinessSettingDefinition(AfterSalesChangeOfMindExchangeShipping, 2, 0, 2, "mode",
                 "Phí ship khi đổi hàng vì đổi ý: 0 = shop chịu, 1 = khách chịu chiều gửi hàng về, 2 = khách chịu cả hai chiều (trả trước khi mua nhãn)"),
+            new BusinessSettingDefinition(AfterSalesExchangeShippingPricing, 0, 0, 1, "mode",
+                "Phí gửi hàng đổi khách trả: 0 = giá đã báo là giá chốt (lệch nhỏ shop chịu, ghi sổ chênh lệch), 1 = theo phí thật (khách bù / được hoàn phần lệch)"),
+            new BusinessSettingDefinition(AfterSalesShippingVarianceTolerancePercent, 10, 0, 100, "percent",
+                "Ngưỡng an toàn của giá chốt: nhãn thật vượt giá đã báo quá % này thì phải Admin duyệt mới mua được"),
+            new BusinessSettingDefinition(AfterSalesExchangeQuoteValidHours, 24, 1, 168, "hours",
+                "Hiệu lực báo phí gửi hàng đổi: quá hạn mà khách chưa thanh toán thì báo giá lại khi khách mở link"),
             new BusinessSettingDefinition(LoyaltyMoneyPerPoint, 10_000, 1, 100_000_000, "currency",
                 "Số tiền hàng khách đã trả (không gồm phí ship) để được 1 điểm hạng thành viên"),
             new BusinessSettingDefinition(LoyaltyRedeemEnabled, 1, 0, 1, "flag",
