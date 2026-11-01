@@ -19,7 +19,7 @@ public class ChatWorkflowTests
         { Headers = new HeaderDictionary(), ContentType = "image/png" };
 
     // Written before the first read (settings are cached): works in direct and HTTP mode alike.
-    private static async Task SetAsync(StoreDbContext db, string key, int value)
+    internal static async Task SetAsync(StoreDbContext db, string key, int value)
     {
         db.Set<BusinessSetting>().Add(new() { Key = key, Value = value.ToString(), UpdatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync();

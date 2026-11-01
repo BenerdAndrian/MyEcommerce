@@ -125,6 +125,16 @@ public sealed partial class ChatService(StoreDbContext db, ICurrentUserService u
         }
     }
 
+    // Staff action on behalf of the conversation (reply, CH5 b booking): granted, current Open handler, not anonymised.
+    internal async Task<ChatConversation> HandledAsync(int id, CancellationToken ct)
+    {
+        await access.StaffAsync(ct);
+        var c = await FindAsync(id, true, ct);
+        EnsureHandler(c);
+        EnsureCanSend(c, true);
+        return c;
+    }
+
     private async Task<ChatConversation> FindAsync(int id, bool staff, CancellationToken ct) =>
         await access.Visible(staff).SingleOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new NotFoundException("Không tìm thấy hội thoại.");
