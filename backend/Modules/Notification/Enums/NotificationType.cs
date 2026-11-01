@@ -92,5 +92,7 @@ public enum NotificationTypes
     OrderDeliveryFailed,
     // DF6: giao thất bại chưa ai xử lý
     FailedDeliveryUnhandled,
-    ChatMessage
+    ChatMessage,
+    // OF1 b: chuyển khoản bán offline quá hạn chưa thấy tiền về (quản lý cửa hàng)
+    PosOfflineTransferOverdue
 }

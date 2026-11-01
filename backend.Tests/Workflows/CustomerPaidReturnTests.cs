@@ -178,6 +178,59 @@ public class CustomerPaidReturnTests
             (refund.Product, refund.Shipping, refund.Total));
     }
 
+    // AS1 (user 2026-11-01): the customer prepaid the difference, then never sent the goods → Admin closes as not returned.
+    // Label never bought (or voided) → full refund obligation of the prepayment; label still valid at the carrier → kept, reason noted.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Closing_unreturned_request_refunds_an_unused_shipping_prepayment(bool labelBought)
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        await using var _ = app;
+        var product = await PaidProductAsync(app, orderId);
+        var usd = Math.Ceiling(product / TestFixtures.TestUsdToVndRate) + 2m;
+        app.Carrier.RateTemplates = [("TestGround", "TestCarrier", usd, 5)];
+        app.Carrier.LabelRate = usd;
+        var request = await RequestAsync(app, orderId, ReturnReason.ChangeOfMind, payDifference: true);
+        await ApproveAsync(app, request.AfterSaleId);
+        var prepared = await app.RunAsync(sp => Logistics(sp).PrepareReturnShipmentAsync(request.AfterSaleId, default));
+        await Assert.ThrowsAsync<ConflictException>(() => AfterSaleLogisticsWorkflowTests.BuyLabelAsync(app, Assert.Single(prepared.Shipments)));
+        var payment = Assert.Single((await app.RunAsync(sp => Logistics(sp).GetAsync(request.AfterSaleId, default))).Payments,
+            x => x.Purpose == PaymentPurpose.AfterSaleReturnShippingDifference);
+        await using (var db = app.CreateDbContext())
+        {
+            var row = await db.Set<es.Payment>().SingleAsync(x => x.Id == payment.PaymentId);
+            (row.PaymentStatus, row.PaidAt) = (PaymentStatus.Paid, DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+        if (labelBought)
+            await AfterSaleLogisticsWorkflowTests.BuyLabelAsync(app, Assert.Single(prepared.Shipments));
+        await using (var db = app.CreateDbContext())
+        {
+            (await db.Set<AfterSales>().SingleAsync(x => x.Id == request.AfterSaleId)).ReturnHandoverDeadline = DateTime.UtcNow.AddDays(-1);
+            await db.SaveChangesAsync();
+        }
+
+        await app.ActAsAdminOperatorAsync(AdminId);
+        var closed = await app.RunAsync(sp => AfterSales(sp).CloseNotReturnedAsync(request.AfterSaleId, "Khách không gửi", default));
+        Assert.Equal(AfterSaleRequestStatus.ClosedNotReturned, closed.AfterSaleRequestStatus);
+        var rows = await app.RunAsync(sp => sp.GetRequiredService<IPaymentRefundService>().GetAsync(null, 50, afterSaleId: request.AfterSaleId));
+        await using var check = app.CreateDbContext();
+        var note = (await check.Set<AfterSales>().AsNoTracking().SingleAsync(x => x.Id == request.AfterSaleId)).ResolutionNote;
+        if (labelBought)
+        {
+            Assert.Empty(rows);
+            Assert.Contains(ReturnShippingPrepaymentRules.KeptNote, note);
+        }
+        else
+        {
+            var refund = Assert.Single(rows);
+            Assert.Equal((payment.Amount, payment.Amount, PaymentRefundStatus.Pending, PaymentRefundReason.AfterSalePrepaymentUnused),
+                (refund.Amount, refund.ShippingAmount, refund.Status, refund.Reason));
+            Assert.Contains(ReturnShippingPrepaymentRules.RefundNote, note);
+        }
+    }
+
     [Fact]
     public async Task Self_ship_gets_a_receiving_warehouse_on_approval_and_no_deduction()
     {

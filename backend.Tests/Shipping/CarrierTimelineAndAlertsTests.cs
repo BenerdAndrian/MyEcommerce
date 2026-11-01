@@ -82,6 +82,42 @@ public class CarrierTimelineAndAlertsTests
         Assert.Equal(ParcelStatus.Delivered, await ParcelStatusAsync(app));
     }
 
+    // Known limit fixed 2026-11-01: two parcels of one shipment reporting the same sub-step in turn — the second parcel's step was
+    // compared with the first parcel's row and dropped. Rows now carry the parcel's tracking code and dedupe per parcel.
+    [Fact]
+    public async Task Sub_steps_of_two_parcels_in_one_shipment_are_kept_per_parcel()
+    {
+        var (app, orderId, codeA) = await OrderLifecycleWorkflowTests.LabelledOrderAsync();
+        await using var _ = app;
+        var codeB = codeA + "-B";
+        await using (var db = app.CreateDbContext())
+        {
+            var first = await db.Set<Parcel>().AsNoTracking().SingleAsync();
+            var parcelB = new Parcel { OrderWarehouseShipmentId = first.OrderWarehouseShipmentId, Status = ParcelStatus.LabelPurchased,
+                ParcelWidth = first.ParcelWidth, ParcelLength = first.ParcelLength, ParcelHeight = first.ParcelHeight, ParcelWeight = first.ParcelWeight };
+            db.Add(parcelB);
+            await db.SaveChangesAsync();
+            var provider = await db.Set<OrderWarehouseShipmentParcelProvider>().AsNoTracking().SingleAsync(x => x.TrackingNumber == codeA);
+            provider.Id = 0; provider.OrderWarehouseShipmentParcelId = parcelB.Id; provider.TrackingNumber = codeB; provider.ExternalShipmentId += "-B";
+            db.Add(provider);
+            await db.SaveChangesAsync();
+        }
+        var t0 = DateTime.UtcNow.AddMinutes(-30);
+        Assert.True(await TrackAsync(app, codeA, ShipmentStatus.InTransit, "GHN: picked", t0));
+        Assert.True(await TrackAsync(app, codeB, ShipmentStatus.InTransit, "GHN: picked", t0.AddMinutes(1)));
+        Assert.False(await TrackAsync(app, codeA, ShipmentStatus.InTransit, "GHN: storing", t0.AddMinutes(2)));
+        Assert.False(await TrackAsync(app, codeB, ShipmentStatus.InTransit, "GHN: storing", t0.AddMinutes(3)));
+        // Each parcel's own repeat is still dropped
+        Assert.False(await TrackAsync(app, codeA, ShipmentStatus.InTransit, "GHN: storing", t0.AddMinutes(4)));
+        Assert.False(await TrackAsync(app, codeB, ShipmentStatus.InTransit, "GHN: storing", t0.AddMinutes(5)));
+
+        await using var check = app.CreateDbContext();
+        var rows = await check.ShipmentTrackingEvent.AsNoTracking().Where(x => x.OrderWarehouseShipment.OrderWarehouse.OrderId == orderId)
+            .OrderBy(x => x.Id).Select(x => new { x.TrackingCode, x.Description }).ToListAsync();
+        Assert.Equal([(codeA, "GHN: picked"), (codeB, "GHN: picked"), (codeA, "GHN: storing"), (codeB, "GHN: storing")],
+            rows.Select(x => (x.TrackingCode, x.Description)).ToList());
+    }
+
     // Live 2026-10-31 (GHN LYLN6T → return): đơn giao thất bại bị tính thành Packing, khách vẫn gửi được yêu cầu hủy, không ai được báo
     [Fact]
     public async Task Failed_delivery_is_an_order_status_that_alerts_and_blocks_cancellation_until_redelivered()

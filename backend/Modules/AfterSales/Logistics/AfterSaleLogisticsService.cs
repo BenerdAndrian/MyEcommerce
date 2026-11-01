@@ -39,6 +39,9 @@ public interface IAfterSaleLogisticsService
     Task EnsureReturnLabelCoveredAsync(int afterSaleId, decimal rate, string rateCurrency, CancellationToken cancellationToken);
     // Lúc ghi nghĩa vụ hoàn: số trừ = phí nhãn trả chưa được khách trả riêng, tối đa bằng tiền hàng
     Task<decimal> CustomerReturnShippingDeductionAsync(AfterSales afterSale, decimal productRefund, CancellationToken cancellationToken);
+    // AS1: đóng yêu cầu khi khách không gửi trả — khách đã trả trước phần chênh phí ship và nhãn trả chưa mua / đã hủy → ghi khoản
+    // hoàn toàn bộ (Pending). Trả câu ghi chú cho yêu cầu (null = không có khoản trả trước). Caller SaveChanges.
+    Task<string?> SettleReturnShippingPrepaymentOnCloseAsync(AfterSales afterSale, CancellationToken cancellationToken);
 }
 
 public class SelfShipSubmitDto
@@ -589,6 +592,17 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
     // VOID LABEL
     // =========================================================
 
+    public async Task<string?> SettleReturnShippingPrepaymentOnCloseAsync(AfterSales afterSale, CancellationToken cancellationToken)
+    {
+        var paid = await _paymentRepository.GetAfterSalePaymentAsync(afterSale.Id, PaymentPurpose.AfterSaleReturnShippingDifference);
+        if (paid == null || paid.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.PartiallyRefunded))
+            return null;
+        var shipments = await FindShipmentsAsync(afterSale.Id, AfterSaleShipmentPurpose.Return);
+        if (ReturnShippingPrepaymentRules.LabelStillValid(shipments.Select(x => x.LabelPurchaseStatus)))
+            return ReturnShippingPrepaymentRules.KeptNote;
+        return await _paymentRefundService.AddAfterSalePrepaymentUnusedAsync(paid) ? ReturnShippingPrepaymentRules.RefundNote : null;
+    }
+
     public async Task<AfterSaleLogisticsDto> VoidShipmentLabelAsync(int afterSaleId, int shipmentId, CancellationToken cancellationToken)
     {
         var shipment = await _packingRepository.GetShipmentForPackingAsync(shipmentId, cancellationToken);
@@ -1084,4 +1098,15 @@ public class AfterSalePaymentDto
     public decimal Amount { get; set; }
     public PaymentStatus Status { get; set; }
     public DateTime? PaidAt { get; set; }
+}
+
+// AS1 (user 2026-11-01): khoản khách trả trước phần chênh phí ship trả hàng khi yêu cầu đóng mà không có hàng trả
+public static class ReturnShippingPrepaymentRules
+{
+    // Nhãn trả hàng còn hiệu lực ở hãng (đã mua / đang mua) → shop đã trả cước, không hoàn; chưa mua, mua lỗi, đã hủy → hoàn
+    public static bool LabelStillValid(IEnumerable<LabelPurchaseStatus> labels) =>
+        labels.Any(x => x.HoldsCarrierLabel());
+
+    public const string RefundNote = "Đã tạo khoản hoàn phần chênh phí ship khách trả trước (nhãn trả hàng chưa mua / đã hủy).";
+    public const string KeptNote = "Không hoàn phần chênh phí ship khách trả trước: nhãn trả hàng vẫn còn hiệu lực ở hãng (hủy nhãn trước khi đóng nếu muốn hoàn).";
 }

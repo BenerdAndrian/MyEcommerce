@@ -802,6 +802,9 @@ public class AfterSalesService : IAfterSalesService
         var afterSale = await GetAfterSaleOrThrowAsync(afterSalesId, cancellationToken);
 
         AfterSaleDeadlineRules.CloseNotReturned(afterSale, Now(), note);
+        // AS1: tiền khách đã trả trước phần chênh phí ship trả hàng (cùng lần lưu với việc đóng)
+        if (await _logistics.SettleReturnShippingPrepaymentOnCloseAsync(afterSale, cancellationToken) is { } prepaymentNote)
+            afterSale.ResolutionNote = $"{note} — {prepaymentNote}";
 
         await SaveAndFinalizeOrderAsync(
             afterSale.OrderId,

@@ -83,6 +83,8 @@ public static class BusinessSettingKeys
     // 2026-11-01 (OF5): gói offline của máy POS dùng được bao nhiêu giờ / tổng tiền tối đa bán offline mỗi gói
     public const string PosOfflineMaxHours = "Pos.OfflineMaxHours";
     public const string PosOfflineMaxAmount = "Pos.OfflineMaxAmount";
+    // 2026-11-01 (OF1 b): chuyển khoản offline chưa thấy tiền về sau N ngày → báo quản lý
+    public const string PosOfflineTransferVerifyDays = "Pos.OfflineTransferVerifyDays";
     public const string ChatEnabled = "Chat.Enabled";
     public const string ChatRetentionMonths = "Chat.RetentionMonths";
     public const string ChatMessagesPerMinute = "Chat.MessagesPerMinute";
@@ -309,6 +311,8 @@ public static class BusinessSettingKeys
                 "Khách từ chối nhận hàng (lỗi phía khách): phí hoàn trừ vào tiền hàng hoàn lại; phí ship lượt giao không hoàn"),
             new BusinessSettingDefinition(PosOfflineMaxHours, 12, 1, 72, "hours",
                 "Gói dữ liệu offline của máy POS dùng được bao nhiêu giờ (hết hạn → máy khóa bán offline; bán sau hạn → ngoại lệ khi đồng bộ)"),
+            new BusinessSettingDefinition(PosOfflineTransferVerifyDays, 3, 1, 30, "days",
+                "Chuyển khoản bán offline chưa thấy tiền về sau số ngày này → báo quản lý cửa hàng (xác minh / thỏa thuận / ghi thất thu)"),
             new BusinessSettingDefinition(PosOfflineMaxAmount, 20_000_000, 0, 2_000_000_000, "currency",
                 "Tổng tiền tối đa bán offline mỗi gói (vượt → máy khóa; đơn vượt khi đồng bộ → ngoại lệ cho quản lý)"),
             new BusinessSettingDefinition(ChatEnabled, 0, 0, 1, "flag", "Bật chat khách hàng với brand; mặc định tắt"),

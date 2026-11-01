@@ -10,4 +10,7 @@ public class ShipmentTrackingEvent : Entity
     public ShipmentStatus status{set;get;}
     public string? Description{set;get;}
     public DateTime OccuredAt{set;get;}
+    // Carrier tracking code of the parcel this row is about (a shipment can have several parcels); null on old rows
+    [MaxLength(100)]
+    public string? TrackingCode{set;get;}
 }

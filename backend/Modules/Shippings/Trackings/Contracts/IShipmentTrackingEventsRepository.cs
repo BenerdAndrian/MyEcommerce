@@ -5,6 +5,6 @@ public interface IShipmentTrackingEventsRepository : IBaseRepository<ShipmentTra
 
     Task<List<ShipmentTrackingEvent>> GetByOrderIdAsync(int orderId);
 
-    // Dòng hành trình mới nhất của shipment (chống ghi lặp callback)
-    Task<ShipmentTrackingEvent?> GetLatestAsync(int orderWarehouseShipmentId);
+    // Dòng hành trình mới nhất của một kiện trong shipment (chống ghi lặp callback); kiện chưa có dòng → dòng cũ không mã
+    Task<ShipmentTrackingEvent?> GetLatestAsync(int orderWarehouseShipmentId, string? trackingCode);
 }

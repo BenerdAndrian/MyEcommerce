@@ -110,7 +110,7 @@ public class ShipmentTrackingService
             return;
 
         var shipment = parcel.OrderWarehouseShipment;
-        var latest = await _shippingTrackingEventsRepository.GetLatestAsync(shipment.Id);
+        var latest = await _shippingTrackingEventsRepository.GetLatestAsync(shipment.Id, update.TrackingCode);
 
         if (CarrierTimelineRules.IsRepeat(latest, update.Status, update.Description))
             return;
@@ -120,7 +120,8 @@ public class ShipmentTrackingService
             OrderWarehouseShipmentId = shipment.Id,
             status = update.Status,
             Description = update.Description,
-            OccuredAt = update.EffectiveAt(DateTime.UtcNow)
+            OccuredAt = update.EffectiveAt(DateTime.UtcNow),
+            TrackingCode = update.TrackingCode
         });
 
         if (update.Status == ShipmentStatus.Exception)
@@ -206,7 +207,8 @@ public class ShipmentTrackingService
                 OrderWarehouseShipmentId = shipment.Id,
                 status = update.Status,
                 Description = update.Description,
-                OccuredAt = update.OccurredAt
+                OccuredAt = update.OccurredAt,
+                TrackingCode = update.TrackingCode
             });
 
             var order =

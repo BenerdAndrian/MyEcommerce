@@ -24,11 +24,12 @@ public class ShipmentTrackingEventsRepository : BaseRepository<ShipmentTrackingE
             .ToListAsync();
     }
 
-    public Task<ShipmentTrackingEvent?> GetLatestAsync(int orderWarehouseShipmentId) =>
-        _dbSet
-            .AsNoTracking()
-            .Where(x => x.OrderWarehouseShipmentId == orderWarehouseShipmentId)
-            .OrderByDescending(x => x.OccuredAt)
-            .ThenByDescending(x => x.Id)
-            .FirstOrDefaultAsync();
+    // Multi-parcel shipment: compare with the same parcel's latest row (interleaved parcels no longer hide / repeat a step);
+    // a parcel without rows yet falls back to legacy rows written before TrackingCode existed.
+    public async Task<ShipmentTrackingEvent?> GetLatestAsync(int orderWarehouseShipmentId, string? trackingCode)
+    {
+        var rows = _dbSet.AsNoTracking().Where(x => x.OrderWarehouseShipmentId == orderWarehouseShipmentId);
+        return await rows.Where(x => x.TrackingCode == trackingCode).OrderByDescending(x => x.OccuredAt).ThenByDescending(x => x.Id).FirstOrDefaultAsync()
+            ?? await rows.Where(x => x.TrackingCode == null).OrderByDescending(x => x.OccuredAt).ThenByDescending(x => x.Id).FirstOrDefaultAsync();
+    }
 }

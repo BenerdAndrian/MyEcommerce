@@ -110,6 +110,9 @@ public enum PaymentRefundReason
     SplitShareReturned,
     // 2026-11-01 (design/failed-delivery.md DF3): hàng giao thất bại đã hoàn về shop — Admin chốt lỗi của ai
     FailedDelivery,
+    // 2026-11-01 (change-of-mind-returns.md AS1): khách đã trả trước phần chênh phí ship trả hàng nhưng yêu cầu đóng mà
+    // nhãn trả hàng chưa mua / đã hủy → hoàn lại khoản trả trước
+    AfterSalePrepaymentUnused,
 }
 
 // Giá trị int giữ nguyên với dữ liệu cũ: 0 = Pending (yêu cầu đã tạo), 1 = Completed (đã hoàn thành công)
