@@ -31,7 +31,8 @@ public class AccountStatusService(
     IMemoryCache cache,
     TimeProvider timeProvider,
     ILogger<AccountStatusService> logger,
-    IReasonTemplateService reasons) : IAccountStatusService
+    IReasonTemplateService reasons,
+    IEnumerable<IAccountDataAnonymizer> anonymizers) : IAccountStatusService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
@@ -144,6 +145,9 @@ public class AccountStatusService(
             await db.Set<UserNotification>().Where(x => x.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
             await db.Set<UserToken>().Where(x => x.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
             await db.Set<UserWarehouse>().Where(x => x.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
+
+            foreach (var anonymizer in anonymizers)
+                await anonymizer.AnonymizeAsync(user.Id, cancellationToken);
 
             user.UserName = AccountStatusRules.AnonymizedUserName(user.Id);
             user.Email = AccountStatusRules.AnonymizedEmail(user.Id);

@@ -558,6 +558,7 @@ public static class ApplicationServiceRegistration
         services.AddDineInModule(workersEnabled);
         // Realtime: gợi ý màn hình cửa hàng (thay NoStoreScreenPush; cần Stores cho kiểm quyền vào nhóm)
         services.AddRealtimeModule();
+        services.AddChatModule(workersEnabled);
         services.AddScoped<IUserNotificationRepository, UserNotificationRepository>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IPurchaseVerifier, PurchaseVerifier>();

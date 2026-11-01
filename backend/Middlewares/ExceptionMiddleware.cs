@@ -60,6 +60,7 @@ public class ExceptionMiddleware
             BadRequestException => StatusCodes.Status400BadRequest,
             ForbiddenException => StatusCodes.Status403Forbidden,
             ConflictException => StatusCodes.Status409Conflict,
+            RateLimitExceededException => StatusCodes.Status429TooManyRequests,
             // Dữ liệu (vd. tồn kho) bị request khác sửa cùng lúc: khách thử lại
             Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException => StatusCodes.Status409Conflict,
             // Ràng buộc DB chặn thao tác (bản ghi đang được dùng / trùng): lỗi dữ liệu của request, không phải 500

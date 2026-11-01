@@ -91,5 +91,6 @@ public enum NotificationTypes
     // Hãng giao không thành công (khách + kho / Admin)
     OrderDeliveryFailed,
     // DF6: giao thất bại chưa ai xử lý
-    FailedDeliveryUnhandled
+    FailedDeliveryUnhandled,
+    ChatMessage
 }

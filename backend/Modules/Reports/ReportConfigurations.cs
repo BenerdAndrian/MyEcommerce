@@ -26,7 +26,8 @@ public class ReportTargetConfiguration : IEntityTypeConfiguration<ReportTarget>
         // Danh mục cố định, trùng giá trị enum ReportTargetType (lý do mẫu tham chiếu tới đây)
         builder.HasData(
             new ReportTarget { Id = (int)ReportTargetType.Comment, TargetName = "Bình luận" },
-            new ReportTarget { Id = (int)ReportTargetType.Product, TargetName = "Sản phẩm" });
+            new ReportTarget { Id = (int)ReportTargetType.Product, TargetName = "Sản phẩm" },
+            new ReportTarget { Id = (int)ReportTargetType.ChatMessage, TargetName = "Tin nhắn hỗ trợ" });
     }
 }
 

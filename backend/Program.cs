@@ -120,7 +120,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 {
                     var token = context.Request.Query["access_token"];
                     if (!string.IsNullOrEmpty(token) && (context.HttpContext.Request.Path.StartsWithSegments(NotificationHub.Path)
-                                                         || context.HttpContext.Request.Path.StartsWithSegments(KitchenHub.Path)))
+                                                         || context.HttpContext.Request.Path.StartsWithSegments(KitchenHub.Path)
+                                                         || context.HttpContext.Request.Path.StartsWithSegments(ChatHub.Path)))
                         context.Token = token;
                     return Task.CompletedTask;
                 }
@@ -198,6 +199,7 @@ app.MapHub<NotificationHub>(NotificationHub.Path);
 app.MapHub<KitchenHub>(KitchenHub.Path);
 app.MapHub<StoreHub>(StoreHub.Path);
 app.MapHub<GuestHub>(GuestHub.Path);
+app.MapHub<ChatHub>(ChatHub.Path);
 
 
 

@@ -8,6 +8,7 @@ internal static class ReportNotification
     {
         ReportTargetType.Comment => "bình luận",
         ReportTargetType.Product => "sản phẩm",
+        ReportTargetType.ChatMessage => "tin nhắn hỗ trợ",
         _ => "đối tượng"
     };
 }

@@ -83,6 +83,13 @@ public static class BusinessSettingKeys
     // 2026-11-01 (OF5): gói offline của máy POS dùng được bao nhiêu giờ / tổng tiền tối đa bán offline mỗi gói
     public const string PosOfflineMaxHours = "Pos.OfflineMaxHours";
     public const string PosOfflineMaxAmount = "Pos.OfflineMaxAmount";
+    public const string ChatEnabled = "Chat.Enabled";
+    public const string ChatRetentionMonths = "Chat.RetentionMonths";
+    public const string ChatMessagesPerMinute = "Chat.MessagesPerMinute";
+    public const string ChatMaxImages = "Chat.MaxImagesPerMessage";
+    public const string ChatImageMaxMb = "Chat.ImageMaxMb";
+    public const string ChatDownloadMinutes = "Chat.DownloadLinkMinutes";
+    public const string ChatAutoReplyMinutes = "Chat.AutoReplyCooldownMinutes";
 
     // P6: thuế suất VAT (%) tách từ giá bán đã gồm thuế khi lập hóa đơn (snapshot trên hóa đơn) — CHỜ kế toán xác nhận
     public const string InvoiceVatRatePercent = "Invoices.VatRatePercent";
@@ -304,5 +311,12 @@ public static class BusinessSettingKeys
                 "Gói dữ liệu offline của máy POS dùng được bao nhiêu giờ (hết hạn → máy khóa bán offline; bán sau hạn → ngoại lệ khi đồng bộ)"),
             new BusinessSettingDefinition(PosOfflineMaxAmount, 20_000_000, 0, 2_000_000_000, "currency",
                 "Tổng tiền tối đa bán offline mỗi gói (vượt → máy khóa; đơn vượt khi đồng bộ → ngoại lệ cho quản lý)"),
+            new BusinessSettingDefinition(ChatEnabled, 0, 0, 1, "flag", "Bật chat khách hàng với brand; mặc định tắt"),
+            new BusinessSettingDefinition(ChatRetentionMonths, 24, 1, 120, "months", "Số tháng giữ nội dung và ảnh chat"),
+            new BusinessSettingDefinition(ChatMessagesPerMinute, 30, 1, 120, "messages", "Tin nhắn tối đa mỗi người mỗi phút (mọi hội thoại)"),
+            new BusinessSettingDefinition(ChatMaxImages, 5, 1, 5, "images", "Ảnh tối đa mỗi tin nhắn chat"),
+            new BusinessSettingDefinition(ChatImageMaxMb, 5, 1, 5, "MB", "Dung lượng tối đa mỗi ảnh chat"),
+            new BusinessSettingDefinition(ChatDownloadMinutes, 5, 1, 15, "minutes", "Thời hạn link ký để tải ảnh chat"),
+            new BusinessSettingDefinition(ChatAutoReplyMinutes, 60, 1, 1440, "minutes", "Khoảng cách tối thiểu giữa hai tin tự động ngoài giờ"),
         }.ToDictionary(x => x.Key, StringComparer.Ordinal);
 }

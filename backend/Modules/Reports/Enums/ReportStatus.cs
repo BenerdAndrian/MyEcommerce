@@ -13,5 +13,6 @@ public enum ReportStatus
 public enum ReportTargetType
 {
     Comment = 1,
-    Product = 2
+    Product = 2,
+    ChatMessage = 3
 }
