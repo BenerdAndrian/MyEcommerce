@@ -36,6 +36,9 @@ public class SalesInvoice : Entity
     [StringLength(100)]
     public string? LookupCode { get; set; }
     public DateTime? IssuedAt { get; set; }
+    // OF9 (2026-11-01): thời điểm chuyển quyền sở hữu khi khác lúc phát hành (đơn bán offline: giờ bán tại máy) → ngày hóa đơn gửi
+    // nhà cung cấp; null = lúc phát hành (đơn online lập khi giao, đơn tại quầy lập ngay khi bán)
+    public DateTime? SoldAt { get; set; }
 
     // Snapshot lúc tạo (đơn có thể đổi sau đó — hoàn tiền đi qua hóa đơn điều chỉnh, không sửa dòng này)
     [Required, StringLength(3)]

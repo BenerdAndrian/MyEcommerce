@@ -76,3 +76,16 @@ public static class SalesInvoiceRules
     public static DateTime NextAttempt(DateTime now, int attempts) =>
         now.AddMinutes(Math.Min(60, Math.Pow(2, Math.Max(0, attempts - 1))));
 }
+
+// OF9 (2026-11-01, nguồn tổng hợp — kế toán đối chiếu văn bản gốc): hóa đơn khởi tạo từ máy tính tiền phải truyền dữ liệu cho cơ quan
+// thuế trong ngày. Đơn bán offline đồng bộ sang ngày (theo giờ shop) khác ngày bán → vẫn phát hành với ngày bán, báo kế toán kiểm / giải trình.
+public static class SalesInvoiceDateRules
+{
+    public static bool IssuedLate(InvoiceKind kind, DateTime? soldAtUtc, DateTime issuedAtUtc, TimeZoneInfo zone) =>
+        kind == InvoiceKind.CashRegister && soldAtUtc is { } sold
+        && DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(issuedAtUtc, DateTimeKind.Utc), zone))
+           > DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(sold, DateTimeKind.Utc), zone));
+
+    public static string LateNote(DateTime soldAtUtc, DateTime issuedAtUtc) =>
+        $"Đơn bán offline lúc {soldAtUtc:yyyy-MM-dd HH:mm} UTC, phát hành lúc {issuedAtUtc:yyyy-MM-dd HH:mm} UTC (sang ngày khác): hóa đơn máy tính tiền phải truyền dữ liệu trong ngày — kế toán kiểm / giải trình.";
+}

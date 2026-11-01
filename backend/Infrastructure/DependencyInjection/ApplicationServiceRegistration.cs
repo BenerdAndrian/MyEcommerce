@@ -224,6 +224,8 @@ public static class ApplicationServiceRegistration
         // Hóa đơn điện tử (P6): nhà cung cấp theo EInvoice:Provider; "Fake" chỉ ở Development (fail closed)
         services.Configure<EInvoiceOptions>(configuration.GetSection(EInvoiceOptions.SectionName));
         services.AddScoped<ISalesInvoiceService, SalesInvoiceService>();
+        // OF9: mặc định ngày hóa đơn = lúc phát hành; module POS (nếu bật) đăng ký sau và thay bằng giờ bán offline
+        services.AddScoped<IInvoiceSaleTime, NoInvoiceSaleTime>();
         services.AddScoped<EInvoiceProviderSelector>();
         // P2: webhook SePay (biến động số dư ngân hàng)
         services.Configure<SePayOptions>(configuration.GetSection(SePayOptions.SectionName));

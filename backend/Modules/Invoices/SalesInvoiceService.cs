@@ -37,7 +37,9 @@ public class SalesInvoiceService(
     TimeProvider timeProvider,
     ILogger<SalesInvoiceService> logger,
     IReasonTemplateService reasons,
-    IInvoiceIssuerProfileService issuers) : ISalesInvoiceService
+    IInvoiceIssuerProfileService issuers,
+    IInvoiceSaleTime saleTime,
+    IOptions<StatisticsOptions> clock) : ISalesInvoiceService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
@@ -257,6 +259,13 @@ public class SalesInvoiceService(
             invoice.LastError = null;
             invoice.NextAttemptAt = null;
             outbox.Add(new SalesInvoiceIssued(invoice.Id, invoice.OrderId, result.InvoiceNo, result.LookupCode));
+            // OF9: máy tính tiền + đồng bộ sang ngày khác ngày bán → đã phát hành (ngày bán) nhưng kế toán phải xem
+            if (SalesInvoiceDateRules.IssuedLate(invoice.Kind, invoice.SoldAt, result.IssuedAt, TimeZoneInfo.FindSystemTimeZoneById(clock.Value.TimeZoneId)))
+            {
+                invoice.ReviewRequiredAt = Now;
+                invoice.LastError = SalesInvoiceDateRules.LateNote(invoice.SoldAt!.Value, result.IssuedAt);
+                outbox.Add(new SalesInvoiceReviewRequired(invoice.Id, invoice.OrderId, invoice.LastError));
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -318,6 +327,7 @@ public class SalesInvoiceService(
             Kind = issuer.Kind,
             RegimeRuleVersion = string.IsNullOrEmpty(issuer.RegimeRuleVersion) ? null : issuer.RegimeRuleVersion,
             LinesJson = JsonSerializer.Serialize(lines),
+            SoldAt = await saleTime.SoldAtAsync(order.Id, cancellationToken),
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -365,7 +375,7 @@ public class SalesInvoiceService(
         x.Reference, x.Currency, x.TotalAmount, x.AmountBeforeTax, x.TaxAmount, x.VatRatePercent,
         x.BuyerType, x.BuyerName, x.BuyerEmail, x.BuyerAddress, x.BuyerTaxCode,
         JsonSerializer.Deserialize<List<SalesInvoiceLine>>(x.LinesJson) ?? [],
-        issuer.SellerName, issuer.SellerTaxCode, issuer.SellerAddress, issuer.TemplateCode, issuer.Series, x.Kind);
+        issuer.SellerName, issuer.SellerTaxCode, issuer.SellerAddress, issuer.TemplateCode, issuer.Series, x.Kind, x.SoldAt);
 
     private void Touch(SalesInvoice invoice)
     {

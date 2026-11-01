@@ -1,5 +1,17 @@
 using System.Collections.Concurrent;
 
+// OF9: module bán hàng cho biết thời điểm chuyển quyền sở hữu của đơn khi khác lúc phát hành (POS offline: giờ bán tại máy).
+// Mặc định (không module nào ghi đè) = null → ngày hóa đơn là lúc phát hành như trước.
+public interface IInvoiceSaleTime
+{
+    Task<DateTime?> SoldAtAsync(int orderId, CancellationToken cancellationToken);
+}
+
+public sealed class NoInvoiceSaleTime : IInvoiceSaleTime
+{
+    public Task<DateTime?> SoldAtAsync(int orderId, CancellationToken cancellationToken) => Task.FromResult<DateTime?>(null);
+}
+
 // Điểm mở rộng nhà cung cấp hóa đơn điện tử (VNPT, Viettel S-Invoice, MISA meInvoice, BKAV…). Thêm nhà cung cấp = 1 class
 // + giá trị EInvoice:Provider + DI. Adapter thật cần MST, chữ ký số, hợp đồng (chưa có) → hiện chỉ có FakeEInvoiceProvider.
 public interface IEInvoiceProvider
@@ -66,7 +78,9 @@ public sealed record EInvoiceIssueRequest(
     string? SellerAddress = null,
     string? TemplateCode = null,
     string? Series = null,
-    InvoiceKind Kind = InvoiceKind.Standard);
+    InvoiceKind Kind = InvoiceKind.Standard,
+    // OF9: ngày hóa đơn = thời điểm chuyển quyền sở hữu (NĐ 123/2020 sửa bởi NĐ 70/2025); null = lúc phát hành
+    DateTime? SoldAt = null);
 
 public sealed record EInvoiceIssueResult(string InvoiceNo, string Series, string LookupCode, DateTime IssuedAt);
 
@@ -113,10 +127,13 @@ public sealed class FakeEInvoiceProvider : IEInvoiceProvider
     public List<string> Cancelled { get; } = [];
     public int IssueCalls => _issueCalls;
     private int _issueCalls;
+    // Test: yêu cầu phát hành gần nhất (kiểm ngày hóa đơn gửi đi)
+    public EInvoiceIssueRequest? LastRequest { get; private set; }
 
     public Task<EInvoiceIssueResult> IssueAsync(EInvoiceIssueRequest request, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _issueCalls);
+        LastRequest = request;
         if (FailNextTransient > 0)
         {
             FailNextTransient--;
