@@ -585,6 +585,17 @@ public class AfterSalesService : IAfterSalesService
             throw new NotFoundException(
                 "Không tìm thấy sản phẩm thay thế.");
 
+        // Phạm vi đổi do shop chọn (AfterSales.ExchangeScope); "bất kỳ" không cần đọc danh mục
+        var exchangeScope = ExchangeScopeRules.FromSetting(
+            await _businessSettings.GetIntAsync(BusinessSettingKeys.AfterSalesExchangeScope, cancellationToken));
+        if (exchangeScope != ExchangeScope.AnyProduct)
+        {
+            var from = await _productVariantRepository.GetForLookupAsync(originalProductVariant.Id, cancellationToken);
+            var to = await _productVariantRepository.GetForLookupAsync(replacementProductVariant.Id, cancellationToken);
+            if (!ExchangeScopeRules.Allows(exchangeScope, from!.ProductID, from.Product.CategoryID, to!.ProductID, to.Product.CategoryID))
+                throw new BadRequestException(ExchangeScopeRules.RefusedMessage(exchangeScope));
+        }
+
         // s15t (business rule 37): add-on cũ không tự chuyển; add-on mới cho món thay thế kiểm + tính như lúc mua
         var replacementAddOns = await _addOns.ResolveAsync(
             replacementProductVariant.ProductID,
