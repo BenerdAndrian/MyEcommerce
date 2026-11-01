@@ -113,6 +113,8 @@ public enum PaymentRefundReason
     // 2026-11-01 (change-of-mind-returns.md AS1): khách đã trả trước phần chênh phí ship trả hàng nhưng yêu cầu đóng mà
     // nhãn trả hàng chưa mua / đã hủy → hoàn lại khoản trả trước
     AfterSalePrepaymentUnused,
+    // 2026-11-01 (khoản thu gộp đổi hàng): phí gửi hàng đổi khách đã trả vượt phí nhãn thật → hoàn phần dư lúc hoàn tất
+    AfterSaleChargeOverpaid,
 }
 
 // Giá trị int giữ nguyên với dữ liệu cũ: 0 = Pending (yêu cầu đã tạo), 1 = Completed (đã hoàn thành công)

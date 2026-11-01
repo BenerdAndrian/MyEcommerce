@@ -22,8 +22,10 @@ public class AfterSalePaymentIndexConfiguration : IEntityTypeConfiguration<es.Pa
             .HasForeignKey(x => x.AfterSaleId)
             .OnDelete(DeleteBehavior.NoAction);
 
+        // Một khoản thu mỗi (after-sale, mục đích) — trừ phần bù phí gửi hàng đổi (4): mỗi vận đơn một phần bù,
+        // chống trùng bằng khóa unique của dòng AfterSaleChargeLines
         builder.HasIndex(x => new { x.AfterSaleId, x.Purpose })
             .IsUnique()
-            .HasFilter("[AfterSaleId] IS NOT NULL");
+            .HasFilter("[AfterSaleId] IS NOT NULL AND [Purpose] <> 4");
     }
 }

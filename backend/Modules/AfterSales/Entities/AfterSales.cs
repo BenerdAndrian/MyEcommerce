@@ -83,8 +83,10 @@ public class AfterSales : Entity
     public bool CustomerPaysReturnShipping { get; set; }
     public decimal? ReturnShippingQuote { get; set; }
     public decimal? ReturnShippingDifferenceAmount { get; set; }
-    // 2026-11-01 (ExchangeShippingRules): đổi vì đổi ý — khách trả phí gửi hàng đổi; số khách phải trả trước khi mua nhãn hàng đổi
+    // 2026-11-01 (ExchangeShippingRules): đổi vì đổi ý — khách trả phí gửi hàng đổi. ExchangeChargeAmount = tổng khoản thu gộp
+    // (chênh lệch + phí gửi mọi kho, AfterSaleCharges); ReplacementShippingAmount = phần bù vừa yêu cầu (giá nhãn thật > số đã thu)
     public bool CustomerPaysReplacementShipping { get; set; }
+    public decimal? ExchangeChargeAmount { get; set; }
     public decimal? ReplacementShippingAmount { get; set; }
     // Khách tự gửi (ReturnMethod.SelfShip): hãng + mã vận đơn khách khai
     public string? SelfShipCarrier { get; set; }

@@ -7,7 +7,7 @@ public sealed class CustomerPaidReturnLabelGuard(IAfterSaleLogisticsService logi
             { AftersaleId: { } id, AfterSalePurpose: AfterSaleShipmentPurpose.Return } =>
                 logistics.EnsureReturnLabelCoveredAsync(id, rate, currency, cancellationToken),
             { AftersaleId: { } id, AfterSalePurpose: AfterSaleShipmentPurpose.Replacement } =>
-                logistics.EnsureReplacementLabelCoveredAsync(id, rate, currency, cancellationToken),
+                logistics.EnsureReplacementLabelCoveredAsync(id, shipment.Id, rate, currency, cancellationToken),
             _ => Task.CompletedTask
         };
 }

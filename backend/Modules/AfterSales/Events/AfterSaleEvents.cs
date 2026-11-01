@@ -69,7 +69,9 @@ public sealed class AfterSaleChangeEventSource : IEntityChangeEventSource
             yield return new AfterSaleHandoverExtended(afterSale.Id, deadline);
         }
 
-        if (EntityChanges.BecameSet(entry, nameof(AfterSales.PriceGapAmount)))
+        // Khách chịu phí gửi hàng đổi và khoản thu gộp đã báo: thông báo đi theo khoản gộp (ExchangeChargeAmount) bên dưới
+        if (EntityChanges.BecameSet(entry, nameof(AfterSales.PriceGapAmount)) &&
+            !(afterSale.CustomerPaysReplacementShipping && afterSale.ExchangeChargeAmount != null))
         {
             yield return afterSale.PriceGapAmount > 0m
                 ? new AfterSalePaymentRequired(afterSale.Id, PaymentPurpose.AfterSalePriceGap, afterSale.PriceGapAmount.Value)
@@ -82,7 +84,14 @@ public sealed class AfterSaleChangeEventSource : IEntityChangeEventSource
                 afterSale.Id, PaymentPurpose.AfterSaleReturnShippingDifference, afterSale.ReturnShippingDifferenceAmount!.Value);
         }
 
-        if (EntityChanges.BecameSet(entry, nameof(AfterSales.ReplacementShippingAmount)) && afterSale.ReplacementShippingAmount > 0m)
+        if (EntityChanges.BecameSet(entry, nameof(AfterSales.ExchangeChargeAmount)) && afterSale.ExchangeChargeAmount > 0m)
+        {
+            yield return new AfterSalePaymentRequired(
+                afterSale.Id, PaymentPurpose.AfterSaleExchangeCharge, afterSale.ExchangeChargeAmount!.Value);
+        }
+
+        // Phần bù: mỗi lần yêu cầu bù đặt lại số (vận đơn khác có thể cần bù) → Changed, không chỉ lần đầu
+        if (EntityChanges.Changed<decimal?>(entry, nameof(AfterSales.ReplacementShippingAmount), out _) && afterSale.ReplacementShippingAmount > 0m)
         {
             yield return new AfterSalePaymentRequired(
                 afterSale.Id, PaymentPurpose.AfterSaleReplacementShipping, afterSale.ReplacementShippingAmount!.Value);

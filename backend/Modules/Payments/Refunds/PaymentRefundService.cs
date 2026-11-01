@@ -119,6 +119,10 @@ public interface IPaymentRefundService
     // Toàn bộ vào ShippingAmount. Idempotent theo payment. Caller SaveChanges. false = chưa thu tiền / đã ghi / không còn gì để hoàn.
     Task<bool> AddAfterSalePrepaymentUnusedAsync(Payment payment);
 
+    // Khoản thu gộp đổi hàng: hoàn tối đa `amount` (phí ship thu dư) từ một payment after-sale, không vượt phần còn hoàn được.
+    // Idempotent theo payment (một lần quyết toán). Caller SaveChanges. Trả về số đã ghi (0 = không ghi)
+    Task<decimal> AddAfterSaleChargeOverpaidAsync(Payment payment, decimal amount, string note);
+
     // s15t: Admin hoàn phí một add-on cho after-sale (số tiền đã kiểm theo AddOnRefundRules). Idempotent theo
     // (after-sale, add-on); không vượt tiền còn hoàn được của payment. Chạy trong transaction của caller.
     Task<PaymentRefund?> AddAfterSaleAddOnAsync(int afterSaleId, OrderItem orderItem, OrderItemAddOn addOn, decimal amount, string reason);
@@ -286,6 +290,29 @@ public class PaymentRefundService : IPaymentRefundService
             IdempotencyKey = key
         });
         return true;
+    }
+
+    public async Task<decimal> AddAfterSaleChargeOverpaidAsync(Payment payment, decimal amount, string note)
+    {
+        if (amount <= 0m || payment.AfterSaleId == null || payment.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.PartiallyRefunded))
+            return 0m;
+        var key = $"aftersale-payment:{payment.Id}:charge-overpaid";
+        if ((await _refundRepository.GetAllAsync(q => q.Where(x => x.IdempotencyKey == key))).Count > 0)
+            return 0m;
+        var committed = (await _refundRepository.GetAllAsync(q => q.Where(x => x.PaymentId == payment.Id && x.Status != PaymentRefundStatus.Cancelled)))
+            .Sum(x => x.Amount);
+        var refund = Math.Min(amount, Math.Max(0m, payment.Amount - committed));
+        if (refund <= 0m)
+            return 0m;
+        var tracked = (await _paymentRepository.GetAllAsync(q => q.AsTracking().Where(x => x.Id == payment.Id))).Single();
+        var order = await _orderRepository.GetByIdAsync(payment.OrderId) ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
+        await AddRefundAsync(new PaymentRefund
+        {
+            Payment = tracked, OrderId = order.Id, AfterSaleId = payment.AfterSaleId, Amount = refund, ProductAmount = 0m,
+            ShippingAmount = refund, OtherAmount = 0m, Currency = order.Currency, Reason = PaymentRefundReason.AfterSaleChargeOverpaid,
+            IdempotencyKey = key, Note = note
+        });
+        return refund;
     }
 
     public async Task<PaymentRefund?> AddAfterSaleExchangeGapAsync(int afterSaleId, int orderId, decimal amount)

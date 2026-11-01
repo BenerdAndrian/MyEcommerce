@@ -38,7 +38,9 @@ public interface IAfterSaleLogisticsService
     // Trước khi mua nhãn trả hàng: phí thật vượt tiền hoàn → tạo khoản khách trả phần chênh (VNPay) và chặn mua (409)
     Task EnsureReturnLabelCoveredAsync(int afterSaleId, decimal rate, string rateCurrency, CancellationToken cancellationToken);
     // Trước khi mua nhãn hàng đổi: khách chịu phí gửi hàng đổi (đổi ý, ExchangeShippingRules) mà chưa trả đủ → khoản VNPay + 409
-    Task EnsureReplacementLabelCoveredAsync(int afterSaleId, decimal rate, string rateCurrency, CancellationToken cancellationToken);
+    Task EnsureReplacementLabelCoveredAsync(int afterSaleId, int shipmentId, decimal rate, string rateCurrency, CancellationToken cancellationToken);
+    // Hoàn tất đổi hàng: phí gửi hàng đổi khách đã trả (khoản gộp + phần bù) vượt phí nhãn thật → ghi khoản hoàn phần dư; trả về số đã ghi
+    Task<decimal> SettleExchangeChargeOnCompletionAsync(int afterSaleId, CancellationToken cancellationToken);
     // Lúc ghi nghĩa vụ hoàn: số trừ = phí nhãn trả chưa được khách trả riêng, tối đa bằng tiền hàng
     Task<decimal> CustomerReturnShippingDeductionAsync(AfterSales afterSale, decimal productRefund, CancellationToken cancellationToken);
     // AS1: đóng yêu cầu khi khách không gửi trả — khách đã trả trước phần chênh phí ship và nhãn trả chưa mua / đã hủy → ghi khoản
@@ -105,9 +107,11 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider,
         ILogger<AfterSaleLogisticsService> logger,
-        IAfterSaleReturnMethods returnMethods)
+        IAfterSaleReturnMethods returnMethods,
+        IBaseRepository<AfterSaleChargeLine> chargeLines)
     {
         _returnMethods = returnMethods;
+        _chargeLines = chargeLines;
         _afterSalesRepository = afterSalesRepository;
         _orderWarehouseRepository = orderWarehouseRepository;
         _shipmentRepository = shipmentRepository;
@@ -136,6 +140,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
 
     private readonly IAddOnPackagingScope _packagingScope;
     private readonly IAfterSaleReturnMethods _returnMethods;
+    private readonly IBaseRepository<AfterSaleChargeLine> _chargeLines;
 
     private DateTime Now() => _timeProvider.GetUtcNow().UtcDateTime;
 
@@ -320,6 +325,12 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             await _paymentRefundService.AddAfterSaleExchangeGapAsync(afterSale.Id, afterSale.OrderId, -gap);
             MarkPriceGapProcessed(afterSale, now);
         }
+        else if (gap > 0m && afterSale.CustomerPaysReplacementShipping)
+        {
+            // Khoản thu gộp (chênh lệch + phí gửi hàng đổi): báo phí ngay để khách trả một lần; chưa báo được (hết hàng / hãng lỗi)
+            // → kho tạo hàng đổi sau sẽ báo lại (EnsurePriceGapSettledAsync)
+            await TryCreateExchangeChargeAsync(afterSale);
+        }
         else if (gap > 0m)
         {
             // Khách trả thêm qua VNPay trước khi hàng đổi được gửi
@@ -329,7 +340,143 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         {
             MarkPriceGapProcessed(afterSale, now);
         }
+
+        // Hàng đổi rẻ hơn / bằng giá mà khách chịu phí gửi hàng đổi: khoản thu gộp chỉ gồm phí gửi
+        if (gap <= 0m && afterSale.CustomerPaysReplacementShipping)
+            await TryCreateExchangeChargeAsync(afterSale);
     }
+
+    private async Task TryCreateExchangeChargeAsync(AfterSales afterSale)
+    {
+        try
+        {
+            await EnsureExchangeChargeAsync(afterSale, CancellationToken.None);
+        }
+        catch (BadRequestException ex)
+        {
+            _logger.LogWarning("After-sale {Id}: chưa báo được khoản thu gộp lúc kiểm định ({Error}), báo lại khi tạo hàng đổi.", afterSale.Id, ex.Message);
+        }
+    }
+
+    // Khoản thu gộp của đổi hàng (user 2026-11-01): một payment cho chênh lệch (>0) + phí gửi hàng đổi của từng kho trong kế hoạch,
+    // mỗi phần một dòng AfterSaleChargeLine (đối soát). Đã có → trả lại. Caller SaveChanges (cùng transaction với kiểm định / tạo hàng đổi)
+    private async Task<es.Payment> EnsureExchangeChargeAsync(AfterSales afterSale, CancellationToken cancellationToken)
+    {
+        var existing = await _paymentRepository.GetAfterSalePaymentAsync(afterSale.Id, PaymentPurpose.AfterSaleExchangeCharge);
+        if (existing != null)
+            return existing;
+
+        var currency = (await _afterSalesRepository.GetOrderCurrencyAsync(afterSale.OrderId)) ?? "VND";
+        var orderItem = await _orderItemRepository.GetByIdAsync(afterSale.Item.OrderItemId);
+        var (allocations, _, packagingAddOnIds) = await PlanReplacementAsync(afterSale);
+        var destination = await ReplacementDestinationAsync(afterSale);
+        var variantId = afterSale.ExchangeItem!.ProductVariantId;
+        var now = Now();
+
+        var lines = new List<AfterSaleChargeLine>();
+        var gap = Math.Max(0m, afterSale.PriceGapAmount ?? 0m);
+        if (gap > 0m)
+            lines.Add(NewChargeLine(afterSale.Id, AfterSaleChargeKind.PriceGap, Math.Ceiling(CurrencyPrecision.Round(gap, currency)), null, null, now));
+
+        foreach (var (warehouse, quantity) in allocations)
+        {
+            _packagingScope.Set([new OrderItemDto { ProductVariantId = variantId, Quantity = quantity, PackagingAddOnIds = packagingAddOnIds }]);
+            var parcels = await EstimateParcelsAsync(variantId, quantity, afterSale.Item.OrderItemId);
+            var quote = await CheapestRateAsync(warehouse.Id, AfterSaleShipmentRouteResolver.WarehouseAddress(warehouse), destination, parcels,
+                    orderItem, currency, cancellationToken)
+                ?? throw new BadRequestException($"Chưa báo được phí gửi hàng đổi từ kho {warehouse.WarehouseName}, thử lại sau.");
+            // VNPay thu VND nguyên: làm tròn lên từng dòng → tổng payment = tổng các dòng
+            lines.Add(NewChargeLine(afterSale.Id, AfterSaleChargeKind.ReplacementShipping, Math.Ceiling(CurrencyPrecision.Round(quote, currency)),
+                warehouse.Id, quantity, now));
+        }
+
+        var total = lines.Sum(x => x.Amount);
+        var payment = await AddAfterSalePaymentAsync(afterSale, PaymentPurpose.AfterSaleExchangeCharge, total, now);
+        foreach (var line in lines)
+        {
+            line.Payment = payment;
+            await _chargeLines.AddAsync(line);
+        }
+        afterSale.ExchangeChargeAmount = total;
+        return payment;
+    }
+
+    private static AfterSaleChargeLine NewChargeLine(int afterSaleId, AfterSaleChargeKind kind, decimal amount, int? warehouseId, int? quantity,
+        DateTime now) => new()
+    {
+        AfterSaleId = afterSaleId,
+        Kind = kind,
+        Amount = amount,
+        WarehouseId = warehouseId,
+        Quantity = quantity,
+        IdempotencyKey = AfterSaleChargeRules.LineKey(afterSaleId, kind, warehouseId),
+        CreatedAt = now
+    };
+
+    // Kế hoạch gửi hàng đổi (chưa giữ tồn): kho nào gửi bao nhiêu, vật tư add-on, quy cách đóng gói. Dùng cho cả báo phí khoản thu gộp
+    // lẫn lúc tạo vận đơn → hai bước chọn kho như nhau. Thiếu tồn / vật tư → 400
+    private async Task<(List<(Warehouse Warehouse, int Quantity)> Allocations, List<(int VariantId, int Quantity)> Materials, List<int> PackagingAddOnIds)>
+        PlanReplacementAsync(AfterSales afterSale)
+    {
+        var destination = await ReplacementDestinationAsync(afterSale);
+
+        var variantId = afterSale.ExchangeItem!.ProductVariantId;
+        var remaining = afterSale.ExchangeItem.Quantity;
+
+        // Ưu tiên kho đã nhận hàng trả, rồi kho gần địa chỉ giao; chỉ kho có provider cho tuyến
+        var candidates = await OrderWarehousesForAsync(
+            preferredWarehouseId: afterSale.OptedWarehouseId,
+            lat: (afterSale.AfterSaleDeliveryAddressSnapshot ?? afterSale.AfterSalePickUpAddressSnapshot).Latitude,
+            lng: (afterSale.AfterSaleDeliveryAddressSnapshot ?? afterSale.AfterSalePickUpAddressSnapshot).Longitude);
+
+        var allocations = new List<(Warehouse Warehouse, int Quantity)>();
+
+        foreach (var warehouse in candidates)
+        {
+            if (remaining == 0)
+                break;
+
+            if (!await HasRouteProviderAsync(warehouse, warehouse.Country?.CountryCode, destination.Country))
+                continue;
+
+            var stock = await _stockRepository.GetStockAsync(variantId, warehouse.Id);
+            var take = Math.Min(remaining, Math.Max(0, stock?.Available ?? 0));
+
+            if (take <= 0)
+                continue;
+
+            allocations.Add((warehouse, take));
+            remaining -= take;
+        }
+
+        if (remaining > 0)
+            throw new BadRequestException("Không đủ tồn kho để gửi hàng đổi, vui lòng thử lại khi có hàng.");
+
+        // s15t: vật tư add-on của món thay thế đi cùng phần hàng đầu tiên, giữ tồn ở đúng kho đó; thiếu → 400
+        var addOns = afterSale.ExchangeItem!.AddOns.ToList();
+        var materials = addOns.Where(x => x.MaterialVariantId != null && x.MaterialQuantity > 0)
+            .GroupBy(x => x.MaterialVariantId!.Value)
+            .Select(g => (VariantId: g.Key, Quantity: g.Sum(x => x.MaterialQuantity)))
+            .ToList();
+        var materialWarehouse = allocations[0].Warehouse;
+        foreach (var (materialId, materialQuantity) in materials)
+        {
+            var stock = await _stockRepository.GetStockAsync(materialId, materialWarehouse.Id);
+            if ((stock?.Available ?? 0) < materialQuantity)
+                throw new BadRequestException(OrderService.MaterialOutOfStockMessage);
+        }
+
+        // Quy cách đóng gói theo add-on (hộp quà…) cho phần ước lượng kiện bên dưới
+        var packagingAddOnIds = addOns.Where(x => x.PackagingEffect != AddOnPackagingEffect.None).Select(x => x.AddOnId).ToList();
+
+        return (allocations, materials, packagingAddOnIds);
+    }
+
+    private async Task<Address> ReplacementDestinationAsync(AfterSales afterSale) =>
+        afterSale.AfterSaleDeliveryAddressSnapshot != null
+            ? await _routes.SnapshotAddressAsync(afterSale.AfterSaleDeliveryAddressSnapshot)
+            : await _routes.SnapshotAddressAsync(afterSale.AfterSalePickUpAddressSnapshot);
+
 
     private static void MarkPriceGapProcessed(AfterSales afterSale, DateTime now)
     {
@@ -410,60 +557,11 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         // R3b: hàng đổi hẹn nhận tại cửa hàng / mang tới cửa hàng mà chưa có địa chỉ nhận → không gửi (tránh gửi về địa chỉ cửa hàng)
         AfterSaleReplacementRules.EnsureCanShip(afterSale);
 
-        await EnsurePriceGapSettledAsync(afterSale);
+        await EnsurePriceGapSettledAsync(afterSale, cancellationToken);
 
-        var destination = afterSale.AfterSaleDeliveryAddressSnapshot != null
-            ? await _routes.SnapshotAddressAsync(afterSale.AfterSaleDeliveryAddressSnapshot)
-            : await _routes.SnapshotAddressAsync(afterSale.AfterSalePickUpAddressSnapshot);
-
+        var (allocations, materials, packagingAddOnIds) = await PlanReplacementAsync(afterSale);
         var variantId = afterSale.ExchangeItem.ProductVariantId;
-        var remaining = afterSale.ExchangeItem.Quantity;
-
-        // Ưu tiên kho đã nhận hàng trả, rồi kho gần địa chỉ giao; chỉ kho có provider cho tuyến
-        var candidates = await OrderWarehousesForAsync(
-            preferredWarehouseId: afterSale.OptedWarehouseId,
-            lat: (afterSale.AfterSaleDeliveryAddressSnapshot ?? afterSale.AfterSalePickUpAddressSnapshot).Latitude,
-            lng: (afterSale.AfterSaleDeliveryAddressSnapshot ?? afterSale.AfterSalePickUpAddressSnapshot).Longitude);
-
-        var allocations = new List<(Warehouse Warehouse, int Quantity)>();
-
-        foreach (var warehouse in candidates)
-        {
-            if (remaining == 0)
-                break;
-
-            if (!await HasRouteProviderAsync(warehouse, warehouse.Country?.CountryCode, destination.Country))
-                continue;
-
-            var stock = await _stockRepository.GetStockAsync(variantId, warehouse.Id);
-            var take = Math.Min(remaining, Math.Max(0, stock?.Available ?? 0));
-
-            if (take <= 0)
-                continue;
-
-            allocations.Add((warehouse, take));
-            remaining -= take;
-        }
-
-        if (remaining > 0)
-            throw new BadRequestException("Không đủ tồn kho để gửi hàng đổi, vui lòng thử lại khi có hàng.");
-
-        // s15t: vật tư add-on của món thay thế đi cùng phần hàng đầu tiên, giữ tồn ở đúng kho đó; thiếu → 400
-        var addOns = afterSale.ExchangeItem.AddOns.ToList();
-        var materials = addOns.Where(x => x.MaterialVariantId != null && x.MaterialQuantity > 0)
-            .GroupBy(x => x.MaterialVariantId!.Value)
-            .Select(g => (VariantId: g.Key, Quantity: g.Sum(x => x.MaterialQuantity)))
-            .ToList();
         var materialWarehouse = allocations[0].Warehouse;
-        foreach (var (materialId, materialQuantity) in materials)
-        {
-            var stock = await _stockRepository.GetStockAsync(materialId, materialWarehouse.Id);
-            if ((stock?.Available ?? 0) < materialQuantity)
-                throw new BadRequestException(OrderService.MaterialOutOfStockMessage);
-        }
-
-        // Quy cách đóng gói theo add-on (hộp quà…) cho phần ước lượng kiện bên dưới
-        var packagingAddOnIds = addOns.Where(x => x.PackagingEffect != AddOnPackagingEffect.None).Select(x => x.AddOnId).ToList();
 
         await _unitOfWork.BeginTransactionAsync();
 
@@ -533,8 +631,24 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         return await ToDtoAsync(await LoadAsync(afterSaleId, cancellationToken));
     }
 
-    private async Task EnsurePriceGapSettledAsync(AfterSales afterSale)
+    private async Task EnsurePriceGapSettledAsync(AfterSales afterSale, CancellationToken cancellationToken)
     {
+        // Khách chịu phí gửi hàng đổi: khoản thu gộp phải đã trả (chưa có → báo phí bây giờ, lưu, 409 — không giữ tồn khi chưa thu)
+        if (afterSale.CustomerPaysReplacementShipping && afterSale.PriceGapAmount != null)
+        {
+            var hadCharge = await _paymentRepository.GetAfterSalePaymentAsync(afterSale.Id, PaymentPurpose.AfterSaleExchangeCharge) != null;
+            var charge = await EnsureExchangeChargeAsync(afterSale, cancellationToken);
+            if (!hadCharge)
+            {
+                await SaveIdempotentAsync(cancellationToken);
+                throw new ConflictException($"Đã yêu cầu khách thanh toán {charge.Amount:N0} (chênh lệch giá + phí gửi hàng đổi). Tạo hàng đổi sau khi khách thanh toán.");
+            }
+            if (charge.PaymentStatus != PaymentStatus.Paid)
+                throw new BadRequestException("Khách chưa thanh toán khoản chênh lệch / phí gửi hàng đổi.");
+            MarkPriceGapProcessed(afterSale, Now());
+            return;
+        }
+
         if (afterSale.IsPriceGapProcessed)
             return;
 
@@ -808,16 +922,17 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         await _shipmentRepository.AddAsync(shipment);
     }
 
-    private async Task AddAfterSalePaymentAsync(AfterSales afterSale, PaymentPurpose purpose, decimal amount, DateTime now)
+    private async Task<es.Payment> AddAfterSalePaymentAsync(AfterSales afterSale, PaymentPurpose purpose, decimal amount, DateTime now,
+        bool unique = true)
     {
-        if (await _paymentRepository.GetAfterSalePaymentAsync(afterSale.Id, purpose) != null)
-            return;
+        if (unique && await _paymentRepository.GetAfterSalePaymentAsync(afterSale.Id, purpose) is { } existing)
+            return existing;
 
         var vnPay = (await _paymentMethodRepository.GetAllAsync(q => q.Where(x => x.PaymentCode == VnPayCode && x.isActive)))
             .FirstOrDefault()
             ?? throw new BadRequestException("Chưa bật phương thức thanh toán VNPay cho khoản thu after-sale.");
 
-        await _paymentRepository.AddAsync(new Payment
+        var payment = new Payment
         {
             OrderId = afterSale.OrderId,
             AfterSaleId = afterSale.Id,
@@ -826,7 +941,9 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             PaymentStatus = PaymentStatus.Pending,
             Amount = amount,
             CreatedAt = now
-        });
+        };
+        await _paymentRepository.AddAsync(payment);
+        return payment;
     }
 
     // Giá rẻ nhất của tuyến (theo tiền tệ đơn). Kiện khai giá trị thực trả / đơn vị như nhãn (AfterSaleShipmentRouteResolver)
@@ -940,7 +1057,8 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             amount => afterSale.ReturnShippingDifferenceAmount = amount, cancellationToken);
     }
 
-    public async Task EnsureReplacementLabelCoveredAsync(int afterSaleId, decimal rate, string rateCurrency, CancellationToken cancellationToken)
+    public async Task EnsureReplacementLabelCoveredAsync(int afterSaleId, int shipmentId, decimal rate, string rateCurrency,
+        CancellationToken cancellationToken)
     {
         var afterSale = await LoadAsync(afterSaleId, cancellationToken);
         if (!afterSale.CustomerPaysReplacementShipping)
@@ -949,9 +1067,87 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         var currency = (await _afterSalesRepository.GetOrderCurrencyAsync(afterSale.OrderId)) ?? "VND";
         var cost = await ToCurrencyAsync(rate, rateCurrency, currency, cancellationToken)
             ?? throw new BadRequestException("Chưa quy đổi được phí gửi hàng đổi sang tiền tệ của đơn, thử lại sau.");
-        await EnsureCustomerPrepaidAsync(afterSale, PaymentPurpose.AfterSaleReplacementShipping,
-            ExchangeShippingRules.AmountDue(cost, 0m), cost, currency, "gửi hàng đổi",
-            amount => afterSale.ReplacementShippingAmount = amount, cancellationToken);
+        var shipments = await FindShipmentsAsync(afterSaleId, AfterSaleShipmentPurpose.Replacement);
+        var shipment = shipments.FirstOrDefault(x => x.Id == shipmentId)
+            ?? throw new NotFoundException("Không tìm thấy vận đơn hàng đổi.");
+        var warehouseId = shipment.OrderWarehouse.WarehouseId;
+        var ofWarehouse = shipments.Where(x => x.OrderWarehouse.WarehouseId == warehouseId).Select(x => x.Id).ToHashSet();
+
+        var lines = await ChargeLinesWithStatusAsync(afterSaleId);
+        if (lines.Any(x => !x.Paid && x.Line.Kind == AfterSaleChargeKind.ReplacementShippingTopUp && x.Line.ShipmentId == shipmentId))
+            throw new ConflictException("Khách chưa trả phần bù phí gửi hàng đổi.");
+        var need = AfterSaleChargeRules.TopUp(cost, AfterSaleChargeRules.CoveredShipping(lines, warehouseId, ofWarehouse));
+        if (need <= 0m)
+            return;
+
+        // Một phần bù mỗi vận đơn (khóa unique); đã bù mà giá còn tăng → chọn dịch vụ rẻ hơn / Admin
+        if (lines.Any(x => x.Line.Kind == AfterSaleChargeKind.ReplacementShippingTopUp && x.Line.ShipmentId == shipmentId))
+            throw new ConflictException("Phí gửi hàng đổi đã tăng so với khoản khách đã trả: chọn dịch vụ rẻ hơn hoặc Admin liên hệ khách.");
+
+        var amount = Math.Ceiling(CurrencyPrecision.Round(need, currency));
+        var now = Now();
+        var payment = await AddAfterSalePaymentAsync(afterSale, PaymentPurpose.AfterSaleReplacementShipping, amount, now, unique: false);
+        var line = NewChargeLine(afterSaleId, AfterSaleChargeKind.ReplacementShippingTopUp, amount, warehouseId, null, now);
+        line.ShipmentId = shipmentId;
+        line.IdempotencyKey = AfterSaleChargeRules.TopUpKey(afterSaleId, shipmentId);
+        line.Payment = payment;
+        await _chargeLines.AddAsync(line);
+        afterSale.ReplacementShippingAmount = amount;
+        await SaveIdempotentAsync(cancellationToken);
+        throw new ConflictException(
+            $"Phí gửi hàng đổi thực tế {cost:N0} {currency} vượt số khách đã trả: đã yêu cầu khách trả thêm {amount:N0} {currency}. Mua nhãn sau khi khách thanh toán.");
+    }
+
+    private async Task<List<(AfterSaleChargeLine Line, bool Paid)>> ChargeLinesWithStatusAsync(int afterSaleId)
+    {
+        var lines = await _chargeLines.GetAllAsync(q => q.Where(x => x.AfterSaleId == afterSaleId).OrderBy(x => x.Id));
+        var paid = (await _paymentRepository.GetAfterSalePaymentsAsync(afterSaleId))
+            .Where(x => x.PaymentStatus is PaymentStatus.Paid or PaymentStatus.PartiallyRefunded)
+            .Select(x => x.Id)
+            .ToHashSet();
+        return lines.Select(x => (x, paid.Contains(x.PaymentId))).ToList();
+    }
+
+    public async Task<decimal> SettleExchangeChargeOnCompletionAsync(int afterSaleId, CancellationToken cancellationToken)
+    {
+        var lines = await ChargeLinesWithStatusAsync(afterSaleId);
+        var charged = lines.Where(x => x.Paid && x.Line.Kind != AfterSaleChargeKind.PriceGap).Sum(x => x.Line.Amount);
+        if (charged <= 0m)
+            return 0m;
+
+        var afterSale = await LoadAsync(afterSaleId, cancellationToken);
+        var currency = (await _afterSalesRepository.GetOrderCurrencyAsync(afterSale.OrderId)) ?? "VND";
+        var actual = 0m;
+        foreach (var label in (await FindShipmentsAsync(afterSaleId, AfterSaleShipmentPurpose.Replacement))
+                     .Where(x => x.LabelPurchaseStatus == LabelPurchaseStatus.Purchased && x.ActualShippingRate != null))
+        {
+            actual += await ToCurrencyAsync(label.ActualShippingRate!.Value, label.ActualShippingCurrency ?? currency, currency, cancellationToken)
+                ?? throw new BadRequestException("Chưa quy đổi được phí gửi hàng đổi sang tiền tệ của đơn, thử lại sau.");
+        }
+
+        // Thu dư (nhãn rẻ hơn giá báo / kho không dùng tới) → hoàn đúng phần dư, ưu tiên khoản thu gộp rồi tới phần bù
+        // Quyết toán chạy lại (outbox at-least-once) chỉ ghi phần chưa hoàn: trừ các khoản thu dư đã ghi cho yêu cầu này
+        var alreadyRefunded = (await _paymentRefundService.GetAsync(null, 200, afterSaleId: afterSaleId))
+            .Where(x => x.Reason == PaymentRefundReason.AfterSaleChargeOverpaid && x.Status != PaymentRefundStatus.Cancelled)
+            .Sum(x => x.Amount);
+        var over = AfterSaleChargeRules.Overpaid(charged, actual) - alreadyRefunded;
+        if (over <= 0m)
+            return 0m;
+        var payments = (await _paymentRepository.GetAfterSalePaymentsAsync(afterSaleId))
+            .Where(x => x.Purpose is PaymentPurpose.AfterSaleExchangeCharge or PaymentPurpose.AfterSaleReplacementShipping)
+            .OrderByDescending(x => x.Purpose == PaymentPurpose.AfterSaleExchangeCharge)
+            .ThenBy(x => x.Id)
+            .ToList();
+        var left = over;
+        foreach (var payment in payments)
+        {
+            if (left <= 0m)
+                break;
+            left -= await _paymentRefundService.AddAfterSaleChargeOverpaidAsync(payment, left,
+                $"Hoàn phí gửi hàng đổi thu dư (đã thu {charged:N0}, nhãn thật {actual:N0} {currency})");
+        }
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return over - left;
     }
 
     // Khoản khách phải trả trước khi mua nhãn (phí thật của nhãn sắp mua): chưa có → tạo khoản VNPay + 409; chưa trả / trả thiếu → 409.
@@ -1051,6 +1247,10 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             ReturnShippingDifferenceAmount = afterSale.ReturnShippingDifferenceAmount,
             CustomerPaysReplacementShipping = afterSale.CustomerPaysReplacementShipping,
             ReplacementShippingAmount = afterSale.ReplacementShippingAmount,
+            ExchangeChargeAmount = afterSale.ExchangeChargeAmount,
+            ChargeLines = (await _chargeLines.GetAllAsync(q => q.Where(x => x.AfterSaleId == afterSale.Id).OrderBy(x => x.Id)))
+                .Select(x => new AfterSaleChargeLineDto(x.Id, x.PaymentId, x.Kind, x.WarehouseId, x.ShipmentId, x.Quantity, x.Amount))
+                .ToList(),
             SelfShipCarrier = afterSale.SelfShipCarrier,
             SelfShipTrackingCode = afterSale.SelfShipTrackingCode,
             Shipments = shipments.Select(x => new AfterSaleShipmentDto
@@ -1104,6 +1304,9 @@ public class AfterSaleLogisticsDto
     // Đổi vì đổi ý: khách chịu phí gửi hàng đổi + số đã yêu cầu trả trước (ExchangeShippingRules)
     public bool CustomerPaysReplacementShipping { get; set; }
     public decimal? ReplacementShippingAmount { get; set; }
+    // Khoản thu gộp của đổi hàng + từng dòng (chênh lệch / phí gửi từng kho / phần bù) để đối soát
+    public decimal? ExchangeChargeAmount { get; set; }
+    public List<AfterSaleChargeLineDto> ChargeLines { get; set; } = [];
     public string? SelfShipCarrier { get; set; }
     public string? SelfShipTrackingCode { get; set; }
 
@@ -1146,3 +1349,5 @@ public static class ReturnShippingPrepaymentRules
     public const string RefundNote = "Đã tạo khoản hoàn phần chênh phí ship khách trả trước (nhãn trả hàng chưa mua / đã hủy).";
     public const string KeptNote = "Không hoàn phần chênh phí ship khách trả trước: nhãn trả hàng vẫn còn hiệu lực ở hãng (hủy nhãn trước khi đóng nếu muốn hoàn).";
 }
+
+public sealed record AfterSaleChargeLineDto(int Id, int PaymentId, AfterSaleChargeKind Kind, int? WarehouseId, int? ShipmentId, int? Quantity, decimal Amount);
