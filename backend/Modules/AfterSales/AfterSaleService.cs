@@ -1008,14 +1008,16 @@ public class AfterSalesService : IAfterSalesService
         // đổi hàng: khách giữ quyền lợi promotion (decision 8)
         if (afterSale.AfterSaleType == AfterSaleType.Return)
         {
+            // Nghĩa vụ hoàn tiền theo giá thực trả (policy 6), cùng transaction với kiểm định. ✏️ 2026-11-01 (live P4, đơn 8113):
+            // ghi TRƯỚC RecordReturnAsync — phần tiền hàng của khách đổi ý tính theo ReturnedQuantity của dòng hàng (tracked), ghi
+            // nhận trả trước thì lần trả hết số lượng bị coi là vượt số đã mua (400)
+            await AddReturnRefundObligationAsync(afterSale);
+
             await _orderItemLifecycleService.RecordReturnAsync(
                 afterSale.OrderId,
                 afterSale.Item.OrderItemId,
                 afterSale.Item.ReturnQuantity,
                 "Trả hàng đạt kiểm định");
-
-            // Nghĩa vụ hoàn tiền theo giá thực trả (policy 6), cùng transaction với kiểm định
-            await AddReturnRefundObligationAsync(afterSale);
         }
         else
         {

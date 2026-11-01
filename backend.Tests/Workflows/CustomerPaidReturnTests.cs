@@ -23,13 +23,13 @@ public class CustomerPaidReturnTests
     }
 
     private static async Task<AfterSaleDetailDto> RequestAsync(AppHarness app, int orderId, ReturnReason reason,
-        ReturnMethod method = ReturnMethod.Carrier, bool payDifference = false)
+        ReturnMethod method = ReturnMethod.Carrier, bool payDifference = false, int quantity = 1)
     {
         var orderItemId = await OrderItemIdAsync(app, orderId);
         app.ActAs(CustomerId, "Customer");
         return await app.RunAsync(sp => AfterSales(sp).CreateReturnRequestAsync(new ReturnRequestModel
         {
-            OrderId = orderId, OrderItemId = orderItemId, ProductVariantId = 1, Quantity = 1, Reason = reason,
+            OrderId = orderId, OrderItemId = orderItemId, ProductVariantId = 1, Quantity = quantity, Reason = reason,
             PickUpAddressId = 1, ReturnMethod = method, PayShippingDifference = payDifference, ImageFiles = []
         }, default));
     }
@@ -88,6 +88,31 @@ public class CustomerPaidReturnTests
         var rows = await app.RunAsync(sp => sp.GetRequiredService<IPaymentRefundService>().GetAsync(null, 50, afterSaleId: request.AfterSaleId));
         Assert.Contains("Trừ phí gửi trả", rows[0].Note);
         Assert.Equal(stockBefore.OnHand + 1, (await AfterSaleLogisticsWorkflowTests.StockAsync(app, 1, 1)).OnHand);
+    }
+
+    // Live P4 (2026-11-01, đơn 8113): trả HẾT số lượng của dòng vì lý do phía khách từng 400 ở kiểm định — ghi nhận trả
+    // (ReturnedQuantity += qty) chạy trước nghĩa vụ hoàn, mà tiền hoàn tính đơn vị đã hoàn theo ReturnedQuantity
+    [Fact]
+    public async Task Returning_the_whole_line_for_a_customer_reason_refunds_all_units_minus_the_label()
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        await using var _ = app;
+        var stockBefore = await AfterSaleLogisticsWorkflowTests.StockAsync(app, 1, 1);
+
+        var request = await RequestAsync(app, orderId, ReturnReason.ChangeOfMind, quantity: 2);   // dòng mua 2, trả 2
+        await ApproveAsync(app, request.AfterSaleId);
+        var prepared = await app.RunAsync(sp => Logistics(sp).PrepareReturnShipmentAsync(request.AfterSaleId, default));
+        var tracking = await AfterSaleLogisticsWorkflowTests.BuyLabelAsync(app, Assert.Single(prepared.Shipments));
+        Assert.True(await AfterSaleLogisticsWorkflowTests.TrackAsync(app, tracking, ShipmentStatus.Delivered));
+        await InspectPassAsync(app, request.AfterSaleId);
+
+        await using var db = app.CreateDbContext();
+        var item = await db.OrderItems.AsNoTracking().SingleAsync(x => x.OrderID == orderId && x.ProductVariantID == 1);
+        Assert.Equal(2, item.ReturnedQuantity);
+        var refund = await RefundAsync(app, request.AfterSaleId);
+        Assert.Equal(OrderItemPricing.PaidProductAmount(item) - 5m * TestFixtures.TestUsdToVndRate, refund.Product);
+        Assert.Equal((0m, refund.Product), (refund.Shipping, refund.Total));
+        Assert.Equal(stockBefore.OnHand + 2, (await AfterSaleLogisticsWorkflowTests.StockAsync(app, 1, 1)).OnHand);
     }
 
     // (giá nhãn, khách đã trả riêng, tiền hàng) → điều chỉnh: dương = trừ, âm = hoàn lại phần trả dư; shop không bù
