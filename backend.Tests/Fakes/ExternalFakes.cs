@@ -106,6 +106,9 @@ public sealed class FakeShippingProvider : IShippingProvider
     // tới trong lúc request 1 chờ provider, hoặc DB hỏng ngay sau khi provider đã bán.
     public Func<Task>? DuringBuy { get; set; }
 
+    // Chạy khi provider "đang báo giá": mô phỏng việc khác (mở link, IPN) xảy ra trong lúc chờ hãng trả lời
+    public Func<Task>? DuringRates { get; set; }
+
     // Label đã "bán" theo external shipment id (để LookupPurchasedLabelsAsync trả lại khi đối soát)
     public Dictionary<string, ExternalShipment> Sold { get; } = [];
 
@@ -122,15 +125,17 @@ public sealed class FakeShippingProvider : IShippingProvider
 
     public Task<ShippingRateResponse> GetMultiParcelShippingRatesAsync(CreateShippingRateDto request) => Rates(request);
 
-    private Task<ShippingRateResponse> Rates(CreateShippingRateDto request)
+    private async Task<ShippingRateResponse> Rates(CreateShippingRateDto request)
     {
         RateRequests.Add(request);
         if (FailRatesWith != null)
             throw FailRatesWith;
+        if (DuringRates != null)
+            await DuringRates();
 
         var call = Interlocked.Increment(ref _sequence);
         var parcels = Math.Max(1, request.ParcelSpec?.Count ?? 1);
-        return Task.FromResult(new ShippingRateResponse
+        return new ShippingRateResponse
         {
             ExternalOrderId = parcels > 1 ? $"order_test_{call}" : null,
             Shipments = Enumerable.Range(0, parcels)
@@ -148,7 +153,7 @@ public sealed class FakeShippingProvider : IShippingProvider
                     DeliveryDays = t.Days
                 })
                 .ToList()
-        });
+        };
     }
 
     public Task<LabelBoughtResult> BuyLabelAsync(BuyLabelRequest request, CancellationToken cancellationToken) => Buy(request);
@@ -239,18 +244,48 @@ public sealed class FailingSaveInterceptor : Microsoft.EntityFrameworkCore.Diagn
 {
     public bool FailNextSave { get; set; }
 
-    public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+    // Chạy một lần ngay trước lần SaveChanges kế tiếp: mô phỏng request khác commit xen vào giữa lúc đọc và lúc ghi
+    public Func<Task>? BeforeNextSave { get; set; }
+
+    public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
         Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
         Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result,
         CancellationToken cancellationToken = default)
     {
+        if (BeforeNextSave is { } hook)
+        {
+            BeforeNextSave = null;
+            await hook();
+        }
+
         if (FailNextSave)
         {
             FailNextSave = false;
             throw new Microsoft.EntityFrameworkCore.DbUpdateException("simulated database failure");
         }
 
-        return base.SavingChangesAsync(eventData, result, cancellationToken);
+        return await base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+}
+
+// Chạy một lần ngay trước khi mở transaction kế tiếp (SQLite test dùng một connection: không xen được khi transaction đã mở)
+public sealed class TransactionHookInterceptor : Microsoft.EntityFrameworkCore.Diagnostics.DbTransactionInterceptor
+{
+    public Func<Task>? BeforeNextTransaction { get; set; }
+
+    public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbTransaction>> TransactionStartingAsync(
+        System.Data.Common.DbConnection connection,
+        Microsoft.EntityFrameworkCore.Diagnostics.TransactionStartingEventData eventData,
+        Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbTransaction> result,
+        CancellationToken cancellationToken = default)
+    {
+        if (BeforeNextTransaction is { } hook)
+        {
+            BeforeNextTransaction = null;
+            await hook();
+        }
+
+        return result;
     }
 }
 

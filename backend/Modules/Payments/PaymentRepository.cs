@@ -85,7 +85,8 @@ public class PaymentRepository
             .AsNoTracking()
             .Where(x =>
                 x.AfterSaleId != null &&
-                x.PaymentStatus == PaymentStatus.Pending &&
+                // Khoản đã miễn / yêu cầu đã đóng: link cũ vẫn có thể đã thu tiền → vẫn hỏi cổng (điều kiện giao dịch Pending ở dưới)
+                (x.PaymentStatus == PaymentStatus.Pending || x.PaymentStatus == PaymentStatus.Cancelled) &&
                 (x.NextReconcileAt == null || x.NextReconcileAt <= now) &&
                 transactions.Any(t =>
                     t.PaymentId == x.Id &&
@@ -101,11 +102,14 @@ public class PaymentRepository
 
     public async Task<List<Payment>> GetUnresolvedAfterSalePaymentsAsync(bool reviewOnly, CancellationToken cancellationToken = default)
     {
+        var transactions = _storeDbContext.Set<PaymentTransaction>();
+
         return await _dbSet
             .AsNoTracking()
             .Where(x =>
                 x.AfterSaleId != null &&
-                x.PaymentStatus == PaymentStatus.Pending &&
+                (x.PaymentStatus == PaymentStatus.Pending ||
+                 (x.PaymentStatus == PaymentStatus.Cancelled && transactions.Any(t => t.PaymentId == x.Id && t.PaymentStatus == PaymentStatus.Pending))) &&
                 x.ReconcileAttempts > 0 &&
                 (!reviewOnly || x.ReconcileReviewRequiredAt != null))
             .OrderByDescending(x => x.ReconcileReviewRequiredAt != null)

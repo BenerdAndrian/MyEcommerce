@@ -531,6 +531,8 @@ public static class ApplicationServiceRegistration
         // 2026-11-01: trả hàng do khách — chặn mua nhãn trả khi phí thật vượt phần trừ được (khách trả phần chênh trước)
         services.AddScoped<IAfterSaleLabelPurchaseGuard, CustomerPaidReturnLabelGuard>();
         services.AddScoped<IAfterSalePaymentPreparer, ExchangeChargePaymentPreparer>();
+        services.AddScoped<AfterSaleChargeObligations>();
+        services.AddScoped<IAfterSalePaymentPolicy>(sp => sp.GetRequiredService<AfterSaleChargeObligations>());
 
         // Reviews / social
         services.AddScoped<ICommentRepository, CommentRepository>();

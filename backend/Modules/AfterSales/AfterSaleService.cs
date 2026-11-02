@@ -822,11 +822,25 @@ public class AfterSalesService : IAfterSalesService
         string note,
         CancellationToken cancellationToken)
     {
+        try
+        {
+            return await CloseNotReturnedOnceAsync(afterSalesId, note, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // IPN vừa ghi nhận tiền của khoản đang chờ: đọc lại rồi đóng theo trạng thái mới (lần nữa vẫn đụng thì 409)
+            _unitOfWork.ClearChangeTracker();
+            return await CloseNotReturnedOnceAsync(afterSalesId, note, cancellationToken);
+        }
+    }
+
+    private async Task<AfterSaleDetailDto> CloseNotReturnedOnceAsync(int afterSalesId, string note, CancellationToken cancellationToken)
+    {
         var afterSale = await GetAfterSaleOrThrowAsync(afterSalesId, cancellationToken);
 
         AfterSaleDeadlineRules.CloseNotReturned(afterSale, Now(), note);
-        // AS1: tiền khách đã trả trước phần chênh phí ship trả hàng (cùng lần lưu với việc đóng)
-        if (await _logistics.SettleReturnShippingPrepaymentOnCloseAsync(afterSale, cancellationToken) is { } prepaymentNote)
+        // AS1 + khoản chưa trả: cùng lần lưu với việc đóng
+        if (await _logistics.SettleChargesOnCloseAsync(afterSale, cancellationToken) is { } prepaymentNote)
             afterSale.ResolutionNote = $"{note} — {prepaymentNote}";
 
         await SaveAndFinalizeOrderAsync(

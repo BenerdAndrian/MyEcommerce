@@ -16,7 +16,7 @@ public class ExchangeShippingTests
     internal static Task SetPayerAsync(AppHarness app, ExchangeShippingPayer payer) =>
         SetSettingAsync(app, BusinessSettingKeys.AfterSalesChangeOfMindExchangeShipping, (int)payer);
 
-    private static async Task SetSettingAsync(AppHarness app, string key, int value)
+    internal static async Task SetSettingAsync(AppHarness app, string key, int value)
     {
         await using var db = app.CreateDbContext();
         var row = await db.Set<BusinessSetting>().SingleOrDefaultAsync(x => x.Key == key);
@@ -299,7 +299,7 @@ public class ExchangeShippingTests
         return "";
     }
 
-    private static async Task PrepayAndShipReturnAsync(AppHarness app, int afterSaleId)
+    internal static async Task PrepayAndShipReturnAsync(AppHarness app, int afterSaleId)
     {
         await app.ActAsAdminOperatorAsync(1);
         var returnShipment = Assert.Single((await app.RunAsync(sp => Logistics(sp).PrepareReturnShipmentAsync(afterSaleId, default))).Shipments);

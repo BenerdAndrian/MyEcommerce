@@ -31,6 +31,7 @@ public sealed class AppHarness : IAsyncDisposable
     public FakeVnPayApiHandler VnPayApi { get; } = new();
     public TestCurrentUser CurrentUser { get; } = new();
     public FailingSaveInterceptor SaveFailure { get; } = new();
+    public TransactionHookInterceptor TransactionHook { get; } = new();
     public FakeCloudStorage Storage { get; } = new();
     public FakeDocumentStorage Documents { get; } = new();
     public RecordingPushChannel Pushes { get; } = new();
@@ -86,7 +87,7 @@ public sealed class AppHarness : IAsyncDisposable
         builder.Configuration.AddInMemoryCollection(settings);
 
         builder.Services.AddSingleton<IConnectionMultiplexer>(_ => throw new InvalidOperationException("no redis in tests"));
-        builder.Services.AddScoped(sp => _db.CreateContext(SaveFailure, sp.GetRequiredService<DomainEventOutboxInterceptor>(), sp.GetRequiredService<AfterCommitInterceptor>(), sp.GetRequiredService<OrderAuditInterceptor>()));
+        builder.Services.AddScoped(sp => _db.CreateContext(SaveFailure, TransactionHook, sp.GetRequiredService<DomainEventOutboxInterceptor>(), sp.GetRequiredService<AfterCommitInterceptor>(), sp.GetRequiredService<OrderAuditInterceptor>()));
         builder.Services.AddApplicationServices(builder.Configuration);
 
         builder.Services.RemoveAll<IRedisService>();

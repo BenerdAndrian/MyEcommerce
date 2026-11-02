@@ -1195,7 +1195,7 @@ public class PaymentRefundService : IPaymentRefundService
                 transaction.PaymentStatus = PaymentStatus.Refunded;
         }
 
-        if (refund.Reason is PaymentRefundReason.DuplicatePayment or PaymentRefundReason.SupersededAmount)
+        if (!PaymentRefundStatusRules.CountsAgainstPayment(refund.Reason))
             return;
 
         var payment = await _paymentRepository.GetByIdAsync(refund.PaymentId);
@@ -1205,21 +1205,24 @@ public class PaymentRefundService : IPaymentRefundService
         var completed = (await _refundRepository.GetAllAsync(q => q.Where(x =>
                 x.PaymentId == payment.Id &&
                 x.Id != refund.Id &&
-                x.Status == PaymentRefundStatus.Completed &&
-                (x.Reason == PaymentRefundReason.OrderCancelled ||
-                 x.Reason == PaymentRefundReason.PaymentAfterCancellation ||
-                 x.Reason == PaymentRefundReason.AfterSaleReturn))))
+                x.Status == PaymentRefundStatus.Completed)))
+            .Where(x => PaymentRefundStatusRules.CountsAgainstPayment(x.Reason))
             .Sum(x => x.Amount) + refund.Amount;
 
-        var status = completed >= payment.Amount
-            ? PaymentStatus.Refunded
-            : PaymentStatus.PartiallyRefunded;
+        payment.PaymentStatus = PaymentRefundStatusRules.ForPayment(payment.Amount, completed);
 
-        payment.PaymentStatus = status;
+        // P5: hoàn khoản thu after-sale không phải hoàn tiền của đơn: đơn giữ nguyên trạng thái thanh toán
+        if (payment.AfterSaleId != null)
+            return;
+
+        var orderPayments = await _paymentRepository.GetAllAsync(q => q.Where(x => x.OrderId == refund.OrderId && x.AfterSaleId == null));
+        var status = PaymentRefundStatusRules.ForOrder(orderPayments
+            .Select(x => x.Id == payment.Id ? payment.PaymentStatus : x.PaymentStatus)
+            .ToList());
 
         var order = await _orderRepository.GetByIdAsync(refund.OrderId);
-        if (order != null)
-            order.PaymentStatus = status;
+        if (order != null && status != null)
+            order.PaymentStatus = status.Value;
     }
 
     private async Task<PaymentRefund> GetForUpdateAsync(int refundId) =>

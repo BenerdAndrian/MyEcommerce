@@ -112,6 +112,7 @@ public class OnlinePaymentService : IOnlinePaymentService
 
     // 2026-11-01: module after-sales cập nhật khoản thu trước khi mở link (vd. báo lại phí gửi hàng đổi quá hạn) — Payments không biết chi tiết
     private readonly IEnumerable<IAfterSalePaymentPreparer> _afterSalePreparers;
+    private readonly IAfterSalePaymentPolicy? _afterSalePaymentPolicy;
 
     public OnlinePaymentService(
         IPaymentProviderRegistry providers,
@@ -124,9 +125,11 @@ public class OnlinePaymentService : IOnlinePaymentService
         ILogger<OnlinePaymentService> logger,
         IPaymentRefundService paymentRefundService,
         IOptions<UnpaidOrderOptions> reconcileOptions,
-        IEnumerable<IAfterSalePaymentPreparer>? afterSalePreparers = null)
+        IEnumerable<IAfterSalePaymentPreparer>? afterSalePreparers = null,
+        IAfterSalePaymentPolicy? afterSalePaymentPolicy = null)
     {
         _afterSalePreparers = afterSalePreparers ?? [];
+        _afterSalePaymentPolicy = afterSalePaymentPolicy;
         _providers = providers;
         _paymentRepository = paymentRepository;
         _paymentMethodRepository = paymentMethodRepository;
@@ -204,9 +207,21 @@ public class OnlinePaymentService : IOnlinePaymentService
 
     public async Task<string> CreateAfterSalePaymentUrlAsync(int afterSaleId, string clientIp)
     {
-        var payments = await _paymentRepository.GetAfterSalePaymentsAsync(afterSaleId);
-        var due = payments.FirstOrDefault(x => x.PaymentStatus == PaymentStatus.Pending)
-            ?? throw new BadRequestException("Yêu cầu after-sale không có khoản cần thanh toán.");
+        var open = (await _paymentRepository.GetAfterSalePaymentsAsync(afterSaleId))
+            .Where(x => x.PaymentStatus == PaymentStatus.Pending)
+            .ToList();
+
+        if (open.Count == 0)
+            throw new BadRequestException("Yêu cầu after-sale không có khoản cần thanh toán.");
+
+        var order = await _orderRepository.GetByIdAsync(open[0].OrderId)
+            ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
+
+        if (order.UserID != _currentUserService.UserId)
+            throw new ForbiddenException("Yêu cầu after-sale không thuộc về bạn.");
+
+        // Chỉ khoản còn hiệu lực (đúng trạng thái nghiệp vụ, đúng số tiền đã chốt) mới được mở phiên thanh toán
+        var due = await FirstCollectibleAsync(open);
 
         var provider =
             await ProviderForAsync(due)
@@ -215,15 +230,15 @@ public class OnlinePaymentService : IOnlinePaymentService
         if (!provider.IsConfigured)
             throw new BadRequestException($"Cổng thanh toán {provider.Code} chưa được cấu hình.");
 
-        var order = await _orderRepository.GetByIdAsync(due.OrderId)
-            ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
-
-        if (order.UserID != _currentUserService.UserId)
-            throw new ForbiddenException("Yêu cầu after-sale không thuộc về bạn.");
-
         foreach (var preparer in _afterSalePreparers)
             await preparer.PrepareAsync(afterSaleId, CancellationToken.None);
         due = (await _paymentRepository.GetAfterSalePaymentsAsync(afterSaleId)).Single(x => x.Id == due.Id);
+
+        if (due.PaymentStatus != PaymentStatus.Pending)
+            throw new BadRequestException("Khoản này đã được thanh toán.");
+
+        // Báo lại phí vừa đổi số tiền: kiểm lại với số vừa chốt
+        await FirstCollectibleAsync([due]);
 
         if (provider.ValidateAmount(due.Amount, order.Currency) is { } invalid)
             throw new BadRequestException(invalid);
@@ -268,6 +283,24 @@ public class OnlinePaymentService : IOnlinePaymentService
             clientIp,
             utcNow,
             utcNow.AddMinutes(provider.LinkLifetimeMinutes)));
+    }
+
+    private async Task<string?> WhyNotCollectibleAsync(Payment payment) =>
+        _afterSalePaymentPolicy == null ? null : await _afterSalePaymentPolicy.WhyNotCollectibleAsync(payment, CancellationToken.None);
+
+    private async Task<Payment> FirstCollectibleAsync(IReadOnlyList<Payment> payments)
+    {
+        string? firstReason = null;
+
+        foreach (var payment in payments)
+        {
+            var reason = await WhyNotCollectibleAsync(payment);
+            if (reason == null)
+                return payment;
+            firstReason ??= reason;
+        }
+
+        throw new BadRequestException(firstReason!);
     }
 
     private async Task<PaymentTransaction> AddPendingTransactionAsync(Payment payment, DateTime utcNow)
@@ -411,7 +444,8 @@ public class OnlinePaymentService : IOnlinePaymentService
             return PaymentCallbackOutcome.Confirmed;
         }
 
-        if (payment.PaymentStatus == PaymentStatus.Paid)
+        // P5: kể cả khoản đã hoàn (một phần): không được ghi đè về Paid làm mất dấu lần hoàn trước
+        if (payment.PaymentStatus is PaymentStatus.Paid or PaymentStatus.PartiallyRefunded or PaymentStatus.Refunded)
         {
             // Đã có giao dịch khác thanh toán thành công: tiền lần này cần hoàn
             transaction.PaymentStatus = PaymentStatus.Paid;
@@ -434,6 +468,39 @@ public class OnlinePaymentService : IOnlinePaymentService
             await _unitOfWork.SaveChangesAsync();
 
             return PaymentCallbackOutcome.AlreadyProcessed;
+        }
+
+        // P5: khoản after-sale hết hiệu lực (đã miễn / đóng, sai trạng thái nghiệp vụ, sai số tiền đã chốt) mà cổng đã thu: tiền thừa, nghĩa vụ hoàn.
+        // Khoản để Cancelled: không tính là đã thu của yêu cầu (quyết toán thu dư không hoàn lần hai); dấu tiền nằm ở giao dịch + khoản hoàn
+        var notCollectible = payment.AfterSaleId == null
+            ? null
+            : payment.PaymentStatus == PaymentStatus.Cancelled
+                ? "khoản đã được miễn hoặc đã đóng"
+                : await WhyNotCollectibleAsync(payment);
+
+        if (notCollectible != null)
+        {
+            transaction.PaymentStatus = PaymentStatus.Paid;
+            payment.PaymentStatus = PaymentStatus.Cancelled;
+
+            _logger.LogWarning(
+                "{Provider}: khoản thu after-sale {PaymentId} hết hiệu lực ({Reason}) nhưng thanh toán thành công ({TransactionNo}); cần hoàn tiền.",
+                providerCode,
+                payment.Id,
+                notCollectible,
+                providerTransactionNo);
+
+            await _paymentRefundService.AddObligationAsync(
+                payment,
+                transaction,
+                transaction.Amount,
+                await OrderCurrencyAsync(payment.OrderId),
+                PaymentRefundReason.PaymentAfterCancellation,
+                $"{keyPrefix}:after-cancel:txn:{transaction.Id}");
+
+            await _unitOfWork.SaveChangesAsync();
+
+            return PaymentCallbackOutcome.Confirmed;
         }
 
         transaction.PaymentStatus = PaymentStatus.Paid;
@@ -642,7 +709,8 @@ public class OnlinePaymentService : IOnlinePaymentService
         if (payment?.PaymentStatus == PaymentStatus.Paid)
             return new PaymentReconcileResult(PaymentReconcileOutcome.Paid, "paid (recorded concurrently)");
 
-        if (payment == null || payment.PaymentStatus != PaymentStatus.Pending)
+        // Khoản đã miễn vẫn được hỏi tiếp (link cũ có thể đã thu tiền)
+        if (payment == null || payment.PaymentStatus is not (PaymentStatus.Pending or PaymentStatus.Cancelled))
             return Unknown(reason);
 
         var needsReview = UnpaidOrderExpiryRules.RecordUnresolved(payment, reason, utcNow, _reconcileOptions);
@@ -725,6 +793,10 @@ public class OnlinePaymentService : IOnlinePaymentService
 
         // Giao dịch mang số tiền cũ (superseded) chỉ sinh nghĩa vụ hoàn, payment vẫn chưa thanh toán
         var payment = await _paymentRepository.GetByIdAsync(transaction.PaymentId);
+
+        // Tiền về khi khoản after-sale không còn nhận tiền: giao dịch đã thu (đừng đóng thành Failed), đã có nghĩa vụ hoàn
+        if (payment is { AfterSaleId: not null, PaymentStatus: PaymentStatus.Cancelled })
+            return new PaymentReconcileResult(PaymentReconcileOutcome.Paid, "paid after the charge was closed (refund obligation)");
 
         return payment?.PaymentStatus == PaymentStatus.Paid
             ? new PaymentReconcileResult(PaymentReconcileOutcome.Paid, status.Reason)

@@ -51,7 +51,7 @@ public interface IAfterSaleLogisticsService
     Task<decimal> CustomerReturnShippingDeductionAsync(AfterSales afterSale, decimal productRefund, CancellationToken cancellationToken);
     // AS1: đóng yêu cầu khi khách không gửi trả — khách đã trả trước phần chênh phí ship và nhãn trả chưa mua / đã hủy → ghi khoản
     // hoàn toàn bộ (Pending). Trả câu ghi chú cho yêu cầu (null = không có khoản trả trước). Caller SaveChanges.
-    Task<string?> SettleReturnShippingPrepaymentOnCloseAsync(AfterSales afterSale, CancellationToken cancellationToken);
+    Task<string?> SettleChargesOnCloseAsync(AfterSales afterSale, CancellationToken cancellationToken);
 }
 
 public class SelfShipSubmitDto
@@ -448,6 +448,12 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         var afterSale = await LoadAsync(afterSaleId, cancellationToken);
         var currency = (await _afterSalesRepository.GetOrderCurrencyAsync(afterSale.OrderId)) ?? "VND";
         var fresh = await QuoteShippingLinesAsync(afterSale, currency, now, cancellationToken);
+        // Hỏi hãng mất vài giây: trong lúc đó request khác có thể đã mở link theo giá cũ / IPN đã tới → giữ nguyên khoản (đổi số tiền lúc này thành "tiền sai số")
+        if ((await _paymentTransactions.GetAllAsync(q => q.Where(x => x.PaymentId == payment.Id))).Count > 0)
+        {
+            _unitOfWork.ClearChangeTracker();
+            return;
+        }
         foreach (var old in shipping.Where(x => fresh.All(f => f.WarehouseId != x.WarehouseId)))
             _chargeLines.Delete(old);
         foreach (var line in fresh)
@@ -464,7 +470,17 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         var tracked = (await _paymentRepository.GetAllAsync(q => q.AsTracking().Where(x => x.Id == payment.Id))).Single();
         tracked.Amount = lines.Where(x => x.Kind == AfterSaleChargeKind.PriceGap).Sum(x => x.Amount) + fresh.Sum(x => x.Amount);
         afterSale.ExchangeChargeAmount = tracked.Amount;
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Trạng thái khoản vừa đổi ngay trước khi ghi (concurrency token): không đổi gì, caller đọc lại
+            _unitOfWork.ClearChangeTracker();
+            _logger.LogInformation("After-sale {Id}: khoản gộp vừa đổi trạng thái, bỏ qua báo lại phí.", afterSaleId);
+            return;
+        }
         _logger.LogInformation("After-sale {Id}: báo lại phí gửi hàng đổi (quá {Hours} giờ), khoản gộp = {Amount}.", afterSaleId, validHours, tracked.Amount);
     }
 
@@ -775,8 +791,13 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
     // VOID LABEL
     // =========================================================
 
-    public async Task<string?> SettleReturnShippingPrepaymentOnCloseAsync(AfterSales afterSale, CancellationToken cancellationToken)
+    // Đóng yêu cầu: khoản chưa trả → Cancelled cùng lần lưu với việc đóng. PaymentStatus là concurrency token nên đua với IPN có kết cục rõ ràng:
+    // IPN ghi trước → việc đóng thua, chạy lại thấy Paid → hoàn theo AS1; đóng ghi trước → IPN thua, cổng gửi lại thấy Cancelled → nghĩa vụ hoàn
+    public async Task<string?> SettleChargesOnCloseAsync(AfterSales afterSale, CancellationToken cancellationToken)
     {
+        foreach (var open in await _paymentRepository.GetAllAsync(q => q.AsTracking().Where(x => x.AfterSaleId == afterSale.Id && x.PaymentStatus == PaymentStatus.Pending)))
+            open.PaymentStatus = PaymentStatus.Cancelled;
+
         var paid = await _paymentRepository.GetAfterSalePaymentAsync(afterSale.Id, PaymentPurpose.AfterSaleReturnShippingDifference);
         if (paid == null || paid.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.PartiallyRefunded))
             return null;
