@@ -7,7 +7,7 @@ import { Badge, Skeleton } from "@/components/ui/feedback";
 import { getCategories, getProductDetail, getProducts } from "@/features/catalog/catalog-api";
 import { ProductGrid } from "@/features/catalog/product-card";
 import { ProductGallery } from "@/features/catalog/product-gallery";
-import { PurchasePanel } from "@/features/catalog/purchase-panel";
+import { ProductPurchase } from "@/features/cart/product-purchase";
 import type { Category } from "@/features/catalog/types";
 import { SectionHeading } from "@/features/home/section-heading";
 
@@ -106,7 +106,7 @@ async function ProductDetail({ params }: { params: Params }) {
               </div>
             </div>
 
-            <PurchasePanel product={product} variants={variants} options={options} />
+            <ProductPurchase product={product} variants={variants} options={options} />
 
             {product.description ? (
               <div className="space-y-2 border-t border-border pt-6">
