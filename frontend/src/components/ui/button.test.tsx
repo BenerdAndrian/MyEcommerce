@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import Link from "next/link";
 import { describe, expect, it } from "vitest";
 import { Button } from "./button";
 
@@ -6,7 +7,7 @@ describe("Button", () => {
   it("asChild: hiển thị phần tử con với style của nút", () => {
     render(
       <Button asChild variant="accent">
-        <a href="/products">Xem sản phẩm</a>
+        <Link href="/products">Xem sản phẩm</Link>
       </Button>,
     );
     const link = screen.getByRole("link", { name: "Xem sản phẩm" });
