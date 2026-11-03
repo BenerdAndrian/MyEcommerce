@@ -1,47 +1,31 @@
 @import "tailwindcss";
 
-/* Design token: màu khai báo MỘT chỗ (biến CSS), component chỉ dùng tên (bg-primary, text-danger…).
-   Đổi thương hiệu / chế độ tối = đổi biến ở đây, không sửa component. */
+/* Design token: màu khai báo MỘT chỗ (biến CSS), component chỉ dùng tên (bg-primary, bg-accent, text-sale…).
+   Phong cách: nền kem ấm, chữ đen đậm, điểm nhấn xanh chanh, nút bo tròn (pill), khối tối cho banner / footer.
+   Đổi thương hiệu = đổi biến ở đây, không sửa component. */
 :root {
-  --background: #ffffff;
-  --foreground: #0f172a;
+  color-scheme: light;
+  --background: #f6f4ef;
+  --foreground: #111111;
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --border: #e2e8f0;
-  --ring: #2563eb;
-  --primary: #2563eb;
+  --card-foreground: #111111;
+  --muted: #edeae3;
+  --muted-foreground: #6b675f;
+  --border: #e2ddd2;
+  --ring: #111111;
+  --primary: #111111;
   --primary-foreground: #ffffff;
-  --secondary: #e0e7ff;
-  --secondary-foreground: #1e3a8a;
-  --info: #0369a1;
+  --secondary: #e8e3d8;
+  --secondary-foreground: #111111;
+  --accent: #d7f205;
+  --accent-foreground: #111111;
+  --ink: #111111;
+  --ink-foreground: #f6f4ef;
+  --info: #1d4ed8;
   --success: #15803d;
   --warning: #b45309;
-  --danger: #dc2626;
+  --danger: #e5372b;
   --danger-foreground: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b1120;
-    --foreground: #e2e8f0;
-    --card: #111827;
-    --card-foreground: #e2e8f0;
-    --muted: #1e293b;
-    --muted-foreground: #94a3b8;
-    --border: #334155;
-    --ring: #60a5fa;
-    --primary: #3b82f6;
-    --primary-foreground: #ffffff;
-    --secondary: #1e3a8a;
-    --secondary-foreground: #e0e7ff;
-    --info: #38bdf8;
-    --success: #4ade80;
-    --warning: #fbbf24;
-    --danger: #f87171;
-    --danger-foreground: #0b1120;
-  }
 }
 
 @theme inline {
@@ -57,15 +41,38 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
   --color-info: var(--info);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
-  --font-sans: var(--font-app), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-bvp), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), var(--font-bvp), ui-sans-serif, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* Tiêu đề kiểu poster: chữ đậm, in hoa, sát dòng */
+@utility display {
+  font-family: var(--font-archivo), var(--font-bvp), sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+}
+
+/* Nhãn nhỏ phía trên tiêu đề */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted-foreground);
 }

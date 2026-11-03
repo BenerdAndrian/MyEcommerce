@@ -3,12 +3,7 @@ import { cn } from "@/lib/cn";
 // Thẻ (card) ghép từ các phần nhỏ: Card > CardHeader (CardTitle, CardDescription) > CardContent > CardFooter.
 // Ghép tự do, mỗi phần nhận className để chỉnh riêng.
 export function Card({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      className={cn("rounded-lg border border-border bg-card text-card-foreground shadow-sm", className)}
-      {...props}
-    />
-  );
+  return <div className={cn("rounded-2xl border border-border bg-card text-card-foreground", className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
@@ -16,7 +11,7 @@ export function CardHeader({ className, ...props }: React.ComponentProps<"div">)
 }
 
 export function CardTitle({ className, ...props }: React.ComponentProps<"h3">) {
-  return <h3 className={cn("text-lg font-semibold leading-tight", className)} {...props} />;
+  return <h3 className={cn("display text-2xl", className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: React.ComponentProps<"p">) {

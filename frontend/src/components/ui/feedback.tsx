@@ -4,18 +4,24 @@ import { cn } from "@/lib/cn";
 
 // Nhãn (Badge), hộp thông báo (Alert), khung chờ (Skeleton): các mảnh phản hồi trạng thái dùng chung.
 
-export const badgeVariants = cva("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", {
-  variants: {
-    tone: {
-      neutral: "bg-muted text-foreground",
-      info: "bg-info/15 text-info",
-      success: "bg-success/15 text-success",
-      warning: "bg-warning/15 text-warning",
-      danger: "bg-danger/15 text-danger",
+export const badgeVariants = cva(
+  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide",
+  {
+    variants: {
+      tone: {
+        neutral: "bg-muted text-foreground",
+        // Xanh chanh: nhãn nổi bật (mới, bán chạy)
+        accent: "bg-accent text-accent-foreground",
+        ink: "bg-ink text-ink-foreground",
+        info: "bg-info/15 text-info",
+        success: "bg-success/15 text-success",
+        warning: "bg-warning/15 text-warning",
+        danger: "bg-danger/15 text-danger",
+      },
     },
+    defaultVariants: { tone: "neutral" },
   },
-  defaultVariants: { tone: "neutral" },
-});
+);
 
 export type Tone = NonNullable<VariantProps<typeof badgeVariants>["tone"]>;
 
@@ -51,7 +57,7 @@ export function Alert({
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
-      className={cn("flex gap-3 rounded-md border p-3 text-sm", alertTones[tone].box, className)}
+      className={cn("flex gap-3 rounded-xl border p-3 text-sm", alertTones[tone].box, className)}
     >
       <Icon className={cn("mt-0.5 size-4 shrink-0", alertTones[tone].icon)} aria-hidden />
       <div className="space-y-1">
@@ -63,5 +69,5 @@ export function Alert({
 }
 
 export function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("animate-pulse rounded-md bg-muted", className)} aria-hidden {...props} />;
+  return <div className={cn("animate-pulse rounded-xl bg-muted", className)} aria-hidden {...props} />;
 }

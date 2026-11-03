@@ -21,9 +21,7 @@ export function Money({
     original !== null && original !== undefined && amount !== null && amount !== undefined && original > amount;
   return (
     <span className={cn("inline-flex items-baseline gap-2", className)}>
-      <span className={cn("font-semibold tabular-nums", discounted && "text-danger")}>
-        {formatMoney(amount, currency)}
-      </span>
+      <span className={cn("font-bold tabular-nums", discounted && "text-danger")}>{formatMoney(amount, currency)}</span>
       {discounted ? (
         <s className="text-sm text-muted-foreground tabular-nums">{formatMoney(original, currency)}</s>
       ) : null}
@@ -55,7 +53,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-10 text-center",
+        "flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-card/60 p-10 text-center",
         className,
       )}
     >
@@ -83,7 +81,7 @@ export function PageHeader({
   return (
     <div className={cn("flex flex-wrap items-end justify-between gap-4", className)}>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="display text-3xl">{title}</h1>
         {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex gap-2">{actions}</div> : null}

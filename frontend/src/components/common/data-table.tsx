@@ -40,16 +40,16 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn("overflow-x-auto rounded-lg border border-border", className)}>
+    <div className={cn("overflow-x-auto rounded-2xl border border-border bg-card", className)}>
       <table className="w-full text-sm">
-        <thead className="bg-muted/60">
+        <thead className="bg-muted/70">
           <tr>
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
                 className={cn(
-                  "px-4 py-3 font-medium text-muted-foreground",
+                  "px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground",
                   alignClass[column.align ?? "left"],
                   column.className,
                 )}
