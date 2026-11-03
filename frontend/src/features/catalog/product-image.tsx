@@ -1,7 +1,20 @@
 import Image from "next/image";
 import { cn } from "@/lib/cn";
 
-// Ảnh sản phẩm / danh mục: ảnh thật (Cloudinary, tối ưu bởi next/image) hoặc ô thay thế có chữ cái đầu khi chưa có ảnh.
+const optimizedHosts = new Set((process.env.IMAGE_REMOTE_HOSTS ?? "").split(",").filter(Boolean));
+
+// Ảnh từ host đã khai báo → next/image tối ưu (resize, webp). Host khác (vd. ảnh mẫu dev, link admin dán vào)
+// → hiển thị nguyên bản thay vì ném lỗi làm hỏng cả trang.
+export function isOptimizableImage(src: string): boolean {
+  try {
+    const url = new URL(src);
+    return url.protocol === "https:" && optimizedHosts.has(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+// Ảnh sản phẩm / danh mục: ảnh thật hoặc ô thay thế có chữ cái đầu khi chưa có ảnh.
 // Khung giữ tỉ lệ cố định để lưới không bị nhảy khi ảnh tải.
 export function ProductImage({
   src,
@@ -25,6 +38,7 @@ export function ProductImage({
           fill
           sizes={sizes}
           priority={priority}
+          unoptimized={!isOptimizableImage(src)}
           className="object-cover transition-transform duration-500 group-hover:scale-105"
         />
       ) : (

@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   // Không tự sinh AGENTS.md khi chạy `next dev`
   agentRules: false,
   partialPrefetching: true,
+  // Cho component ảnh biết host nào được tối ưu; ảnh từ host khác vẫn hiện (không tối ưu) thay vì làm lỗi trang
+  env: { IMAGE_REMOTE_HOSTS: imageHosts.join(",") },
   images: {
     remotePatterns: imageHosts.map((hostname) => ({ protocol: "https", hostname })),
   },
