@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { EmptyState } from "@/components/common/data-display";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/feedback";
 import { AdminSidebar } from "@/features/admin/admin-sidebar";
 import { AdminUserMenu } from "@/features/admin/admin-user-menu";
@@ -8,12 +9,23 @@ import { isStaff } from "@/lib/auth/roles";
 import { getSessionUser } from "@/lib/server/session";
 import { shopName } from "@/lib/shop";
 
-// Cổng vai trò của khu quản trị (server): khách thường → về trang chủ. Đọc cookie nên đặt trong Suspense (Cache Components).
+// Cổng vai trò của khu quản trị (server, trong Suspense vì đọc cookie). Không chuyển hướng giữa lúc render
+// (Next coi redirect trong lúc kiểm tra prerender là lỗi): hiện thông báo + lối đi tiếp. Khi người không phải nhân viên
+// mở /admin, bản dev của Next cảnh báo "segment was dropped from rendering": đúng ý đồ (trang bị chặn), không phải lỗi.
 async function StaffGate({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
-  if (!user) redirect("/login?next=/admin");
-  if (!isStaff(user.roles)) redirect("/");
-  return <>{children}</>;
+  if (user && isStaff(user.roles)) return <>{children}</>;
+  return (
+    <EmptyState
+      title={user ? "Bạn không có quyền vào khu quản trị" : "Vui lòng đăng nhập"}
+      description={user ? "Khu này dành cho nhân viên cửa hàng." : "Đăng nhập bằng tài khoản nhân viên để tiếp tục."}
+      action={
+        <Button asChild>
+          <Link href={user ? "/" : "/login?next=/admin"}>{user ? "Về cửa hàng" : "Đăng nhập"}</Link>
+        </Button>
+      }
+    />
+  );
 }
 
 // Khung quản trị: thanh bên tối (thương hiệu + menu), thanh trên sáng (người dùng), nội dung trên nền kem
