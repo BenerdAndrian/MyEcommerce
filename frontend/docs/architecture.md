@@ -95,6 +95,15 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `features/orders/payment-status.ts` — `PAYMENT_STATUS` (nhãn + màu), `shouldKeepWaiting`, `canRetryPayment` (online, Pending, chưa quá `paymentExpiresAt`).
 - `features/orders/payment-result.tsx` — ⚙️ không tin tham số cổng mang về: gửi nguyên tham số cho `GET /api/payments/vnpay/return` (backend kiểm chữ ký, trả mã đơn), đọc trạng thái **theo DB** từ `GET /api/Order/me/{id}` (chỉ IPN có chữ ký mới đổi được), hỏi lại 3 giây/lần tối đa 90 giây; còn hạn → "Thanh toán lại" (`POST /api/payments/vnpay/{orderId}/payment-url`).
 
+### Tài khoản và đơn hàng của khách
+- `features/account/account-nav.ts` + `account-sidebar.tsx` — menu khu tài khoản khai báo một chỗ; `app/(shop)/account/layout.tsx` khung chung.
+- `features/account/profile-api.ts` — `useProfile()` → `GET /api/User/me`. `account-overview.tsx` — tổng quan: thông tin, email đã xác thực chưa, lịch xóa tài khoản, địa chỉ mặc định, lối tắt.
+- `features/account/address-book.tsx` — sổ địa chỉ: thêm, đặt mặc định (`useSetDefaultAddress`), xóa có hỏi lại (`useDeleteAddress`).
+- `features/orders/order-status.ts` — ⚙️ một chỗ cho trạng thái đơn: `ORDER_STATUS` (nhãn + màu), `ORDER_PROGRESS` + `progressStep(status)` (5 bước, đơn hủy / trả = -1), `orderActions(input)` → `{ cancelNow, requestCancel, confirmReceived, retryPayment }` khớp luật backend (hủy ngay khi chờ xác nhận + chưa trả; yêu cầu hủy khi hàng chưa rời kho và chưa có yêu cầu; xác nhận đã nhận khi `Delivered`), `CANCEL_REASONS`, `CANCEL_REQUEST_STATUS`, `SHIPMENT_EVENT_LABELS`. Backend vẫn kiểm lại mọi hành động.
+- `features/orders/orders-api.ts` — `useMyOrders` (mới nhất trước), `useMyOrder(id)`, `useOrderTracking(id)`, `useMyCancelRequests`, ⚙️ `useOrderAction(id)` một mutation cho hủy ngay / yêu cầu hủy / đã nhận / thanh toán lại (thanh toán lại → chuyển sang cổng).
+- `features/orders/order-list.tsx` — tab lọc theo nhóm trạng thái, mỗi đơn: ảnh sản phẩm, trạng thái đơn + thanh toán, hạn thanh toán, tổng tiền.
+- `features/orders/order-detail.tsx` — tiến trình, hành động theo `orderActions`, yêu cầu hủy (trạng thái + lý do từ chối), sản phẩm, vận chuyển + hành trình, địa chỉ, tiền. `cancel-request-form.tsx` — chọn lý do, "Khác" bắt buộc ghi chú.
+
 ### Bố cục storefront
 - `features/layout/site-header.tsx` — dải thông báo, logo, danh mục từ backend (lỗi → header vẫn hiện), ô tìm kiếm, cụm tài khoản; điện thoại: danh mục cuộn ngang.
 - `features/layout/search-box.tsx` — ô tìm kiếm pill → `/products?search=…`.
@@ -120,7 +129,7 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - Đọc cookie / searchParams trong component server phải nằm trong `<Suspense>` (Cache Components).
 
 ## 5. Kiểm tra
-- `npm test`: 34 test — trạng thái thanh toán, định dạng địa chỉ, lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
+- `npm test`: 39 test — hành động theo trạng thái đơn, tiến trình, trạng thái thanh toán, định dạng địa chỉ, lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
 - Đã thử trên trình duyệt (2026-11-03, backend tắt): trang chủ, `/admin` → `/login?next=/admin`, validate form, backend không chạy → "Không kết nối được máy chủ". BFF: POST không Origin / Origin lạ → 403, ngoài `/api` → 404.
 - Đã thử với backend thật (2026-11-03): OpenAPI 618 đường dẫn → `schema.d.ts`, typecheck xanh. Đăng nhập `admin` (Admin) và `customer02` (Customer) qua BFF: 200, cookie `shop_session` là httpOnly, body không chứa token; `/bff/auth/session` trả đúng người; `/bff/api/User/me` 200 (token được gắn); đăng xuất 204 → `/bff/api/User/me` 401.
 - Ghi nhận phía backend (chưa sửa): `GET api/User/me` trả `roleName: null`, `roles: []` dù token có vai trò → frontend lấy vai trò từ claim của token.
@@ -129,3 +138,4 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - Đã thử với backend thật (2026-11-03, giỏ + checkout): giỏ hiện đúng 2 dòng, tăng số lượng (PUT 204), bỏ chọn dòng → tạm tính đổi; "Thanh toán" → tạo phiên → URL `?session=`; phiên có địa chỉ mặc định, phí ship chia theo sản phẩm (13.436 + 7.464 = 20.900 ₫ = tổng phí); đổi cách giao → phiên tính lại; mã sai → "Mã giảm giá không tồn tại." dưới ô nhập; `/checkout/result?order=999999` → "Không tìm thấy đơn hàng này."; tham số VNPay giả (`vnp_ResponseCode=00`, chữ ký sai) → "Không xác minh được kết quả thanh toán".
 - Chưa thử: bấm đặt hàng thật + thanh toán VNPay sandbox (cần cho phép tạo đơn trên DB dev), luồng thêm địa chỉ qua giao diện (địa chỉ test được tạo bằng API).
 - Cấu hình cần cho luồng thật: `VnPay:ReturnUrl` của backend phải trỏ về `<APP_ORIGIN>/checkout/result` (hiện trỏ tới backend qua ngrok); IPN vẫn cần URL công khai tới backend.
+- Tài khoản / đơn hàng (2026-11-03): typecheck + lint + test xanh; qua BFF với `customer02`: `User/me` 200 đúng các field dùng, `UserAddress` 1 địa chỉ, `Order/me` và `CancelRequest/me` rỗng, đơn không tồn tại 404 "Không tìm thấy đơn hàng này.". **Chưa xem bằng mắt** (không đặt được phiên vào trình duyệt) và **chưa thử với đơn thật** (khách demo chưa có đơn): kiểu dữ liệu đơn / hành trình lấy theo DTO backend, cần kiểm lại khi có đơn. Lưu ý: `ShipmentTrackingEvents/{orderId}` trả thẳng entity — cần xem JSON thật có bị vòng tham chiếu không.
