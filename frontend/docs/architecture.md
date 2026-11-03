@@ -45,7 +45,7 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `app/bff/auth/login/route.ts` — `POST { username, password }` → `{ user, deletionRequestCancelled }` + đặt cookie; lỗi backend trả nguyên `{ message }`; backend không chạy → 502.
 - `app/bff/auth/logout/route.ts` — `POST` → 204, xóa cookie.
 - `app/bff/auth/session/route.ts` — `GET` → `{ user | null }` (không bao giờ trả token).
-- `proxy.ts` — chặn lạc quan `/admin`, `/account`, `/checkout` khi chưa đăng nhập → `/login?next=…`.
+- `proxy.ts` — chặn lạc quan `/admin`, `/account`, `/cart`, `/checkout` khi chưa đăng nhập → `/login?next=…`.
 
 ### API phía client
 - `lib/api/client.ts` — `api` (openapi-fetch, baseUrl `/bff`): đường dẫn / tham số / kết quả có kiểu từ OpenAPI; middleware ném `ApiError` khi HTTP lỗi.
@@ -81,6 +81,20 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `features/catalog/purchase-panel.tsx` — giá theo biến thể + chip tùy chọn; `children(variant)` để gắn hành động.
 - `features/cart/add-to-cart.tsx` — `AddToCart variantId disabled`: số lượng + `POST /api/Cart/items` (chỉ Customer); chưa đăng nhập → `/login?next=…`; nhân viên thấy lý do không mua được. `product-purchase.tsx` ghép `PurchasePanel` + `AddToCart` phía client.
 
+### Giỏ hàng, địa chỉ, checkout, thanh toán
+- `features/cart/cart-api.ts` — `useCart()` → dòng giỏ; `useCartCalculation(ids)` → `POST /api/Cart/select` (giá sau khuyến mại tự động của các dòng chọn); `useUpdateCartQuantity`, `useRemoveCartItem`; `CART_QUERY_KEY` dùng chung.
+- `features/cart/cart-view.tsx` — trang giỏ: lưu dòng **bỏ chọn** (dòng mới tự được chọn), đổi số lượng, xóa, tóm tắt; "Thanh toán" chốt danh sách chọn ở backend rồi sang `/checkout`.
+- `components/common/quantity-stepper.tsx` — tăng / giảm số lượng dùng chung (thêm vào giỏ, dòng giỏ).
+- `features/account/address-api.ts` — `useAddresses`, `useProvinces`, `useWards` (tỉnh/thành, phường/xã từ backend), `previewAddress(input)` → `{ previewToken, latitude, longitude, needsConfirmation }`, `useCreateAddress`, `formatAddress(address)` → một dòng địa chỉ.
+- `features/account/address-form.tsx` — thêm địa chỉ Việt Nam: nhập → xem vị trí gợi ý trên bản đồ OpenStreetMap → xác nhận hoặc "Dùng vị trí hiện tại" → lưu (backend bắt buộc previewToken + toạ độ đã xác nhận). Đổi ô địa chỉ → phải xem lại vị trí.
+- `features/account/address-picker.tsx` — chọn địa chỉ đã lưu (radio) hoặc thêm mới; chưa có địa chỉ → mở sẵn form.
+- `features/checkout/checkout-api.ts` — `createCheckoutFromCart()` → phiên mới; `useCheckoutSession(id)`; ⚙️ `useCheckoutChange(id)` một mutation cho mọi thay đổi (địa chỉ, cách giao từng sản phẩm, thanh toán, mã giảm giá, ghi chú), backend trả phiên đã tính lại → ghi thẳng vào cache, frontend không tự tính tiền.
+- `features/checkout/checkout-view.tsx` — trang thanh toán 4 bước; mã phiên trên URL (`?session=`), phiên hết hạn (30 phút) → tạo lại; lỗi mã giảm giá hiện dưới ô nhập, lỗi khác ở đầu trang.
+- `features/checkout/order-summary.tsx` — bảng tiền chỉ hiện số backend tính (tổng = `totalPromotionAppliedOrderPrice`).
+- `features/checkout/place-order-button.tsx` — `POST /api/Order { checkoutSessionId }` → online: chuyển sang `paymentUrl` (VNPay); không online: `/checkout/result?order=`. Đặt xong tải lại giỏ.
+- `features/orders/payment-status.ts` — `PAYMENT_STATUS` (nhãn + màu), `shouldKeepWaiting`, `canRetryPayment` (online, Pending, chưa quá `paymentExpiresAt`).
+- `features/orders/payment-result.tsx` — ⚙️ không tin tham số cổng mang về: gửi nguyên tham số cho `GET /api/payments/vnpay/return` (backend kiểm chữ ký, trả mã đơn), đọc trạng thái **theo DB** từ `GET /api/Order/me/{id}` (chỉ IPN có chữ ký mới đổi được), hỏi lại 3 giây/lần tối đa 90 giây; còn hạn → "Thanh toán lại" (`POST /api/payments/vnpay/{orderId}/payment-url`).
+
 ### Bố cục storefront
 - `features/layout/site-header.tsx` — dải thông báo, logo, danh mục từ backend (lỗi → header vẫn hiện), ô tìm kiếm, cụm tài khoản; điện thoại: danh mục cuộn ngang.
 - `features/layout/search-box.tsx` — ô tìm kiếm pill → `/products?search=…`.
@@ -91,6 +105,7 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `app/layout.tsx` — font Be Vietnam Pro (có dấu tiếng Việt, tự host), banner demo, Providers.
 - `app/(shop)/layout.tsx` — header + nội dung + footer. `app/(shop)/page.tsx` — trang chủ: hero, danh mục, bán chạy, banner dịch vụ, hàng mới (mỗi khu lỗi riêng → báo lỗi tại khu đó).
 - `app/(shop)/products/page.tsx` — danh sách: danh mục, tìm kiếm, sắp xếp, còn hàng, phân trang (đều trên URL).
+- `app/(shop)/cart/page.tsx`, `app/(shop)/checkout/page.tsx`, `app/(shop)/checkout/result/page.tsx` — giỏ, thanh toán, kết quả (cần đăng nhập: `proxy.ts` chặn `/cart`, `/checkout`).
 - `app/(shop)/products/[id]/page.tsx` — chi tiết: đường dẫn, ảnh, nhãn, chọn phiên bản + thêm vào giỏ, mô tả, sản phẩm cùng danh mục; metadata theo sản phẩm.
 - `app/(auth)/login/page.tsx` + `features/auth/login-form.tsx` — đăng nhập (chia đôi: khối lợi ích tối + form) (zod + react-hook-form); xong → `next` an toàn (`lib/navigation.ts` chặn open redirect), nhân viên mặc định vào `/admin`.
 - `features/auth/account-menu.tsx` — cụm biểu tượng header: Tài khoản (hoặc Đăng nhập) / Yêu thích / Giỏ hàng, + Quản trị cho nhân viên, Đăng xuất.
@@ -105,9 +120,12 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - Đọc cookie / searchParams trong component server phải nằm trong `<Suspense>` (Cache Components).
 
 ## 5. Kiểm tra
-- `npm test`: 30 test — lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
+- `npm test`: 34 test — trạng thái thanh toán, định dạng địa chỉ, lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
 - Đã thử trên trình duyệt (2026-11-03, backend tắt): trang chủ, `/admin` → `/login?next=/admin`, validate form, backend không chạy → "Không kết nối được máy chủ". BFF: POST không Origin / Origin lạ → 403, ngoài `/api` → 404.
 - Đã thử với backend thật (2026-11-03): OpenAPI 618 đường dẫn → `schema.d.ts`, typecheck xanh. Đăng nhập `admin` (Admin) và `customer02` (Customer) qua BFF: 200, cookie `shop_session` là httpOnly, body không chứa token; `/bff/auth/session` trả đúng người; `/bff/api/User/me` 200 (token được gắn); đăng xuất 204 → `/bff/api/User/me` 401.
 - Ghi nhận phía backend (chưa sửa): `GET api/User/me` trả `roleName: null`, `roles: []` dù token có vai trò → frontend lấy vai trò từ claim của token.
 - Đã thử với backend thật (2026-11-03, giao diện mới): trang chủ / danh sách / chi tiết đọc dữ liệu thật; lọc danh mục + giá giảm dần đúng thứ tự; trang 2; chọn "Xanh" → tự sang 256GB, giá 20.990.000 ₫; khách chưa đăng nhập bấm thêm vào giỏ → `/login?next=/products/1`; `customer02` thêm biến thể 2 qua BFF → giỏ có 1 dòng (đã xóa lại); `/admin` với phiên admin → 200.
 - Ghi nhận phía backend (chưa sửa): ảnh demo dùng `placehold.co`; các endpoint catalog trả `IActionResult` nên OpenAPI thiếu kiểu (nên thêm `ProducesResponseType`).
+- Đã thử với backend thật (2026-11-03, giỏ + checkout): giỏ hiện đúng 2 dòng, tăng số lượng (PUT 204), bỏ chọn dòng → tạm tính đổi; "Thanh toán" → tạo phiên → URL `?session=`; phiên có địa chỉ mặc định, phí ship chia theo sản phẩm (13.436 + 7.464 = 20.900 ₫ = tổng phí); đổi cách giao → phiên tính lại; mã sai → "Mã giảm giá không tồn tại." dưới ô nhập; `/checkout/result?order=999999` → "Không tìm thấy đơn hàng này."; tham số VNPay giả (`vnp_ResponseCode=00`, chữ ký sai) → "Không xác minh được kết quả thanh toán".
+- Chưa thử: bấm đặt hàng thật + thanh toán VNPay sandbox (cần cho phép tạo đơn trên DB dev), luồng thêm địa chỉ qua giao diện (địa chỉ test được tạo bằng API).
+- Cấu hình cần cho luồng thật: `VnPay:ReturnUrl` của backend phải trỏ về `<APP_ORIGIN>/checkout/result` (hiện trỏ tới backend qua ngrok); IPN vẫn cần URL công khai tới backend.
