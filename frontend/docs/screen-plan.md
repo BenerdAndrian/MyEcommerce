@@ -8,8 +8,8 @@ Mỗi bước là một luồng hoàn chỉnh, demo được ngay; trạng thái
 |---|---|---|---|---|---|
 | 0 | Nền móng | Khung trang, đăng nhập | Khung + chặn vai trò | Auth | ✅ (đăng nhập thật qua BFF đã thử) |
 | 1 | Tài khoản | Đăng ký, xác thực email, quên / đặt lại mật khẩu, hồ sơ, đổi mật khẩu / email, sổ địa chỉ, xóa tài khoản | Người dùng, khóa / mở, vai trò | Auth, User, UserAddress, Role, Location | ⬜ |
-| 2 | Catalog | Danh sách (lọc / tìm / phân trang), chi tiết, biến thể, thuộc tính, ảnh | Sản phẩm, biến thể, option, thuộc tính, danh mục, thương hiệu, tag, ảnh, add-on | Product, ProductVariant, ProductOption, OptionValue, Attribute, Category, Brand, Tag, ProductImage, ProductAddOn | ⬜ |
-| 3 | Giỏ + checkout | Giỏ hàng, wishlist, checkout (địa chỉ, phí ship, voucher / coupon, xem trước giá), đặt đơn | — | Cart, Wishlist, Checkout, Voucher, Coupon | ⬜ |
+| 2 | Catalog | Danh sách (lọc / tìm / phân trang), chi tiết, biến thể, thuộc tính, ảnh | Sản phẩm, biến thể, option, thuộc tính, danh mục, thương hiệu, tag, ảnh, add-on | Product, ProductVariant, ProductOption, OptionValue, Attribute, Category, Brand, Tag, ProductImage, ProductAddOn | 🟨 storefront xong (trang chủ, danh sách, chi tiết); quản trị chưa |
+| 3 | Giỏ + checkout | Giỏ hàng, wishlist, checkout (địa chỉ, phí ship, voucher / coupon, xem trước giá), đặt đơn | — | Cart, Wishlist, Checkout, Voucher, Coupon | 🟨 thêm vào giỏ xong; trang giỏ, wishlist, checkout chưa |
 | 4 | Thanh toán | VNPay (chuyển tới cổng, trang kết quả chỉ đọc trạng thái từ backend, không tin redirect) | Đối soát thanh toán | Payment, VnPay, PaymentReconciliation | ⬜ |
 | 5 | Đơn hàng | Đơn của tôi, chi tiết, theo dõi vận chuyển, hủy / yêu cầu hủy, xác nhận đã nhận, hóa đơn | Danh sách đơn, chi tiết, xác nhận / hủy, yêu cầu hủy, lịch sử | Order, CancelRequest, SalesInvoice (khách) | ⬜ |
 | 6 | Kho + giao hàng | — | Đơn theo kho, đóng gói, mua nhãn (GHN / EasyPost), vận đơn, tồn kho, kho, cấu hình ship, quy cách đóng gói | WarehouseOrders, Parcel, Shipment, Inventory, Warehouse, ShippingConfig, PackagingSpec | ⬜ |
@@ -21,3 +21,5 @@ Mỗi bước là một luồng hoàn chỉnh, demo được ngay; trạng thái
 | 12 | Báo cáo + cấu hình | — | Thống kê doanh thu, hóa đơn điện tử, cài đặt kinh doanh, tỷ giá | Statistics, SalesInvoices, Settings, ExchangeRate | ⬜ |
 
 Mỗi bước: kiểu từ OpenAPI → component trong `features/<module>/` → trang → test component + thử trên trình duyệt với backend thật → cập nhật `architecture.md` §3 và bảng này.
+
+Giao diện theo thiết kế tham khảo (cửa hàng giày) nhưng chuyển sang nhiều ngành hàng: danh mục, sản phẩm nổi bật, nhãn đều lấy từ backend; không dùng số liệu hay chính sách viết cứng.

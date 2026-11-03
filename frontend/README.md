@@ -13,6 +13,8 @@ npm run dev                     # http://localhost:3000
 
 Backend phải chạy ở môi trường Development (cần SQL Server trong Docker).
 
+Cấu hình thêm: `NEXT_PUBLIC_SHOP_NAME` (tên cửa hàng hiển thị), `IMAGE_REMOTE_HOSTS` lúc build (host ảnh được tối ưu, mặc định `res.cloudinary.com`; host khác vẫn hiển thị nhưng không tối ưu).
+
 ## Lệnh
 
 | Lệnh | Việc |

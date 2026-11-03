@@ -3,6 +3,8 @@
 Next.js 16 (App Router, Cache Components bật), React 19, TypeScript strict, Tailwind CSS 4.
 Ngôn ngữ giao diện + chú thích code: tiếng Việt (giống backend).
 
+**Phong cách** (2026-11-03): nền kem ấm, chữ đen đậm, điểm nhấn xanh chanh (`accent`), nút bo tròn, khối tối (`ink`) cho banner / footer / sidebar quản trị; tiêu đề in hoa font Archivo (`display`), nội dung Be Vietnam Pro. Màu + font khai báo một chỗ trong `app/globals.css`; tên cửa hàng từ `NEXT_PUBLIC_SHOP_NAME` (mỗi shop dùng nền tảng đặt riêng), máy chủ ảnh từ `IMAGE_REMOTE_HOSTS`.
+
 ## 1. Luồng dữ liệu
 
 ```
@@ -54,24 +56,45 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `features/auth/session-context.tsx` — `useSession()` → `{ user, isLoading, login, logout }`; đăng nhập / đăng xuất xóa toàn bộ cache (dữ liệu người trước không lộ sang người sau).
 
 ### Component
-- `components/ui/button.tsx` — `Button` (variant primary/secondary/outline/ghost/danger/link, size sm/md/lg/icon, `loading`, `asChild`).
+- `components/ui/button.tsx` — `Button` (variant primary/accent/light/secondary/outline/ghost/danger/link, size sm/md/lg/icon, `loading`, `asChild`: truyền thẳng một phần tử con cho `Slot`).
 - `components/ui/slot.tsx` — `Slot`: gộp props / ref / className vào phần tử con (cho `asChild`, FormField).
 - `components/ui/input.tsx` — `Input`, `Textarea`, `Select`, `Label` cùng kiểu viền / focus / lỗi (`aria-invalid`).
 - `components/ui/card.tsx` — `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`.
-- `components/ui/feedback.tsx` — `Badge` (tone), `Alert` (info/success/warning/danger), `Skeleton`.
+- `components/ui/feedback.tsx` — `Badge` (tone neutral/accent/ink/info/success/warning/danger), `Alert` (info/success/warning/danger), `Skeleton`.
 - `components/ui/spinner.tsx` — biểu tượng đang tải có `aria-label`.
 - `components/common/form-field.tsx` — `FormField name label hint required` + một ô nhập con: tự `register`, nối nhãn / gợi ý / lỗi bằng id + aria.
 - `components/common/data-table.tsx` — `DataTable columns rows rowKey isLoading onRowClick`: khung chờ khi tải, EmptyState khi rỗng, cuộn ngang trên điện thoại.
-- `components/common/pagination.tsx` — khớp `PagedResult` của backend (trang bắt đầu từ 1).
+- `components/common/pagination.tsx` — phân trang bằng nút (client), khớp `PagedResult` của backend (trang bắt đầu từ 1).
+- `components/common/link-pagination.tsx` — `LinkPagination currentPage totalPages hrefFor` phân trang bằng liên kết (server, có URL riêng); `pageWindow(current, total)` → trang đầu / cuối / quanh trang hiện tại, `null` = "…".
 - `components/common/data-display.tsx` — `Money amount currency original` (giá gạch khi giảm), `StatusBadge value map` + kiểu `StatusMap` (mỗi enum khai báo nhãn + màu một lần), `EmptyState`, `PageHeader`.
 - `components/common/demo-banner.tsx` — dải "Bản demo — không bán hàng thật" khi `NEXT_PUBLIC_DEMO_MODE=true`.
 
+### Catalog (storefront)
+- `features/catalog/types.ts` — kiểu dữ liệu catalog đúng như backend trả (endpoint trả `IActionResult` nên OpenAPI chưa có kiểu); `PRODUCT_SORTS` = cách sắp xếp backend hỗ trợ (newest / sold / price / name).
+- `features/catalog/catalog-api.ts` — ⚙️ đọc công khai từ Server Component với `use cache` + `cacheLife` (sản phẩm vài phút, danh mục vài giờ), không gửi token nên cache dùng chung an toàn. `getProducts(query)` → `PagedResult<ProductSummary>`; `getCategories()`; `getProductDetail(id)` → `{ product, images, variants, options }` hoặc `null` (404 / ngừng bán); `productSearchParams(query)` → tham số backend.
+- `features/catalog/product-filters.ts` — bộ lọc trên URL: `parseProductQuery(searchParams)` → `ProductQuery` (bỏ giá trị sai); `productsHref(query, patch)` → URL mới (đổi bộ lọc về trang 1).
+- `features/catalog/variant-selection.ts` — chọn phiên bản: `resolveVariant(variants, options, selection)` → biến thể | null; `isValueAvailable(...)`; `initialSelection(...)` theo biến thể mặc định; `selectValue(...)` bấm giá trị không có tổ hợp → nhảy sang biến thể bán được gần nhất.
+- `features/catalog/product-image.tsx` — `ProductImage src alt sizes` (ô thay thế chữ cái đầu khi không có ảnh); `isOptimizableImage(src)`: host trong `IMAGE_REMOTE_HOSTS` → tối ưu, host khác → hiện nguyên bản thay vì lỗi trang.
+- `features/catalog/product-card.tsx` — `ProductCard`, `ProductGrid` (nhãn Hết hàng / Bán chạy, giá hoặc "Từ …").
+- `features/catalog/category-tile.tsx` — ô danh mục tối, tên in hoa, nút mũi tên màu nhấn.
+- `features/catalog/product-gallery.tsx` — ảnh lớn + dải ảnh nhỏ (client).
+- `features/catalog/purchase-panel.tsx` — giá theo biến thể + chip tùy chọn; `children(variant)` để gắn hành động.
+- `features/cart/add-to-cart.tsx` — `AddToCart variantId disabled`: số lượng + `POST /api/Cart/items` (chỉ Customer); chưa đăng nhập → `/login?next=…`; nhân viên thấy lý do không mua được. `product-purchase.tsx` ghép `PurchasePanel` + `AddToCart` phía client.
+
+### Bố cục storefront
+- `features/layout/site-header.tsx` — dải thông báo, logo, danh mục từ backend (lỗi → header vẫn hiện), ô tìm kiếm, cụm tài khoản; điện thoại: danh mục cuộn ngang.
+- `features/layout/search-box.tsx` — ô tìm kiếm pill → `/products?search=…`.
+- `features/layout/site-footer.tsx` — dải thành viên màu nhấn, cột danh mục / hỗ trợ, bản quyền.
+- `features/home/*` — `HomeHero` (sản phẩm nổi bật thật), `SectionHeading`, `ServiceBanner` (chỉ nêu tính năng hệ thống có thật).
+
 ### Trang
 - `app/layout.tsx` — font Be Vietnam Pro (có dấu tiếng Việt, tự host), banner demo, Providers.
-- `app/(shop)/layout.tsx`, `page.tsx` — khung storefront + trang chủ.
-- `app/(auth)/login/page.tsx` + `features/auth/login-form.tsx` — đăng nhập (zod + react-hook-form); xong → `next` an toàn (`lib/navigation.ts` chặn open redirect), nhân viên mặc định vào `/admin`.
-- `features/auth/account-menu.tsx` — góc header: Đăng nhập / tên + Quản trị + Đăng xuất.
-- `app/admin/layout.tsx` — khung quản trị; `StaffGate` (server, trong Suspense) chặn người không phải nhân viên.
+- `app/(shop)/layout.tsx` — header + nội dung + footer. `app/(shop)/page.tsx` — trang chủ: hero, danh mục, bán chạy, banner dịch vụ, hàng mới (mỗi khu lỗi riêng → báo lỗi tại khu đó).
+- `app/(shop)/products/page.tsx` — danh sách: danh mục, tìm kiếm, sắp xếp, còn hàng, phân trang (đều trên URL).
+- `app/(shop)/products/[id]/page.tsx` — chi tiết: đường dẫn, ảnh, nhãn, chọn phiên bản + thêm vào giỏ, mô tả, sản phẩm cùng danh mục; metadata theo sản phẩm.
+- `app/(auth)/login/page.tsx` + `features/auth/login-form.tsx` — đăng nhập (chia đôi: khối lợi ích tối + form) (zod + react-hook-form); xong → `next` an toàn (`lib/navigation.ts` chặn open redirect), nhân viên mặc định vào `/admin`.
+- `features/auth/account-menu.tsx` — cụm biểu tượng header: Tài khoản (hoặc Đăng nhập) / Yêu thích / Giỏ hàng, + Quản trị cho nhân viên, Đăng xuất.
+- `app/admin/layout.tsx` — khung quản trị (thanh bên tối, thanh trên sáng); `features/admin/admin-user-menu.tsx` người dùng + vai trò + về cửa hàng + đăng xuất; `StaffGate` (server, trong Suspense) chặn người không phải nhân viên.
 - `features/admin/admin-nav.ts` — menu quản trị khai báo một chỗ (thêm màn hình = thêm một dòng, kèm vai trò thấy được); `admin-sidebar.tsx` render.
 
 ## 4. Quy ước
@@ -82,7 +105,9 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - Đọc cookie / searchParams trong component server phải nằm trong `<Suspense>` (Cache Components).
 
 ## 5. Kiểm tra
-- `npm test`: `errors.test.ts`, `token.test.ts`, `navigation.test.ts`, `format.test.ts`, `form-field.test.tsx` (11 test).
+- `npm test`: 30 test — lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
 - Đã thử trên trình duyệt (2026-11-03, backend tắt): trang chủ, `/admin` → `/login?next=/admin`, validate form, backend không chạy → "Không kết nối được máy chủ". BFF: POST không Origin / Origin lạ → 403, ngoài `/api` → 404.
 - Đã thử với backend thật (2026-11-03): OpenAPI 618 đường dẫn → `schema.d.ts`, typecheck xanh. Đăng nhập `admin` (Admin) và `customer02` (Customer) qua BFF: 200, cookie `shop_session` là httpOnly, body không chứa token; `/bff/auth/session` trả đúng người; `/bff/api/User/me` 200 (token được gắn); đăng xuất 204 → `/bff/api/User/me` 401.
 - Ghi nhận phía backend (chưa sửa): `GET api/User/me` trả `roleName: null`, `roles: []` dù token có vai trò → frontend lấy vai trò từ claim của token.
+- Đã thử với backend thật (2026-11-03, giao diện mới): trang chủ / danh sách / chi tiết đọc dữ liệu thật; lọc danh mục + giá giảm dần đúng thứ tự; trang 2; chọn "Xanh" → tự sang 256GB, giá 20.990.000 ₫; khách chưa đăng nhập bấm thêm vào giỏ → `/login?next=/products/1`; `customer02` thêm biến thể 2 qua BFF → giỏ có 1 dòng (đã xóa lại); `/admin` với phiên admin → 200.
+- Ghi nhận phía backend (chưa sửa): ảnh demo dùng `placehold.co`; các endpoint catalog trả `IActionResult` nên OpenAPI thiếu kiểu (nên thêm `ProducesResponseType`).
