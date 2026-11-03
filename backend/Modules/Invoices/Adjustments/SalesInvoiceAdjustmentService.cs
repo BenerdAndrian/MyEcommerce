@@ -245,7 +245,8 @@ public class SalesInvoiceAdjustmentService(
                 (provider.Code, result.InvoiceNo, result.Series, result.LookupCode, result.IssuedAt);
             (adjustment.LastError, adjustment.NextAttemptAt) = (null, null);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        // ⚙️ Như SalesInvoiceService.TryIssueAsync: timeout HttpClient (token chưa hủy) = lỗi tạm thời, chỉ tắt ứng dụng thật mới thoát
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Hóa đơn điều chỉnh {AdjustmentId} thất bại (lần {Attempt})", adjustment.Id, adjustment.Attempts);
             adjustment.LastError = ex.Message.Length <= 500 ? ex.Message : ex.Message[..500];

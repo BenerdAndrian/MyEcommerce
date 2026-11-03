@@ -43,8 +43,6 @@ public class SalesInvoiceService(
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 
-    private IEInvoiceProvider? Provider => providers.Default;
-
     public async Task EnsureForOrderAsync(int orderId, InvoiceTrigger trigger, CancellationToken cancellationToken = default)
     {
         if (await db.Set<SalesInvoice>().AnyAsync(x => x.OrderId == orderId, cancellationToken))
@@ -56,6 +54,12 @@ public class SalesInvoiceService(
         if (!InvoiceIssuePolicy.CreatesOn(trigger, issuer.Timing))
             return;
 
+        await AddOnceAsync(order, issuer, cancellationToken);
+    }
+
+    // ⚙️ Một hóa đơn / đơn (unique OrderId): sự kiện và kế toán tạo tay song song → bên thua thấy hóa đơn của bên kia, không lỗi 500
+    private async Task AddOnceAsync(es.Order order, ResolvedIssuer issuer, CancellationToken cancellationToken)
+    {
         db.Set<SalesInvoice>().Add(await BuildAsync(order, issuer, cancellationToken));
         try
         {
@@ -63,17 +67,18 @@ public class SalesInvoiceService(
         }
         catch (DbUpdateException)
         {
-            // Sự kiện tới 2 lần song song: bên kia đã tạo (unique OrderId) → không có gì để làm; lỗi khác → ném lại
+            // Bên kia đã tạo → không có gì để làm; lỗi khác → ném lại
             db.ChangeTracker.Clear();
-            if (!await db.Set<SalesInvoice>().AsNoTracking().AnyAsync(x => x.OrderId == orderId, CancellationToken.None))
+            if (!await db.Set<SalesInvoice>().AsNoTracking().AnyAsync(x => x.OrderId == order.Id, CancellationToken.None))
                 throw;
         }
     }
 
     public async Task<int> ProcessDueAsync(CancellationToken cancellationToken = default)
     {
-        if (Provider == null)
-            return 0;   // chưa có nhà cung cấp: hóa đơn nằm chờ, không quay vòng vô ích
+        // Chưa có adapter nào: hóa đơn nằm chờ, không quay vòng vô ích. Có adapter: mỗi hồ sơ tự chọn nhà cung cấp (TryIssueAsync bỏ qua hồ sơ chưa chọn)
+        if (!providers.AnyRegistered)
+            return 0;
 
         var now = Now;
         var ids = await db.Set<SalesInvoice>().AsNoTracking()
@@ -119,22 +124,19 @@ public class SalesInvoiceService(
             throw new BadRequestException("Đơn chưa giao thành công: chưa tới thời điểm lập hóa đơn.");
         // Kế toán tạo tay: không chờ sự kiện — lập ngay nếu đơn đã tới thời điểm (giao / bán tại quầy)
         if (!await db.Set<SalesInvoice>().AnyAsync(x => x.OrderId == orderId, cancellationToken))
-        {
-            db.Set<SalesInvoice>().Add(await BuildAsync(order, await issuers.ResolveAsync(order.StoreId, cancellationToken), cancellationToken));
-            await db.SaveChangesAsync(cancellationToken);
-        }
+            await AddOnceAsync(order, await issuers.ResolveAsync(order.StoreId, cancellationToken), cancellationToken);
         var invoice = await db.Set<SalesInvoice>().AsNoTracking().FirstAsync(x => x.OrderId == orderId, cancellationToken);
-        if (invoice.Status is SalesInvoiceStatus.Pending or SalesInvoiceStatus.Failed && Provider != null)
-            await TryIssueAsync(invoice.Id, cancellationToken);
+        if (invoice.Status is SalesInvoiceStatus.Pending or SalesInvoiceStatus.Failed)
+            await TryIssueAsync(invoice.Id, cancellationToken);   // hồ sơ chưa chọn nhà cung cấp → nằm chờ
         return await GetAsync(invoice.Id, cancellationToken);
     }
 
     // Kế toán bấm "phát hành lại": bỏ cờ cần xem, thử ngay (vẫn qua claim → không gọi trùng với worker)
     public async Task<SalesInvoiceDto> RetryAsync(int id, CancellationToken cancellationToken = default)
     {
-        if (Provider == null)
-            throw new BadRequestException("Chưa cấu hình nhà cung cấp hóa đơn điện tử (EInvoice:Provider).");
         var invoice = await db.Set<SalesInvoice>().FirstOrDefaultAsync(x => x.Id == id, cancellationToken) ?? throw NotFound();
+        if (providers.For((await IssuerOfAsync(invoice.OrderId, cancellationToken)).ProviderCode) == null)
+            throw new BadRequestException("Chưa cấu hình nhà cung cấp hóa đơn điện tử cho hồ sơ phát hành (hoặc EInvoice:Provider).");
         if (invoice.Status is not (SalesInvoiceStatus.Pending or SalesInvoiceStatus.Failed))
             throw new BadRequestException("Chỉ phát hành lại hóa đơn đang chờ hoặc lỗi.");
 
@@ -210,8 +212,7 @@ public class SalesInvoiceService(
     private async Task<bool> TryIssueAsync(int id, CancellationToken cancellationToken)
     {
         var target = await db.Set<SalesInvoice>().AsNoTracking().Where(x => x.Id == id).Select(x => new { x.IssuerProfileId, x.OrderId }).FirstAsync(cancellationToken);
-        var issuer = await issuers.ResolveAsync(
-            await db.Set<es.Order>().Where(x => x.Id == target.OrderId).Select(x => x.StoreId).FirstAsync(cancellationToken), cancellationToken);
+        var issuer = await IssuerOfAsync(target.OrderId, cancellationToken);
         var provider = providers.For(issuer.ProviderCode);
         if (provider == null)
             return false;
@@ -267,7 +268,8 @@ public class SalesInvoiceService(
                 outbox.Add(new SalesInvoiceReviewRequired(invoice.Id, invoice.OrderId, invoice.LastError));
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        // ⚙️ Chỉ ứng dụng đang tắt thật (token đã hủy) mới thoát giữa chừng; timeout HttpClient (TaskCanceledException, token chưa hủy) = lỗi tạm thời có backoff
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             var rejected = ex is EInvoiceRejectedException;
             logger.LogWarning(ex, "Phát hành hóa đơn cho đơn {OrderId} thất bại (lần {Attempt})", invoice.OrderId, invoice.Attempts);
@@ -299,6 +301,10 @@ public class SalesInvoiceService(
         outbox.Add(new SalesInvoiceReviewRequired(id, orderId, reason));
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    // Hồ sơ phát hành của đơn (theo cửa hàng, lúc phát hành): quyết định nhà cung cấp cho worker và "phát hành lại"
+    private async Task<ResolvedIssuer> IssuerOfAsync(int orderId, CancellationToken cancellationToken) =>
+        await issuers.ResolveAsync(await db.Set<es.Order>().Where(x => x.Id == orderId).Select(x => x.StoreId).FirstAsync(cancellationToken), cancellationToken);
 
     private async Task<SalesInvoice> BuildAsync(es.Order order, ResolvedIssuer issuer, CancellationToken cancellationToken)
     {

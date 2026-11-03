@@ -92,6 +92,9 @@ public sealed class EInvoiceProviderSelector(IEnumerable<IEInvoiceProvider> prov
 {
     public IEInvoiceProvider? Default => For(null);
 
+    // Có adapter nào được đăng ký không (mỗi hồ sơ phát hành có thể tự chọn nhà cung cấp)
+    public bool AnyRegistered => providers.Any();
+
     public IEInvoiceProvider? For(string? profileProvider)
     {
         var code = string.IsNullOrWhiteSpace(profileProvider) ? options.Value.Provider : profileProvider;
@@ -124,6 +127,8 @@ public sealed class FakeEInvoiceProvider : IEInvoiceProvider
     // Test: lỗi tạm thời / lỗi dữ liệu ở lần gọi kế tiếp
     public int FailNextTransient { get; set; }
     public bool RejectNext { get; set; }
+    // Test: ngoại lệ tùy chọn ở lần gọi kế tiếp (vd. timeout HttpClient là TaskCanceledException)
+    public Func<Exception>? FailNextWith { get; set; }
     public List<string> Cancelled { get; } = [];
     public int IssueCalls => _issueCalls;
     private int _issueCalls;
@@ -134,6 +139,11 @@ public sealed class FakeEInvoiceProvider : IEInvoiceProvider
     {
         Interlocked.Increment(ref _issueCalls);
         LastRequest = request;
+        if (FailNextWith is { } failure)
+        {
+            FailNextWith = null;
+            throw failure();
+        }
         if (FailNextTransient > 0)
         {
             FailNextTransient--;

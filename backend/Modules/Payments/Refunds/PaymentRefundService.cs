@@ -664,6 +664,8 @@ public class PaymentRefundService : IPaymentRefundService
         refund.ApprovedAt = now;
         refund.ApprovedByUserId = ActorUserId();
         refund.FailureReason = null;
+        // Duyệt lại sau Failed = lệnh mới: bỏ mã lệnh cũ (worker chỉ nhặt dòng ProviderRequestId null) và SubmittedAt (không tính vào hạn mức ngày)
+        (refund.ProviderRequestId, refund.ProviderCode, refund.SubmittedAt) = (null, null, null);
 
         await SaveAsync(cancellationToken);
         return ToDto(refund);
@@ -858,11 +860,17 @@ public class PaymentRefundService : IPaymentRefundService
         refund.PayoutBlockedReason = null;
         await SaveAsync(cancellationToken);
 
+        // ⚙️ Đọc lại tài khoản nhận SAU khi giành quyền: khách/nhân viên sửa ngay trước claim (claim chỉ khóa theo Status) thì gửi tài khoản mới,
+        // sau claim thì SetRecipientAsync bị chặn (Submitted) → tài khoản gửi đi là tài khoản cuối cùng
+        var recipient = (await _refundRepository.GetAllAsync(q => q.AsNoTracking().Where(x => x.Id == refund.Id))).Single();
+        (refund.RecipientBankName, refund.RecipientAccountNumber, refund.RecipientAccountName) =
+            (recipient.RecipientBankName, recipient.RecipientAccountNumber, recipient.RecipientAccountName);
+
         ProviderRefundResult result;
         try
         {
             // Nội dung chuyển: ASCII, không dữ liệu cá nhân ngoài số đơn
-            result = await provider.CreateAsync(new PayoutRequest(requestId, refund.RecipientBankName, refund.RecipientAccountNumber, refund.RecipientAccountName,
+            result = await provider.CreateAsync(new PayoutRequest(requestId, refund.RecipientBankName!, refund.RecipientAccountNumber!, refund.RecipientAccountName!,
                 refund.Amount, refund.Currency, $"Hoan tien don {refund.OrderId.ToString(CultureInfo.InvariantCulture)}"), CancellationToken.None);
         }
         catch (Exception ex)
