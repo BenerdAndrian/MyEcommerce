@@ -1,0 +1,10 @@
+import { LayoutDashboard, MapPin, Package, type LucideIcon } from "lucide-react";
+
+// Menu khu tài khoản khách, khai báo một chỗ: thêm trang = thêm một dòng
+export type AccountNavItem = { href: string; label: string; icon: LucideIcon };
+
+export const ACCOUNT_NAV: AccountNavItem[] = [
+  { href: "/account", label: "Tổng quan", icon: LayoutDashboard },
+  { href: "/account/orders", label: "Đơn hàng", icon: Package },
+  { href: "/account/addresses", label: "Sổ địa chỉ", icon: MapPin },
+];

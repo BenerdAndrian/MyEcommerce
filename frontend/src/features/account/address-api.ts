@@ -93,6 +93,26 @@ export function useCreateAddress() {
   });
 }
 
+export function useSetDefaultAddress() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (addressId: number) => {
+      await api.PATCH("/api/UserAddress/{addressId}/default", { params: { path: { addressId } } });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ADDRESSES_QUERY_KEY }),
+  });
+}
+
+export function useDeleteAddress() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (addressId: number) => {
+      await api.DELETE("/api/UserAddress/{addressId}", { params: { path: { addressId } } });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ADDRESSES_QUERY_KEY }),
+  });
+}
+
 // Một dòng địa chỉ để hiển thị: số nhà/đường, phường/xã, tỉnh/thành (hoặc thành phố, bang với địa chỉ quốc tế)
 export function formatAddress(address: UserAddress): string {
   return [
