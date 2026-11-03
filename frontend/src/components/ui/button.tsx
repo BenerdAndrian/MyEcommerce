@@ -40,16 +40,19 @@ export type ButtonProps = React.ComponentProps<"button"> &
   };
 
 export function Button({ className, variant, size, asChild, loading, disabled, children, ...props }: ButtonProps) {
-  const Component = asChild ? Slot : "button";
+  const classes = cn(buttonVariants({ variant, size }), className);
+  // asChild: Slot cần đúng MỘT phần tử con, nên không chèn spinner hay phần tử nào khác vào
+  if (asChild) {
+    return (
+      <Slot className={classes} {...props}>
+        {children}
+      </Slot>
+    );
+  }
   return (
-    <Component
-      className={cn(buttonVariants({ variant, size }), className)}
-      disabled={asChild ? undefined : disabled || loading}
-      aria-busy={loading || undefined}
-      {...props}
-    >
-      {loading && !asChild ? <Spinner /> : null}
+    <button className={classes} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
+      {loading ? <Spinner /> : null}
       {children}
-    </Component>
+    </button>
   );
 }
