@@ -1,0 +1,88 @@
+# Kiến trúc frontend
+
+Next.js 16 (App Router, Cache Components bật), React 19, TypeScript strict, Tailwind CSS 4.
+Ngôn ngữ giao diện + chú thích code: tiếng Việt (giống backend).
+
+## 1. Luồng dữ liệu
+
+```
+Trình duyệt ──/bff/api/...──▶ Next server (Route Handler BFF) ──Bearer JWT──▶ Backend ASP.NET Core
+     ▲                              │ cookie httpOnly "shop_session" giữ JWT
+     └────── JSON (không có token) ◀┘
+```
+
+- **BFF (backend-for-frontend)**: trình duyệt không bao giờ thấy JWT. Đăng nhập qua `/bff/auth/login`, server Next lưu token vào cookie httpOnly; mọi API khác đi qua `/bff/api/...`, server gắn `Authorization: Bearer` rồi chuyển tiếp.
+- ⚙️ **Vì sao**: token trong `localStorage` bị XSS lấy cắp được; cookie httpOnly thì không. Không cần mở CORS ở backend (cùng origin). Phiên hết hạn xử lý một chỗ (BFF gặp 401 → xóa cookie).
+- ⚙️ **CSRF**: cookie `SameSite=Lax` + BFF từ chối request ghi (POST/PUT/PATCH/DELETE) có `Origin` khác `APP_ORIGIN`.
+- **Quyền**: frontend chỉ ẩn / hiện giao diện theo vai trò (đọc claim của token, không kiểm chữ ký). Quyền thật luôn do backend kiểm ở từng endpoint.
+
+## 2. Thư mục
+
+| Thư mục | Chứa gì | Quy tắc |
+|---|---|---|
+| `src/app/` | Route (trang, layout, Route Handler). `(shop)` = storefront, `(auth)` = đăng nhập, `admin/` = quản trị, `bff/` = proxy | Trang mỏng: ghép component của `features/`, không chứa logic nghiệp vụ |
+| `src/components/ui/` | Primitive không biết nghiệp vụ: Button, Input, Card, Badge, Alert… | Nhận `className` để tùy biến; biến thể khai báo bằng `cva` |
+| `src/components/common/` | Ghép từ `ui/`, dùng lại ở nhiều module: FormField, DataTable, Pagination, Money, StatusBadge, EmptyState, PageHeader | Không gọi API |
+| `src/features/<module>/` | Component + hook nghiệp vụ theo module backend (auth, admin, catalog, cart…) | Gọi API qua `lib/api/client.ts`; một luật nghiệp vụ hiển thị chỉ ở một chỗ |
+| `src/lib/` | Tiện ích không có giao diện: format, lỗi API, form, điều hướng | Hàm thuần, có test |
+| `src/lib/server/` | Chỉ chạy trên server (`import "server-only"`): cấu hình, phiên, gọi backend, CSRF | Import nhầm vào client → lỗi build |
+
+Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chung) → **features** (màn hình nghiệp vụ). Lớp dưới không import lớp trên.
+
+## 3. Vai trò từng file (input → output)
+
+### Hạ tầng phiên + BFF
+- `lib/server/env.ts` — `serverEnv()` → `{ BACKEND_URL, APP_ORIGIN, NODE_ENV }` đã kiểm bằng zod; thiếu / sai → lỗi rõ (fail closed).
+- `lib/auth/session-cookie.ts` — tên cookie phiên (một chỗ cho `proxy.ts` và `session.ts`).
+- `lib/auth/token.ts` — `readToken(jwt, now)` → `SessionUser { id, userName, email, roles, expiresAt }` hoặc `null` (hỏng / hết hạn). Đọc claim tên dài của ASP.NET.
+- `lib/auth/roles.ts` — `isStaff(roles)` (Admin / Warehouse / Accountant vào khu quản trị), `hasRole(roles, ...wanted)`.
+- `lib/server/session.ts` — `getAccessToken()` → JWT còn hạn | null; `getSessionUser()`; `setSession(token, expiresAt)` (cookie httpOnly, Secure ở production, SameSite=Lax); `clearSession()`.
+- `lib/server/csrf.ts` — ⚙️ `isTrustedWrite(request)` → true khi là GET/HEAD/OPTIONS hoặc `Origin` = `APP_ORIGIN`.
+- `lib/server/backend.ts` — `backendFetch(path, init)` → `Response`: gọi backend từ server, tự gắn token (tắt bằng `auth: false`), không cache.
+- `app/bff/[...path]/route.ts` — ⚙️ proxy GET/POST/PUT/PATCH/DELETE `/bff/api/*` → backend `/api/*`: chặn CSRF, chỉ cho `/api`, bỏ header hop-by-hop / cookie, gắn Bearer, stream body hai chiều; backend lỗi mạng → 502; 401 → xóa cookie.
+- `app/bff/auth/login/route.ts` — `POST { username, password }` → `{ user, deletionRequestCancelled }` + đặt cookie; lỗi backend trả nguyên `{ message }`; backend không chạy → 502.
+- `app/bff/auth/logout/route.ts` — `POST` → 204, xóa cookie.
+- `app/bff/auth/session/route.ts` — `GET` → `{ user | null }` (không bao giờ trả token).
+- `proxy.ts` — chặn lạc quan `/admin`, `/account`, `/checkout` khi chưa đăng nhập → `/login?next=…`.
+
+### API phía client
+- `lib/api/client.ts` — `api` (openapi-fetch, baseUrl `/bff`): đường dẫn / tham số / kết quả có kiểu từ OpenAPI; middleware ném `ApiError` khi HTTP lỗi.
+- `lib/api/schema.d.ts` — **sinh tự động** (`npm run api:types`), không sửa tay.
+- `lib/api/errors.ts` — `ApiError { status, message, fieldErrors, traceId }`; `toApiError(status, body)` gộp 2 dạng lỗi của backend (`{ message, traceId }` và ProblemDetails `{ errors }` → tên field kiểu form `items.0.quantity`); `errorMessage(e)`.
+- `lib/forms.ts` — `applyServerErrors(error, setError)` → gắn lỗi 400 của backend vào đúng ô form; true nếu gắn được.
+- `app/providers.tsx` — TanStack Query (staleTime 30 s, không thử lại lỗi 4xx) + `SessionProvider`.
+- `features/auth/session-context.tsx` — `useSession()` → `{ user, isLoading, login, logout }`; đăng nhập / đăng xuất xóa toàn bộ cache (dữ liệu người trước không lộ sang người sau).
+
+### Component
+- `components/ui/button.tsx` — `Button` (variant primary/secondary/outline/ghost/danger/link, size sm/md/lg/icon, `loading`, `asChild`).
+- `components/ui/slot.tsx` — `Slot`: gộp props / ref / className vào phần tử con (cho `asChild`, FormField).
+- `components/ui/input.tsx` — `Input`, `Textarea`, `Select`, `Label` cùng kiểu viền / focus / lỗi (`aria-invalid`).
+- `components/ui/card.tsx` — `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`.
+- `components/ui/feedback.tsx` — `Badge` (tone), `Alert` (info/success/warning/danger), `Skeleton`.
+- `components/ui/spinner.tsx` — biểu tượng đang tải có `aria-label`.
+- `components/common/form-field.tsx` — `FormField name label hint required` + một ô nhập con: tự `register`, nối nhãn / gợi ý / lỗi bằng id + aria.
+- `components/common/data-table.tsx` — `DataTable columns rows rowKey isLoading onRowClick`: khung chờ khi tải, EmptyState khi rỗng, cuộn ngang trên điện thoại.
+- `components/common/pagination.tsx` — khớp `PagedResult` của backend (trang bắt đầu từ 1).
+- `components/common/data-display.tsx` — `Money amount currency original` (giá gạch khi giảm), `StatusBadge value map` + kiểu `StatusMap` (mỗi enum khai báo nhãn + màu một lần), `EmptyState`, `PageHeader`.
+- `components/common/demo-banner.tsx` — dải "Bản demo — không bán hàng thật" khi `NEXT_PUBLIC_DEMO_MODE=true`.
+
+### Trang
+- `app/layout.tsx` — font Be Vietnam Pro (có dấu tiếng Việt, tự host), banner demo, Providers.
+- `app/(shop)/layout.tsx`, `page.tsx` — khung storefront + trang chủ.
+- `app/(auth)/login/page.tsx` + `features/auth/login-form.tsx` — đăng nhập (zod + react-hook-form); xong → `next` an toàn (`lib/navigation.ts` chặn open redirect), nhân viên mặc định vào `/admin`.
+- `features/auth/account-menu.tsx` — góc header: Đăng nhập / tên + Quản trị + Đăng xuất.
+- `app/admin/layout.tsx` — khung quản trị; `StaffGate` (server, trong Suspense) chặn người không phải nhân viên.
+- `features/admin/admin-nav.ts` — menu quản trị khai báo một chỗ (thêm màn hình = thêm một dòng, kèm vai trò thấy được); `admin-sidebar.tsx` render.
+
+## 4. Quy ước
+- Thêm màn hình: route trong `app/` + component trong `features/<module>/` + mục trong `ADMIN_NAV` (nếu là quản trị) + test.
+- Trạng thái enum của backend (số): khai báo một `StatusMap` trong `features/<module>/` và dùng `StatusBadge`; không viết nhãn rải rác.
+- Tiền: luôn `Money` / `formatMoney` (VND không phần lẻ). Thời gian: backend trả UTC có `Z`, hiển thị bằng `formatDateTime`.
+- Lỗi: luôn qua `ApiError`; form gọi `applyServerErrors` trước, còn lại hiện `Alert`.
+- Đọc cookie / searchParams trong component server phải nằm trong `<Suspense>` (Cache Components).
+
+## 5. Kiểm tra
+- `npm test`: `errors.test.ts`, `token.test.ts`, `navigation.test.ts`, `format.test.ts`, `form-field.test.tsx` (11 test).
+- Đã thử trên trình duyệt (2026-11-03, backend tắt): trang chủ, `/admin` → `/login?next=/admin`, validate form, backend không chạy → "Không kết nối được máy chủ". BFF: POST không Origin / Origin lạ → 403, ngoài `/api` → 404.
+- Đã thử với backend thật (2026-11-03): OpenAPI 618 đường dẫn → `schema.d.ts`, typecheck xanh. Đăng nhập `admin` (Admin) và `customer02` (Customer) qua BFF: 200, cookie `shop_session` là httpOnly, body không chứa token; `/bff/auth/session` trả đúng người; `/bff/api/User/me` 200 (token được gắn); đăng xuất 204 → `/bff/api/User/me` 401.
+- Ghi nhận phía backend (chưa sửa): `GET api/User/me` trả `roleName: null`, `roles: []` dù token có vai trò → frontend lấy vai trò từ claim của token.

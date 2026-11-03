@@ -1,0 +1,70 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { isTrustedWrite } from "@/lib/server/csrf";
+import { serverEnv } from "@/lib/server/env";
+import { clearSession, getAccessToken } from "@/lib/server/session";
+
+// BFF (backend-for-frontend): trình duyệt gọi /bff/api/..., server Next gắn token từ cookie httpOnly rồi chuyển tới backend.
+// Nhờ vậy: token không lộ ra JavaScript, không cần CORS, một chỗ duy nhất xử lý phiên hết hạn.
+
+// Header không chuyển tiếp (hop-by-hop, hoặc do proxy tự đặt lại)
+const DROPPED_REQUEST_HEADERS = [
+  "host",
+  "connection",
+  "cookie",
+  "authorization",
+  "content-length",
+  "origin",
+  "referer",
+];
+const DROPPED_RESPONSE_HEADERS = [
+  "connection",
+  "transfer-encoding",
+  "content-encoding",
+  "content-length",
+  "set-cookie",
+];
+
+async function forward(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  if (!isTrustedWrite(request)) {
+    return NextResponse.json({ message: "Yêu cầu không hợp lệ (nguồn gửi không được phép)." }, { status: 403 });
+  }
+
+  const { path } = await params;
+  // Chỉ chuyển tiếp tới /api/... của backend (không mở swagger, health, hub qua đường này)
+  if (path[0] !== "api") {
+    return NextResponse.json({ message: "Không tìm thấy." }, { status: 404 });
+  }
+
+  const target = new URL(path.map(encodeURIComponent).join("/"), serverEnv().BACKEND_URL.replace(/\/?$/, "/"));
+  target.search = request.nextUrl.search;
+
+  const headers = new Headers(request.headers);
+  DROPPED_REQUEST_HEADERS.forEach((name) => headers.delete(name));
+  const token = await getAccessToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const hasBody = !["GET", "HEAD"].includes(request.method);
+  let upstream: Response;
+  try {
+    upstream = await fetch(target, {
+      method: request.method,
+      headers,
+      body: hasBody ? request.body : undefined,
+      // Bắt buộc khi body là stream (Node fetch)
+      ...(hasBody ? { duplex: "half" } : {}),
+      redirect: "manual",
+      cache: "no-store",
+    } as RequestInit);
+  } catch {
+    return NextResponse.json({ message: "Không kết nối được máy chủ. Vui lòng thử lại." }, { status: 502 });
+  }
+
+  // Token hết hạn / bị thu hồi (đổi mật khẩu): xóa cookie để giao diện chuyển về trạng thái chưa đăng nhập
+  if (upstream.status === 401 && token) await clearSession();
+
+  const responseHeaders = new Headers(upstream.headers);
+  DROPPED_RESPONSE_HEADERS.forEach((name) => responseHeaders.delete(name));
+  return new NextResponse(upstream.body, { status: upstream.status, headers: responseHeaders });
+}
+
+export { forward as GET, forward as POST, forward as PUT, forward as PATCH, forward as DELETE };

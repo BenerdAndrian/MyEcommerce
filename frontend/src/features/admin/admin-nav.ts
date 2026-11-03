@@ -1,0 +1,18 @@
+import { LayoutDashboard, type LucideIcon } from "lucide-react";
+
+// Menu khu quản trị khai báo MỘT chỗ: thêm màn hình = thêm một dòng (đường dẫn, nhãn, biểu tượng, vai trò được thấy).
+// Vai trò chỉ để ẩn / hiện menu; backend vẫn kiểm quyền từng API.
+export type AdminNavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  roles: string[];
+};
+
+export const ADMIN_NAV: AdminNavItem[] = [
+  { href: "/admin", label: "Tổng quan", icon: LayoutDashboard, roles: ["Admin", "Warehouse", "Accountant"] },
+];
+
+export function visibleNav(roles: readonly string[]): AdminNavItem[] {
+  return ADMIN_NAV.filter((item) => item.roles.some((role) => roles.includes(role)));
+}
