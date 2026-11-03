@@ -17,12 +17,12 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatMoney } from "@/lib/format";
 import { checkoutKey, createCheckoutFromCart, useCheckoutChange, useCheckoutSession } from "./checkout-api";
 import { OrderSummary } from "./order-summary";
+import { PlaceOrderButton } from "./place-order-button";
 import { SHIPPING_METHOD_LABELS, type CheckoutSession } from "./types";
 
 // Trang thanh toán. Luồng: chưa có địa chỉ → thêm địa chỉ; có địa chỉ → tạo phiên từ giỏ (mã phiên ghi lên URL
 // để tải lại trang không mất); mọi lựa chọn gửi lên backend, giá luôn là số backend tính lại.
-// `placeOrder(session)` do trang truyền vào: nút đặt hàng ở cột tóm tắt.
-export function CheckoutView({ placeOrder }: { placeOrder?: (session: CheckoutSession) => React.ReactNode }) {
+export function CheckoutView() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -80,16 +80,10 @@ export function CheckoutView({ placeOrder }: { placeOrder?: (session: CheckoutSe
     );
   }
 
-  return <CheckoutForm session={session.data} placeOrder={placeOrder} />;
+  return <CheckoutForm session={session.data} />;
 }
 
-function CheckoutForm({
-  session,
-  placeOrder,
-}: {
-  session: CheckoutSession;
-  placeOrder?: (session: CheckoutSession) => React.ReactNode;
-}) {
+function CheckoutForm({ session }: { session: CheckoutSession }) {
   const change = useCheckoutChange(session.checkoutSessionId);
   const busy = change.isPending;
   // Lỗi mã giảm giá hiện ngay dưới ô nhập mã; lỗi khác hiện đầu trang
@@ -235,7 +229,7 @@ function CheckoutForm({
       </div>
 
       <aside className="lg:sticky lg:top-32 lg:self-start">
-        <OrderSummary session={session} action={placeOrder?.(session)} />
+        <OrderSummary session={session} action={<PlaceOrderButton session={session} />} />
       </aside>
     </div>
   );
