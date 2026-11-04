@@ -1,0 +1,294 @@
+"use client";
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { PagedResult } from "@/features/catalog/types";
+import { api, type Schemas } from "@/lib/api/client";
+
+// Hàng đợi kho + đóng gói (Admin / nhân viên kho được phân công). Kiện giao (shipment) và kiện hàng (parcel) được lập sẵn
+// lúc đặt đơn theo phân bổ kho; ở đây kho kiểm hàng (quét mã), sửa kích thước thật, xác nhận đóng gói, lấy giá và mua nhãn.
+
+export type QueueItem = {
+  orderWarehouseId: number;
+  orderId: number;
+  warehouseId: number;
+  warehouseName: string;
+  status: number; // OrderWarehouseStatus
+  orderStatus: number;
+  orderCreatedAt: string;
+  receiverName: string;
+  shippingProvinceName: string | null;
+  totalQuantity: number;
+  shipmentCount: number;
+  shipmentsWithoutLabel: number;
+  shipmentsNeedingReplacement: number;
+};
+
+export type PackingItem = {
+  productId: number;
+  productVariantId: number;
+  sku: string;
+  productName: string;
+  imageUrl: string | null;
+  optionValues: { optionValueName: string }[];
+  allocatedQuantity: number;
+  packedQuantity: number;
+  remainingQuantity: number;
+  shippingPreference: string;
+  customerNote: string | null;
+  addOns: {
+    name: string;
+    choiceLabel: string | null;
+    text: string | null;
+    chargeQuantity: number;
+    isPersonalised: boolean;
+  }[];
+};
+
+export type RemainingItem = {
+  id: number;
+  orderItemId: number;
+  productVariantId: number;
+  quantity: number;
+  type: number;
+};
+
+export type PackingDetail = {
+  orderWarehouseId: number;
+  orderId: number;
+  warehouseId: number;
+  warehouseName: string;
+  totalQuantity: number;
+  status: number;
+  note: string | null;
+  customerNote: string | null;
+  packedItems: PackingItem[];
+  remainingItems: RemainingItem[];
+  shipments: { id: number; status: number; shippingMethod: string | null; parcelCount: number; itemQuantity: number }[];
+};
+
+export type ParcelSpec = {
+  totalWeight: number;
+  height: number;
+  width: number;
+  length: number;
+  declaredValue: number | null;
+};
+
+export type Parcel = {
+  parcelId: number;
+  parcelNumber: number;
+  calculatedSpec: ParcelSpec;
+  finalSpec: ParcelSpec;
+  isManuallyAdjusted: boolean;
+  isOversized: boolean;
+  totalItemQuantity: number;
+  scanComplete: boolean;
+  warnings: { code: string; message: string; severity: string }[];
+  items: {
+    orderItemId: number;
+    productVariantId: number;
+    quantity: number;
+    scannedQuantity: number;
+    barcode: string | null;
+    sku: string | null;
+    productName: string | null;
+  }[];
+};
+
+export type Shipment = {
+  shipmentId: number;
+  shipmentNumber: number;
+  status: number; // OrderWarehouseShipmentStatus
+  packingStatus: 0 | 1;
+  labelPurchaseStatus: number; // LabelPurchaseStatus
+  checkoutShippingMethod: string;
+  checkoutShippingRate: number;
+  checkoutCurrency: string;
+  fulfillmentShippingMethod: string | null;
+  shippingProvider: string | null;
+  trackingNumber: string | null;
+  labelUrl: string | null;
+  labelPurchasedAt: string | null;
+  parcelCount: number;
+  totalItemQuantity: number;
+  parcels: Parcel[];
+};
+
+export type Rate = {
+  rateId: string;
+  providerCode: string | null;
+  method: number;
+  service: string;
+  carrier: string;
+  rate: number;
+  currency: string;
+  deliveryDays: number | null;
+  deliveryDateGuaranteed: boolean;
+};
+
+export type ShipmentManagement = {
+  shipmentId: number;
+  trackingNumber: string | null;
+  labelUrl: string | null;
+  availableRates: { rates: Rate[]; addressRejected: boolean } | null;
+  checkoutRate: { carrier: string | null; service: string | null; rate: number; currency: string | null } | null;
+  purchasedRate: { carrier: string; service: string; rate: number; currency: string } | null;
+};
+
+const QUEUE_KEY = ["warehouse-queue"] as const;
+const packingKey = (orderId: number, warehouseId: number) => ["packing", orderId, warehouseId] as const;
+
+export function useWarehouseQueue(query: { warehouseId?: number; statuses: number[]; search?: string; page: number }) {
+  return useQuery({
+    queryKey: [...QUEUE_KEY, query],
+    queryFn: async () =>
+      (
+        await api.GET("/api/warehouse/orders", {
+          params: {
+            query: {
+              WarehouseId: query.warehouseId,
+              Statuses: query.statuses.length ? (query.statuses as Schemas["OrderWarehouseStatus"][]) : undefined,
+              Search: query.search || undefined,
+              CurrentPage: query.page,
+              PageSize: 20,
+            },
+          },
+        })
+      ).data as unknown as PagedResult<QueueItem>,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePackingDetail(orderId: number, warehouseId: number) {
+  return useQuery({
+    queryKey: [...packingKey(orderId, warehouseId), "detail"],
+    queryFn: async () =>
+      (
+        await api.GET("/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing", {
+          params: { path: { orderId, warehouseId } },
+        })
+      ).data as unknown as PackingDetail,
+  });
+}
+
+export function useShipment(orderId: number, warehouseId: number, shipmentId: number) {
+  return useQuery({
+    queryKey: [...packingKey(orderId, warehouseId), "shipment", shipmentId],
+    queryFn: async () =>
+      (
+        await api.GET("/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments/{shipmentId}", {
+          params: { path: { orderId, warehouseId, shipmentId } },
+        })
+      ).data as unknown as Shipment,
+  });
+}
+
+export type PackingAction =
+  | { kind: "createShipment" }
+  | {
+      kind: "createParcel";
+      shipmentId: number;
+      items: { orderItemId: number; productVariantId: number; quantity: number }[];
+    }
+  | { kind: "deleteParcel"; shipmentId: number; parcelId: number }
+  | { kind: "scan"; shipmentId: number; parcelId: number; code: string; quantity: number }
+  | { kind: "resetScans"; shipmentId: number; parcelId: number }
+  | {
+      kind: "spec";
+      shipmentId: number;
+      parcelId: number;
+      weight: number;
+      length: number;
+      width: number;
+      height: number;
+    }
+  | { kind: "confirm"; shipmentId: number }
+  | { kind: "rates"; shipmentId: number }
+  | { kind: "selectRate"; shipmentId: number; rateId: string }
+  // Mua nhãn = tạo vận đơn thật ở hãng (tốn phí); đối soát = hỏi lại hãng khi lần mua trước chưa rõ kết quả
+  | { kind: "buyLabel"; shipmentId: number; rateId: string }
+  | { kind: "reconcile"; shipmentId: number };
+
+export function usePackingAction(orderId: number, warehouseId: number) {
+  const queryClient = useQueryClient();
+  const base = { orderId, warehouseId };
+  return useMutation({
+    mutationFn: async (action: PackingAction): Promise<ShipmentManagement | void> => {
+      const prefix = "/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments" as const;
+      switch (action.kind) {
+        case "createShipment":
+          await api.POST(prefix, { params: { path: base } });
+          return;
+        case "createParcel":
+          await api.POST(`${prefix}/{shipmentId}/parcels`, {
+            params: { path: { ...base, shipmentId: action.shipmentId } },
+            body: { orderWarehouseShipmentId: action.shipmentId, createParcelItems: action.items },
+          });
+          return;
+        case "deleteParcel":
+          await api.DELETE(`${prefix}/{shipmentId}/parcels/{parcelId}`, {
+            params: { path: { ...base, shipmentId: action.shipmentId, parcelId: action.parcelId } },
+          });
+          return;
+        case "scan":
+          await api.POST(`${prefix}/{shipmentId}/parcels/{parcelId}/scan`, {
+            params: { path: { ...base, shipmentId: action.shipmentId, parcelId: action.parcelId } },
+            body: { code: action.code, quantity: action.quantity },
+          });
+          return;
+        case "resetScans":
+          await api.DELETE(`${prefix}/{shipmentId}/parcels/{parcelId}/scan`, {
+            params: { path: { ...base, shipmentId: action.shipmentId, parcelId: action.parcelId } },
+          });
+          return;
+        case "spec":
+          await api.PUT(`${prefix}/{shipmentId}/parcels/{parcelId}/spec`, {
+            params: { path: { ...base, shipmentId: action.shipmentId, parcelId: action.parcelId } },
+            body: {
+              actualWeight: action.weight,
+              actualLength: action.length,
+              actualWidth: action.width,
+              actualHeight: action.height,
+            },
+          });
+          return;
+        case "confirm":
+          await api.POST(`${prefix}/{shipmentId}/confirm-packing`, {
+            params: { path: { ...base, shipmentId: action.shipmentId } },
+          });
+          return;
+        case "rates":
+          return (
+            await api.POST(`${prefix}/{shipmentId}/rates`, {
+              params: { path: { ...base, shipmentId: action.shipmentId } },
+            })
+          ).data as unknown as ShipmentManagement;
+        case "selectRate":
+          return (
+            await api.PUT(`${prefix}/{shipmentId}/select-rate`, {
+              params: { path: { ...base, shipmentId: action.shipmentId } },
+              body: { rateId: action.rateId },
+            })
+          ).data as unknown as ShipmentManagement;
+        case "buyLabel":
+          return (
+            await api.POST(`${prefix}/{shipmentId}/buy-label`, {
+              params: { path: { ...base, shipmentId: action.shipmentId } },
+              body: { rateId: action.rateId },
+            })
+          ).data as unknown as ShipmentManagement;
+        case "reconcile":
+          return (
+            await api.POST(`${prefix}/{shipmentId}/reconcile-label`, {
+              params: { path: { ...base, shipmentId: action.shipmentId } },
+            })
+          ).data as unknown as ShipmentManagement;
+      }
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: packingKey(orderId, warehouseId) }),
+        queryClient.invalidateQueries({ queryKey: QUEUE_KEY }),
+      ]),
+  });
+}
