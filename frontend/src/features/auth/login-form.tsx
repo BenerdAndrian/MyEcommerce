@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -54,9 +55,23 @@ export function LoginForm({ next }: { next?: string }) {
         <FormField<LoginValues> name="password" label="Mật khẩu" required>
           <Input type="password" autoComplete="current-password" />
         </FormField>
+        <p className="-mt-2 text-right text-sm">
+          <Link href="/forgot-password" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            Quên mật khẩu?
+          </Link>
+        </p>
         <Button type="submit" className="w-full" loading={form.formState.isSubmitting}>
           Đăng nhập
         </Button>
+        <p className="text-center text-sm text-muted-foreground">
+          Chưa có tài khoản?{" "}
+          <Link
+            href={next ? `/register?next=${encodeURIComponent(next)}` : "/register"}
+            className="font-semibold text-foreground underline-offset-4 hover:underline"
+          >
+            Đăng ký
+          </Link>
+        </p>
       </form>
     </FormProvider>
   );
