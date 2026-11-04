@@ -205,7 +205,7 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `features/after-sales/after-sale-rules.ts` ✏️ `exchangeTargetText(item)` → "Tên (SKU) × SL" (thiếu tên → mã phiên bản), dùng ở chi tiết đổi / trả của khách và Admin. `features/orders/order-refunds.tsx` ✏️ nhãn lý do 11–13.
 
 ### Quản trị: đối soát thanh toán (Admin)
-- `features/payments-admin/reconciliation-api.ts` — `useReconcileQueue(reviewOnly)` (`GET api/admin/payments/reconciliation`), `useReconcileNow()` (tiền đơn → `POST …/{orderId}` chạy luật quá hạn; khoản thu đổi / trả → `POST …/after-sale-payments/{paymentId}`), `outcomeText(outcome, reason)` → câu + màu.
+- `features/payments-admin/reconciliation-api.ts` — `useReconcileQueue(reviewOnly)` (`GET api/admin/payments/reconciliation`), `useReconcileNow()` (tiền đơn → `POST …/{orderId}` chạy luật quá hạn; khoản thu đổi / trả → `POST …/after-sale-payments/{paymentId}`), `outcomeText(outcome, reason)` → câu + màu; `providerResultHint(result)` → giải thích lỗi cổng (không ký / chữ ký sai / mất kết nối), dùng ở màn này và màn Hoàn tiền.
 - `features/payments-admin/reconciliation-queue.tsx` (`/admin/payments`) — tab Tất cả / Cần kiểm tra; thẻ: đơn, đổi / trả, mục đích, số tiền, hạn, số lần hỏi cổng, lần tới, kết quả gần nhất, nút Đối soát ngay. Không có nút hủy bất chấp.
 
 ### Bố cục storefront
