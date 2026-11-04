@@ -16,6 +16,9 @@ type SessionValue = {
   isLoading: boolean;
   login: (input: LoginInput) => Promise<LoginResult>;
   logout: () => Promise<void>;
+  // Đăng xuất rồi tải lại hẳn trang đích: Next giữ các trang đã xem (ẩn) trong bộ nhớ trình duyệt,
+  // chuyển trang phía client sẽ để lại dữ liệu / ô mật khẩu của người trước → tải lại để xóa sạch
+  signOut: (redirectTo: string) => Promise<void>;
 };
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -67,6 +70,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     login: login.mutateAsync,
     logout: async () => {
       await logout.mutateAsync();
+    },
+    signOut: async (redirectTo) => {
+      // Phiên ở backend có thể đã hết hiệu lực; lỗi khi xóa cookie không chặn việc rời trang
+      await logout.mutateAsync().catch(() => undefined);
+      window.location.replace(redirectTo);
     },
   };
   return <SessionContext value={value}>{children}</SessionContext>;

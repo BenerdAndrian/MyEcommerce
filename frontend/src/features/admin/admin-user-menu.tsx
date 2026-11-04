@@ -2,15 +2,13 @@
 
 import { ExternalLink, LogOut } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/feedback";
 import { useSession } from "@/features/auth/session-context";
 
 // Thanh trên khu quản trị: người đang đăng nhập + vai trò, mở cửa hàng, đăng xuất
 export function AdminUserMenu() {
-  const { user, isLoading, logout } = useSession();
-  const router = useRouter();
+  const { user, isLoading, signOut } = useSession();
 
   if (isLoading) return <Skeleton className="h-9 w-48" />;
   if (!user) return null;
@@ -30,9 +28,7 @@ export function AdminUserMenu() {
         variant="ghost"
         size="sm"
         onClick={async () => {
-          await logout();
-          router.replace("/login");
-          router.refresh();
+          await signOut("/login");
         }}
       >
         <LogOut /> Đăng xuất

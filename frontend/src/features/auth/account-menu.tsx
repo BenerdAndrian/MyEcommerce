@@ -2,7 +2,6 @@
 
 import { Heart, LayoutDashboard, LogOut, ShoppingBag, User } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/feedback";
 import { isStaff } from "@/lib/auth/roles";
 import { cn } from "@/lib/cn";
@@ -42,8 +41,7 @@ function HeaderAction({
 }
 
 export function AccountMenu() {
-  const { user, isLoading, logout } = useSession();
-  const router = useRouter();
+  const { user, isLoading, signOut } = useSession();
 
   if (isLoading) return <Skeleton className="h-10 w-40" />;
 
@@ -58,9 +56,7 @@ export function AccountMenu() {
           label="Đăng xuất"
           icon={LogOut}
           onClick={async () => {
-            await logout();
-            router.replace("/");
-            router.refresh();
+            await signOut("/");
           }}
         />
       ) : null}
