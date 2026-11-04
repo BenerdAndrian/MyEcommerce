@@ -1,0 +1,96 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api/client";
+import type { StockTransfer } from "./transfer-rules";
+
+// Điều chuyển kho: danh sách (lọc trạng thái / kho), chi tiết, tạo, duyệt / từ chối / hủy, xuất, nhận, xử lý chênh lệch.
+// Vận chuyển qua hãng (mua vận đơn cho phiếu điều chuyển) chưa có màn: xuất kho ở đây = vận chuyển nội bộ.
+const KEY = ["stock-transfers"] as const;
+
+export function useTransfers(query: { status?: number; warehouseId?: number }) {
+  return useQuery({
+    queryKey: [...KEY, "list", query],
+    queryFn: async () =>
+      (
+        await api.GET("/api/inventory/transfers", {
+          params: { query: { Status: query.status as 0 | undefined, WarehouseId: query.warehouseId, Take: 100 } },
+        })
+      ).data as unknown as StockTransfer[],
+  });
+}
+
+export function useTransfer(id: number) {
+  return useQuery({
+    queryKey: [...KEY, "detail", id],
+    queryFn: async () =>
+      (await api.GET("/api/inventory/transfers/{id}", { params: { path: { id } } })).data as unknown as StockTransfer,
+  });
+}
+
+type Lines = { productVariantId: number; quantity: number }[];
+
+export type TransferAction =
+  | { kind: "create"; fromWarehouseId: number; toWarehouseId: number; reason?: string; lines: Lines }
+  | { kind: "approve" | "reject" | "cancel"; id: number; note?: string }
+  | { kind: "ship"; id: number; lines?: Lines; shippingNote?: string }
+  | { kind: "receive"; id: number; lines: Lines; final: boolean; note?: string }
+  | { kind: "resolve"; id: number; lines: { productVariantId: number; lostQuantity: number }[]; reason: string };
+
+export function useTransferAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (action: TransferAction): Promise<StockTransfer> => {
+      const note = (value?: string) => value?.trim() || undefined;
+      const res = await (() => {
+        switch (action.kind) {
+          case "create":
+            return api.POST("/api/inventory/transfers", {
+              body: {
+                fromWarehouseId: action.fromWarehouseId,
+                toWarehouseId: action.toWarehouseId,
+                reason: note(action.reason),
+                lines: action.lines,
+              },
+            });
+          case "approve":
+            return api.POST("/api/inventory/transfers/{id}/approve", {
+              params: { path: { id: action.id } },
+              body: { note: note(action.note) },
+            });
+          case "reject":
+            return api.POST("/api/inventory/transfers/{id}/reject", {
+              params: { path: { id: action.id } },
+              body: { note: note(action.note) },
+            });
+          case "cancel":
+            return api.POST("/api/inventory/transfers/{id}/cancel", {
+              params: { path: { id: action.id } },
+              body: { note: note(action.note) },
+            });
+          case "ship":
+            return api.POST("/api/inventory/transfers/{id}/ship", {
+              params: { path: { id: action.id } },
+              body: { lines: action.lines, shippingNote: note(action.shippingNote) },
+            });
+          case "receive":
+            return api.POST("/api/inventory/transfers/{id}/receive", {
+              params: { path: { id: action.id } },
+              body: { lines: action.lines, final: action.final, note: note(action.note) },
+            });
+          case "resolve":
+            return api.POST("/api/inventory/transfers/{id}/resolve", {
+              params: { path: { id: action.id } },
+              body: { lines: action.lines, reason: action.reason.trim() },
+            });
+        }
+      })();
+      return res.data as unknown as StockTransfer;
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: KEY }),
+        queryClient.invalidateQueries({ queryKey: ["admin-stock"] }),
+      ]),
+  });
+}
