@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
 import { isStaff } from "@/lib/auth/roles";
 import { applyServerErrors } from "@/lib/forms";
+import type { LoginNotice } from "@/features/account/account-deletion-notice";
 import { safeNextPath } from "@/lib/navigation";
 import { useSession } from "./session-context";
 
@@ -22,33 +23,54 @@ const schema = z.object({
 });
 type LoginValues = z.infer<typeof schema>;
 
-export function LoginForm({ next }: { next?: string }) {
+// pageNotice: thông báo mang theo trên URL (vd. vừa gửi yêu cầu xóa tài khoản)
+export function LoginForm({ next, pageNotice }: { next?: string; pageNotice?: LoginNotice | null }) {
   const router = useRouter();
   const { login } = useSession();
   const [formError, setFormError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // Đăng nhập đã hủy yêu cầu xóa tài khoản → dừng lại báo cho khách, rồi mới đi tiếp tới trang này
+  const [cancelledDeletionThen, setCancelledDeletionThen] = useState<string | null>(null);
   const form = useForm<LoginValues>({ resolver: zodResolver(schema), defaultValues: { username: "", password: "" } });
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
       const result = await login(values);
-      if (result.deletionRequestCancelled) {
-        setNotice("Yêu cầu xóa tài khoản đang chờ của bạn đã được hủy do bạn đăng nhập lại.");
-      }
       // Nhân viên mặc định vào khu quản trị, khách về trang trước đó
-      router.replace(safeNextPath(next, isStaff(result.user.roles) ? "/admin" : "/"));
+      const destination = safeNextPath(next, isStaff(result.user.roles) ? "/admin" : "/");
+      if (result.deletionRequestCancelled) {
+        setCancelledDeletionThen(destination);
+        return;
+      }
+      router.replace(destination);
       router.refresh();
     } catch (error) {
       if (!applyServerErrors(error, form.setError)) setFormError(errorMessage(error));
     }
   });
 
+  if (cancelledDeletionThen) {
+    return (
+      <div className="space-y-4">
+        <Alert tone="success" title="Đã hủy yêu cầu xóa tài khoản.">
+          Bạn vừa đăng nhập lại nên tài khoản được giữ nguyên.
+        </Alert>
+        <Button asChild className="w-full">
+          <Link href={cancelledDeletionThen}>Tiếp tục</Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <FormProvider {...form}>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {formError ? <Alert tone="danger" title={formError} /> : null}
-        {notice ? <Alert tone="info" title={notice} /> : null}
+        {pageNotice ? (
+          <Alert tone={pageNotice.tone} title={pageNotice.title}>
+            {pageNotice.detail}
+          </Alert>
+        ) : null}
         <FormField<LoginValues> name="username" label="Tên đăng nhập" required>
           <Input autoComplete="username" autoFocus />
         </FormField>

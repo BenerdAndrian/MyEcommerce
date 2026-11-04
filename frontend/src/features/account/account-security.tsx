@@ -13,9 +13,10 @@ import { NEW_PASSWORD_FIELDS, PASSWORD_HINT, PASSWORDS_MATCH } from "@/features/
 import { useSession } from "@/features/auth/session-context";
 import { errorMessage } from "@/lib/api/errors";
 import { applyServerErrors } from "@/lib/forms";
+import { AccountDeletion } from "./account-deletion";
 import { useProfile } from "./profile-api";
 
-// Trang bảo mật tài khoản: xác thực email, đổi email, đổi mật khẩu
+// Trang bảo mật tài khoản: xác thực email, đổi email, đổi mật khẩu, xóa tài khoản
 export function AccountSecurity() {
   const profile = useProfile();
 
@@ -31,6 +32,7 @@ export function AccountSecurity() {
       </header>
       <EmailSection email={me.email} confirmed={Boolean(me.emailConfirmedAt)} />
       <ChangePasswordSection />
+      <AccountDeletion />
     </div>
   );
 }

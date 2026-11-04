@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PROFILE_QUERY_KEY } from "@/features/account/profile-api";
 import { api } from "@/lib/api/client";
 
@@ -54,4 +54,26 @@ export function useRequestEmailChange() {
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY }),
   });
+}
+
+// Xóa tài khoản: mẫu lý do (không bắt buộc) do cửa hàng cấu hình
+export type DeletionReason = { reasonTemplateId: number; title: string; text: string };
+
+export function useDeletionReasons() {
+  return useQuery({
+    queryKey: ["deletion-reasons"],
+    queryFn: async () => (await api.GET("/api/Auth/deletion-reasons")).data as unknown as DeletionReason[],
+  });
+}
+
+// closed = xóa ngay (cửa hàng không đặt thời gian chờ); còn lại = hẹn xóa vào scheduledAt.
+// Backend đăng xuất mọi phiên; còn việc dở (đơn chưa xong, đổi trả, hoàn tiền) → 409 kèm danh sách.
+export type DeletionStatus = { closed: boolean; requestedAt: string | null; scheduledAt: string | null; graceDays: number };
+
+export async function requestAccountDeletion(input: {
+  currentPassword: string;
+  reasonTemplateId?: number | null;
+  reason?: string | null;
+}) {
+  return (await api.POST("/api/Auth/delete-account", { body: input })).data as unknown as DeletionStatus;
 }
