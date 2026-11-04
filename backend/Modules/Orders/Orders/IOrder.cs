@@ -7,6 +7,8 @@ public interface IOrderService
 
     Task<PagedResult<OrderResponseDto>> GetOrdersAsync(OrderQueryDto request);
     Task<OrderDetailDto> GetMyOrderDetailAsync(int orderId);
+    // Admin: chi tiết đơn bất kỳ (GET api/admin/orders/{orderId})
+    Task<OrderDetailDto> GetOrderDetailAsync(int orderId);
     Task<List<OrderResponseDto>> GetMyOrdersAsync();
     Task<List<OrderResponseDto>> GetOrdersByUserIdAsync(int userId);
 

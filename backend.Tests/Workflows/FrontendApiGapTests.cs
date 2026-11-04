@@ -65,6 +65,23 @@ public class FrontendApiGapTests
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Orders(sp).GetMyOrderDetailAsync(r.OrderId)));
     }
 
+    // 2026-11-04: Admin xem chi tiết đơn bất kỳ (màn quản trị đơn), cùng nội dung với trang của khách + tài khoản đặt đơn
+    [Fact]
+    public async Task Admin_sees_the_same_order_detail_with_the_ordering_account()
+    {
+        var r = await LabelPurchaseIdempotencyTests.ReadyForLabelAsync();
+        await using var app = r.App;
+        app.ActAs(CustomerId, "Customer");
+        var mine = await app.RunAsync(sp => Orders(sp).GetMyOrderDetailAsync(r.OrderId));
+
+        app.ActAs(AdminId, "Admin");
+        var admin = await app.RunAsync(sp => Orders(sp).GetOrderDetailAsync(r.OrderId));
+        Assert.Equal(CustomerId, admin.UserId);
+        Assert.Equal((mine.TotalAmount, mine.OrderItems.Count, mine.Shipments.Count, mine.Payment!.Status),
+            (admin.TotalAmount, admin.OrderItems.Count, admin.Shipments.Count, admin.Payment!.Status));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Orders(sp).GetOrderDetailAsync(999999)));
+    }
+
     [Fact]
     public async Task Admin_order_list_is_paged_and_filtered_in_the_database()
     {

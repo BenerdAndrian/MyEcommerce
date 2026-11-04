@@ -99,6 +99,11 @@ public class OrderController : ControllerBase
         return Ok(await _OrderService.UpdateMyOrderNotesAsync(orderId, request));
     }
 
+    // Admin xem chi tiết một đơn bất kỳ (trước chỉ có danh sách + đơn theo user; chi tiết chỉ khách xem được)
+    [Authorize(Roles = "Admin")]
+    [HttpGet("/api/admin/orders/{orderId:int}")]
+    public async Task<IActionResult> GetOrderDetailAsync(int orderId) => Ok(await _OrderService.GetOrderDetailAsync(orderId));
+
     [Authorize(Roles = "Admin")]
     [HttpGet("{userId}")]
     public async Task<IActionResult> GetOrdersByUserIdAsync(int userId)

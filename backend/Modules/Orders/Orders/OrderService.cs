@@ -1185,9 +1185,15 @@ public partial class OrderService : IOrderService
     }
 
     // Một đơn của khách hiện tại; đơn của người khác trả 404 như đơn không tồn tại (không lộ việc đơn có tồn tại)
-    public async Task<OrderDetailDto> GetMyOrderDetailAsync(int orderId)
+    public Task<OrderDetailDto> GetMyOrderDetailAsync(int orderId) =>
+        GetOrderDetailCoreAsync(orderId, _currentUserService.UserId);
+
+    // Admin: chi tiết đơn bất kỳ, cùng nội dung với trang của khách (một chỗ dựng chi tiết)
+    public Task<OrderDetailDto> GetOrderDetailAsync(int orderId) => GetOrderDetailCoreAsync(orderId, null);
+
+    private async Task<OrderDetailDto> GetOrderDetailCoreAsync(int orderId, int? userId)
     {
-        var order = await _orderRepository.GetOrderDetailForUserAsync(orderId, _currentUserService.UserId)
+        var order = await _orderRepository.GetOrderDetailAsync(orderId, userId)
             ?? throw new NotFoundException("Không tìm thấy đơn hàng này.");
 
         var detail = _mapper.Map<OrderDetailDto>(order);

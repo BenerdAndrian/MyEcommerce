@@ -186,10 +186,10 @@ public class OrderRepository
     }
 
     // Chi tiết một đơn của chính khách: điều kiện chủ sở hữu nằm trong SQL (đơn người khác = không tìm thấy)
-    public async Task<Order?> GetOrderDetailForUserAsync(int orderId, int userId)
+    public async Task<Order?> GetOrderDetailAsync(int orderId, int? userId)
     {
         return await _dbSet.AsNoTracking()
-            .Where(x => x.Id == orderId && x.UserID == userId)
+            .Where(x => x.Id == orderId && (userId == null || x.UserID == userId))
             .WithItemDetails()
             .Include(x => x.OrderWarehouses)
                 .ThenInclude(x => x.Warehouse)

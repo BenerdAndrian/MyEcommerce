@@ -9,7 +9,8 @@ public interface IOrderRepository : IBaseRepository<Order>
     Task <List<Order>> GetOrdersByUserIdAsync(int userId);
     Task<List<Order>> GetAllOrdersAsync();
     Task<PagedResult<Order>> QueryOrdersAsync(OrderQueryDto request);
-    Task<Order?> GetOrderDetailForUserAsync(int orderId, int userId);
+    // userId = null: mọi đơn (Admin); có giá trị: chỉ đơn của user đó (khách)
+    Task<Order?> GetOrderDetailAsync(int orderId, int? userId);
     //
     Task<Order?> GetByIdWithItemsAsync(int orderId);
     // Order kèm OrderItems, OrderWarehouses(+Items, Shipments, Parcels), có tracking

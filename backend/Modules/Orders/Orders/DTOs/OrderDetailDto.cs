@@ -3,6 +3,8 @@ using es;
 // GET api/Order/me/{orderId}: một đơn của khách, kèm thanh toán và các shipment giao hàng (không gồm shipment after-sale)
 public class OrderDetailDto : OrderResponseDto
 {
+    // Tài khoản đặt đơn (màn quản trị mở tài khoản khách từ đơn)
+    public int UserId { get; set; }
     public OrderPaymentSummaryDto? Payment { get; set; }
     public List<OrderShipmentSummaryDto> Shipments { get; set; } = new();
 }
