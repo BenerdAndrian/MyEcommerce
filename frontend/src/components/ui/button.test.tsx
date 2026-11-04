@@ -21,4 +21,14 @@ describe("Button", () => {
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute("aria-busy", "true");
   });
+
+  it("nút biểu tượng đang chờ: chỉ còn vòng xoay", () => {
+    render(
+      <Button size="icon" loading aria-label="Bỏ">
+        <span data-testid="icon" />
+      </Button>,
+    );
+    expect(screen.queryByTestId("icon")).toBeNull();
+    expect(screen.getByRole("button", { name: "Bỏ" })).toBeDisabled();
+  });
 });

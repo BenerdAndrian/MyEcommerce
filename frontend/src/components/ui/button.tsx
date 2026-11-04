@@ -52,7 +52,8 @@ export function Button({ className, variant, size, asChild, loading, disabled, c
   return (
     <button className={classes} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
       {loading ? <Spinner /> : null}
-      {children}
+      {/* Nút chỉ có biểu tượng: khi đang chờ chỉ hiện vòng xoay, không chen hai biểu tượng */}
+      {loading && size === "icon" ? null : children}
     </button>
   );
 }
