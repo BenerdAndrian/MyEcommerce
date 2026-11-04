@@ -37,6 +37,9 @@ const REFUND_REASON: Record<number, string> = {
   4: "Trả hàng",
   5: "Chênh lệch đổi hàng",
   6: "Phí dịch vụ kèm theo",
+  11: "Giao hàng không thành công",
+  12: "Hoàn phí gửi trả đã trả trước",
+  13: "Phí gửi hàng đổi trả dư",
 };
 
 export function refundReasonLabel(reason: number): string {

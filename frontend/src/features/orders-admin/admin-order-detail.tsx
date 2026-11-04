@@ -15,6 +15,8 @@ import {
 } from "@/features/orders/order-status";
 import { useOrderTracking } from "@/features/orders/orders-api";
 import { PAYMENT_STATUS } from "@/features/orders/payment-status";
+import { RefundCards } from "@/features/refunds-admin/refund-review";
+import { useAdminRefunds } from "@/features/refunds-admin/refunds-api";
 import { errorMessage } from "@/lib/api/errors";
 import { formatDateTime } from "@/lib/format";
 import {
@@ -71,6 +73,7 @@ export function AdminOrderDetailView({ orderId }: { orderId: number }) {
       </div>
       <ShippingCard order={data} />
       <CancelRequestsCard orderId={data.orderID} />
+      <OrderRefundsCard orderId={data.orderID} />
       <AuditCard orderId={data.orderID} />
     </div>
   );
@@ -226,6 +229,18 @@ function ShippingCard({ order }: { order: AdminOrderDetail }) {
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+// Khoản hoàn tiền của đơn: cùng thẻ + thao tác như màn Hoàn tiền
+function OrderRefundsCard({ orderId }: { orderId: number }) {
+  const refunds = useAdminRefunds({ orderId });
+  if (!refunds.data || refunds.data.length === 0) return null;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">Hoàn tiền</h2>
+      <RefundCards refunds={refunds.data} showOrder={false} />
+    </section>
   );
 }
 
