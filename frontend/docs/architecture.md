@@ -237,6 +237,11 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `features/promotions-admin/promotions-api.ts` — hook khuyến mãi, voucher (cấp / thu hồi theo mã tài khoản), coupon, chiến dịch (gắn / gỡ khuyến mãi, ảnh một tấm mỗi lần), hạng.
 - `promotion-list.tsx` (`/admin/promotions`), `promotion-editor.tsx` (`/admin/promotions/new`, `/[id]`: thông tin chung, điều kiện (hạng = chọn hạng), phần thưởng (quà = chọn phiên bản), áp dụng cho, xóa), `promotion-codes.tsx` (voucher + coupon), `target-pickers.tsx` (danh mục / tag / sản phẩm theo tên → phiên bản), `campaign-admin.tsx` (`/admin/campaigns`, `/[id]`), `rank-manager.tsx` (`/admin/ranks`).
 
+### Nhân viên kho (Warehouse)
+- Menu theo vai trò (`ADMIN_NAV`): Tổng quan, Đổi / trả, Đóng gói, ✏️ Tồn kho, Chat với khách. Mọi API của họ backend tự lọc theo kho được phân công (`IWarehouseScope`).
+- 🆕 `features/admin/staff-home.tsx` — `StaffHome roles`: trang Tổng quan của nhân viên không phải Admin; nhân viên kho thấy số đơn chờ đóng gói (`useWarehouseQueue` hàng đợi mặc định), số đổi / trả đang xử lý (Approved), lối tắt Tồn kho / Chat.
+- ✏️ `features/inventory/inventory-view.tsx` — Warehouse: `useMyStock` (`GET api/Inventory`, backend lọc kho), danh sách kho = `warehousesFromStock(rows)`, ẩn Nhập hàng / Điều chỉnh (API chỉ Admin); Admin như cũ. `useAdminWarehouses(enabled)` ✏️ không gọi khi không phải Admin.
+
 ### Quản trị: tổng quan / thống kê (Admin)
 - `features/statistics/statistics-rules.ts` — `RANGE_PRESETS` + `rangeFor(key, today)` → `{ from, to }` (7 / 30 / 90 ngày, tháng này, năm nay, gồm hôm nay); `groupByFor(range)` (≤ 31 ngày theo ngày, ≤ 120 theo tuần, còn lại theo tháng — backend chỉ nhận day / week / month); `periodLabel`; `niceScale(values)` (trục 1 / 2 / 5 × 10^n luôn chứa 0, phủ cả doanh thu âm khi hoàn nhiều hơn thu; toàn 0 → trục tối thiểu để không chia cho 0); `compactMoney` ("1,5 tr", "2 tỷ"); `statusBreakdown(ordersByStatus)` (tên enum backend → nhãn tiếng Việt của `ORDER_STATUS`).
 - `features/statistics/statistics-api.ts` — `useOverview`, `useSales(range, groupBy)`, `useTopProducts` (theo doanh thu, 8 dòng), `useProfit`, `useLowStock` (theo ngưỡng tồn đã cấu hình).

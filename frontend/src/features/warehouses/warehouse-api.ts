@@ -42,9 +42,11 @@ export type WarehouseStaff = { userId: number; userName: string; warehouseId: nu
 const WAREHOUSES_KEY = ["admin-warehouses"] as const;
 const STAFF_KEY = ["admin-warehouse-staff"] as const;
 
-export function useAdminWarehouses() {
+// enabled = false: người không phải Admin (API trả 403) không gọi
+export function useAdminWarehouses(enabled = true) {
   return useQuery({
     queryKey: WAREHOUSES_KEY,
+    enabled,
     queryFn: async () => (await api.GET("/api/Warehouse")).data as unknown as AdminWarehouse[],
   });
 }

@@ -18,7 +18,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/payments", label: "Đối soát thanh toán", icon: CreditCard, roles: ["Admin"] },
   { href: "/admin/fulfillment", label: "Đóng gói", icon: PackageCheck, roles: ["Admin", "Warehouse"] },
   { href: "/admin/warehouses", label: "Kho", icon: Warehouse, roles: ["Admin"] },
-  { href: "/admin/inventory", label: "Tồn kho", icon: Boxes, roles: ["Admin"] },
+  { href: "/admin/inventory", label: "Tồn kho", icon: Boxes, roles: ["Admin", "Warehouse"] },
   { href: "/admin/shipping", label: "Giao hàng", icon: Truck, roles: ["Admin"] },
   { href: "/admin/promotions", label: "Khuyến mãi", icon: BadgePercent, roles: ["Admin"] },
   { href: "/admin/campaigns", label: "Chiến dịch", icon: Megaphone, roles: ["Admin"] },

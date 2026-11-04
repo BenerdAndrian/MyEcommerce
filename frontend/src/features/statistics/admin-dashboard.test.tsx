@@ -111,11 +111,22 @@ describe("AdminDashboard", () => {
     expect(await screen.findByText(/18 sp chưa có giá vốn/)).toBeInTheDocument();
   });
 
-  it("nhân viên không phải Admin không gọi API thống kê", () => {
+  it("nhân viên kho không gọi API thống kê, thấy việc cần làm của kho", async () => {
     session.roles = ["Warehouse"];
-    const get = vi.spyOn(api, "GET");
+    const get = vi.spyOn(api, "GET").mockImplementation((async (path: string) => ({
+      data: {
+        items: [],
+        totalItems: path === "/api/warehouse/orders" ? 7 : 2,
+        totalPages: 1,
+        currentPage: 1,
+        pageSize: 20,
+      },
+      response: new Response(),
+    })) as never);
     mount();
-    expect(get).not.toHaveBeenCalled();
-    expect(screen.getByText(/Chọn một mục ở menu/)).toBeInTheDocument();
+    expect(await screen.findByText("7")).toBeInTheDocument();
+    expect(await screen.findByText("2")).toBeInTheDocument();
+    expect(get.mock.calls.map((call) => call[0])).not.toContain("/api/admin/statistics/overview");
+    expect(screen.getByRole("link", { name: /Tồn kho/ })).toHaveAttribute("href", "/admin/inventory");
   });
 });

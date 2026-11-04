@@ -71,10 +71,10 @@ public class InventoryService : IInventoryService
     }
     public async Task<List<StockResponseDto>> GetAllAsync()
     {
+        // Nhân viên kho chỉ thấy kho được phân công; lọc trong truy vấn + nạp tên hàng / tên kho (trước đây đọc cả bảng
+        // rồi lọc trong bộ nhớ, tên kho / tên hàng trống)
         var viewable = await _warehouseScope.ViewableWarehouseIdsAsync();
-        var stocks = await _StockRepository.GetAllAsync();
-        if (viewable != null)
-            stocks = stocks.Where(x => viewable.Contains(x.WarehouseID)).ToList();
+        var stocks = await _StockRepository.GetForViewAsync(viewable?.ToList());
         return await WithExpiryAsync(_mapper.Map<List<StockResponseDto>>(stocks));
     }
 

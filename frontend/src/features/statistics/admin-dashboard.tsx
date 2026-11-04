@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Skeleton } from "@/components/ui/feedback";
+import { StaffHome } from "@/features/admin/staff-home";
 import { useSession } from "@/features/auth/session-context";
 import { errorMessage } from "@/lib/api/errors";
 import { hasRole } from "@/lib/auth/roles";
@@ -20,12 +21,12 @@ import {
 import { RANGE_PRESETS, groupByFor, rangeFor, statusBreakdown, type RangeKey } from "./statistics-rules";
 
 // Trang Tổng quan quản trị: số liệu bán hàng của Admin theo khoảng ngày (7 / 30 / 90 ngày, tháng, năm).
-// Nhân viên kho / kế toán không xem được thống kê (API chỉ Admin) → chỉ thấy lời chào.
+// Nhân viên kho / kế toán không xem được thống kê (API chỉ Admin) → trang việc cần làm theo vai trò (StaffHome).
 export function AdminDashboard() {
   const { user, isLoading } = useSession();
   if (isLoading) return <Skeleton className="h-64" />;
   if (!user || !hasRole(user.roles, "Admin")) {
-    return <p className="text-sm text-muted-foreground">Chọn một mục ở menu bên trái để bắt đầu.</p>;
+    return user ? <StaffHome roles={user.roles} /> : null;
   }
   return <Dashboard />;
 }

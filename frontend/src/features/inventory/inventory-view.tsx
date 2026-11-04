@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, Badge } from "@/components/ui/feedback";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { useSession } from "@/features/auth/session-context";
 import { useAdminWarehouses } from "@/features/warehouses/warehouse-api";
+import { hasRole } from "@/lib/auth/roles";
 import { errorMessage } from "@/lib/api/errors";
 import { formatNumber } from "@/lib/format";
 import {
@@ -17,19 +19,31 @@ import {
   OTHER_SOURCE,
   lookupVariant,
   useAdjustReasons,
+  useMyStock,
   useStockAction,
   useWarehouseStock,
+  warehousesFromStock,
   type StockRow,
   type VariantLookup,
 } from "./inventory-api";
 
-// Tồn kho (Admin): chọn kho → bảng tồn (có / giữ cho đơn / còn bán / hết hạn), lọc theo SKU / tên,
-// nhập hàng tay theo mã quét, điều chỉnh từng dòng (bắt buộc lý do). Hàng theo PO nhập ở màn mua hàng.
+// Tồn kho: chọn kho → bảng tồn (có / giữ cho đơn / còn bán / hết hạn), lọc theo SKU / tên.
+// Admin: mọi kho, nhập hàng tay theo mã quét, điều chỉnh từng dòng (bắt buộc lý do). Hàng theo PO nhập ở màn mua hàng.
+// Nhân viên kho: chỉ xem kho được phân công (backend tự lọc), không nhập / điều chỉnh.
 export function InventoryView() {
-  const warehouses = useAdminWarehouses();
+  const { user } = useSession();
+  const isAdmin = user !== null && hasRole(user.roles, "Admin");
+  const adminWarehouses = useAdminWarehouses(isAdmin);
+  const myStock = useMyStock(user !== null && !isAdmin);
+  const warehouseOptions = isAdmin
+    ? (adminWarehouses.data ?? []).map((w) => ({ id: w.warehouseID, name: w.warehouseName }))
+    : warehousesFromStock(myStock.data ?? []);
   const [warehouseId, setWarehouseId] = useState<number | null>(null);
-  const selected = warehouseId ?? warehouses.data?.[0]?.warehouseID ?? null;
-  const stock = useWarehouseStock(selected);
+  const selected = warehouseId ?? warehouseOptions[0]?.id ?? null;
+  const adminStock = useWarehouseStock(isAdmin ? selected : null);
+  const stock = isAdmin
+    ? adminStock
+    : { ...myStock, data: myStock.data?.filter((row) => row.warehouseID === selected) };
   const [filter, setFilter] = useState("");
   const [adjusting, setAdjusting] = useState<StockRow | null>(null);
   const [receiving, setReceiving] = useState(false);
@@ -40,7 +54,7 @@ export function InventoryView() {
       !text || row.productVariantName.toLowerCase().includes(text) || row.productName.toLowerCase().includes(text),
   );
 
-  const columns: Column<StockRow>[] = [
+  const allColumns: Column<StockRow>[] = [
     {
       key: "product",
       header: "Hàng",
@@ -90,6 +104,8 @@ export function InventoryView() {
     },
   ];
 
+  const columns = isAdmin ? allColumns : allColumns.filter((column) => column.key !== "actions");
+
   return (
     <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_400px]">
       <div className="space-y-4">
@@ -103,9 +119,9 @@ export function InventoryView() {
               setAdjusting(null);
             }}
           >
-            {(warehouses.data ?? []).map((warehouse) => (
-              <option key={warehouse.warehouseID} value={warehouse.warehouseID}>
-                {warehouse.warehouseName}
+            {warehouseOptions.map((warehouse) => (
+              <option key={warehouse.id} value={warehouse.id}>
+                {warehouse.name}
               </option>
             ))}
           </Select>
@@ -116,14 +132,16 @@ export function InventoryView() {
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
           />
-          <Button
-            onClick={() => {
-              setAdjusting(null);
-              setReceiving(true);
-            }}
-          >
-            <PackagePlus /> Nhập hàng
-          </Button>
+          {isAdmin ? (
+            <Button
+              onClick={() => {
+                setAdjusting(null);
+                setReceiving(true);
+              }}
+            >
+              <PackagePlus /> Nhập hàng
+            </Button>
+          ) : null}
         </div>
         {stock.isError ? <Alert tone="danger" title={errorMessage(stock.error)} /> : null}
         <DataTable

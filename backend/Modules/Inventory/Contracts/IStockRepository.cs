@@ -14,4 +14,5 @@ public interface IStockRepository
   public Task<List<Stock>> GetStockByWarehouseIdAsync(int warehouseId);
   
   public Task<List<Stock>?> GetProductVariantsByWarehouseAsync(int warehouseId);
+  public Task<List<Stock>> GetForViewAsync(IReadOnlyCollection<int>? warehouseIds);
 }

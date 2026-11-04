@@ -152,6 +152,8 @@ public class FrontendApiGapTests
         var all = await app.RunAsync(sp => sp.GetRequiredService<IInventoryService>().GetAllAsync());
         Assert.NotEmpty(all);
         Assert.All(all, x => Assert.Equal(1, x.WarehouseID));
+        // 2026-11-05: danh sách chung (màn Tồn kho của nhân viên kho) cũng kèm tên kho + tên hàng
+        Assert.All(all, x => Assert.False(string.IsNullOrEmpty(x.WarehouseName) || string.IsNullOrEmpty(x.ProductName)));
 
         var rows = await app.RunAsync(sp => sp.GetRequiredService<IInventoryService>().GetByWarehouseIdAsync(1));
         Assert.NotEmpty(rows);

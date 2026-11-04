@@ -9,7 +9,7 @@ export default function AdminInventoryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Tồn kho"
-        description="Tồn theo từng kho: nhập hàng tay theo mã, điều chỉnh có lý do (mọi thay đổi được ghi lại)."
+        description="Tồn theo từng kho. Quản trị viên nhập hàng tay theo mã và điều chỉnh có lý do (mọi thay đổi được ghi lại)."
       />
       <InventoryView />
     </div>

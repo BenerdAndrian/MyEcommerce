@@ -45,6 +45,17 @@ public class StockRepository
             .OrderBy(x => x.ProductVariants.SKU)
             .ToListAsync();
     }
+    // Màn tồn kho: mọi dòng tồn (warehouseIds null = mọi kho, Admin) kèm tên hàng + tên kho; lọc kho ngay trong truy vấn
+    public async Task<List<Stock>> GetForViewAsync(IReadOnlyCollection<int>? warehouseIds)
+    {
+        var q = _dbSet.AsNoTracking();
+        if (warehouseIds != null) q = q.Where(x => warehouseIds.Contains(x.WarehouseID));
+        return await q
+            .Include(x => x.ProductVariants).ThenInclude(x => x.Product)
+            .Include(x => x.Warehouse)
+            .OrderBy(x => x.WarehouseID).ThenBy(x => x.ProductVariants.SKU)
+            .ToListAsync();
+    }
     public async Task<List<Stock>> GetAllProductVariantStocks(List<int> ids)
     {
        // Chỉ đọc (lập phương án phân bổ / quà): không track, để lần giữ/trả tồn sau đó đọc giá trị mới từ DB
