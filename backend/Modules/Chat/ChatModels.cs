@@ -194,7 +194,10 @@ public record ChatMessageDto(int Id, int ConversationId, int? SenderUserId, Chat
     ChatContextKind? ContextKind, int? ContextId, DateTime CreatedAt, DateTime? ExpectedReplyAt, bool Unavailable, List<ChatAttachmentDto> Attachments);
 public record ChatMessagePage(List<ChatMessageDto> Items, int? NextBeforeId);
 public record ChatConversationDto(int Id, int? CustomerUserId, int? StoreId, int? AssignedUserId, ChatStatus Status,
-    DateTime LastMessageAt, bool Blocked, int LastReadMessageId, int CustomerReadMessageId, int StaffReadMessageId);
+    DateTime LastMessageAt, bool Blocked, int LastReadMessageId, int CustomerReadMessageId, int StaffReadMessageId,
+    // Cho hộp chat nhân viên: tên khách, người phụ trách (khách không thấy tên nhân viên), tin cuối (ẩn / đã xóa → null)
+    string? CustomerName = null, string? AssignedUserName = null, int LastMessageId = 0, string? LastMessageText = null,
+    ChatSenderKind? LastMessageKind = null);
 public class ChatTransferDto { public int? StoreId { get; set; } public int? UserId { get; set; } }
 public class ChatReadDto { public int MessageId { get; set; } }
 public class ChatBlockDto { public bool Blocked { get; set; } [StringLength(500)] public string? Reason { get; set; } }

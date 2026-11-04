@@ -95,6 +95,39 @@ public class ChatWorkflowTests
     }
 
     [Fact]
+    public async Task Staff_queue_shows_customer_handler_and_last_message_but_customer_never_sees_staff_name()
+    {
+        await using var app = new AppHarness();
+        var s = await SetupAsync(app);
+        app.ActAs(s.Customer, "Customer");
+        var sent = await app.RunAsync(sp => Chat(sp).SendMineAsync(Send("Đơn của tôi chưa giao")));
+
+        app.ActAs(1, "Admin");
+        var row = Assert.Single(await app.RunAsync(sp => Chat(sp).QueueAsync(ChatStatus.Pending, null, null)),
+            x => x.Id == sent.ConversationId);
+        await using (var db = app.CreateDbContext())
+            Assert.Equal(await db.Set<User>().Where(x => x.Id == s.Customer).Select(x => x.UserName).SingleAsync(), row.CustomerName);
+        Assert.Null(row.AssignedUserName);
+        Assert.Equal(sent.Id, row.LastMessageId);
+        Assert.Equal("Đơn của tôi chưa giao", row.LastMessageText);
+        Assert.Equal(ChatSenderKind.Customer, row.LastMessageKind);
+        Assert.True(row.LastMessageId > row.LastReadMessageId);
+
+        await app.RunAsync(sp => Chat(sp).ClaimAsync(sent.ConversationId));
+        var reply = await app.RunAsync(sp => Chat(sp).SendStaffAsync(sent.ConversationId, Send("Shop kiểm tra ngay")));
+        var claimed = await app.RunAsync(sp => Chat(sp).GetAsync(sent.ConversationId));
+        Assert.NotNull(claimed.AssignedUserName);
+        Assert.Equal(reply.Id, claimed.LastMessageId);
+        Assert.Equal(ChatSenderKind.Staff, claimed.LastMessageKind);
+
+        app.ActAs(s.Customer, "Customer");
+        var mine = await app.RunAsync(sp => Chat(sp).MineAsync());
+        Assert.NotNull(mine);
+        Assert.Null(mine.AssignedUserName);
+        Assert.Equal("Shop kiểm tra ngay", mine.LastMessageText);
+    }
+
+    [Fact]
     public async Task Ownership_context_validation_and_store_permissions_are_enforced()
     {
         await using var app = new AppHarness();

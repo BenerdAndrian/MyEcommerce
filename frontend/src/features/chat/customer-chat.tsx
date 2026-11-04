@@ -7,19 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Alert, Skeleton } from "@/components/ui/feedback";
 import { Textarea } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
-import { cn } from "@/lib/cn";
-import { formatDateTime } from "@/lib/format";
 import { shopName } from "@/lib/shop";
-import {
-  attachmentUrl,
-  ChatContextKind,
-  ChatSenderKind,
-  flattenMessages,
-  useMyConversation,
-  useMyMessages,
-  useSendMessage,
-  type ChatMessage,
-} from "./chat-api";
+import { ChatBubble } from "./chat-bubble";
+import { ChatContextKind, flattenMessages, useMyConversation, useMyMessages, useSendMessage } from "./chat-api";
 
 const MAX_FILES = 3;
 
@@ -44,7 +34,13 @@ export function CustomerChat({ orderId }: { orderId?: number }) {
 
   if (conversation.isPending) return <Skeleton className="h-96" />;
   if (conversation.data === "disabled") {
-    return <EmptyState icon={MessagesSquare} title="Cửa hàng chưa mở chat" description="Bạn có thể liên hệ qua email hoặc số điện thoại của cửa hàng." />;
+    return (
+      <EmptyState
+        icon={MessagesSquare}
+        title="Cửa hàng chưa mở chat"
+        description="Bạn có thể liên hệ qua email hoặc số điện thoại của cửa hàng."
+      />
+    );
   }
   if (conversation.isError) return <Alert tone="danger" title={errorMessage(conversation.error)} />;
   const blocked = conversation.data?.blocked ?? false;
@@ -85,15 +81,22 @@ export function CustomerChat({ orderId }: { orderId?: number }) {
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {messages.hasNextPage ? (
           <div className="text-center">
-            <Button variant="ghost" size="sm" loading={messages.isFetchingNextPage} onClick={() => messages.fetchNextPage()}>
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={messages.isFetchingNextPage}
+              onClick={() => messages.fetchNextPage()}
+            >
               Xem tin cũ hơn
             </Button>
           </div>
         ) : null}
         {list.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">Gửi tin đầu tiên để bắt đầu trò chuyện với cửa hàng.</p>
+          <p className="py-10 text-center text-sm text-muted-foreground">
+            Gửi tin đầu tiên để bắt đầu trò chuyện với cửa hàng.
+          </p>
         ) : (
-          list.map((m) => <Bubble key={m.id} message={m} />)
+          list.map((m) => <ChatBubble key={m.id} message={m} viewer="customer" />)
         )}
         <div ref={bottom} />
       </div>
@@ -102,7 +105,10 @@ export function CustomerChat({ orderId }: { orderId?: number }) {
         {blocked ? <Alert tone="warning" title="Bạn tạm thời không gửi được tin nhắn." /> : null}
         {send.isError ? <p className="text-xs text-danger">{errorMessage(send.error)}</p> : null}
         <div className="flex items-end gap-2">
-          <label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-muted" aria-label="Đính kèm ảnh">
+          <label
+            className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-muted"
+            aria-label="Đính kèm ảnh"
+          >
             <ImagePlus className="size-5" />
             <input
               type="file"
@@ -128,7 +134,13 @@ export function CustomerChat({ orderId }: { orderId?: number }) {
               }
             }}
           />
-          <Button size="icon" aria-label="Gửi" loading={send.isPending} disabled={blocked || (!text.trim() && files.length === 0)} onClick={submit}>
+          <Button
+            size="icon"
+            aria-label="Gửi"
+            loading={send.isPending}
+            disabled={blocked || (!text.trim() && files.length === 0)}
+            onClick={submit}
+          >
             <Send />
           </Button>
         </div>
@@ -139,50 +151,5 @@ export function CustomerChat({ orderId }: { orderId?: number }) {
         ) : null}
       </footer>
     </div>
-  );
-}
-
-function Bubble({ message }: { message: ChatMessage }) {
-  const mine = message.kind === ChatSenderKind.Customer;
-  const system = message.kind === ChatSenderKind.System || message.kind === ChatSenderKind.Bot;
-  return (
-    <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
-      <div
-        className={cn(
-          "max-w-[80%] space-y-1 rounded-2xl px-4 py-2 text-sm",
-          mine ? "bg-ink text-ink-foreground" : system ? "bg-muted italic" : "bg-accent/40",
-        )}
-      >
-        {message.unavailable ? <p className="italic opacity-70">Tin nhắn không còn hiển thị.</p> : null}
-        {message.text ? <p className="whitespace-pre-line">{message.text}</p> : null}
-        {message.contextKind === ChatContextKind.Order && message.contextId ? (
-          <p className="text-xs opacity-70">Về đơn #{message.contextId}</p>
-        ) : null}
-        {message.attachments.map((a) => (
-          <AttachmentLink key={a.id} id={a.id} />
-        ))}
-        <p className="text-[0.625rem] opacity-60">{formatDateTime(message.createdAt)}</p>
-      </div>
-    </div>
-  );
-}
-
-function AttachmentLink({ id }: { id: number }) {
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <button
-      type="button"
-      className="block text-xs font-semibold underline underline-offset-4"
-      onClick={async () => {
-        setError(null);
-        try {
-          window.open(await attachmentUrl(id), "_blank", "noopener");
-        } catch (e) {
-          setError(errorMessage(e));
-        }
-      }}
-    >
-      Xem ảnh đính kèm{error ? ` (${error})` : ""}
-    </button>
   );
 }

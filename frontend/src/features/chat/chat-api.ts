@@ -36,7 +36,11 @@ export function useMyConversation() {
     retry: false,
     queryFn: async () => {
       try {
-        return ((await api.GET("/api/chat/me")).data ?? null) as unknown as { id: number; status: number; blocked: boolean } | null;
+        return ((await api.GET("/api/chat/me")).data ?? null) as unknown as {
+          id: number;
+          status: number;
+          blocked: boolean;
+        } | null;
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return "disabled" as const;
         throw error;
@@ -70,7 +74,13 @@ export function flattenMessages(pages: MessagePage[] | undefined): ChatMessage[]
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
-export function chatFormData(input: { clientKey: string; text: string; files: File[]; contextKind?: number; contextId?: number }) {
+export function chatFormData(input: {
+  clientKey: string;
+  text: string;
+  files: File[];
+  contextKind?: number;
+  contextId?: number;
+}) {
   const form = new FormData();
   form.append("ClientKey", input.clientKey);
   if (input.text.trim()) form.append("Text", input.text.trim());
@@ -86,7 +96,13 @@ export function chatFormData(input: { clientKey: string; text: string; files: Fi
 export function useSendMessage() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { clientKey: string; text: string; files: File[]; contextKind?: number; contextId?: number }) => {
+    mutationFn: async (input: {
+      clientKey: string;
+      text: string;
+      files: File[];
+      contextKind?: number;
+      contextId?: number;
+    }) => {
       const response = await fetch("/bff/api/chat/me/messages", { method: "POST", body: chatFormData(input) });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw toApiError(response.status, body);

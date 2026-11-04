@@ -1,4 +1,5 @@
 using ef;
+using es;
 using Microsoft.EntityFrameworkCore;
 
 public sealed partial class ChatService(StoreDbContext db, ICurrentUserService user, ChatAccess access,
@@ -158,14 +159,26 @@ public sealed partial class ChatService(StoreDbContext db, ICurrentUserService u
     }
     private void Changed(ChatConversation c) => outbox.Add(new ChatChanged(c.Id, "conversation", user.UserId));
     private static int Seconds(TimeSpan span) => (int)Math.Clamp(span.TotalSeconds, 0, int.MaxValue);
-    private async Task<ChatConversationDto> ConversationDtoAsync(ChatConversation c, CancellationToken ct) =>
-        new(c.Id, c.CustomerUserId, c.StoreId, c.AssignedUserId, c.Status, c.LastMessageAt, c.BlockedAt != null,
-            await db.Set<ChatParticipant>().Where(x => x.ConversationId == c.Id && x.UserId == user.UserId)
-                .Select(x => x.LastReadMessageId).SingleOrDefaultAsync(ct),
-            await db.Set<ChatParticipant>().Where(x => x.ConversationId == c.Id && x.UserId == c.CustomerUserId)
-                .Select(x => x.LastReadMessageId).SingleOrDefaultAsync(ct),
-            await db.Set<ChatParticipant>().Where(x => x.ConversationId == c.Id && x.UserId != c.CustomerUserId)
-                .Select(x => (int?)x.LastReadMessageId).MaxAsync(ct) ?? 0);
+    private async Task<ChatConversationDto> ConversationDtoAsync(ChatConversation c, CancellationToken ct)
+    {
+        var reads = await db.Set<ChatParticipant>().AsNoTracking().Where(x => x.ConversationId == c.Id)
+            .Select(x => new { x.UserId, x.LastReadMessageId }).ToListAsync(ct);
+        var names = await db.Set<User>().AsNoTracking().Where(x => x.Id == c.CustomerUserId || x.Id == c.AssignedUserId)
+            .Select(x => new { x.Id, x.UserName }).ToListAsync(ct);
+        var last = await db.Set<ChatMessage>().AsNoTracking().Where(x => x.ConversationId == c.Id).OrderByDescending(x => x.Id)
+            .Select(x => new { x.Id, x.Kind, x.Text, x.IsHidden, x.ErasedAt }).FirstOrDefaultAsync(ct);
+        // Khách xem hội thoại của mình: không lộ tên tài khoản nhân viên
+        var isCustomer = c.CustomerUserId == user.UserId;
+        return new(c.Id, c.CustomerUserId, c.StoreId, c.AssignedUserId, c.Status, c.LastMessageAt, c.BlockedAt != null,
+            reads.Where(x => x.UserId == user.UserId).Select(x => x.LastReadMessageId).SingleOrDefault(),
+            reads.Where(x => x.UserId == c.CustomerUserId).Select(x => x.LastReadMessageId).SingleOrDefault(),
+            reads.Where(x => x.UserId != c.CustomerUserId).Select(x => (int?)x.LastReadMessageId).Max() ?? 0,
+            names.FirstOrDefault(x => x.Id == c.CustomerUserId)?.UserName,
+            isCustomer ? null : names.FirstOrDefault(x => x.Id == c.AssignedUserId)?.UserName,
+            last?.Id ?? 0,
+            last == null || last.IsHidden || last.ErasedAt != null ? null : last.Text,
+            last?.Kind);
+    }
     internal static ChatMessageDto MessageDto(ChatMessage m) => new(m.Id, m.ConversationId, m.SenderUserId, m.Kind,
         m.IsHidden || m.ErasedAt != null ? null : m.Text, m.IsHidden || m.ErasedAt != null ? null : m.ContextKind,
         m.IsHidden || m.ErasedAt != null ? null : m.ContextId, m.CreatedAt, m.ExpectedReplyAt, m.IsHidden || m.ErasedAt != null,
