@@ -69,6 +69,9 @@ export type CheckoutSession = {
   discountShippingFee: number;
   discountOnTotal: number;
   loyaltyDiscountAmount: number;
+  loyaltyPointsUsed: number;
+  shippingInsuranceSelected: boolean;
+  insuredValue: number;
   addOnAmount: number;
   totalPromotionAppliedOrderPrice: number;
   promotions: CheckoutPromotion[] | null;
@@ -81,4 +84,16 @@ export type PlaceOrderResult = {
   paymentMethodCode: string;
   paymentUrl: string | null;
   notes: string[];
+};
+
+// GET /api/Checkout/{id}/loyalty-points: lựa chọn dùng điểm của khách cho phiên này (LoyaltyRedeemRules ở backend)
+export type CheckoutLoyaltyOptions = {
+  enabled: boolean;
+  spendablePoints: number;
+  pointValue: number;
+  maxRedeemPercent: number;
+  minPoints: number;
+  maxUsablePoints: number;
+  pointsUsed: number;
+  discountAmount: number;
 };

@@ -16,6 +16,7 @@ import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney } from "@/lib/format";
 import { checkoutKey, createCheckoutFromCart, useCheckoutChange, useCheckoutSession } from "./checkout-api";
+import { InsuranceToggle, LoyaltyBox, VoucherPicker } from "./checkout-extras";
 import { OrderSummary } from "./order-summary";
 import { PlaceOrderButton } from "./place-order-button";
 import { SHIPPING_METHOD_LABELS, type CheckoutSession } from "./types";
@@ -178,6 +179,12 @@ function CheckoutForm({ session }: { session: CheckoutSession }) {
               );
             })}
           </ul>
+          <InsuranceToggle
+            selected={session.shippingInsuranceSelected}
+            insuredValue={session.insuredValue}
+            busy={busy}
+            onChange={(enabled) => change.mutate({ kind: "insurance", enabled })}
+          />
         </Section>
 
         <Section step={3} title="Thanh toán">
@@ -212,13 +219,24 @@ function CheckoutForm({ session }: { session: CheckoutSession }) {
           </div>
         </Section>
 
-        <Section step={4} title="Mã giảm giá và ghi chú">
+        <Section step={4} title="Ưu đãi và ghi chú">
+          <VoucherPicker
+            busy={busy}
+            onApply={(voucherId) => change.mutateAsync({ kind: "applyVoucher", voucherId })}
+            onRemove={(voucherId) => change.mutate({ kind: "removeVoucher", voucherId })}
+          />
           <CouponBox
             busy={busy}
             promotions={session.promotions ?? []}
             error={couponChange ? changeError : null}
             onApply={(couponCode) => change.mutateAsync({ kind: "applyCoupon", couponCode })}
             onRemove={(couponCode) => change.mutate({ kind: "removeCoupon", couponCode })}
+          />
+          <LoyaltyBox
+            sessionId={session.checkoutSessionId}
+            pointsUsed={session.loyaltyPointsUsed}
+            busy={busy}
+            onApply={(points) => change.mutate({ kind: "loyalty", points })}
           />
           <NoteBox
             initial={session.customerNote ?? ""}
