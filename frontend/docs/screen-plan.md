@@ -17,7 +17,7 @@ Mỗi bước là một luồng hoàn chỉnh, demo được ngay; trạng thái
 | 8 | Hoàn tiền | Trạng thái hoàn tiền trong đơn | Nghĩa vụ hoàn tiền: duyệt, gửi cổng, xác nhận có mã tham chiếu | PaymentRefund | 🟨 khách: khối Hoàn tiền trong chi tiết đơn (backend thêm API chỉ đọc) xong; quản trị chưa |
 | 9 | Khuyến mãi | Voucher của tôi, hạng thành viên / điểm | Chương trình (campaign), khuyến mãi, voucher, coupon, hạng | Campaign, Promotion, Voucher, Coupon, Ranking | 🟨 khách: ví voucher + trang thành viên xong; quản trị chưa |
 | 10 | Đánh giá | Viết / xem đánh giá, bình luận (chỉ người đã mua) | Kiểm duyệt, báo cáo vi phạm | Rating, Comment, Report | 🟨 khách: sao + bình luận + trả lời + ảnh + thích ở trang sản phẩm xong (chưa thử với người đã mua); quản trị chưa |
-| 11 | Thông báo + chat | Chuông thông báo (SignalR), chat với shop | Hộp chat nhân viên | Notification, Chat | ⬜ |
+| 11 | Thông báo + chat | Chuông thông báo (SignalR), chat với shop | Hộp chat nhân viên | Notification, Chat | 🟨 chuông + trang thông báo (hỏi lại 60 s, chưa realtime) xong; realtime + chat chưa |
 | 12 | Báo cáo + cấu hình | — | Thống kê doanh thu, hóa đơn điện tử, cài đặt kinh doanh, tỷ giá | Statistics, SalesInvoices, Settings, ExchangeRate | ⬜ |
 
 Mỗi bước: kiểu từ OpenAPI → component trong `features/<module>/` → trang → test component + thử trên trình duyệt với backend thật → cập nhật `architecture.md` §3 và bảng này.

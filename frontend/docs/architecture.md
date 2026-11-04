@@ -125,6 +125,12 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `features/reviews/reviews-api.ts` — `useProductRatings`, `useProductComments`, `useCommentImages(id, enabled)` (danh sách chỉ có số ảnh → đọc chi tiết khi bấm xem), `useRateProduct` (chưa có → POST, có rồi → PATCH), `useCommentActions` (tạo / trả lời multipart, xóa, thích), `ratingSummary` (trung bình 1 số lẻ + số lượt từng mức), `commentFormData`.
 - `features/reviews/product-reviews.tsx` — khu "Đánh giá" cuối trang sản phẩm: tóm tắt sao, chấm sao của tôi (nhận ra bằng tên đăng nhập), form bình luận + ảnh (≤ 200 ký tự, ≤ 5 ảnh), bình luận + trả lời 1 cấp, nhãn "Cửa hàng" cho bình luận của shop, xóa của mình, "Hữu ích". Chỉ người đã mua được chấm / bình luận — backend kiểm, frontend hiện lỗi.
 
+### Thông báo
+- `features/notifications/notification-link.ts` — ⚙️ `parseNotificationData(raw)` (JSON hỏng → `{}`), `notificationHref(data, staff)` dựng route frontend theo `entityType` + id (đường `link` backend gửi không khớp route frontend); khách → khu tài khoản, nhân viên → khu quản trị.
+- `notifications-api.ts` — `useUnreadCount()` (hỏi lại 60 s khi tab đang mở, chỉ khi đã đăng nhập), `useMyNotifications()`, `useNotificationAction()` (đọc 1 / đọc hết / xóa 1 / xóa hết).
+- `notification-list.tsx` — `NotificationBell` trong header (số chưa đọc), trang `/account/notifications` (bấm → đánh dấu đã đọc + mở nơi liên quan).
+- Chưa realtime: backend có SignalR (`/hubs/notifications`) nhưng BFF chưa chuyển tiếp WebSocket và JWT nằm trong cookie httpOnly → cần quyết định cách nối (xem `screen-plan.md`).
+
 ### Bố cục storefront
 - `features/layout/site-header.tsx` — dải thông báo, logo, danh mục từ backend (lỗi → header vẫn hiện), ô tìm kiếm, cụm tài khoản; điện thoại: danh mục cuộn ngang.
 - `features/layout/search-box.tsx` — ô tìm kiếm pill → `/products?search=…`.
@@ -157,7 +163,7 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - Đọc cookie / searchParams trong component server phải nằm trong `<Suspense>` (Cache Components).
 
 ## 5. Kiểm tra
-- `npm test`: 77 test — tóm tắt sao, form bình luận, số điểm dùng được, hạng / hạn voucher, đổi / trả (luật + form data), thông tin xuất hóa đơn, thông báo xóa tài khoản (URL ↔ nội dung), wishlist, nút biểu tượng đang chờ, luật mật khẩu, gắn lỗi form (đổi tên field), hành động theo trạng thái đơn, tiến trình, trạng thái thanh toán, định dạng địa chỉ, lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
+- `npm test`: 81 test — liên kết thông báo, tóm tắt sao, form bình luận, số điểm dùng được, hạng / hạn voucher, đổi / trả (luật + form data), thông tin xuất hóa đơn, thông báo xóa tài khoản (URL ↔ nội dung), wishlist, nút biểu tượng đang chờ, luật mật khẩu, gắn lỗi form (đổi tên field), hành động theo trạng thái đơn, tiến trình, trạng thái thanh toán, định dạng địa chỉ, lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
 - Đã thử trên trình duyệt (2026-11-03, backend tắt): trang chủ, `/admin` → `/login?next=/admin`, validate form, backend không chạy → "Không kết nối được máy chủ". BFF: POST không Origin / Origin lạ → 403, ngoài `/api` → 404.
 - Đã thử với backend thật (2026-11-03): OpenAPI 618 đường dẫn → `schema.d.ts`, typecheck xanh. Đăng nhập `admin` (Admin) và `customer02` (Customer) qua BFF: 200, cookie `shop_session` là httpOnly, body không chứa token; `/bff/auth/session` trả đúng người; `/bff/api/User/me` 200 (token được gắn); đăng xuất 204 → `/bff/api/User/me` 401.
 - ~~Ghi nhận phía backend: `GET api/User/me` trả `roles: []`~~ → đã sửa ở backend 2026-11-04 (hồ sơ dùng chung phép chiếu với danh sách user). Frontend vẫn lấy vai trò từ claim của token.
@@ -180,3 +186,4 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - Ví voucher, thành viên, checkout mở rộng (2026-11-04): `/account/vouchers` (tab dùng được / đã dùng, chép mã), `/account/loyalty` (hạng, điểm xét hạng, điểm dùng được, tiến độ, các hạng, lịch sử). Thử thật với tài khoản test: thêm địa chỉ **qua form giao diện** (tỉnh → phường → tìm vị trí → xác nhận) lần đầu thành công; checkout: bật bảo hiểm → phí ship 874.500 → 899.500 ₫ + hiện giá trị bảo hiểm, tắt lại; ô điểm / voucher ẩn đúng khi không có. Chưa thử áp voucher / dùng điểm thật (tài khoản test chưa có).
 - Còn thiếu ở storefront: chọn add-on / dịch vụ kèm theo cho sản phẩm (backend có `ProductAddOn` + endpoint add-on của dòng giỏ / checkout).
 - Đánh giá (2026-11-04): trang `/products/1` hiện tóm tắt 0 đánh giá, form bình luận; tài khoản test chưa mua → chấm sao "Bạn chưa mua sản phẩm này nên không được đánh giá.", bình luận (multipart) "Bạn cần mua và hoàn tất đơn hàng…" — không ghi gì. Chưa thử luồng của người đã mua (cần đơn hoàn tất).
+- Thông báo (2026-11-04): chuông + trang hiện đúng khi rỗng; `GET api/Notification/me/unread-count` trả `{ unread }`. Chưa thử danh sách có dữ liệu thật (tài khoản test chưa có thông báo).
