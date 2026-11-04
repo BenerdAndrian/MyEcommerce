@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, type LucideIcon } from "lucide-react";
+import { Award, FolderTree, LayoutDashboard, Tags, Users, type LucideIcon } from "lucide-react";
 
 // Menu khu quản trị khai báo MỘT chỗ: thêm màn hình = thêm một dòng (đường dẫn, nhãn, biểu tượng, vai trò được thấy).
 // Vai trò chỉ để ẩn / hiện menu; backend vẫn kiểm quyền từng API.
@@ -11,6 +11,9 @@ export type AdminNavItem = {
 
 export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin", label: "Tổng quan", icon: LayoutDashboard, roles: ["Admin", "Warehouse", "Accountant"] },
+  { href: "/admin/categories", label: "Danh mục", icon: FolderTree, roles: ["Admin"] },
+  { href: "/admin/brands", label: "Thương hiệu", icon: Award, roles: ["Admin"] },
+  { href: "/admin/tags", label: "Tag", icon: Tags, roles: ["Admin"] },
   { href: "/admin/users", label: "Người dùng", icon: Users, roles: ["Admin"] },
 ];
 
