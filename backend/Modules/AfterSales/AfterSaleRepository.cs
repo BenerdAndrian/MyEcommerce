@@ -92,6 +92,12 @@ public class AfterSalesRepository
                 x => x.AfterSaleType == request.AfterSaleType.Value);
         }
 
+        if (request.Statuses is { Count: > 0 })
+        {
+            var statuses = request.Statuses;
+            query = query.Where(x => statuses.Contains(x.AfterSaleRequestStatus));
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var search = request.Search.Trim();

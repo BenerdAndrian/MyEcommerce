@@ -29,6 +29,11 @@ public class AfterSaleListQueryTests
         Assert.Empty((await All(new() { Search = "không có ghi chú này" })).Items);
         Assert.Single((await All(new() { AfterSaleType = AfterSaleType.Return })).Items);
         Assert.Empty((await All(new() { AfterSaleType = AfterSaleType.Exchange })).Items);
+        // Lọc trạng thái (màn quản trị: tab Chờ duyệt / Đang xử lý): helper đã duyệt → Approved
+        Assert.Single((await All(new() { Statuses = [AfterSaleRequestStatus.Approved] })).Items);
+        Assert.Single((await All(new() { Statuses = [AfterSaleRequestStatus.Approved, AfterSaleRequestStatus.Pending] })).Items);
+        Assert.Empty((await All(new() { Statuses = [AfterSaleRequestStatus.Pending, AfterSaleRequestStatus.Completed] })).Items);
+        Assert.Single((await All(new() { Statuses = [] })).Items);
         foreach (var sort in new[] { "id", "orderId", "requestedAt", "inspectedAt", "afterSaleType", "inspectionStatus", "status", "khác" })
             Assert.Single((await All(new() { SortBy = sort, Descending = true })).Items);
 
