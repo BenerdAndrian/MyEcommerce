@@ -23942,7 +23942,30 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMyProfileDto"];
+                    "text/json": components["schemas"]["UpdateMyProfileDto"];
+                    "application/*+json": components["schemas"]["UpdateMyProfileDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         trace?: never;
     };
     "/api/User/{id}/lock": {
@@ -28435,6 +28458,9 @@ export interface components {
             /** Format: date-time */
             endedAt?: string | null;
             isActive?: boolean;
+        };
+        UpdateMyProfileDto: {
+            fullName?: string | null;
         };
         UpdateOptionValueDto: {
             value: string;

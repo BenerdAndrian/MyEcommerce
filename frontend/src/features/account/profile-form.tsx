@@ -1,0 +1,197 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
+import { useState } from "react";
+import { FormProvider, useForm } from "react-hook-form";
+import { z } from "zod";
+import { FormField } from "@/components/common/form-field";
+import { Button } from "@/components/ui/button";
+import { Alert, Badge, Skeleton } from "@/components/ui/feedback";
+import { Input } from "@/components/ui/input";
+import { errorMessage } from "@/lib/api/errors";
+import { formatDateTime } from "@/lib/format";
+import { applyServerErrors } from "@/lib/forms";
+import { requestPhoneCode, useLinkPhone, useProfile, useUpdateProfile, type Profile } from "./profile-api";
+
+// Hồ sơ cá nhân: họ tên sửa tự do; SĐT đổi qua mã OTP gửi tới số mới; tên đăng nhập cố định; email ở trang Bảo mật
+export function ProfileForm() {
+  const profile = useProfile();
+
+  if (profile.isPending) return <Skeleton className="h-64" />;
+  if (profile.isError) return <Alert tone="danger" title={errorMessage(profile.error)} />;
+
+  return (
+    <div className="space-y-6">
+      <header className="space-y-2">
+        <p className="eyebrow">Tài khoản</p>
+        <h1 className="display text-4xl">Hồ sơ</h1>
+      </header>
+      <NameSection profile={profile.data} />
+      <PhoneSection profile={profile.data} />
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      <p className="eyebrow">{title}</p>
+      {children}
+    </section>
+  );
+}
+
+const nameSchema = z.object({ fullName: z.string().max(100, "Họ tên tối đa 100 ký tự.") });
+type NameValues = z.infer<typeof nameSchema>;
+
+function NameSection({ profile }: { profile: Profile }) {
+  const update = useUpdateProfile();
+  const [formError, setFormError] = useState<string | null>(null);
+  const form = useForm<NameValues>({
+    resolver: zodResolver(nameSchema),
+    defaultValues: { fullName: profile.fullName ?? "" },
+  });
+
+  const onSubmit = form.handleSubmit(async ({ fullName }) => {
+    setFormError(null);
+    try {
+      const saved = await update.mutateAsync({ fullName: fullName.trim() || null });
+      form.reset({ fullName: saved.fullName ?? "" });
+    } catch (error) {
+      if (!applyServerErrors(error, form.setError)) setFormError(errorMessage(error));
+    }
+  });
+
+  return (
+    <Section title="Thông tin cá nhân">
+      <FormProvider {...form}>
+        <form onSubmit={onSubmit} className="max-w-sm space-y-4" noValidate>
+          {formError ? <Alert tone="danger" title={formError} /> : null}
+          {update.isSuccess && !form.formState.isDirty ? <Alert tone="success" title="Đã lưu hồ sơ." /> : null}
+          <div className="space-y-1.5 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider">Tên đăng nhập</p>
+            <p>{profile.userName}</p>
+          </div>
+          <FormField<NameValues> name="fullName" label="Họ tên" hint="Tên hiển thị trong tài khoản và khi bạn mua tại cửa hàng. Để trống nếu không muốn.">
+            <Input autoComplete="name" />
+          </FormField>
+          <div className="space-y-1.5 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wider">Email</p>
+            <p>
+              {profile.email ?? "Chưa có"} ·{" "}
+              <Link href="/account/security" className="font-semibold underline-offset-4 hover:underline">
+                Đổi ở trang Bảo mật
+              </Link>
+            </p>
+          </div>
+          <Button type="submit" loading={form.formState.isSubmitting} disabled={!form.formState.isDirty}>
+            Lưu
+          </Button>
+        </form>
+      </FormProvider>
+    </Section>
+  );
+}
+
+// SĐT: nhập số → gửi mã OTP tới số đó → nhập mã → số được gắn và đánh dấu đã xác minh
+function PhoneSection({ profile }: { profile: Profile }) {
+  const link = useLinkPhone();
+  const [editing, setEditing] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const [codeExpiresAt, setCodeExpiresAt] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const sendCode = async () => {
+    setError(null);
+    setSending(true);
+    try {
+      const result = await requestPhoneCode(phone);
+      setCodeExpiresAt(result.expiresAt);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const confirm = async () => {
+    setError(null);
+    try {
+      await link.mutateAsync({ phone, code });
+      setEditing(false);
+      setCodeExpiresAt(null);
+      setPhone("");
+      setCode("");
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  return (
+    <Section title="Số điện thoại">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <span className="font-semibold">{profile.phoneNumber ?? "Chưa có số điện thoại"}</span>
+        {profile.phoneNumber ? (
+          profile.phoneVerifiedAt ? (
+            <Badge tone="success">Đã xác minh</Badge>
+          ) : (
+            <Badge tone="warning">Chưa xác minh</Badge>
+          )
+        ) : null}
+      </div>
+      {link.isSuccess && !editing ? <Alert tone="success" title="Đã cập nhật số điện thoại." /> : null}
+
+      {!editing ? (
+        <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+          {profile.phoneNumber ? "Đổi số điện thoại" : "Thêm số điện thoại"}
+        </Button>
+      ) : (
+        <div className="max-w-sm space-y-3">
+          {error ? <Alert tone="danger" title={error} /> : null}
+          <div className="flex gap-2">
+            <Input
+              type="tel"
+              autoComplete="tel"
+              aria-label="Số điện thoại mới"
+              placeholder="Số điện thoại mới"
+              value={phone}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                setCodeExpiresAt(null);
+              }}
+            />
+            <Button variant="outline" loading={sending} disabled={!phone.trim()} onClick={sendCode}>
+              {codeExpiresAt ? "Gửi lại mã" : "Gửi mã"}
+            </Button>
+          </div>
+          {codeExpiresAt ? (
+            <>
+              <p className="text-xs text-muted-foreground">
+                Đã gửi mã tới {phone}, hiệu lực tới {formatDateTime(codeExpiresAt)}.
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  aria-label="Mã OTP"
+                  placeholder="Mã OTP"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                />
+                <Button loading={link.isPending} disabled={!code.trim()} onClick={confirm}>
+                  Xác nhận
+                </Button>
+              </div>
+            </>
+          ) : null}
+          <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
+            Hủy
+          </Button>
+        </div>
+      )}
+    </Section>
+  );
+}
