@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import {
+  productFormSchema,
+  toAttributeInputs,
+  toCreatePayload,
+  toUpdatePayload,
+  type ProductFormValues,
+} from "./product-rules";
+
+const base: ProductFormValues = {
+  productName: "Áo thun",
+  description: "",
+  categoryId: "3",
+  brandId: "",
+  productType: "0",
+  stockTracking: "0",
+  changeOfMindReturnable: true,
+  isActive: true,
+  hasOptions: false,
+  price: "150000",
+  sku: "",
+  stocks: [
+    { warehouseId: 1, quantity: "10" },
+    { warehouseId: 2, quantity: "" },
+  ],
+};
+
+describe("productFormSchema", () => {
+  it("needs a price for a product without options", () => {
+    const result = productFormSchema.safeParse({ ...base, price: "" });
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["price"]);
+  });
+
+  it("does not need a price when variants come from options", () => {
+    expect(productFormSchema.safeParse({ ...base, hasOptions: true, price: "" }).success).toBe(true);
+  });
+
+  it("rejects negative or fractional stock", () => {
+    const result = productFormSchema.safeParse({ ...base, stocks: [{ warehouseId: 1, quantity: "1.5" }] });
+    expect(result.error?.issues[0].path).toEqual(["stocks", 0, "quantity"]);
+  });
+});
+
+describe("payloads", () => {
+  it("sends the default variant and only warehouses with stock", () => {
+    expect(toCreatePayload(base)).toMatchObject({
+      categoryID: 3,
+      brandId: null,
+      price: 150000,
+      sku: null,
+      initialStocks: [{ warehouseId: 1, quantity: 10 }],
+    });
+  });
+
+  it("sends no stock for made-to-order products or products with options", () => {
+    expect(toCreatePayload({ ...base, stockTracking: "1" }).initialStocks).toEqual([]);
+    expect(toCreatePayload({ ...base, hasOptions: true })).toMatchObject({ price: null, initialStocks: [] });
+  });
+
+  it("update payload never carries creation-only fields", () => {
+    expect(Object.keys(toUpdatePayload(base))).not.toContain("price");
+  });
+});
+
+describe("toAttributeInputs", () => {
+  const attrs = [
+    { attributeId: 1, name: "Chất liệu", unit: null, dataType: 0, level: 0, isRequired: true, sortOrder: 1 },
+    { attributeId: 2, name: "Pin", unit: "mAh", dataType: 3, level: 0, isRequired: false, sortOrder: 2 },
+    { attributeId: 3, name: "Màu", unit: null, dataType: 0, level: 1, isRequired: true, sortOrder: 3 },
+    { attributeId: 4, name: "Chống nước", unit: null, dataType: 2, level: 0, isRequired: false, sortOrder: 4 },
+  ] as const;
+
+  it("types each value, skips blanks and ignores variant-level attributes", () => {
+    expect(toAttributeInputs(attrs, { 1: " Cotton ", 2: "", 4: "true" })).toEqual({
+      inputs: [
+        { attributeId: 1, valueString: "Cotton" },
+        { attributeId: 4, valueBool: true },
+      ],
+      errors: {},
+    });
+  });
+
+  it("reports missing required and wrong numbers", () => {
+    expect(toAttributeInputs(attrs, { 2: "4.5" }).errors).toEqual({
+      1: "Thông số bắt buộc của danh mục.",
+      2: "Nhập số nguyên.",
+    });
+  });
+});
