@@ -21,6 +21,7 @@ import {
   refundReasonText,
   refundTab,
 } from "./refund-rules";
+import { providerResultHint } from "@/features/payments-admin/reconciliation-api";
 import { useAdminRefunds, useRefundAction, useRefundEvents, type AdminRefund } from "./refunds-api";
 
 // Màn Hoàn tiền (Admin): tab theo trạng thái + lọc mã đơn trên URL (?tab=&order=)
@@ -175,6 +176,7 @@ function RefundCard({ refund, showOrder }: { refund: AdminRefund; showOrder: boo
         {refund.reviewRequiredAt ? (
           <Alert tone="warning" title="Cần kiểm tra: đối soát với cổng nhiều lần chưa ra kết quả.">
             {refund.lastProviderResult}
+            {providerResultHint(refund.lastProviderResult) ? <span className="block">{providerResultHint(refund.lastProviderResult)}</span> : null}
           </Alert>
         ) : null}
         {message ? <Alert tone={message.tone} title={message.text} /> : null}

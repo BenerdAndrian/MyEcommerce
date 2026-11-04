@@ -10,7 +10,13 @@ import { ADMIN_PAYMENT_PURPOSE } from "@/features/after-sales-admin/after-sale-a
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney } from "@/lib/format";
-import { useReconcileNow, useReconcileQueue, type ReconcileItem, type ReconcileOutcome } from "./reconciliation-api";
+import {
+  providerResultHint,
+  useReconcileNow,
+  useReconcileQueue,
+  type ReconcileItem,
+  type ReconcileOutcome,
+} from "./reconciliation-api";
 
 // Hàng đợi đối soát thanh toán online (Admin): payment quá hạn chưa kết luận + khoản thu đổi / trả có link đã hết hạn.
 // Worker tự thử lại theo lịch; Admin xem lý do, số lần thử và chạy lại ngay khi cần.
@@ -96,7 +102,10 @@ function QueueCard({ item }: { item: ReconcileItem }) {
           <Row label="Giao dịch đang chờ" value={item.pendingTransactionIds.map((id) => `#${id}`).join(", ") || "—"} />
         </dl>
         {item.lastReconcileResult ? <p>Kết quả gần nhất: {item.lastReconcileResult}</p> : null}
-        {item.reconcileReviewRequiredAt ? (
+        {providerResultHint(item.lastReconcileResult) ? (
+          <p className="text-muted-foreground">{providerResultHint(item.lastReconcileResult)}</p>
+        ) : null}
+        {item.reconcileReviewRequiredAt && !providerResultHint(item.lastReconcileResult) ? (
           <p className="text-muted-foreground">
             Cổng chưa kết luận sau nhiều lần. Kiểm tra giao dịch trên trang quản trị của cổng, rồi đối soát lại.
           </p>

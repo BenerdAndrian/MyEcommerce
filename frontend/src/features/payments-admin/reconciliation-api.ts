@@ -59,6 +59,18 @@ export function useReconcileNow() {
   });
 }
 
+// Kết quả hỏi cổng (chữ kỹ thuật của backend) → giải thích ngắn cho Admin; null = không cần giải thích thêm
+export function providerResultHint(result: string | null | undefined): string | null {
+  if (!result) return null;
+  if (result.includes("unsigned gateway error"))
+    return "Cổng thanh toán trả lỗi và không ký kết quả (lỗi phía cổng, không phải của cửa hàng). Hệ thống tự hỏi lại; nếu kéo dài, kiểm tra giao dịch trên trang quản trị của cổng.";
+  if (result.includes("invalid signature"))
+    return "Kết quả có chữ ký sai — không tin kết quả này. Kiểm tra khóa bí mật của cổng và giao dịch trên trang quản trị của cổng.";
+  if (result.includes("timeout") || result.includes("network error"))
+    return "Không liên lạc được với cổng thanh toán. Hệ thống tự hỏi lại.";
+  return null;
+}
+
 // PaymentReconcileOutcome của backend → câu cho Admin
 export function outcomeText(outcome: string, reason: string): ReconcileOutcome {
   switch (outcome) {
