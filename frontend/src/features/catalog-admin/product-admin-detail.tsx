@@ -13,6 +13,7 @@ import { errorMessage } from "@/lib/api/errors";
 import { useAdminProduct, useProductMutations } from "./product-admin-api";
 import { ProductForm } from "./product-form";
 import { ProductImageManager } from "./product-image-manager";
+import { ProductSpecsEditor } from "./product-specs-editor";
 import { ProductTags } from "./product-tags";
 import { VariantManager } from "./variant-manager";
 
@@ -56,23 +57,7 @@ export function ProductAdminDetail({ productId }: { productId: number }) {
       <ProductImageManager productId={data.productID} />
       <ProductTags productId={data.productID} />
 
-      {data.attributes && data.attributes.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Thông số kỹ thuật</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              {data.attributes.map((attribute) => (
-                <div key={attribute.productAttributeId} className="contents">
-                  <dt className="text-muted-foreground">{attribute.attributeName}</dt>
-                  <dd>{attribute.displayValue}</dd>
-                </div>
-              ))}
-            </dl>
-          </CardContent>
-        </Card>
-      ) : null}
+      <ProductSpecsEditor productId={data.productID} categoryId={data.categoryID} />
 
       <Card className="border-danger/40">
         <CardHeader>

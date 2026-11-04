@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   productFormSchema,
+  attributeRawValue,
   toAttributeInputs,
+  toAttributeValue,
   toCreatePayload,
   toUpdatePayload,
   type ProductFormValues,
@@ -85,5 +87,15 @@ describe("toAttributeInputs", () => {
       1: "Thông số bắt buộc của danh mục.",
       2: "Nhập số nguyên.",
     });
+  });
+});
+
+describe("single attribute values", () => {
+  it("round-trips stored values through the input text", () => {
+    const stored = { valueString: null, valueDecimal: 6.1, valueBool: null, valueInt: null };
+    expect(attributeRawValue(stored)).toBe("6.1");
+    expect(toAttributeValue(1, attributeRawValue(stored))).toEqual({ value: { valueDecimal: 6.1 } });
+    expect(toAttributeValue(2, "false")).toEqual({ value: { valueBool: false } });
+    expect(toAttributeValue(3, "abc")).toEqual({ error: "Nhập số nguyên." });
   });
 });

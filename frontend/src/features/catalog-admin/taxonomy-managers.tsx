@@ -1,6 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Pagination } from "@/components/common/pagination";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,11 @@ export function CategoryManager() {
           cell: (row) => <span className="line-clamp-2 text-muted-foreground">{row.categoryDescription || "—"}</span>,
         },
       ]}
+      rowActions={(row) => (
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/admin/categories/${row.categoryID}`}>Mẫu</Link>
+        </Button>
+      )}
       toValues={(row) => ({ categoryName: row.categoryName, categoryDescription: row.categoryDescription ?? "" })}
       onSave={(values, editing) =>
         save.mutateAsync({

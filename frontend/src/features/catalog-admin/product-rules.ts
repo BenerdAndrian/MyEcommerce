@@ -136,23 +136,52 @@ export function toAttributeInputs(
       if (attribute.isRequired) errors[attribute.attributeId] = "Thông số bắt buộc của danh mục.";
       continue;
     }
-    const id = attribute.attributeId;
-    switch (attribute.dataType) {
-      case 0:
-        inputs.push({ attributeId: id, valueString: value });
-        break;
-      case 1:
-        if (Number.isFinite(Number(value))) inputs.push({ attributeId: id, valueDecimal: Number(value) });
-        else errors[id] = "Nhập một số.";
-        break;
-      case 2:
-        inputs.push({ attributeId: id, valueBool: value === "true" });
-        break;
-      case 3:
-        if (Number.isInteger(Number(value))) inputs.push({ attributeId: id, valueInt: Number(value) });
-        else errors[id] = "Nhập số nguyên.";
-        break;
-    }
+    const typed = toAttributeValue(attribute.dataType, value);
+    if ("error" in typed) errors[attribute.attributeId] = typed.error;
+    else inputs.push({ attributeId: attribute.attributeId, ...typed.value });
   }
   return { inputs, errors };
+}
+
+// Một ô nhập (đã trim, khác rỗng) → đúng một cột giá trị theo kiểu của thông số
+export function toAttributeValue(
+  dataType: CategoryAttribute["dataType"],
+  value: string,
+): { value: Omit<AttributeInput, "attributeId"> } | { error: string } {
+  switch (dataType) {
+    case 0:
+      return { value: { valueString: value } };
+    case 1:
+      return Number.isFinite(Number(value)) ? { value: { valueDecimal: Number(value) } } : { error: "Nhập một số." };
+    case 2:
+      return { value: { valueBool: value === "true" } };
+    case 3:
+      return Number.isInteger(Number(value)) ? { value: { valueInt: Number(value) } } : { error: "Nhập số nguyên." };
+  }
+}
+
+export const ATTRIBUTE_DATA_TYPE_LABEL: Record<CategoryAttribute["dataType"], string> = {
+  0: "Chữ",
+  1: "Số thập phân",
+  2: "Có / không",
+  3: "Số nguyên",
+};
+
+export const ATTRIBUTE_LEVEL_LABEL: Record<CategoryAttribute["level"], string> = {
+  0: "Sản phẩm",
+  1: "Phiên bản",
+};
+
+// Giá trị đang lưu → chuỗi cho ô nhập (ngược của toAttributeValue)
+export function attributeRawValue(value: {
+  valueString: string | null;
+  valueDecimal: number | null;
+  valueBool: boolean | null;
+  valueInt: number | null;
+}): string {
+  if (value.valueString !== null) return value.valueString;
+  if (value.valueDecimal !== null) return String(value.valueDecimal);
+  if (value.valueBool !== null) return String(value.valueBool);
+  if (value.valueInt !== null) return String(value.valueInt);
+  return "";
 }

@@ -29,8 +29,6 @@ export type AdminProduct = {
   stockTracking: StockTrackingValue;
   changeOfMindReturnable: boolean;
   defaultVariantId: number | null;
-  // Chỉ có ở chi tiết: thông số cấp sản phẩm, displayValue đã kèm đơn vị ("6.1 inch", "Có")
-  attributes?: { productAttributeId: number; attributeId: number; attributeName: string; displayValue: string }[] | null;
 };
 
 export type AdminProductQuery = {

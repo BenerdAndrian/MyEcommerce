@@ -11,7 +11,7 @@ import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
-import { Input, Textarea } from "@/components/ui/input";
+import { Input, Select, Textarea } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
 import { applyServerErrors } from "@/lib/forms";
 import { slugify } from "@/lib/slug";
@@ -27,6 +27,8 @@ export type FieldSpec = {
   hint?: string;
   // Ô này tự gợi ý slug từ ô `slugFrom` khi người dùng chưa tự sửa
   slugFrom?: string;
+  // Có → ô chọn (giá trị là chuỗi), thay cho ô nhập chữ
+  choices?: { value: string; label: string }[];
 };
 
 type Values = Record<string, string>;
@@ -170,7 +172,7 @@ function EntityForm({
   onCancel: () => void;
 }) {
   const schema = useMemo(() => buildSchema(fields), [fields]);
-  const empty = Object.fromEntries(fields.map((field) => [field.name, ""]));
+  const empty = Object.fromEntries(fields.map((field) => [field.name, field.choices?.[0]?.value ?? ""]));
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: initial ?? empty });
   const [formError, setFormError] = useState<string | null>(null);
   // Chỉ gợi ý slug khi thêm mới: sửa tên của bản ghi cũ không được âm thầm đổi slug (đường dẫn đang dùng)
@@ -212,7 +214,15 @@ function EntityForm({
                   hint={field.hint}
                   required={field.required}
                 >
-                  {field.multiline ? (
+                  {field.choices ? (
+                    <Select onChange={onChange}>
+                      {field.choices.map((choice) => (
+                        <option key={choice.value} value={choice.value}>
+                          {choice.label}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : field.multiline ? (
                     <Textarea maxLength={field.max} onChange={onChange} />
                   ) : (
                     <Input maxLength={field.max} onChange={onChange} />
