@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
-import { toApiError } from "@/lib/api/errors";
+import { postForm } from "@/lib/api/form";
 import type { PagedResult } from "@/features/catalog/types";
 import type { PaymentStatusValue } from "@/features/orders/payment-status";
 import type {
@@ -84,14 +84,6 @@ export function useAfterSaleLogistics(id: number) {
       (await api.GET("/api/after-sales/{afterSalesId}/logistics", { params: { path: { afterSalesId: id } } }))
         .data as unknown as AfterSaleLogistics,
   });
-}
-
-// Tạo yêu cầu: multipart/form-data (có ảnh minh chứng) → gửi thẳng qua BFF, không qua openapi-fetch
-async function postForm<T>(path: string, form: FormData): Promise<T> {
-  const response = await fetch(`/bff${path}`, { method: "POST", body: form });
-  const body = await response.json().catch(() => null);
-  if (!response.ok) throw toApiError(response.status, body);
-  return body as T;
 }
 
 export type NewAfterSale = {

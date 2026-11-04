@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
-import { toApiError } from "@/lib/api/errors";
+import { postForm } from "@/lib/api/form";
 
 // Đánh giá sao + bình luận của sản phẩm. Chỉ người đã mua (đơn hoàn tất, chưa trả hết) mới đánh giá / bình luận được;
 // shop (Admin) bình luận với tư cách cửa hàng. Backend kiểm hết; frontend hiện lỗi backend trả về.
@@ -83,12 +83,6 @@ export function useRateProduct(productId: number) {
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ratingsKey(productId) }),
   });
-}
-
-// Bình luận / trả lời: multipart (Content + Images[])
-async function postForm(path: string, form: FormData) {
-  const response = await fetch(`/bff${path}`, { method: "POST", body: form });
-  if (!response.ok) throw toApiError(response.status, await response.json().catch(() => null));
 }
 
 export function commentFormData(content: string, images: File[]): FormData {
