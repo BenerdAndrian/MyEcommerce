@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/feedback";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AdminAfterSaleDetailView } from "@/features/after-sales-admin/admin-after-sale-detail";
@@ -10,7 +12,11 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   return <AdminAfterSaleDetailView id={id} />;
 }
 
-// Khung quản trị đã bọc nội dung trong Suspense (StaffGate)
+// Đọc params phải nằm trong Suspense của chính trang (Next chặn khi chuyển trang tức thì nếu không có)
 export default function AdminAfterSaleDetailPage({ params }: PageProps<"/admin/after-sales/[id]">) {
-  return <Detail params={params} />;
+  return (
+    <Suspense fallback={<Skeleton className="h-96" />}>
+      <Detail params={params} />
+    </Suspense>
+  );
 }

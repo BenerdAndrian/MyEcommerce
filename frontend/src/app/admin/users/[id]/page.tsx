@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/feedback";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { UserDetailView } from "@/features/users/user-detail";
@@ -10,7 +12,11 @@ async function Detail({ params }: { params: Promise<{ id: string }> }) {
   return <UserDetailView userId={id} />;
 }
 
-// Khung quản trị đã bọc nội dung trong Suspense (StaffGate)
+// Đọc params phải nằm trong Suspense của chính trang (Next chặn khi chuyển trang tức thì nếu không có)
 export default function AdminUserDetailPage({ params }: PageProps<"/admin/users/[id]">) {
-  return <Detail params={params} />;
+  return (
+    <Suspense fallback={<Skeleton className="h-96" />}>
+      <Detail params={params} />
+    </Suspense>
+  );
 }

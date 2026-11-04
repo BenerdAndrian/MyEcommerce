@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/feedback";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PackingView } from "@/features/fulfillment/packing-view";
@@ -12,7 +14,11 @@ async function Detail({ params }: { params: Promise<{ orderId: string; warehouse
   return <PackingView orderId={order} warehouseId={warehouse} />;
 }
 
-// Khung quản trị đã bọc nội dung trong Suspense (StaffGate)
+// Đọc params phải nằm trong Suspense của chính trang (Next chặn khi chuyển trang tức thì nếu không có)
 export default function AdminPackingPage({ params }: PageProps<"/admin/fulfillment/[orderId]/[warehouseId]">) {
-  return <Detail params={params} />;
+  return (
+    <Suspense fallback={<Skeleton className="h-96" />}>
+      <Detail params={params} />
+    </Suspense>
+  );
 }
