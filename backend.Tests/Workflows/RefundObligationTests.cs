@@ -41,6 +41,33 @@ public class RefundObligationTests
         return app.RunAsync(async sp => (await sp.GetRequiredService<IVnPayService>().HandleIpnAsync(signed)).RspCode);
     }
 
+    // Khách xem khoản hoàn của đơn mình (api/Order/me/{id}/refunds): chỉ đơn của mình, không có khoản đã hủy
+    [Fact]
+    public async Task Customers_see_the_refunds_of_their_own_orders_only()
+    {
+        var (app, placed, query) = await PlaceAsync();
+        await using var _ = app;
+        Assert.Equal("00", await IpnAsync(app, query));
+        await app.RunAsync(sp => sp.GetRequiredService<ICancelRequestService>()
+            .CancelOrderRequestAsync(placed.OrderId, new CancelOrderRequestDto { Content = "đổi ý" }));
+
+        var refunds = (IServiceProvider sp) => sp.GetRequiredService<IPaymentRefundService>();
+        var mine = Assert.Single(await app.RunAsync(sp => refunds(sp).GetForMyOrderAsync(placed.OrderId)));
+        Assert.Equal(placed.TotalAmount, mine.Amount);
+        Assert.Equal(PaymentRefundStatus.Pending, mine.Status);
+        Assert.Equal(PaymentRefundReason.OrderCancelled, mine.Reason);
+
+        // Khách khác không thấy gì của đơn này
+        app.ActAs(2, "Customer");
+        Assert.Empty(await app.RunAsync(sp => refunds(sp).GetForMyOrderAsync(placed.OrderId)));
+
+        // Khoản bị Admin hủy (ghi nhận nhầm) không hiện với khách
+        app.ActAs(AdminId, "Admin");
+        await app.RunAsync(sp => refunds(sp).CancelAsync(mine.RefundId, "ghi nhầm"));
+        app.ActAs(CustomerId, "Customer");
+        Assert.Empty(await app.RunAsync(sp => refunds(sp).GetForMyOrderAsync(placed.OrderId)));
+    }
+
     [Fact]
     public async Task Cancelling_a_paid_order_records_one_refund_obligation_that_admin_completes()
     {

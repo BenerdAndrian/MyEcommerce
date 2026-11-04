@@ -135,6 +135,8 @@ public interface IPaymentRefundService
 
     // Lọc tùy chọn theo đơn / yêu cầu đổi trả (Admin tra khoản hoàn của một đơn; luồng add-on đọc lại khoản vừa tạo)
     Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take, int? orderId = null, int? afterSaleId = null);
+    // Khách: khoản hoàn của đơn mình (đơn người khác / không có → danh sách rỗng), bỏ khoản đã hủy
+    Task<List<CustomerRefundDto>> GetForMyOrderAsync(int orderId);
     Task<PaymentRefundDto> GetByIdAsync(int refundId, CancellationToken cancellationToken = default);
 
     // s15v HT3: ghi tài khoản nhận hoàn của khách (đã chuẩn hóa) + một dòng lịch sử. Chỉ khi Pending / Approved / Failed (409).
@@ -584,6 +586,27 @@ public class PaymentRefundService : IPaymentRefundService
             created.Add(new ReturnRefundPart(refund, false));
         }
         return created;
+    }
+
+    public async Task<List<CustomerRefundDto>> GetForMyOrderAsync(int orderId)
+    {
+        var userId = _currentUserService.UserId;
+        // ⚙️ Phạm vi chủ đơn nằm trong truy vấn (không đọc đơn rồi so sánh)
+        var refunds = await _refundRepository.GetAllAsync(q => q
+            .Where(x => x.OrderId == orderId && x.Payment.Orders.UserID == userId && x.Status != PaymentRefundStatus.Cancelled)
+            .OrderBy(x => x.CreatedAt));
+
+        return refunds.Select(x => new CustomerRefundDto
+        {
+            RefundId = x.Id,
+            AfterSaleId = x.AfterSaleId,
+            Amount = x.Amount,
+            Currency = x.Currency,
+            Reason = x.Reason,
+            Status = x.Status,
+            CreatedAt = x.CreatedAt,
+            CompletedAt = x.CompletedAt
+        }).ToList();
     }
 
     public async Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take, int? orderId = null, int? afterSaleId = null)
