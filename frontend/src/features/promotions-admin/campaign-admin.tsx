@@ -170,7 +170,9 @@ function CampaignForm({ campaign, onDone }: { campaign?: Campaign; onDone: () =>
 export function CampaignDetailView({ id }: { id: number }) {
   const router = useRouter();
   const detail = useAdminCampaign(id);
-  const promotions = useAdminPromotions({ page: 1 });
+  // Tìm theo mã / tên: danh sách chỉ trả 20 khuyến mãi mỗi trang, shop nhiều khuyến mãi vẫn gắn được
+  const [promotionSearch, setPromotionSearch] = useState("");
+  const promotions = useAdminPromotions({ search: promotionSearch.trim() || undefined, page: 1 });
   const { addPromotion, removePromotion, uploadImage, removeImage, remove } = useCampaignMutations();
   const [editing, setEditing] = useState(false);
   const [pick, setPick] = useState("");
@@ -251,6 +253,13 @@ export function CampaignDetailView({ id }: { id: number }) {
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
+            <Input
+              aria-label="Tìm khuyến mãi để gắn"
+              placeholder="Tìm mã / tên khuyến mãi"
+              className="w-56"
+              value={promotionSearch}
+              onChange={(e) => setPromotionSearch(e.target.value)}
+            />
             <Select aria-label="Chọn khuyến mãi" className="min-w-64 flex-1" value={pick} onChange={(e) => setPick(e.target.value)}>
               <option value="">— Chọn khuyến mãi để gắn —</option>
               {(promotions.data?.items ?? [])
