@@ -131,6 +131,10 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `notification-list.tsx` — `NotificationBell` trong header (số chưa đọc), trang `/account/notifications` (bấm → đánh dấu đã đọc + mở nơi liên quan).
 - Chưa realtime: backend có SignalR (`/hubs/notifications`) nhưng BFF chưa chuyển tiếp WebSocket và JWT nằm trong cookie httpOnly → cần quyết định cách nối (xem `screen-plan.md`).
 
+### Chat với cửa hàng (module tùy chọn)
+- `features/chat/chat-api.ts` — `useMyConversation()` (404 "chưa bật" → `"disabled"`), `useMyMessages()` (trang mới → cũ, hỏi lại 8 s khi tab mở, "xem tin cũ hơn" bằng `nextBeforeId`), `flattenMessages` (cũ → mới, bỏ trùng), ⚙️ `useSendMessage()` gửi multipart kèm `ClientKey` sinh một lần cho mỗi tin (gửi lại sau lỗi không tạo tin trùng), `attachmentUrl(id)` (ảnh riêng tư → link tải có hạn).
+- `features/chat/customer-chat.tsx` (`/account/chat`, `?order=` gắn ngữ cảnh đơn cho tin đầu) — khung chat, ảnh đính kèm (≤ 3), Enter để gửi, bị chặn → báo. Chi tiết đơn có "Chat với cửa hàng về đơn này".
+
 ### Bố cục storefront
 - `features/layout/site-header.tsx` — dải thông báo, logo, danh mục từ backend (lỗi → header vẫn hiện), ô tìm kiếm, cụm tài khoản; điện thoại: danh mục cuộn ngang.
 - `features/layout/search-box.tsx` — ô tìm kiếm pill → `/products?search=…`.
@@ -163,7 +167,7 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - Đọc cookie / searchParams trong component server phải nằm trong `<Suspense>` (Cache Components).
 
 ## 5. Kiểm tra
-- `npm test`: 81 test — liên kết thông báo, tóm tắt sao, form bình luận, số điểm dùng được, hạng / hạn voucher, đổi / trả (luật + form data), thông tin xuất hóa đơn, thông báo xóa tài khoản (URL ↔ nội dung), wishlist, nút biểu tượng đang chờ, luật mật khẩu, gắn lỗi form (đổi tên field), hành động theo trạng thái đơn, tiến trình, trạng thái thanh toán, định dạng địa chỉ, lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
+- `npm test`: 84 test — chat (gộp trang, form gửi), liên kết thông báo, tóm tắt sao, form bình luận, số điểm dùng được, hạng / hạn voucher, đổi / trả (luật + form data), thông tin xuất hóa đơn, thông báo xóa tài khoản (URL ↔ nội dung), wishlist, nút biểu tượng đang chờ, luật mật khẩu, gắn lỗi form (đổi tên field), hành động theo trạng thái đơn, tiến trình, trạng thái thanh toán, định dạng địa chỉ, lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
 - Đã thử trên trình duyệt (2026-11-03, backend tắt): trang chủ, `/admin` → `/login?next=/admin`, validate form, backend không chạy → "Không kết nối được máy chủ". BFF: POST không Origin / Origin lạ → 403, ngoài `/api` → 404.
 - Đã thử với backend thật (2026-11-03): OpenAPI 618 đường dẫn → `schema.d.ts`, typecheck xanh. Đăng nhập `admin` (Admin) và `customer02` (Customer) qua BFF: 200, cookie `shop_session` là httpOnly, body không chứa token; `/bff/auth/session` trả đúng người; `/bff/api/User/me` 200 (token được gắn); đăng xuất 204 → `/bff/api/User/me` 401.
 - ~~Ghi nhận phía backend: `GET api/User/me` trả `roles: []`~~ → đã sửa ở backend 2026-11-04 (hồ sơ dùng chung phép chiếu với danh sách user). Frontend vẫn lấy vai trò từ claim của token.
@@ -187,3 +191,4 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - Còn thiếu ở storefront: chọn add-on / dịch vụ kèm theo cho sản phẩm (backend có `ProductAddOn` + endpoint add-on của dòng giỏ / checkout).
 - Đánh giá (2026-11-04): trang `/products/1` hiện tóm tắt 0 đánh giá, form bình luận; tài khoản test chưa mua → chấm sao "Bạn chưa mua sản phẩm này nên không được đánh giá.", bình luận (multipart) "Bạn cần mua và hoàn tất đơn hàng…" — không ghi gì. Chưa thử luồng của người đã mua (cần đơn hoàn tất).
 - Thông báo (2026-11-04): chuông + trang hiện đúng khi rỗng; `GET api/Notification/me/unread-count` trả `{ unread }`. Chưa thử danh sách có dữ liệu thật (tài khoản test chưa có thông báo).
+- Chat (2026-11-04): shop dev đang tắt chat → trang hiện "Cửa hàng chưa mở chat" (backend 404). Chưa thử gửi / nhận thật (cần bật `Chat.Enabled` trong cài đặt kinh doanh).
