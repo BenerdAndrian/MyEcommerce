@@ -32,7 +32,7 @@ export async function SiteHeader() {
           <Link href="/" className="display shrink-0 text-2xl">
             {shopName}
           </Link>
-          <nav aria-label="Danh mục" className="hidden items-center gap-5 text-sm font-medium lg:flex">
+          <nav aria-label="Danh mục" className="hidden min-w-0 items-center gap-5 text-sm font-medium xl:flex">
             <Link href="/products" className="whitespace-nowrap hover:underline underline-offset-4">
               Tất cả
             </Link>
@@ -51,9 +51,9 @@ export async function SiteHeader() {
             <AccountMenu />
           </div>
         </div>
-        {/* Điện thoại: danh mục cuộn ngang + ô tìm kiếm */}
-        <div className="space-y-3 px-4 pb-3 md:hidden">
-          <SearchBox />
+        {/* Màn hẹp: ô tìm kiếm (điện thoại) + danh mục cuộn ngang (tới khi đủ chỗ cho thanh danh mục ở trên) */}
+        <div className="mx-auto max-w-7xl space-y-3 px-4 pb-3 xl:hidden">
+          <SearchBox className="md:hidden" />
           <nav aria-label="Danh mục" className="-mx-4 flex gap-2 overflow-x-auto px-4 text-sm [scrollbar-width:none]">
             <Link href="/products" className="shrink-0 rounded-full bg-ink px-3 py-1.5 font-medium text-ink-foreground">
               Tất cả
