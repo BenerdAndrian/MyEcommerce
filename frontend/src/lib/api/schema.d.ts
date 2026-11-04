@@ -300,6 +300,7 @@ export interface paths {
             parameters: {
                 query?: {
                     AfterSaleType?: components["schemas"]["AfterSaleType"];
+                    Statuses?: components["schemas"]["AfterSaleRequestStatus"][];
                     Search?: string;
                     SortBy?: string;
                     Descending?: boolean;
@@ -340,6 +341,7 @@ export interface paths {
             parameters: {
                 query?: {
                     AfterSaleType?: components["schemas"]["AfterSaleType"];
+                    Statuses?: components["schemas"]["AfterSaleRequestStatus"][];
                     Search?: string;
                     SortBy?: string;
                     Descending?: boolean;
@@ -26492,6 +26494,11 @@ export interface components {
             reasonTemplateId?: number | null;
             note?: string | null;
         };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        AfterSaleRequestStatus: 0 | 1 | 2 | 3 | 4 | 5;
         AfterSaleResolutionNoteDto: {
             note: string;
         };

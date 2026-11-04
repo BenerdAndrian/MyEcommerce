@@ -291,6 +291,16 @@
             }
           },
           {
+            "name": "Statuses",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AfterSaleRequestStatus"
+              }
+            }
+          },
+          {
             "name": "Search",
             "in": "query",
             "schema": {
@@ -346,6 +356,16 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/AfterSaleType"
+            }
+          },
+          {
+            "name": "Statuses",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AfterSaleRequestStatus"
+              }
             }
           },
           {
@@ -25265,6 +25285,18 @@
           }
         },
         "additionalProperties": false
+      },
+      "AfterSaleRequestStatus": {
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "type": "integer",
+        "format": "int32"
       },
       "AfterSaleResolutionNoteDto": {
         "required": [

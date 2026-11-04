@@ -52,9 +52,10 @@ export function useAdminOrders(query: AdminOrderQuery) {
   });
 }
 
-export function useAdminOrder(orderId: number) {
+export function useAdminOrder(orderId: number, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...ADMIN_ORDERS_KEY, "detail", orderId],
+    enabled: options?.enabled ?? true,
     queryFn: async () =>
       (await api.GET("/api/admin/orders/{orderId}", { params: { path: { orderId } } }))
         .data as unknown as AdminOrderDetail,
