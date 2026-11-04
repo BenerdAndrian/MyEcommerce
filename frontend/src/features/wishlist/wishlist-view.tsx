@@ -7,24 +7,42 @@ import { Button } from "@/components/ui/button";
 import { Alert, Skeleton } from "@/components/ui/feedback";
 import { ProductImage } from "@/features/catalog/product-image";
 import { errorMessage } from "@/lib/api/errors";
+import { useSession } from "@/features/auth/session-context";
+import { useMarkSeen } from "@/features/layout/unseen-badges";
 import { formatMoney } from "@/lib/format";
+import { guestWishlist } from "./guest-wishlist";
 import { useToggleWishlist, useWishlist, type WishlistItem } from "./wishlist-api";
 
-// Trang "Yêu thích" trong khu tài khoản: lưới sản phẩm đã lưu, bỏ từng sản phẩm, bấm vào để mua
+// Trang "Yêu thích": lưới sản phẩm đã lưu, bỏ từng sản phẩm, bấm vào để mua.
+// Đã đăng nhập: danh sách ở backend; chưa đăng nhập: danh sách lưu trên trình duyệt. Mở trang = đã xem (xóa số đỏ).
 export function WishlistView() {
-  const wishlist = useWishlist();
+  const { user, isLoading } = useSession();
+  const serverList = useWishlist();
   const remove = useToggleWishlist();
+  const guestItems = guestWishlist.use();
+  useMarkSeen("wishlist");
+  const isGuest = !isLoading && user === null;
+  // Cùng hình dạng với useQuery để phần hiển thị bên dưới dùng chung
+  const wishlist = isGuest
+    ? ({ isPending: false, isError: false, error: null, data: guestItems } as const)
+    : serverList;
 
   return (
     <div className="space-y-6">
       <header className="space-y-2">
-        <p className="eyebrow">Tài khoản</p>
+        <p className="eyebrow">{isGuest ? "Mua sắm" : "Tài khoản"}</p>
         <h1 className="display text-4xl">Yêu thích</h1>
       </header>
 
       {remove.isError ? <Alert tone="danger" title={errorMessage(remove.error)} /> : null}
 
-      {wishlist.isPending ? (
+      {isGuest && guestItems.length > 0 ? (
+        <Alert tone="info" title="Danh sách đang lưu trên trình duyệt này.">
+          Đăng nhập để lưu vào tài khoản và xem trên mọi thiết bị.
+        </Alert>
+      ) : null}
+
+      {isLoading || wishlist.isPending ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((key) => (
             <Skeleton key={key} className="aspect-[4/5]" />
@@ -50,7 +68,11 @@ export function WishlistView() {
               <WishlistCard
                 item={item}
                 removing={remove.isPending && remove.variables?.productId === item.productId}
-                onRemove={() => remove.mutate({ productId: item.productId, add: false })}
+                onRemove={() =>
+                  isGuest
+                    ? guestWishlist.set((items) => items.filter((entry) => entry.productId !== item.productId))
+                    : remove.mutate({ productId: item.productId, add: false })
+                }
               />
             </li>
           ))}

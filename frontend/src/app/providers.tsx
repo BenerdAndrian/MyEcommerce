@@ -3,9 +3,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api/errors";
+import { LoginRequiredProvider } from "@/features/auth/login-required";
 import { SessionProvider } from "@/features/auth/session-context";
+import { GuestSync } from "@/features/cart/guest-sync";
 
-// Provider phía client dùng chung toàn app: cache dữ liệu server (TanStack Query) + phiên đăng nhập.
+// Provider phía client dùng chung toàn app: cache dữ liệu server (TanStack Query) + phiên đăng nhập
+// + hộp thoại "cần đăng nhập" + chuyển giỏ / yêu thích của khách vào tài khoản sau khi đăng nhập.
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
     () =>
@@ -24,7 +27,12 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SessionProvider>{children}</SessionProvider>
+      <SessionProvider>
+        <LoginRequiredProvider>
+          {children}
+          <GuestSync />
+        </LoginRequiredProvider>
+      </SessionProvider>
     </QueryClientProvider>
   );
 }

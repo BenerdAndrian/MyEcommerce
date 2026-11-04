@@ -8,17 +8,29 @@ import { EmptyState } from "@/components/common/data-display";
 import { QuantityStepper } from "@/components/common/quantity-stepper";
 import { Button } from "@/components/ui/button";
 import { Alert, Skeleton } from "@/components/ui/feedback";
+import { useSession } from "@/features/auth/session-context";
 import { ProductImage } from "@/features/catalog/product-image";
+import { useMarkSeen } from "@/features/layout/unseen-badges";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { formatMoney } from "@/lib/format";
 import { CartItemAddOns } from "./cart-addons";
 import { useCart, useCartCalculation, useRemoveCartItem, useUpdateCartQuantity } from "./cart-api";
+import { GuestCartView } from "./guest-cart-view";
 import type { CartItem } from "./types";
 
 // Trang giỏ hàng: chọn dòng muốn mua (mặc định chọn hết, dòng mới thêm cũng được chọn), đổi số lượng, xóa;
 // tóm tắt giá theo khuyến mại tự động của backend; "Thanh toán" chốt danh sách chọn rồi sang /checkout.
+// Chưa đăng nhập → giỏ lưu trên trình duyệt (GuestCartView). Mở trang = đã xem (xóa số đỏ trên header).
 export function CartView() {
+  const { user, isLoading } = useSession();
+  useMarkSeen("cart");
+  if (isLoading) return <CartSkeleton />;
+  if (user === null) return <GuestCartView />;
+  return <AccountCartView />;
+}
+
+function AccountCartView() {
   const router = useRouter();
   const cart = useCart();
   const updateQuantity = useUpdateCartQuantity();
@@ -195,7 +207,7 @@ function CartRow({
   );
 }
 
-function SummaryRow({
+export function SummaryRow({
   label,
   value,
   accent,
