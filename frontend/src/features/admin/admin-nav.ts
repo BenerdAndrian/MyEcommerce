@@ -1,4 +1,4 @@
-import { Settings, Flag, MessageSquare, MessagesSquare, Award, Ban, BadgePercent, CreditCard, Crown, HandCoins, Megaphone, RotateCcw, Boxes, FolderTree, Gift, PackageCheck, ShoppingBag, Truck, Warehouse, LayoutDashboard, ListChecks, Package, SlidersHorizontal, Tags, Users, type LucideIcon } from "lucide-react";
+import { Coins, Settings, Flag, MessageSquare, MessagesSquare, Award, Ban, BadgePercent, CreditCard, Crown, HandCoins, Megaphone, RotateCcw, Boxes, FolderTree, Gift, PackageCheck, ShoppingBag, Truck, Warehouse, LayoutDashboard, ListChecks, Package, SlidersHorizontal, Tags, Users, type LucideIcon } from "lucide-react";
 
 // Menu khu quản trị khai báo MỘT chỗ: thêm màn hình = thêm một dòng (đường dẫn, nhãn, biểu tượng, vai trò được thấy).
 // Vai trò chỉ để ẩn / hiện menu; backend vẫn kiểm quyền từng API.
@@ -34,6 +34,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/comments", label: "Kiểm duyệt bình luận", icon: MessageSquare, roles: ["Admin"] },
   { href: "/admin/reports", label: "Báo cáo vi phạm", icon: Flag, roles: ["Admin"] },
   { href: "/admin/report-reasons", label: "Lý do báo cáo", icon: ListChecks, roles: ["Admin"] },
+  { href: "/admin/exchange-rates", label: "Tỷ giá", icon: Coins, roles: ["Admin"] },
   { href: "/admin/settings", label: "Cài đặt kinh doanh", icon: Settings, roles: ["Admin"] },
   { href: "/admin/users", label: "Người dùng", icon: Users, roles: ["Admin"] },
 ];
