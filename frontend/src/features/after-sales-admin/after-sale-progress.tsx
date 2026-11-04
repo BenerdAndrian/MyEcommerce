@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { useAdminWarehouses, warehouseLabel } from "@/features/warehouses/warehouse-api";
 import { formatDateTime } from "@/lib/format";
 import type { AfterSaleRun } from "./admin-after-sale-detail";
 import {
@@ -33,6 +34,7 @@ export function ProgressSection({
   run: AfterSaleRun;
 }) {
   const [form, setForm] = useState<Form>(null);
+  const warehouses = useAdminWarehouses();
   const anyAction = actions.prepareReturnShipment || actions.handover || actions.receive || actions.closeNotReturned || actions.inspect;
   const steps = [
     { label: "Hạn bàn giao hàng trả", value: logistics.returnHandoverDeadline },
@@ -67,7 +69,9 @@ export function ProgressSection({
             Khách tự gửi: {logistics.selfShipCarrier} · mã <span className="font-mono">{logistics.selfShipTrackingCode}</span>
           </p>
         ) : null}
-        {logistics.receivingWarehouseId ? <p>Kho nhận hàng trả: #{logistics.receivingWarehouseId}</p> : null}
+        {logistics.receivingWarehouseId ? (
+          <p>Kho nhận hàng trả: {warehouseLabel(warehouses.data, logistics.receivingWarehouseId)}</p>
+        ) : null}
 
         <div className="flex flex-wrap gap-2">
           {actions.prepareReturnShipment ? (

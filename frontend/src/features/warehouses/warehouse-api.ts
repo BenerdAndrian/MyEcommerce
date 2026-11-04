@@ -49,6 +49,11 @@ export function useAdminWarehouses() {
   });
 }
 
+// Tên kho theo id (danh sách chỉ Admin đọc được; không có → "Kho #id")
+export function warehouseLabel(warehouses: readonly AdminWarehouse[] | undefined, id: number): string {
+  return warehouses?.find((w) => w.warehouseID === id)?.warehouseName ?? `Kho #${id}`;
+}
+
 export async function previewWarehouseAddress(input: { provinceId: number; wardId: number; addressDetail: string }) {
   return (await api.POST("/api/Warehouse/preview", { body: { countryId: VIETNAM_COUNTRY_ID, ...input } }))
     .data as unknown as AddressPreview;

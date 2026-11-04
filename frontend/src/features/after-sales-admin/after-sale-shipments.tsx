@@ -13,6 +13,7 @@ import { usePackingAction, useShipment } from "@/features/fulfillment/packing-ap
 import { LABEL_STATUS, LabelStatus, SHIPMENT_STATUS } from "@/features/fulfillment/packing-status";
 import { ShipmentLabelPanel, type PackingRun } from "@/features/fulfillment/shipment-label-panel";
 import { PAYMENT_STATUS } from "@/features/orders/payment-status";
+import { useAdminWarehouses, warehouseLabel } from "@/features/warehouses/warehouse-api";
 import { errorMessage } from "@/lib/api/errors";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import type { AfterSaleRun } from "./admin-after-sale-detail";
@@ -169,6 +170,7 @@ function AfterSaleShipmentCard({
   const packing = usePackingAction(shipment.orderId, shipment.warehouseId);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [approving, setApproving] = useState(false);
+  const warehouses = useAdminWarehouses();
 
   // Thao tác packing (giá / nhãn / đối soát) → làm mới cả logistics của yêu cầu
   const packingRun: PackingRun = async (input, done) => {
@@ -195,7 +197,7 @@ function AfterSaleShipmentCard({
         <div>
           <p className="font-medium">{ADMIN_SHIPMENT_PURPOSE[shipment.purpose] ?? "Vận đơn"}</p>
           <p className="text-xs text-muted-foreground">
-            Kho #{shipment.warehouseId} · {shipment.parcelCount} kiện
+            {warehouseLabel(warehouses.data, shipment.warehouseId)} · {shipment.parcelCount} kiện
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
