@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
 import { formatDateTime } from "@/lib/format";
 import { applyServerErrors } from "@/lib/forms";
+import { useInvoiceProfile, useSaveInvoiceProfile } from "@/features/invoices/invoice-api";
+import { InvoiceBuyerForm } from "@/features/invoices/invoice-buyer-form";
 import { requestPhoneCode, useLinkPhone, useProfile, useUpdateProfile, type Profile } from "./profile-api";
 
 // Hồ sơ cá nhân: họ tên sửa tự do; SĐT đổi qua mã OTP gửi tới số mới; tên đăng nhập cố định; email ở trang Bảo mật
@@ -29,6 +31,7 @@ export function ProfileForm() {
       </header>
       <NameSection profile={profile.data} />
       <PhoneSection profile={profile.data} />
+      <InvoiceProfileSection />
     </div>
   );
 }
@@ -191,6 +194,39 @@ function PhoneSection({ profile }: { profile: Profile }) {
             Hủy
           </Button>
         </div>
+      )}
+    </Section>
+  );
+}
+
+// Thông tin xuất hóa đơn mặc định: dùng cho mọi đơn chưa khai riêng (khách hay mua cho công ty)
+function InvoiceProfileSection() {
+  const profile = useInvoiceProfile();
+  const save = useSaveInvoiceProfile();
+  // Bỏ mặc định → dựng lại form trống (lưu thì giữ form để còn thấy thông báo đã lưu)
+  const [formKey, setFormKey] = useState(0);
+
+  return (
+    <Section title="Thông tin xuất hóa đơn mặc định">
+      <p className="text-sm text-muted-foreground">
+        Dùng cho mọi đơn chưa khai riêng. Không khai: hóa đơn cá nhân theo tên người nhận hàng.
+      </p>
+      {profile.isPending ? (
+        <Skeleton className="h-40" />
+      ) : (
+        <InvoiceBuyerForm
+          key={formKey}
+          initial={profile.data}
+          submitLabel="Lưu mặc định"
+          onSubmit={(buyer) => save.mutateAsync(buyer)}
+          extraActions={
+            profile.data ? (
+              <Button type="button" variant="ghost" loading={save.isPending} onClick={() => save.mutate(null, { onSuccess: () => setFormKey((k) => k + 1) })}>
+                Bỏ mặc định
+              </Button>
+            ) : null
+          }
+        />
       )}
     </Section>
   );

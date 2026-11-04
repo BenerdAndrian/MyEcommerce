@@ -5261,6 +5261,29 @@
         }
       }
     },
+    "/api/Order/me/{orderId}/refunds": {
+      "get": {
+        "tags": [
+          "CustomerRefund"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/dine-in/stores/{storeId}/floor": {
       "get": {
         "tags": [
@@ -32319,6 +32342,9 @@
     },
     {
       "name": "Coupon"
+    },
+    {
+      "name": "CustomerRefund"
     },
     {
       "name": "DineIn"

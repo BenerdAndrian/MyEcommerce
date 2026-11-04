@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, Skeleton } from "@/components/ui/feedback";
 import { canRequestAfterSale } from "@/features/after-sales/after-sale-rules";
 import { ProductImage } from "@/features/catalog/product-image";
+import { OrderInvoice } from "@/features/invoices/order-invoice";
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney } from "@/lib/format";
@@ -18,9 +19,11 @@ import {
   ORDER_PROGRESS,
   ORDER_STATUS,
   orderActions,
+  OrderStatus,
   progressStep,
   SHIPMENT_EVENT_LABELS,
 } from "./order-status";
+import { OrderRefunds } from "./order-refunds";
 import { useMyCancelRequests, useMyOrder, useOrderAction, useOrderTracking, type OrderDetail } from "./orders-api";
 import { PAYMENT_STATUS } from "./payment-status";
 
@@ -181,6 +184,8 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
               </div>
             </section>
           ) : null}
+
+          <OrderRefunds orderId={data.orderID} />
         </div>
 
         <aside className="space-y-4">
@@ -214,6 +219,7 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
               {data.payment?.paidAt ? ` · trả lúc ${formatDateTime(data.payment.paidAt)}` : ""}
             </p>
           </section>
+          <OrderInvoice orderId={data.orderID} cancelled={data.orderFulfillmentStatus === OrderStatus.Cancelled} />
         </aside>
       </div>
     </div>
