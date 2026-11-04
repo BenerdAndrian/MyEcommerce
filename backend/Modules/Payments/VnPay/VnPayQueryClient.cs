@@ -215,7 +215,7 @@ public class VnPayQueryClient : IVnPayQueryClient
             return Untrusted(txnRef, failure!);
 
         if (!IsSignatureValid(response, ResponseHashData(response)))
-            return Untrusted(txnRef, $"invalid signature (vnp_ResponseCode {response.GetValueOrDefault("vnp_ResponseCode")})");
+            return Untrusted(txnRef, UnverifiedReason(response));
 
         var responseTxnRef = response.GetValueOrDefault("vnp_TxnRef") ?? string.Empty;
         var responseCode = response.GetValueOrDefault("vnp_ResponseCode") ?? string.Empty;
@@ -281,7 +281,7 @@ public class VnPayQueryClient : IVnPayQueryClient
             return Fail(failure!);
 
         if (!IsSignatureValid(response, RefundResponseHashData(response)))
-            return Fail($"invalid signature (vnp_ResponseCode {response.GetValueOrDefault("vnp_ResponseCode")})");
+            return Fail(UnverifiedReason(response));
 
         var responseTxnRef = response.GetValueOrDefault("vnp_TxnRef") ?? string.Empty;
         var responseCode = response.GetValueOrDefault("vnp_ResponseCode") ?? string.Empty;
@@ -361,6 +361,22 @@ public class VnPayQueryClient : IVnPayQueryClient
         return CryptographicOperations.FixedTimeEquals(
             Encoding.ASCII.GetBytes(expected),
             Encoding.ASCII.GetBytes(received.ToLowerInvariant()));
+    }
+
+    // Hai trường hợp khác nhau cho người đối soát: cổng trả lỗi KHÔNG ký (vd. sandbox trả 99 "Unexpected error" cho mọi
+    // request, kể cả checksum sai — kiểm chứng 2026-11-04) và có chữ ký nhưng SAI (có thể bị sửa trên đường đi).
+    // Cả hai đều không được tin. Message của cổng là chữ bên ngoài: cắt ngắn, bỏ ký tự điều khiển.
+    public static string UnverifiedReason(IReadOnlyDictionary<string, string> response)
+    {
+        var code = response.GetValueOrDefault("vnp_ResponseCode") ?? "?";
+        if (!string.IsNullOrWhiteSpace(response.GetValueOrDefault(VnPaySignature.SecureHashKey)))
+            return $"invalid signature (vnp_ResponseCode {code})";
+
+        var message = new string((response.GetValueOrDefault("vnp_Message") ?? string.Empty)
+            .Where(c => !char.IsControl(c)).Take(60).ToArray()).Trim();
+        return message.Length > 0
+            ? $"unsigned gateway error (vnp_ResponseCode {code}: {message})"
+            : $"unsigned gateway error (vnp_ResponseCode {code})";
     }
 
     private VnPayQueryDrResponse Untrusted(string txnRef, string reason)

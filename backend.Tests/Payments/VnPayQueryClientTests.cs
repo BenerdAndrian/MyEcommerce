@@ -130,8 +130,16 @@ public class VnPayQueryClientTests
         });
         Assert.False((await client.QueryAsync(Transaction)).IsTrusted);
 
+        // Lỗi KHÔNG ký của cổng (sandbox 2026-11-04 trả đúng 2 field này cho mọi request) ≠ chữ ký sai: lý do phải phân biệt
+        _api.Reply(_ => FakeVnPayApiHandler.Json(new Dictionary<string, string> { ["vnp_ResponseCode"] = "99", ["vnp_Message"] = "Unexpected error" }));
+        var unsigned = await client.QueryAsync(Transaction);
+        Assert.False(unsigned.IsTrusted);
+        Assert.Equal("unsigned gateway error (vnp_ResponseCode 99: Unexpected error)", unsigned.FailureReason);
+
         _api.Reply(r => FakeVnPayApiHandler.Json(FakeVnPayApiHandler.QueryDrResult(r, "other-secret", "00", "00", "15000000")));
-        Assert.False((await client.QueryAsync(Transaction)).IsTrusted);
+        var forged = await client.QueryAsync(Transaction);
+        Assert.False(forged.IsTrusted);
+        Assert.Equal("invalid signature (vnp_ResponseCode 00)", forged.FailureReason);
 
         _api.Reply(r =>
         {
@@ -272,6 +280,11 @@ public class VnPayQueryClientTests
 
         _api.Reply(r => FakeVnPayApiHandler.Json(FakeVnPayApiHandler.RefundResult(r, Secret, "00", "00", sign: false)));
         Assert.False((await client.RefundAsync(RefundCommand(true))).IsTrusted);
+
+        _api.Reply(_ => FakeVnPayApiHandler.Json(new Dictionary<string, string> { ["vnp_ResponseCode"] = "99", ["vnp_Message"] = "Unexpected\nerror" }));
+        var unsigned = await client.RefundAsync(RefundCommand(true));
+        Assert.False(unsigned.IsTrusted);
+        Assert.Equal("unsigned gateway error (vnp_ResponseCode 99: Unexpectederror)", unsigned.FailureReason);
 
         _api.Reply(r =>
         {
