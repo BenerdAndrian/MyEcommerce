@@ -1,4 +1,34 @@
-import { FileText, Coins, Settings, Flag, MessageSquare, MessagesSquare, Award, Ban, BadgePercent, CreditCard, Crown, HandCoins, Megaphone, RotateCcw, Boxes, FolderTree, Gift, PackageCheck, ShoppingBag, Truck, Warehouse, LayoutDashboard, ListChecks, Package, SlidersHorizontal, Tags, Users, type LucideIcon } from "lucide-react";
+import {
+  BadgeCheck,
+  FileText,
+  Coins,
+  Settings,
+  Flag,
+  MessageSquare,
+  MessagesSquare,
+  Award,
+  Ban,
+  BadgePercent,
+  CreditCard,
+  Crown,
+  HandCoins,
+  Megaphone,
+  RotateCcw,
+  Boxes,
+  FolderTree,
+  Gift,
+  PackageCheck,
+  ShoppingBag,
+  Truck,
+  Warehouse,
+  LayoutDashboard,
+  ListChecks,
+  Package,
+  SlidersHorizontal,
+  Tags,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
 // Menu khu quản trị khai báo MỘT chỗ: thêm màn hình = thêm một dòng (đường dẫn, nhãn, biểu tượng, vai trò được thấy).
 // Vai trò chỉ để ẩn / hiện menu; backend vẫn kiểm quyền từng API.
@@ -16,6 +46,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/after-sales", label: "Đổi / trả", icon: RotateCcw, roles: ["Admin", "Warehouse"] },
   { href: "/admin/refunds", label: "Hoàn tiền", icon: HandCoins, roles: ["Admin"] },
   { href: "/admin/invoices", label: "Hóa đơn điện tử", icon: FileText, roles: ["Admin", "Accountant"] },
+  { href: "/admin/invoices/issuer", label: "Hồ sơ người bán", icon: BadgeCheck, roles: ["Admin", "Accountant"] },
   { href: "/admin/payments", label: "Đối soát thanh toán", icon: CreditCard, roles: ["Admin"] },
   { href: "/admin/fulfillment", label: "Đóng gói", icon: PackageCheck, roles: ["Admin", "Warehouse"] },
   { href: "/admin/warehouses", label: "Kho", icon: Warehouse, roles: ["Admin"] },
@@ -42,4 +73,13 @@ export const ADMIN_NAV: AdminNavItem[] = [
 
 export function visibleNav(roles: readonly string[]): AdminNavItem[] {
   return ADMIN_NAV.filter((item) => item.roles.some((role) => roles.includes(role)));
+}
+
+// Mục đang mở = mục khớp đường dẫn dài nhất (vd. /admin/invoices/issuer chỉ sáng "Hồ sơ người bán", không sáng cả
+// "Hóa đơn điện tử"); /admin chỉ khớp đúng trang tổng quan.
+export function activeNavHref(pathname: string, items: readonly AdminNavItem[]): string | null {
+  const matches = items
+    .map((item) => item.href)
+    .filter((href) => (href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)));
+  return matches.sort((a, b) => b.length - a.length)[0] ?? null;
 }
