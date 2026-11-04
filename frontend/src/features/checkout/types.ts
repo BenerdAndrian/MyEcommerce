@@ -33,9 +33,25 @@ export type CheckoutItem = {
   subTotal: number;
   primaryProductImage: string | null;
   discountAmount: number | null;
+  // Khuyến mại áp vào dòng (tên + số giảm) và quà kèm theo
+  promotions: { promotionId: number; promotionName: string; discountAmount: number }[] | null;
+  checkoutItemGifted: { productVariantId: number; quantity: number; isAvailable: boolean }[] | null;
   optionValues: { optionName: string; optionValueName: string }[];
+  // Hộp đóng gói của một đơn vị (gram, cm): giải thích khối lượng tính phí vận chuyển
+  packagingSpec: { weight: number; length: number; width: number; height: number } | null;
+  addOns: { addOnId: number; name: string; choiceLabel: string | null; amount: number }[];
   addOnAmount: number;
   customerNote: string | null;
+};
+
+// Một lô hàng của dòng: gửi từ kho nào, bao nhiêu sản phẩm, đơn vị vận chuyển nào báo giá
+export type CheckoutShipment = {
+  warehouseId: number;
+  warehouseName: string;
+  quantity: number;
+  shippingResponse: {
+    rates: { method: number; providerCode: string; carrier: string; service: string; rate: number; currency: string }[];
+  } | null;
 };
 
 export type CheckoutPaymentMethod = {
@@ -60,7 +76,13 @@ export type CheckoutSession = {
   fulfilmentMethod: number;
   deliveryUnavailableReason: string | null;
   checkoutItems: CheckoutItem[];
-  shipments: { productVariantId: number; quantity: number; shippingMethods: ShippingMethodOption[] }[];
+  shipments: {
+    productVariantId: number;
+    quantity: number;
+    isSplitShipment: boolean;
+    shipments: CheckoutShipment[];
+    shippingMethods: ShippingMethodOption[];
+  }[];
   paymentMethodId: number;
   paymentMethodName: string;
   paymentMethods: CheckoutPaymentMethod[];
@@ -75,6 +97,7 @@ export type CheckoutSession = {
   addOnAmount: number;
   totalPromotionAppliedOrderPrice: number;
   promotions: CheckoutPromotion[] | null;
+  isFreeShipping: boolean;
   customerNote: string | null;
 };
 

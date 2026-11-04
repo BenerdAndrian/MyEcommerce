@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
+import type { BuyNowRequest } from "./buy-now";
 import type { CheckoutLoyaltyOptions, CheckoutSession } from "./types";
 
 // Phiên checkout (backend giữ 30 phút): tạo từ các dòng đã chọn trong giỏ, mọi thay đổi (địa chỉ, cách giao,
@@ -11,6 +12,16 @@ export const checkoutKey = (sessionId: string) => ["checkout", sessionId] as con
 
 export async function createCheckoutFromCart(): Promise<CheckoutSession> {
   return (await api.POST("/api/Checkout/myCart")).data as unknown as CheckoutSession;
+}
+
+// "Mua ngay": phiên riêng cho đúng một biến thể, không đụng tới giỏ hàng
+export async function createBuyNowCheckout({ productVariantId, quantity }: BuyNowRequest): Promise<CheckoutSession> {
+  return (
+    await api.POST("/api/Checkout/{productVariantId}", {
+      params: { path: { productVariantId } },
+      body: { quantity, addOns: [] },
+    })
+  ).data as unknown as CheckoutSession;
 }
 
 export function useCheckoutSession(sessionId: string | null) {

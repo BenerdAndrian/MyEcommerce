@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Truck } from "lucide-react";
+import { Truck, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -15,24 +15,40 @@ import { ProductImage } from "@/features/catalog/product-image";
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney } from "@/lib/format";
-import { checkoutKey, createCheckoutFromCart, useCheckoutChange, useCheckoutSession } from "./checkout-api";
+import {
+  checkoutKey,
+  createBuyNowCheckout,
+  createCheckoutFromCart,
+  useCheckoutChange,
+  useCheckoutSession,
+} from "./checkout-api";
+import { parseBuyNow } from "./buy-now";
 import { InsuranceToggle, LoyaltyBox, VoucherPicker } from "./checkout-extras";
 import { OrderSummary } from "./order-summary";
 import { PlaceOrderButton } from "./place-order-button";
-import { SHIPPING_METHOD_LABELS, type CheckoutSession } from "./types";
+import { SHIPPING_METHOD_LABELS, type CheckoutItem, type CheckoutSession } from "./types";
 
-// Trang thanh toán. Luồng: chưa có địa chỉ → thêm địa chỉ; có địa chỉ → tạo phiên từ giỏ (mã phiên ghi lên URL
-// để tải lại trang không mất); mọi lựa chọn gửi lên backend, giá luôn là số backend tính lại.
+// Trang thanh toán. Luồng: chưa có địa chỉ → thêm địa chỉ; có địa chỉ → tạo phiên từ giỏ, hoặc phiên "mua ngay"
+// khi URL có ?buyNow=<biến thể>&quantity=<n> (mã phiên ghi lên URL để tải lại trang không mất);
+// mọi lựa chọn gửi lên backend, giá luôn là số backend tính lại.
 export function CheckoutView() {
+  // Next giữ trạng thái của trang đã xem; đổi yêu cầu (giỏ ↔ mua ngay, phiên khác) → dựng lại từ đầu
+  // để không kẹt ở kết quả tạo phiên của lần trước
+  const searchParams = useSearchParams();
+  return <CheckoutFlow key={searchParams.toString()} />;
+}
+
+function CheckoutFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const sessionId = searchParams.get("session");
   const addresses = useAddresses();
   const session = useCheckoutSession(sessionId);
+  const buyNow = parseBuyNow(searchParams);
 
   const create = useMutation({
-    mutationFn: createCheckoutFromCart,
+    mutationFn: () => (buyNow ? createBuyNowCheckout(buyNow) : createCheckoutFromCart()),
     onSuccess: (created) => {
       queryClient.setQueryData(checkoutKey(created.checkoutSessionId), created);
       router.replace(`/checkout?session=${created.checkoutSessionId}`);
@@ -128,8 +144,16 @@ function CheckoutForm({ session }: { session: CheckoutSession }) {
                       <p className="text-sm text-muted-foreground">
                         {formatMoney(item.unitPrice)} × {item.quantity}
                       </p>
+                      <LineDetails item={item} shipping={shipping} />
                     </div>
-                    <p className="font-bold tabular-nums">{formatMoney(item.subTotal + item.addOnAmount)}</p>
+                    <div className="shrink-0 text-right">
+                      <p className="font-bold tabular-nums">{formatMoney(item.subTotal + item.addOnAmount)}</p>
+                      {(item.discountAmount ?? 0) > 0 ? (
+                        <p className="text-xs font-semibold tabular-nums text-success">
+                          − {formatMoney(item.discountAmount ?? 0)}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
                   {shipping && shipping.shippingMethods.length > 0 ? (
                     <div
@@ -250,6 +274,50 @@ function CheckoutForm({ session }: { session: CheckoutSession }) {
         <OrderSummary session={session} action={<PlaceOrderButton session={session} />} />
       </aside>
     </div>
+  );
+}
+
+// Chi tiết một dòng: dịch vụ kèm theo, khuyến mại, quà, gửi từ kho nào + kích thước hộp
+// (phí vận chuyển phụ thuộc kho gửi và khối lượng / kích thước hộp, nên hiện để khách hiểu vì sao phí như vậy)
+function LineDetails({
+  item,
+  shipping,
+}: {
+  item: CheckoutItem;
+  shipping: CheckoutSession["shipments"][number] | undefined;
+}) {
+  const spec = item.packagingSpec;
+  const gifts = (item.checkoutItemGifted ?? []).filter((gift) => gift.isAvailable);
+  const shipments = shipping?.shipments ?? [];
+  const origins = shipments.map(
+    (shipment) => `${shipment.warehouseName}${shipments.length > 1 ? ` (${shipment.quantity})` : ""}`,
+  );
+  return (
+    <ul className="space-y-0.5 pt-1 text-xs text-muted-foreground">
+      {item.addOns.map((addOn) => (
+        <li key={addOn.addOnId}>
+          + {addOn.name}
+          {addOn.choiceLabel ? `: ${addOn.choiceLabel}` : ""} · {formatMoney(addOn.amount)}
+        </li>
+      ))}
+      {(item.promotions ?? []).map((promotion) => (
+        <li key={promotion.promotionId} className="text-success">
+          {promotion.promotionName}
+        </li>
+      ))}
+      {gifts.length > 0 ? <li>Kèm {gifts.reduce((sum, gift) => sum + gift.quantity, 0)} quà tặng</li> : null}
+      {origins.length > 0 ? (
+        <li className="flex items-start gap-1">
+          <Warehouse className="mt-0.5 size-3 shrink-0" />
+          <span>
+            Gửi từ {origins.join(", ")}
+            {spec
+              ? ` · hộp ${spec.length}×${spec.width}×${spec.height} cm, ${(spec.weight / 1000).toLocaleString("vi-VN")} kg/sản phẩm`
+              : ""}
+          </span>
+        </li>
+      ) : null}
+    </ul>
   );
 }
 
