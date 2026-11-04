@@ -6,6 +6,7 @@ import { useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { FormField } from "@/components/common/form-field";
+import { MapPreview } from "@/components/common/map-preview";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { Input, Select } from "@/components/ui/input";
@@ -200,9 +201,6 @@ export function AddressForm({ onSaved, onCancel }: { onSaved: (address: UserAddr
 
 // Bản đồ nhỏ (OpenStreetMap, không cần khóa API) để khách kiểm tra điểm giao trước khi xác nhận
 function LocationConfirm({ location, needsConfirmation }: { location: Location; needsConfirmation: boolean }) {
-  const { latitude, longitude } = location;
-  const delta = 0.004;
-  const bbox = [longitude - delta, latitude - delta, longitude + delta, latitude + delta].join(",");
   return (
     <div className="space-y-2">
       <p className="text-sm">
@@ -212,12 +210,7 @@ function LocationConfirm({ location, needsConfirmation }: { location: Location; 
             ? "Vị trí gợi ý từ địa chỉ: kiểm tra điểm đánh dấu có đúng khu vực của bạn không."
             : "Vị trí tìm được từ địa chỉ:"}
       </p>
-      <iframe
-        title="Vị trí giao hàng trên bản đồ"
-        className="h-56 w-full rounded-xl border border-border"
-        loading="lazy"
-        src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${latitude},${longitude}`}
-      />
+      <MapPreview latitude={location.latitude} longitude={location.longitude} title="Vị trí giao hàng trên bản đồ" />
     </div>
   );
 }
