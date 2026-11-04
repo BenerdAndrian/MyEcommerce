@@ -62,19 +62,24 @@ public class PaymentRefundEventDto
 
 public class CompletePaymentRefundDto
 {
-    // Mã giao dịch hoàn tiền ở cổng merchant/provider (bắt buộc để đối chiếu)
+    // Mã giao dịch hoàn tiền ở cổng merchant/provider (bắt buộc để đối chiếu). Độ dài = cột DB (quá dài → 400, không 500)
+    [System.ComponentModel.DataAnnotations.StringLength(100)]
     public string ProviderReference { get; set; } = string.Empty;
+    [System.ComponentModel.DataAnnotations.StringLength(500)]
     public string? Note { get; set; }
 }
 
 public class PaymentRefundNoteDto
 {
+    [System.ComponentModel.DataAnnotations.StringLength(500)]
     public string? Note { get; set; }
 }
 
 public class FailPaymentRefundDto
 {
+    [System.ComponentModel.DataAnnotations.StringLength(500)]
     public string Reason { get; set; } = string.Empty;
+    [System.ComponentModel.DataAnnotations.StringLength(100)]
     public string? ProviderReference { get; set; }
 }
 
