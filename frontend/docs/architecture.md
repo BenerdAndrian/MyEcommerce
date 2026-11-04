@@ -114,6 +114,12 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `after-sale-request-form.tsx` (`/account/orders/[id]/after-sale?item=`) — trả / đổi, lý do, số lượng, phiên bản đổi sang (cùng sản phẩm, có giá), cách gửi trả, địa chỉ (lấy hàng và / hoặc nhận hàng đổi, dùng `AddressPicker`), đồng ý trả trước phần chênh phí gửi trả (lý do phía khách + hãng tới lấy), ghi chú, tối đa 5 ảnh. Mọi điều kiện còn lại backend báo lỗi.
 - `after-sale-list.tsx` (`/account/returns`) + `after-sale-detail.tsx` (`/account/returns/[id]`) — danh sách phân trang; chi tiết: phản hồi của shop, sản phẩm (ghép từ đơn), lý do, kết quả kiểm hàng, hạn / mốc bàn giao, vận đơn, khoản cần trả + nút VNPay, form khai mã vận đơn tự gửi, hủy khi chờ duyệt. Nút "Đổi / trả" ở từng sản phẩm của chi tiết đơn.
 
+### Hoàn tiền + hóa đơn điện tử (khách)
+- `features/orders/order-refunds.tsx` — `useOrderRefunds(orderId)` (`GET api/Order/me/{id}/refunds`), `REFUND_STATUS` (khách chỉ thấy: đang xử lý / đang chuyển tiền / đã hoàn / đang xử lý lại), `refundReasonLabel`; khối "Hoàn tiền" trong chi tiết đơn (ẩn khi không có khoản nào), liên kết tới yêu cầu đổi / trả.
+- `features/invoices/invoice-api.ts` — người mua theo đơn (`invoice-info`, 204 = chưa khai), hóa đơn đã phát hành (404 = chưa có → null), mặc định của khách (`api/users/me/invoice-profile`, xóa = bỏ mặc định).
+- `features/invoices/invoice-buyer-form.tsx` — `buyerSchema` khớp `InvoiceBuyerRules` (công ty: tên + MST 10 / 10-3 số + địa chỉ; cá nhân: MST 10 / 12 số tùy chọn); một form cho đơn và cho mặc định.
+- `features/invoices/order-invoice.tsx` — khối "Hóa đơn điện tử" trong chi tiết đơn: đã phát hành → số, ký hiệu, mã tra cứu; chưa → khai / sửa người mua cho đơn (backend khóa khi hóa đơn đã lập). Trang Hồ sơ có "Thông tin xuất hóa đơn mặc định".
+
 ### Bố cục storefront
 - `features/layout/site-header.tsx` — dải thông báo, logo, danh mục từ backend (lỗi → header vẫn hiện), ô tìm kiếm, cụm tài khoản; điện thoại: danh mục cuộn ngang.
 - `features/layout/search-box.tsx` — ô tìm kiếm pill → `/products?search=…`.
@@ -146,7 +152,7 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - Đọc cookie / searchParams trong component server phải nằm trong `<Suspense>` (Cache Components).
 
 ## 5. Kiểm tra
-- `npm test`: 58 test — thông báo xóa tài khoản (URL ↔ nội dung), wishlist, nút biểu tượng đang chờ, luật mật khẩu, gắn lỗi form (đổi tên field), hành động theo trạng thái đơn, tiến trình, trạng thái thanh toán, định dạng địa chỉ, lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
+- `npm test`: 70 test — đổi / trả (luật + form data), thông tin xuất hóa đơn, thông báo xóa tài khoản (URL ↔ nội dung), wishlist, nút biểu tượng đang chờ, luật mật khẩu, gắn lỗi form (đổi tên field), hành động theo trạng thái đơn, tiến trình, trạng thái thanh toán, định dạng địa chỉ, lỗi API, token, điều hướng, định dạng tiền, FormField, Button, ảnh sản phẩm, tham số catalog, bộ lọc URL, phân trang, chọn phiên bản.
 - Đã thử trên trình duyệt (2026-11-03, backend tắt): trang chủ, `/admin` → `/login?next=/admin`, validate form, backend không chạy → "Không kết nối được máy chủ". BFF: POST không Origin / Origin lạ → 403, ngoài `/api` → 404.
 - Đã thử với backend thật (2026-11-03): OpenAPI 618 đường dẫn → `schema.d.ts`, typecheck xanh. Đăng nhập `admin` (Admin) và `customer02` (Customer) qua BFF: 200, cookie `shop_session` là httpOnly, body không chứa token; `/bff/auth/session` trả đúng người; `/bff/api/User/me` 200 (token được gắn); đăng xuất 204 → `/bff/api/User/me` 401.
 - ~~Ghi nhận phía backend: `GET api/User/me` trả `roles: []`~~ → đã sửa ở backend 2026-11-04 (hồ sơ dùng chung phép chiếu với danh sách user). Frontend vẫn lấy vai trò từ claim của token.
@@ -165,3 +171,4 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - Lỗi dev đã gặp: sau khi sửa menu, server dev trả HTML cũ → lỗi hydration; khởi động lại `npm run dev` là hết.
 - Hồ sơ (2026-11-04): backend thêm `PATCH api/User/me` (họ tên). Thử: lưu "  Khách   Thử  Nghiệm " → backend chuẩn hóa "Khách Thử Nghiệm"; gắn SĐT test bằng OTP (backend `Otp:Provider=Log`, mã lấy trong log): mã sai → "Mã OTP không đúng hoặc đã hết hạn.", mã đúng → "Đã xác minh". Ảnh đại diện chưa làm (backend chưa có API tải ảnh đại diện).
 - Đổi / trả (2026-11-04): typecheck + lint + 67 test. Thử với backend thật (tài khoản test chưa có đơn đã giao): danh sách rỗng đúng dạng `PagedResult`; yêu cầu của người khác → 404 / 403 hiện đúng thông báo; đơn không tồn tại → "Không tìm thấy đơn hàng này."; multipart qua BFF bind đúng (đơn của người khác → 403 trước khi ghi gì). **Chưa thử trọn** luồng tạo yêu cầu / thanh toán / tự gửi với đơn thật (cần một đơn đã giao của tài khoản test).
+- Hoàn tiền + hóa đơn (2026-11-04): backend thêm `GET api/Order/me/{id}/refunds`. Thử: thông tin xuất hóa đơn mặc định — công ty bỏ trống → báo 3 ô; lưu MST test → backend trả đúng; tải lại hiện lại; "Bỏ mặc định" → 204, form trống. Đơn của người khác: refunds `[]`, invoice 404 "chưa có", invoice-info 404. Khối trong chi tiết đơn **chưa thử với đơn thật**.
