@@ -90,9 +90,10 @@ export function useMyOrders() {
   });
 }
 
-export function useMyOrder(orderId: number) {
+export function useMyOrder(orderId: number, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: [...ordersKey, orderId],
+    enabled: options?.enabled ?? true,
     queryFn: async () =>
       (await api.GET("/api/Order/me/{orderId}", { params: { path: { orderId } } })).data as unknown as OrderDetail,
   });

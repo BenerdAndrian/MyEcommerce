@@ -70,3 +70,12 @@ export function selectValue(
     .sort((a, b) => kept(b) - kept(a))[0];
   return best ? selectionOf(best, options) : next;
 }
+
+// Tên phiên bản để hiển thị: giá trị tùy chọn theo thứ tự nhóm (vd. "Xanh · 256GB"); không có tùy chọn → SKU
+export function variantLabel(variant: ProductVariant, options: ProductOption[]): string {
+  const values = [...options]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .flatMap((option) => option.values.filter((value) => variant.optionValues.includes(value.optionValueID)))
+    .map((value) => value.value);
+  return values.length > 0 ? values.join(" · ") : variant.sku;
+}

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { StatusBadge } from "@/components/common/data-display";
 import { Button } from "@/components/ui/button";
 import { Alert, Skeleton } from "@/components/ui/feedback";
+import { canRequestAfterSale } from "@/features/after-sales/after-sale-rules";
 import { ProductImage } from "@/features/catalog/product-image";
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
@@ -124,6 +125,14 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
                     <p className="text-sm text-muted-foreground">
                       {formatMoney(item.unitPrice, data.currency)} × {item.quantity}
                     </p>
+                    {canRequestAfterSale(data.orderFulfillmentStatus, item) ? (
+                      <Link
+                        href={`/account/orders/${data.orderID}/after-sale?item=${item.orderItemID}`}
+                        className="inline-block text-sm font-semibold underline-offset-4 hover:underline"
+                      >
+                        Đổi / trả
+                      </Link>
+                    ) : null}
                   </div>
                   <p className="font-bold tabular-nums">{formatMoney(item.totalPrice, data.currency)}</p>
                 </li>

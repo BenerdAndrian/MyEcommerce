@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProductOption, ProductVariant } from "./types";
-import { initialSelection, isValueAvailable, resolveVariant, selectValue } from "./variant-selection";
+import { initialSelection, isValueAvailable, resolveVariant, selectValue, variantLabel } from "./variant-selection";
 
 // Giống dữ liệu backend: iPhone có Màu (1 Đen, 2 Xanh) × Dung lượng (3 128GB, 4 256GB), chỉ 2 tổ hợp được bán
 const options: ProductOption[] = [
@@ -58,5 +58,17 @@ describe("variant selection", () => {
 
   it("sản phẩm không có tùy chọn, một biến thể → chọn sẵn", () => {
     expect(resolveVariant([variants[0]], [], {})?.productVariantID).toBe(1);
+  });
+});
+
+describe("variantLabel", () => {
+  it("giá trị tùy chọn theo thứ tự nhóm, không có thì SKU", () => {
+    const options = [
+      { productOptionID: 2, name: "Dung lượng", sortOrder: 2, values: [{ optionValueID: 20, value: "256GB", sortOrder: 1 }] },
+      { productOptionID: 1, name: "Màu", sortOrder: 1, values: [{ optionValueID: 10, value: "Xanh", sortOrder: 1 }] },
+    ];
+    const variant = { productVariantID: 1, productID: 1, sku: "SKU-1", price: 1, soldQuantity: 0, optionValues: [20, 10] };
+    expect(variantLabel(variant, options)).toBe("Xanh · 256GB");
+    expect(variantLabel({ ...variant, optionValues: [] }, options)).toBe("SKU-1");
   });
 });
