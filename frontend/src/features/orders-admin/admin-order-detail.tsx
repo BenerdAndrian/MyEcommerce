@@ -64,7 +64,7 @@ export function AdminOrderDetailView({ orderId }: { orderId: number }) {
         </Alert>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
         <ItemsCard order={data} />
         <div className="space-y-6">
           <ReceiverCard order={data} />

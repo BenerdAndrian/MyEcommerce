@@ -42,7 +42,8 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           <AdminSidebar />
         </Suspense>
       </aside>
-      <div className="flex flex-1 flex-col">
+      {/* min-w-0: bảng rộng cuộn trong khung nội dung, không đẩy cả trang tràn ngang */}
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-end border-b border-border bg-card px-4 md:px-8">
           <AdminUserMenu />
         </header>

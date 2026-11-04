@@ -92,7 +92,7 @@ function CheckoutForm({ session }: { session: CheckoutSession }) {
   const changeError = change.isError ? errorMessage(change.error) : null;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px]">
       <div className="space-y-6">
         {changeError && !couponChange ? <Alert tone="danger" title={changeError} /> : null}
 
@@ -368,7 +368,7 @@ function NoteBox({ initial, busy, onSave }: { initial: string; busy: boolean; on
 
 function CheckoutSkeleton() {
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px]">
       <div className="space-y-4">
         <Skeleton className="h-32" />
         <Skeleton className="h-48" />

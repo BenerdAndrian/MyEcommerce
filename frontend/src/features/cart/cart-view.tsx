@@ -77,7 +77,7 @@ export function CartView() {
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px]">
       <section aria-label="Sản phẩm trong giỏ" className="space-y-4">
         <label className="flex items-center gap-3 text-sm font-medium">
           <input
@@ -222,7 +222,7 @@ function SummaryRow({
 
 function CartSkeleton() {
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px]">
       <div className="space-y-3">
         {Array.from({ length: 3 }, (_, index) => (
           <Skeleton key={index} className="h-28" />

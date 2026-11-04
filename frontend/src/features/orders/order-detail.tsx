@@ -102,7 +102,7 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
         onRetryPayment={() => action.mutate({ kind: "retryPayment" })}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">Sản phẩm</h2>

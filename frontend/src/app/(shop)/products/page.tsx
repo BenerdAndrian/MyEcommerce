@@ -41,7 +41,7 @@ async function ProductsContent({ searchParams }: { searchParams: SearchParams })
         <h1 className="display text-4xl md:text-5xl">{title}</h1>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[220px_1fr]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[220px_1fr]">
         <CategoryFilter categories={categories} query={query} />
 
         <section className="space-y-6" aria-label="Danh sách sản phẩm">

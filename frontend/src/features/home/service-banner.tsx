@@ -13,7 +13,7 @@ const STEPS = [
 export function ServiceBanner() {
   return (
     <section className="mx-auto max-w-7xl px-4">
-      <div className="grid overflow-hidden rounded-3xl bg-ink text-ink-foreground lg:grid-cols-[1.1fr_1fr]">
+      <div className="grid grid-cols-1 overflow-hidden rounded-3xl bg-ink text-ink-foreground lg:grid-cols-[1.1fr_1fr]">
         <div className="space-y-6 p-8 md:p-12">
           <p className="eyebrow text-accent">Sau khi đặt hàng</p>
           <h2 className="display text-4xl md:text-5xl">
