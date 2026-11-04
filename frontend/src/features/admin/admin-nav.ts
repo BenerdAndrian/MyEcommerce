@@ -1,4 +1,4 @@
-import { Award, Ban, Boxes, FolderTree, Gift, PackageCheck, ShoppingBag, Warehouse, LayoutDashboard, ListChecks, Package, SlidersHorizontal, Tags, Users, type LucideIcon } from "lucide-react";
+import { Award, Ban, Boxes, FolderTree, Gift, PackageCheck, ShoppingBag, Truck, Warehouse, LayoutDashboard, ListChecks, Package, SlidersHorizontal, Tags, Users, type LucideIcon } from "lucide-react";
 
 // Menu khu quản trị khai báo MỘT chỗ: thêm màn hình = thêm một dòng (đường dẫn, nhãn, biểu tượng, vai trò được thấy).
 // Vai trò chỉ để ẩn / hiện menu; backend vẫn kiểm quyền từng API.
@@ -16,6 +16,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/fulfillment", label: "Đóng gói", icon: PackageCheck, roles: ["Admin", "Warehouse"] },
   { href: "/admin/warehouses", label: "Kho", icon: Warehouse, roles: ["Admin"] },
   { href: "/admin/inventory", label: "Tồn kho", icon: Boxes, roles: ["Admin"] },
+  { href: "/admin/shipping", label: "Giao hàng", icon: Truck, roles: ["Admin"] },
   { href: "/admin/products", label: "Sản phẩm", icon: Package, roles: ["Admin"] },
   { href: "/admin/categories", label: "Danh mục", icon: FolderTree, roles: ["Admin"] },
   { href: "/admin/brands", label: "Thương hiệu", icon: Award, roles: ["Admin"] },
