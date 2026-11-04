@@ -45,7 +45,9 @@ export function AccountOverview() {
                   me.emailConfirmedAt ? (
                     <Badge tone="success">Đã xác thực</Badge>
                   ) : (
-                    <Badge tone="warning">Chưa xác thực</Badge>
+                    <Link href="/account/security" title="Xác thực email">
+                      <Badge tone="warning">Chưa xác thực</Badge>
+                    </Link>
                   )
                 ) : null}
               </dd>
