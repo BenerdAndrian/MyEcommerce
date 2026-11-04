@@ -16,9 +16,11 @@ export type Profile = {
   deletionScheduledAt: string | null;
 };
 
+export const PROFILE_QUERY_KEY = ["profile"] as const;
+
 export function useProfile() {
   return useQuery({
-    queryKey: ["profile"],
+    queryKey: PROFILE_QUERY_KEY,
     queryFn: async () => (await api.GET("/api/User/me")).data as unknown as Profile,
   });
 }
