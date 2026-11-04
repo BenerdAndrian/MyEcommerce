@@ -228,6 +228,9 @@ public sealed class FailedDeliveryService(
         var tracking = await db.Set<OrderWarehouseShipmentParcelProvider>().AsNoTracking()
             .Where(x => shipmentIds.Contains(x.Parcel.OrderWarehouseShipmentId))
             .Select(x => new { x.OrderWarehouseShipmentParcelId, x.TrackingNumber }).ToListAsync(cancellationToken);
+        // Tên hàng + SKU cho phiếu nhận lại (kho đếm theo tên, không theo mã dòng đơn)
+        var names = await db.Set<OrderItem>().AsNoTracking().Where(x => x.OrderID == order.Id)
+            .Select(x => new { x.Id, x.ProductVariants.SKU, x.ProductVariants.Product.ProductName }).ToListAsync(cancellationToken);
         return new FailedDeliveryDto
         {
             OrderId = order.Id,
@@ -245,7 +248,12 @@ public sealed class FailedDeliveryService(
                     ParcelId = p.Id,
                     Status = p.Status,
                     TrackingCode = tracking.FirstOrDefault(t => t.OrderWarehouseShipmentParcelId == p.Id)?.TrackingNumber,
-                    Items = p.ParcelItems.Select(i => new FailedDeliveryReceiptLine { OrderItemId = i.OrderItemId, Good = i.Quantity }).ToList()
+                    Items = p.ParcelItems.Select(i => new FailedDeliveryParcelItemDto
+                    {
+                        OrderItemId = i.OrderItemId, Good = i.Quantity,
+                        ProductName = names.FirstOrDefault(n => n.Id == i.OrderItemId)?.ProductName,
+                        Sku = names.FirstOrDefault(n => n.Id == i.OrderItemId)?.SKU
+                    }).ToList()
                 }).ToList()
             })).ToList(),
             Actions = actions.Select(x => new FailedDeliveryActionDto
@@ -299,8 +307,14 @@ public class FailedDeliveryParcelDto
     public int ParcelId { get; set; }
     public ParcelStatus Status { get; set; }
     public string? TrackingCode { get; set; }
-    // Số lượng từng dòng trong kiện (gợi ý phiếu nhận lại: mặc định tất cả tốt)
-    public List<FailedDeliveryReceiptLine> Items { get; set; } = [];
+    // Số lượng từng dòng trong kiện (gợi ý phiếu nhận lại: mặc định tất cả tốt) + tên hàng / SKU để kho đếm
+    public List<FailedDeliveryParcelItemDto> Items { get; set; } = [];
+}
+
+public class FailedDeliveryParcelItemDto : FailedDeliveryReceiptLine
+{
+    public string? ProductName { get; set; }
+    public string? Sku { get; set; }
 }
 
 public class FailedDeliveryActionDto

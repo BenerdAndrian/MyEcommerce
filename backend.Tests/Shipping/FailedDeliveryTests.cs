@@ -129,6 +129,9 @@ public class FailedDeliveryTests
         Assert.Contains("cổng của hãng", error.Message);
 
         var detail = await app.RunAsync(sp => Service(sp).GetAsync(orderId, default));
+        // 2026-11-05: phiếu nhận lại kèm tên hàng + SKU (kho đếm theo tên)
+        Assert.All(detail.Shipments.Single().Parcels.SelectMany(x => x.Items),
+            x => Assert.False(string.IsNullOrEmpty(x.ProductName) || string.IsNullOrEmpty(x.Sku)));
         var lines = detail.Shipments.Single().Parcels.SelectMany(x => x.Items).GroupBy(x => x.OrderItemId)
             .Select(x => new FailedDeliveryReceiptLine { OrderItemId = x.Key, Good = x.Sum(i => i.Good) }).ToList();
         await app.RunAsync(sp => Service(sp).ReceiveReturnedAsync(orderId, shipmentId, new FailedDeliveryReceiptDto { Lines = lines }, default));

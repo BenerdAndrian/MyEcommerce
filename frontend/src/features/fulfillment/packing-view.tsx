@@ -12,12 +12,8 @@ import { Input, Label } from "@/components/ui/input";
 import { ProductImage } from "@/features/catalog/product-image";
 import { errorMessage } from "@/lib/api/errors";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
-import {
-  usePackingAction,
-  usePackingDetail,
-  useShipment,
-  type Parcel,
-} from "./packing-api";
+import { usePackingAction, usePackingDetail, useShipment, type Parcel } from "./packing-api";
+import { FailedDeliveryPanel } from "./failed-delivery-panel";
 import { LABEL_STATUS, SHIPMENT_STATUS, WAREHOUSE_ORDER_STATUS, shipmentEditable } from "./packing-status";
 import { ShipmentLabelPanel, type PackingRun as Run } from "./shipment-label-panel";
 
@@ -58,6 +54,10 @@ export function PackingView({ orderId, warehouseId }: { orderId: number; warehou
         actions={<StatusBadge value={data.status} map={WAREHOUSE_ORDER_STATUS} />}
       />
       {message ? <Alert tone={message.tone} title={message.text} /> : null}
+      {/* Lô giao không thành công (trạng thái kho 15) hoặc đơn đã hủy / hoàn (≥ 9: xem lại nhật ký xử lý) */}
+      {data.status === 15 || data.status >= 9 ? (
+        <FailedDeliveryPanel orderId={orderId} warehouseId={warehouseId} />
+      ) : null}
       {data.customerNote ? (
         <Alert tone="info" title="Ghi chú của khách">
           {data.customerNote}
