@@ -12,6 +12,7 @@ import { Alert, Badge, Skeleton } from "@/components/ui/feedback";
 import { errorMessage } from "@/lib/api/errors";
 import { useAdminProduct, useProductMutations } from "./product-admin-api";
 import { ProductAddOns } from "./addon-manager";
+import { PackagingSpecEditor } from "./packaging-spec-editor";
 import { ProductForm } from "./product-form";
 import { ProductImageManager } from "./product-image-manager";
 import { ProductSpecsEditor } from "./product-specs-editor";
@@ -56,6 +57,7 @@ export function ProductAdminDetail({ productId }: { productId: number }) {
       <ProductForm key={data.productID} product={data} />
       <VariantManager productId={data.productID} />
       <ProductImageManager productId={data.productID} />
+      <PackagingSpecEditor productId={data.productID} />
       <ProductTags productId={data.productID} />
       <ProductAddOns productId={data.productID} categoryId={data.categoryID} />
 
