@@ -12,6 +12,9 @@ import { Alert, Badge, Skeleton } from "@/components/ui/feedback";
 import { errorMessage } from "@/lib/api/errors";
 import { useAdminProduct, useProductMutations } from "./product-admin-api";
 import { ProductForm } from "./product-form";
+import { ProductImageManager } from "./product-image-manager";
+import { ProductTags } from "./product-tags";
+import { VariantManager } from "./variant-manager";
 
 // Chi tiết sản phẩm (Admin): sửa thông tin chung, xóa (chỉ khi chưa có đơn / tồn / dữ liệu liên quan — nếu không thì ngừng bán).
 export function ProductAdminDetail({ productId }: { productId: number }) {
@@ -49,7 +52,9 @@ export function ProductAdminDetail({ productId }: { productId: number }) {
       />
 
       <ProductForm key={data.productID} product={data} />
-
+      <VariantManager productId={data.productID} />
+      <ProductImageManager productId={data.productID} />
+      <ProductTags productId={data.productID} />
 
       {data.attributes && data.attributes.length > 0 ? (
         <Card>
