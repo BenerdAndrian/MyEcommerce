@@ -37,7 +37,10 @@ export function CategoryTemplatesEditor({ categoryId }: { categoryId: number }) 
           <ArrowLeft /> Danh mục
         </Link>
       </Button>
-      <PageHeader title={`Mẫu của danh mục ${name}`} description="Áp cho sản phẩm tạo mới hoặc chuyển vào danh mục này." />
+      <PageHeader
+        title={`Mẫu của danh mục ${name}`}
+        description="Áp cho sản phẩm tạo mới hoặc chuyển vào danh mục này."
+      />
       <OptionTemplatesCard categoryId={categoryId} data={detail.data} />
       <AttributesCard categoryId={categoryId} data={detail.data} />
     </div>
@@ -63,7 +66,9 @@ function OptionTemplatesCard({ categoryId, data }: { categoryId: number; data: C
       </CardHeader>
       <CardContent className="space-y-3">
         {setOptions.isError ? <Alert tone="danger" title={errorMessage(setOptions.error)} /> : null}
-        {templates.data?.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có mẫu tùy chọn nào.</p> : null}
+        {templates.data?.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Chưa có mẫu tùy chọn nào.</p>
+        ) : null}
         <div className="flex flex-wrap gap-4">
           {(templates.data ?? []).map((template) => (
             <label key={template.templateId} className="flex items-center gap-2 text-sm">
@@ -136,7 +141,10 @@ function AttributesCard({ categoryId, data }: { categoryId: number; data: Catego
           {rows.map((row, index) => {
             const attribute = byId.get(row.attributeId);
             return (
-              <li key={row.attributeId} className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3">
+              <li
+                key={row.attributeId}
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3"
+              >
                 <div className="min-w-40 flex-1">
                   <p className="font-medium">
                     {attribute?.name ?? `#${row.attributeId}`}
@@ -167,7 +175,13 @@ function AttributesCard({ categoryId, data }: { categoryId: number; data: Catego
                   Bắt buộc
                 </label>
                 <div className="flex gap-1">
-                  <Button variant="ghost" size="icon" aria-label="Lên" disabled={index === 0} onClick={() => move(index, -1)}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Lên"
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  >
                     <ArrowUp />
                   </Button>
                   <Button

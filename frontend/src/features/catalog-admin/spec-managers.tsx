@@ -10,7 +10,13 @@ import { Input, Label } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
 import { EntityManager, type FieldSpec } from "./entity-manager";
 import { ATTRIBUTE_DATA_TYPE_LABEL, type CategoryAttribute } from "./product-rules";
-import { useAttributeMutations, useAttributes, useOptionTemplates, useTemplateAction, type Attribute } from "./spec-api";
+import {
+  useAttributeMutations,
+  useAttributes,
+  useOptionTemplates,
+  useTemplateAction,
+  type Attribute,
+} from "./spec-api";
 import { OPTION_NAME_MAX, OPTION_VALUE_MAX, parseValueList } from "./variant-rules";
 
 // Giới hạn = AttributeValidator của backend. Đổi kiểu khi đã có sản phẩm dùng thông số → backend từ chối.
@@ -104,7 +110,12 @@ export function OptionTemplateManager() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="template-values">Giá trị (cách nhau bằng dấu phẩy)</Label>
-              <Input id="template-values" placeholder="S, M, L, XL" value={values} onChange={(e) => setValues(e.target.value)} />
+              <Input
+                id="template-values"
+                placeholder="S, M, L, XL"
+                value={values}
+                onChange={(e) => setValues(e.target.value)}
+              />
             </div>
             <Button type="submit" disabled={!name.trim() || action.isPending}>
               <Plus /> Thêm mẫu
@@ -121,7 +132,9 @@ export function OptionTemplateManager() {
               <CardTitle>{template.name}</CardTitle>
               <ConfirmButton
                 disabled={action.isPending}
-                onConfirm={() => action.mutateAsync({ kind: "delete", templateId: template.templateId }).catch(() => {})}
+                onConfirm={() =>
+                  action.mutateAsync({ kind: "delete", templateId: template.templateId }).catch(() => {})
+                }
               >
                 Xóa mẫu
               </ConfirmButton>
@@ -172,7 +185,9 @@ export function OptionTemplateManager() {
           </Card>
         ))}
       </div>
-      <CardDescription>Mẫu đã dùng cho sản phẩm được sao chép vào sản phẩm; sửa mẫu không đổi sản phẩm cũ.</CardDescription>
+      <CardDescription>
+        Mẫu đã dùng cho sản phẩm được sao chép vào sản phẩm; sửa mẫu không đổi sản phẩm cũ.
+      </CardDescription>
     </div>
   );
 }

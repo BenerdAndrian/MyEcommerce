@@ -7,7 +7,12 @@ import type { AttributeInput, CategoryAttribute } from "./product-rules";
 
 // Thông số kỹ thuật (thư viện), mẫu option, mẫu theo danh mục, thông số của sản phẩm (Admin)
 
-export type Attribute = { attributeId: number; name: string; unit: string | null; dataType: CategoryAttribute["dataType"] };
+export type Attribute = {
+  attributeId: number;
+  name: string;
+  unit: string | null;
+  dataType: CategoryAttribute["dataType"];
+};
 
 export type OptionTemplate = {
   templateId: number;
@@ -172,7 +177,10 @@ export function useProductAttributeAction(productId: number) {
     mutationFn: async (action: ProductAttributeAction) => {
       switch (action.kind) {
         case "add":
-          await api.POST("/api/products/{productId}/attributes", { params: { path: { productId } }, body: action.input });
+          await api.POST("/api/products/{productId}/attributes", {
+            params: { path: { productId } },
+            body: action.input,
+          });
           return;
         case "update":
           await api.PUT("/api/products/{productId}/attributes/{id}", {

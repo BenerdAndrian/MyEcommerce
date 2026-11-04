@@ -59,12 +59,16 @@ export function ProductSpecsEditor({ productId, categoryId }: { productId: numbe
   if (specs.isError) return <Alert tone="danger" title={errorMessage(specs.error)} />;
 
   const required = new Set(
-    (templates.data?.attributes ?? []).filter((item) => item.level === 0 && item.isRequired).map((item) => item.attributeId),
+    (templates.data?.attributes ?? [])
+      .filter((item) => item.level === 0 && item.isRequired)
+      .map((item) => item.attributeId),
   );
   const missingRequired = (templates.data?.attributes ?? []).filter(
     (item) => item.level === 0 && item.isRequired && !specs.data.some((spec) => spec.attributeId === item.attributeId),
   );
-  const available = (library.data ?? []).filter((item) => !specs.data.some((spec) => spec.attributeId === item.attributeId));
+  const available = (library.data ?? []).filter(
+    (item) => !specs.data.some((spec) => spec.attributeId === item.attributeId),
+  );
   const addingAttribute = available.find((item) => item.attributeId === Number(adding));
 
   const save = async (spec: ProductAttribute) => {
@@ -132,7 +136,9 @@ export function ProductSpecsEditor({ productId, categoryId }: { productId: numbe
                 <ConfirmButton
                   disabled={action.isPending}
                   onConfirm={() =>
-                    action.mutateAsync({ kind: "delete", id: spec.productAttributeId }).catch((e) => setError(errorMessage(e)))
+                    action
+                      .mutateAsync({ kind: "delete", id: spec.productAttributeId })
+                      .catch((e) => setError(errorMessage(e)))
                   }
                 >
                   Xóa
@@ -179,7 +185,12 @@ export function ProductSpecsEditor({ productId, categoryId }: { productId: numbe
             </Select>
             {addingAttribute ? (
               <div className="min-w-48 flex-1">
-                <ValueInput dataType={addingAttribute.dataType} label="Giá trị" value={newValue} onChange={setNewValue} />
+                <ValueInput
+                  dataType={addingAttribute.dataType}
+                  label="Giá trị"
+                  value={newValue}
+                  onChange={setNewValue}
+                />
               </div>
             ) : null}
             <Button type="submit" variant="outline" disabled={!addingAttribute || !newValue.trim() || action.isPending}>
