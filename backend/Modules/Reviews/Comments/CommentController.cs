@@ -17,6 +17,7 @@ namespace es.Controllers
         // GET /api/comments
         [Authorize(Roles = "Admin")]
         [HttpGet]
+        [ProducesResponseType(typeof(List<CommentResponseDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllComments()
         {
             var comments = await _commentService.GetAllComments();
@@ -26,6 +27,7 @@ namespace es.Controllers
 
         // GET /api/comments/{id}
         [HttpGet("{id}")]
+        [ProducesResponseType(typeof(CommentDetailsResponseDto), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetCommentById(int id)
         {
             var comment = await _commentService.GetCommentById(id);

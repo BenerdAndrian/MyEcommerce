@@ -99,10 +99,12 @@ public class CommentImageWorkflowTests
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Comments(sp).DeactivateComment(commentId)));
 
         var all = await app.RunAsync(sp => Comments(sp).GetAllComments());
-        Assert.Contains(all, x => x.CommentId == commentId && x.ProductId == productId);
+        Assert.Contains(all, x => x.CommentId == commentId && x.ProductId == productId && !x.IsActive);
+        Assert.False((await app.RunAsync(sp => Comments(sp).GetCommentById(commentId))).IsActive);
         Assert.Empty(await app.RunAsync(sp => Comments(sp).GetCommentsByUserId(CustomerId)));
 
         await app.RunAsync(sp => Comments(sp).ActivateComment(commentId));
+        Assert.True((await app.RunAsync(sp => Comments(sp).GetCommentById(commentId))).IsActive);
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Comments(sp).ActivateComment(commentId)));
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Comments(sp).ActivateComment(999999)));
         Assert.Equal(commentId, Assert.Single(await app.RunAsync(sp => Comments(sp).GetCommentsByUserId(CustomerId))).CommentId);

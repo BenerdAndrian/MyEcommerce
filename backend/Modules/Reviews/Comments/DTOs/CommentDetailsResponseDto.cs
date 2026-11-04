@@ -6,6 +6,7 @@ public class CommentDetailsResponseDto
     public string UserName{set;get;} = null!;
     // true: comment của shop (frontend hiển thị tên/huy hiệu shop thay cho tài khoản Admin)
     public bool IsShopComment{set;get;}
+    public bool IsActive { get; set; }
     public string content{set;get;} = null!;
     public int LikeCount{set;get;}
     public int ImageCount{set;get;}
