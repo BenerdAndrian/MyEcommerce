@@ -19,7 +19,9 @@ public class ShipmentTrackingEventsRepository : BaseRepository<ShipmentTrackingE
     {
         return await _dbSet
             .AsNoTracking()
+            // Hành trình của đơn = kiện giao của đơn; kiện đổi / trả (AftersaleId) có hành trình riêng ở yêu cầu đổi / trả
             .Where(x => x.OrderWarehouseShipment.OrderWarehouse.OrderId == orderId)
+            .Where(x => x.OrderWarehouseShipment.AftersaleId == null)
             .OrderBy(x => x.OccuredAt)
             .ToListAsync();
     }

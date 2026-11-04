@@ -55,6 +55,9 @@ public partial class PackingService
             .Where(x => x.PackedQuantity > 0)
             .ToList();
 
+        // Chỉ kiện giao của đơn; kiện đổi / trả (AftersaleId) xử lý ở màn after-sale, không phải việc đóng gói của đơn
+        var outbound = OutboundShipments(orderWarehouse);
+
         var remainingItems = orderWarehouse.Items
             .Select(x => MapOrderWarehouseItem(
                 x,
@@ -72,14 +75,14 @@ public partial class PackingService
             TotalQuantity = orderWarehouse.TotalQuantity,
             CheckoutShippingCost = orderWarehouse.CheckoutShippingCost,
             ActualShippingCost = orderWarehouse.ActualShippingCost,
-            ShipmentCount = orderWarehouse.Shipments.Count,
-            ParcelCount = orderWarehouse.Shipments.Sum(x => x.Parcels.Count),
+            ShipmentCount = outbound.Count,
+            ParcelCount = outbound.Sum(x => x.Parcels.Count),
             Note = orderWarehouse.Note,
             CustomerNote = orderWarehouse.Order?.CustomerNote,
             AllocatedItems = allocatedItems,
             PackedItems = packedItems,
             RemainingItems = remainingItems,
-            Shipments = orderWarehouse.Shipments
+            Shipments = outbound
                 .OrderBy(x => x.ShipmentNumber)
                 .Select(x => new ShipmentSummaryDto
                 {
@@ -115,7 +118,7 @@ public partial class PackingService
                 cancellationToken,
                 WarehouseAccess.View);
 
-        return orderWarehouse.Shipments
+        return OutboundShipments(orderWarehouse)
             .OrderBy(x => x.ShipmentNumber)
             .Select(MapShipmentToDto)
             .ToList();
@@ -160,9 +163,10 @@ public partial class PackingService
                 "Mọi sản phẩm đã được đóng gói, không cần tạo shipment mới.");
         }
 
+        // Snapshot giá / phương thức lúc checkout lấy từ kiện giao của đơn, không từ kiện đổi / trả
         var shipment = CreateShipmentFrom(
             orderWarehouse,
-            orderWarehouse.Shipments.FirstOrDefault());
+            OutboundShipments(orderWarehouse).OrderBy(x => x.ShipmentNumber).FirstOrDefault());
 
         orderWarehouse.Shipments.Add(shipment);
 
@@ -418,6 +422,9 @@ public partial class PackingService
             ?? throw new NotFoundException(
                 "Không tìm thấy thông tin order warehouse.");
     }
+
+    private static List<OrderWarehouseShipment> OutboundShipments(OrderWarehouse orderWarehouse) =>
+        orderWarehouse.Shipments.Where(x => x.AftersaleId == null).ToList();
 
     // Shipment mới copy snapshot shipping lúc checkout từ shipment nguồn
     private static OrderWarehouseShipment CreateShipmentFrom(
