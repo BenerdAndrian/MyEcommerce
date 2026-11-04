@@ -13,5 +13,8 @@ public class GetProductVariantResponseDto
 
     public int SoldQuantity{set;get;}
 
+    // Admin thấy cả phiên bản ngừng bán (false); khách chỉ nhận phiên bản đang bán
+    public bool IsActive { get; set; }
+
     public List<int> OptionValues { get; set; } = new();
 }

@@ -18,6 +18,7 @@ public class ProductVariantService : IProductVariantService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
     private readonly IVariantBarcodeService _barcodes;
+    private readonly ICurrentUserService _currentUserService;
 
     public ProductVariantService(
         IInventoryService inventoryService,
@@ -30,9 +31,11 @@ public class ProductVariantService : IProductVariantService
         IProductVariantSpecificationService specifications,
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        IVariantBarcodeService barcodes)
+        IVariantBarcodeService barcodes,
+        ICurrentUserService currentUserService)
     {
         _barcodes = barcodes;
+        _currentUserService = currentUserService;
         _specifications = specifications;
         _productRepository = productRepository;
         _inventoryService = inventoryService;
@@ -207,13 +210,17 @@ public class ProductVariantService : IProductVariantService
         var product = await _productRepository
             .GetByIdAsync(productId);
 
-        if (product == null)
+        // Khách / ẩn danh: sản phẩm ngừng bán hoặc nguyên liệu = không tồn tại (như GET api/Product/{id}),
+        // và chỉ thấy phiên bản đang bán. Trước đây khách nhận cả phiên bản đã ngừng bán (chọn được trên trang sản phẩm).
+        var sellableOnly = !_currentUserService.IsInRole("Admin");
+        if (product == null || (sellableOnly && (!product.IsActive || product.ProductType == ProductType.Ingredient)))
             throw new NotFoundException(
                 "Không tìm thấy Product.");
 
-        var variants = await _productVariantRepository
-            .GetByProductIdAsync(productId);
-        
+        var variants = (await _productVariantRepository
+            .GetByProductIdAsync(productId))
+            .Where(variant => !sellableOnly || variant.IsActive);
+
         return variants.Select(variant =>
             new GetProductVariantResponseDto
             {
@@ -222,6 +229,8 @@ public class ProductVariantService : IProductVariantService
                 SKU = variant.SKU,
                 Barcode = variant.Barcode,
                 Price = variant.Price,
+                SoldQuantity = variant.SoldQuantity,
+                IsActive = variant.IsActive,
 
                 OptionValues = variant.ProductVariantValues
                     .Select(x => x.OptionValue.Id)

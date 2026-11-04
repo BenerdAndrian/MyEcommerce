@@ -37,6 +37,30 @@ public class CatalogAdminWorkflowTests
     }
 
     [Fact]
+    public async Task Customers_see_only_active_variants_while_admin_sees_all_with_status()
+    {
+        await using var app = NewApp();
+        var catalog = await ProductWithVariantAsync(app, "VIS-BLK");
+        var white = await Svc<IProductVariantService, GetProductVariantResponseDto>(app, s => s.CreateAsync(catalog.ProductId,
+            new CreateProductVariantDto { SKU = "VIS-WHT", Price = 110000, OptionValueIDs = [catalog.White] }));
+        await Svc<IProductVariantService>(app, s => s.SetActiveAsync(white.ProductVariantID, false));
+
+        var forAdmin = await Svc<IProductVariantService, List<GetProductVariantResponseDto>>(app, s => s.GetByProductIdAsync(catalog.ProductId));
+        Assert.Equal(2, forAdmin.Count);
+        Assert.False(forAdmin.Single(x => x.ProductVariantID == white.ProductVariantID).IsActive);
+
+        app.ActAs(2, "Customer");
+        var forCustomer = await Svc<IProductVariantService, List<GetProductVariantResponseDto>>(app, s => s.GetByProductIdAsync(catalog.ProductId));
+        Assert.Equal([catalog.VariantId], forCustomer.Select(x => x.ProductVariantID));
+
+        // Sản phẩm ngừng bán: khách nhận 404 như GET api/Product/{id}
+        app.ActAs(1, "Admin");
+        await Svc<IProductService>(app, s => s.SetProductActiveAsync(catalog.ProductId, false));
+        app.ActAs(2, "Customer");
+        await Assert.ThrowsAsync<NotFoundException>(() => Svc<IProductVariantService, List<GetProductVariantResponseDto>>(app, s => s.GetByProductIdAsync(catalog.ProductId)));
+    }
+
+    [Fact]
     public async Task Brand_crud_search_duplicates_and_delete_in_use()
     {
         await using var app = NewApp();
