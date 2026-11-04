@@ -5,14 +5,17 @@ public class ProductAttributeService
     private readonly IAttributeRepository _attributeRepository;
     private readonly IBaseRepository<ef.Product> _productRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IOptionTemplateService _templates;
 
     // Trước s12: không SaveChanges → thuộc tính sản phẩm không bao giờ được lưu
     public ProductAttributeService(
         IProductAttributeRepository repository,
         IAttributeRepository attributeRepository,
         IBaseRepository<ef.Product> productRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IOptionTemplateService templates)
     {
+        _templates = templates;
         _repository = repository;
         _attributeRepository = attributeRepository;
         _productRepository = productRepository;
@@ -98,6 +101,16 @@ public class ProductAttributeService
         int id)
     {
         var entity = await GetOrThrowAsync(productId, id);
+
+        // Thông số bắt buộc của danh mục không được gỡ khỏi sản phẩm (trước đây chỉ kiểm khi tạo / đổi danh mục,
+        // xóa được → sản phẩm thiếu thông số mà danh mục bắt buộc). Sửa giá trị thì vẫn được.
+        var product = await _productRepository.GetByIdAsync(productId)
+            ?? throw new NotFoundException("Không tìm thấy sản phẩm.");
+        var remaining = (await _repository.GetByProductIdAsync(productId))
+            .Where(x => x.Id != entity.Id)
+            .Select(x => x.AttributeId);
+        if ((await _templates.MissingRequiredAttributesAsync(product.CategoryID, remaining)).Count > 0)
+            throw new BadRequestException($"Không xóa được: \"{entity.Attribute.Name}\" là thông số bắt buộc của danh mục. Hãy sửa giá trị thay vì xóa.");
 
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync();

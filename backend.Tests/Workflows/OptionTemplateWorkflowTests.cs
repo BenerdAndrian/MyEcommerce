@@ -188,4 +188,29 @@ public class OptionTemplateWorkflowTests
             new CreateProductAttributeDto { AttributeId = s.ScreenAttributeId, ValueString = "Cotton" }));
         Assert.Equal(s.CategoryId, (await Update(s.CategoryId)).CategoryID);
     }
+
+    // 2026-11-04: trước đây xóa được thông số bắt buộc khỏi sản phẩm (luật chỉ chạy khi tạo / đổi danh mục)
+    [Fact]
+    public async Task A_required_spec_cannot_be_removed_but_can_be_edited_and_optional_ones_removed()
+    {
+        var s = await SetupAsync();
+        await using var app = s.App;
+        IProductAttributeService Specs(IServiceProvider sp) => sp.GetRequiredService<IProductAttributeService>();
+        var optional = await app.RunAsync(sp => sp.GetRequiredService<IAttributeService>().CreateAttributeAsync(new CreateAttributeDto { Name = "Xuất xứ mẫu", DataType = AttributeDataType.String }));
+        var product = await app.RunAsync(sp => sp.GetRequiredService<IProductService>().CreateProduct(new CreateProductDto
+        {
+            ProductName = "Áo giữ thông số", Description = "d", CategoryID = s.CategoryId, Price = 1,
+            Attributes = [new() { AttributeId = s.ScreenAttributeId, ValueString = "Cotton" }, new() { AttributeId = optional.AttributeId, ValueString = "VN" }]
+        }));
+        var specs = await app.RunAsync(sp => Specs(sp).GetByProductIdAsync(product.ProductID));
+        var required = specs.Single(x => x.AttributeId == s.ScreenAttributeId);
+
+        var refused = await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Specs(sp).DeleteAsync(product.ProductID, required.ProductAttributeId)));
+        Assert.Contains("Chất liệu mẫu", refused.Message);
+        Assert.Equal("Lanh", (await app.RunAsync(sp => Specs(sp).UpdateAsync(product.ProductID, required.ProductAttributeId,
+            new UpdateAttributeValueDto { ValueString = "Lanh" }))).ValueString);
+
+        await app.RunAsync(sp => Specs(sp).DeleteAsync(product.ProductID, specs.Single(x => x.AttributeId == optional.AttributeId).ProductAttributeId));
+        Assert.Equal([s.ScreenAttributeId], (await app.RunAsync(sp => Specs(sp).GetByProductIdAsync(product.ProductID))).Select(x => x.AttributeId));
+    }
 }

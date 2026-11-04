@@ -213,14 +213,10 @@ public class ProductService : IProductService
         await DbConstraintErrors.SaveDeletionAsync(_unitOfWork, "Sản phẩm đã có đơn hàng, tồn kho hoặc dữ liệu liên quan, không thể xóa. Hãy ngừng bán sản phẩm (PATCH api/Product/{id}/deactivate) thay vì xóa.");
     }
 
-    // Một chỗ cho luật "thông số bắt buộc (cấp sản phẩm) của danh mục" — tạo và đổi danh mục. Danh mục lạ → 404.
+    // Tạo và đổi danh mục: luật ở IOptionTemplateService.MissingRequiredAttributesAsync
     private async Task EnsureRequiredCategoryAttributesAsync(int categoryId, IEnumerable<int> attributeIds)
     {
-        var present = attributeIds.ToHashSet();
-        var missing = (await _templates.GetCategoryTemplatesAsync(categoryId)).Attributes
-            .Where(x => x.IsRequired && x.Level == AttributeLevel.Product && !present.Contains(x.AttributeId))
-            .Select(x => x.Name)
-            .ToList();
+        var missing = await _templates.MissingRequiredAttributesAsync(categoryId, attributeIds);
         if (missing.Count > 0)
             throw new BadRequestException($"Thiếu thông số bắt buộc của danh mục: {string.Join(", ", missing)}.");
     }

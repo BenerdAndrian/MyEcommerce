@@ -73,6 +73,9 @@ public interface IOptionTemplateService
     Task<CategoryTemplatesDto> SetCategoryOptionTemplatesAsync(int categoryId, List<int> templateIds, CancellationToken ct = default);
     Task<CategoryTemplatesDto> SetCategoryAttributesAsync(int categoryId, List<CategoryAttributeInputDto> attributes, CancellationToken ct = default);
     Task<CategoryTemplatesDto> GetCategoryTemplatesAsync(int categoryId, CancellationToken ct = default);
+    // Một chỗ cho luật "thông số bắt buộc (cấp sản phẩm) của danh mục": tên các thông số bắt buộc không có trong attributeIds.
+    // Dùng khi tạo sản phẩm, đổi danh mục và xóa thông số của sản phẩm. Danh mục lạ → 404.
+    Task<List<string>> MissingRequiredAttributesAsync(int categoryId, IEnumerable<int> attributeIds, CancellationToken ct = default);
 }
 
 public class OptionTemplateService(StoreDbContext db) : IOptionTemplateService
@@ -225,6 +228,15 @@ public class OptionTemplateService(StoreDbContext db) : IOptionTemplateService
                 SortOrder = x.SortOrder
             }).ToList()
         };
+    }
+
+    public async Task<List<string>> MissingRequiredAttributesAsync(int categoryId, IEnumerable<int> attributeIds, CancellationToken ct = default)
+    {
+        var present = attributeIds.ToHashSet();
+        return (await GetCategoryTemplatesAsync(categoryId, ct)).Attributes
+            .Where(x => x.IsRequired && x.Level == AttributeLevel.Product && !present.Contains(x.AttributeId))
+            .Select(x => x.Name)
+            .ToList();
     }
 
     private async Task EnsureCategoryAsync(int categoryId, CancellationToken ct)

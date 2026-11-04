@@ -133,8 +133,9 @@ export function ProductSpecsEditor({ productId, categoryId }: { productId: numbe
                 >
                   Lưu
                 </Button>
+                {/* Thông số bắt buộc của danh mục không xóa được (backend cũng chặn), chỉ sửa giá trị */}
                 <ConfirmButton
-                  disabled={action.isPending}
+                  disabled={action.isPending || required.has(spec.attributeId)}
                   onConfirm={() =>
                     action
                       .mutateAsync({ kind: "delete", id: spec.productAttributeId })
