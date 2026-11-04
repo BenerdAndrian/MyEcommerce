@@ -70,36 +70,52 @@ public class UserRepository
             _ => query.OrderByDescending(x => x.Id)
         };
 
-        var page = await query
-            .Select(x => new UserResponseDto
-            {
-                UserID = x.Id,
-                UserName = x.UserName,
-                Email = x.Email,
-                PhoneNumber = x.PhoneNumber,
-                FullName = x.FullName,
-                RoleID = x.RoleID,
-                RoleName = x.Role.RoleName,
-                AvatarUrl = x.AvatarUrl,
-                CreatedAt = x.CreatedAt,
-                EmailConfirmedAt = x.EmailConfirmedAt,
-                LockedAt = x.LockedAt,
-                LockReason = x.LockReason,
-                DeletedAt = x.DeletedAt,
-                DeletionRequestedAt = x.DeletionRequestedAt,
-                DeletionScheduledAt = x.DeletionScheduledAt,
-                DeletionReason = x.DeletionReason
-            })
-            .ToPagedResultAsync(request.CurrentPage, request.PageSize);
+        var page = await ToResponse(query).ToPagedResultAsync(request.CurrentPage, request.PageSize);
+        await FillRolesAsync(page.Items);
+        return page;
+    }
 
-        // Role hiệu lực của đúng các user trong trang: 1 truy vấn cho cả trang (không N+1)
-        var ids = page.Items.Select(x => x.UserID).ToList();
+    // Một người (hồ sơ của tôi / Admin xem chi tiết): cùng phép chiếu + vai trò như danh sách
+    public async Task<UserResponseDto?> GetUserResponseAsync(int id)
+    {
+        var user = await ToResponse(_dbSet.AsNoTracking().Where(x => x.Id == id)).SingleOrDefaultAsync();
+        if (user != null)
+            await FillRolesAsync([user]);
+        return user;
+    }
+
+    // User → UserResponseDto, một chỗ cho mọi endpoint đọc user (chiếu thẳng trong SQL)
+    private static IQueryable<UserResponseDto> ToResponse(IQueryable<User> query) =>
+        query.Select(x => new UserResponseDto
+        {
+            UserID = x.Id,
+            UserName = x.UserName,
+            Email = x.Email,
+            PhoneNumber = x.PhoneNumber,
+            FullName = x.FullName,
+            RoleID = x.RoleID,
+            RoleName = x.Role.RoleName,
+            AvatarUrl = x.AvatarUrl,
+            CreatedAt = x.CreatedAt,
+            EmailConfirmedAt = x.EmailConfirmedAt,
+            LockedAt = x.LockedAt,
+            LockReason = x.LockReason,
+            DeletedAt = x.DeletedAt,
+            DeletionRequestedAt = x.DeletionRequestedAt,
+            DeletionScheduledAt = x.DeletionScheduledAt,
+            DeletionReason = x.DeletionReason
+        });
+
+    // Role hiệu lực = role chính + các dòng UserRoles; 1 truy vấn cho cả danh sách (không N+1)
+    private async Task FillRolesAsync(IReadOnlyCollection<UserResponseDto> users)
+    {
+        var ids = users.Select(x => x.UserID).ToList();
         var extra = await _storeDbContext.Set<UserRole>().AsNoTracking()
             .Where(x => ids.Contains(x.UserId))
             .Join(_storeDbContext.Set<Role>(), ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, r.RoleName })
             .ToListAsync();
 
-        foreach (var user in page.Items)
+        foreach (var user in users)
         {
             user.Roles = extra.Where(x => x.UserId == user.UserID).Select(x => x.RoleName)
                 .Append(user.RoleName)
@@ -107,7 +123,5 @@ public class UserRepository
                 .OrderBy(x => x)
                 .ToList();
         }
-
-        return page;
     }
 }

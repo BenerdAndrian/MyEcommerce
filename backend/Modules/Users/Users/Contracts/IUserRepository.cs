@@ -8,5 +8,7 @@ public interface IUserRepository : IBaseRepository<User>
 
 
     Task<PagedResult<UserResponseDto>> QueryUsersAsync(UserQueryDto request);
+    // null = không có user
+    Task<UserResponseDto?> GetUserResponseAsync(int id);
 
 }

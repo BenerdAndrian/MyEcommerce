@@ -123,6 +123,13 @@ public class AccountSelfServiceTests
         await using (var db = app.CreateDbContext())
             Assert.NotNull((await db.Set<es.User>().AsNoTracking().SingleAsync(x => x.Id == registered.Id)).EmailConfirmedAt);
 
+        // Hồ sơ của tôi (GET api/User/me) thấy ngay: đã xác thực, ngày tạo, vai trò
+        var me = await app.RunAsync(sp => sp.GetRequiredService<IUserService>().GetUserById(registered.Id));
+        Assert.NotNull(me.EmailConfirmedAt);
+        Assert.NotEqual(default, me.CreatedAt);
+        Assert.Equal("Customer", me.RoleName);
+        Assert.Equal(["Customer"], me.Roles);
+
         // Đã xác thực thì không gửi lại
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Account(sp).SendEmailVerificationAsync(registered.Id)));
 

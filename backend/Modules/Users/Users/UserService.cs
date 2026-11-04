@@ -27,23 +27,10 @@ public class UserService : IUserService
     public async Task<PagedResult<UserResponseDto>> GetUsers(UserQueryDto request) =>
         await _userRepository.QueryUsersAsync(request);
 
-    public async Task<UserResponseDto> GetUserById(int id)
-    {
-        var user = await _userRepository.GetByIdAsync(id);
-        if (user == null) throw new NotFoundException("Không tìm thấy thông tin user");
-        return new UserResponseDto
-        {
-            UserID = user.Id,
-            UserName = user.UserName,
-            Email = user.Email,
-            PhoneNumber = user.PhoneNumber,
-            FullName = user.FullName,
-            RoleID = user.RoleID,
-            LockedAt = user.LockedAt,
-            LockReason = user.LockReason,
-            DeletedAt = user.DeletedAt
-        };
-    }
+    // Trước đây tự dựng DTO và bỏ sót EmailConfirmedAt, CreatedAt, vai trò…; nay dùng chung phép chiếu với danh sách
+    public async Task<UserResponseDto> GetUserById(int id) =>
+        await _userRepository.GetUserResponseAsync(id)
+            ?? throw new NotFoundException("Không tìm thấy thông tin user");
 
      public async Task<UserResponseDto> UpdateUserById(int id, UpdateUserDto updateUserDto)
     {
