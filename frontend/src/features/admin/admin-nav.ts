@@ -1,4 +1,4 @@
-import { Award, FolderTree, LayoutDashboard, ListChecks, Package, SlidersHorizontal, Tags, Users, type LucideIcon } from "lucide-react";
+import { Award, FolderTree, Gift, LayoutDashboard, ListChecks, Package, SlidersHorizontal, Tags, Users, type LucideIcon } from "lucide-react";
 
 // Menu khu quản trị khai báo MỘT chỗ: thêm màn hình = thêm một dòng (đường dẫn, nhãn, biểu tượng, vai trò được thấy).
 // Vai trò chỉ để ẩn / hiện menu; backend vẫn kiểm quyền từng API.
@@ -15,6 +15,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/categories", label: "Danh mục", icon: FolderTree, roles: ["Admin"] },
   { href: "/admin/brands", label: "Thương hiệu", icon: Award, roles: ["Admin"] },
   { href: "/admin/tags", label: "Tag", icon: Tags, roles: ["Admin"] },
+  { href: "/admin/addons", label: "Dịch vụ kèm theo", icon: Gift, roles: ["Admin"] },
   { href: "/admin/attributes", label: "Thông số", icon: ListChecks, roles: ["Admin"] },
   { href: "/admin/option-templates", label: "Mẫu tùy chọn", icon: SlidersHorizontal, roles: ["Admin"] },
   { href: "/admin/users", label: "Người dùng", icon: Users, roles: ["Admin"] },
