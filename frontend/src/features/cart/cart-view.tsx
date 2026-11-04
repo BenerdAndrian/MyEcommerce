@@ -12,6 +12,7 @@ import { ProductImage } from "@/features/catalog/product-image";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { formatMoney } from "@/lib/format";
+import { CartItemAddOns } from "./cart-addons";
 import { useCart, useCartCalculation, useRemoveCartItem, useUpdateCartQuantity } from "./cart-api";
 import type { CartItem } from "./types";
 
@@ -175,6 +176,7 @@ function CartRow({
           </Link>
           {options.length > 0 ? <p className="text-xs text-muted-foreground">{options.join(" · ")}</p> : null}
           <p className="text-sm tabular-nums text-muted-foreground">{formatMoney(item.price)}</p>
+          <CartItemAddOns item={item} />
         </div>
         <div className="flex items-center gap-3 sm:flex-col sm:items-end">
           <QuantityStepper value={item.quantity} onChange={onQuantity} disabled={busy} size="sm" />
