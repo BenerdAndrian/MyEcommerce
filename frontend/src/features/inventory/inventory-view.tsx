@@ -91,7 +91,7 @@ export function InventoryView() {
   ];
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[1fr_400px]">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_400px]">
       <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <Select

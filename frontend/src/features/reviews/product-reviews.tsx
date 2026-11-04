@@ -41,7 +41,7 @@ export function ProductReviews({ productId }: { productId: number }) {
         Đánh giá
       </h2>
 
-      <div className="grid gap-6 md:grid-cols-[260px_1fr]">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[260px_1fr]">
         <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
           {ratings.isPending ? (
             <Skeleton className="h-28" />

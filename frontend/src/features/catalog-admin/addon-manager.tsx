@@ -109,7 +109,7 @@ export function AddOnManager() {
   ];
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[1fr_440px]">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_440px]">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Select

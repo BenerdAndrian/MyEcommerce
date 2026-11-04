@@ -40,7 +40,8 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn("overflow-x-auto rounded-2xl border border-border bg-card", className)}>
+    // relative: nhãn sr-only (position: absolute) trong ô tiêu đề bám vào khung này, không thoát ra làm cả trang tràn ngang
+    <div className={cn("relative overflow-x-auto rounded-2xl border border-border bg-card", className)}>
       <table className="w-full text-sm">
         <thead className="bg-muted/70">
           <tr>

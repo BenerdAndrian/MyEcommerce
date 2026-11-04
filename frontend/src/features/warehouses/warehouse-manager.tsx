@@ -32,7 +32,7 @@ export function WarehouseManager() {
   if (warehouses.isError) return <Alert tone="danger" title={errorMessage(warehouses.error)} />;
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[1fr_440px]">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_440px]">
       <div className="space-y-4">
         <div className="flex justify-end">
           <Button onClick={() => setEditing(null)}>

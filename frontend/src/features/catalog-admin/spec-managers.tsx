@@ -85,7 +85,7 @@ export function OptionTemplateManager() {
         </CardHeader>
         <CardContent>
           <form
-            className="grid gap-3 md:grid-cols-[1fr_2fr_auto] md:items-end"
+            className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_2fr_auto] md:items-end"
             onSubmit={async (event) => {
               event.preventDefault();
               if (!name.trim()) return;

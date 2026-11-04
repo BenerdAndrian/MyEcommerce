@@ -123,7 +123,7 @@ export function EntityManager<T>({
   ];
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]">
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[1fr_380px]">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-3">{toolbar}</div>
