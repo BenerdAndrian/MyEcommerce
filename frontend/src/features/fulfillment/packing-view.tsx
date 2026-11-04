@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ExternalLink, Plus, ScanLine, Trash2 } from "lucide-react";
+import { ArrowLeft, Combine, ExternalLink, Plus, ScanLine, Scissors, Split, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/common/confirm-button";
@@ -14,6 +14,7 @@ import { errorMessage } from "@/lib/api/errors";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import { usePackingAction, usePackingDetail, useShipment, type Parcel } from "./packing-api";
 import { FailedDeliveryPanel } from "./failed-delivery-panel";
+import { mergeBlocker, splitParcelItems, splitShipmentBody } from "./parcel-split-rules";
 import { LABEL_STATUS, SHIPMENT_STATUS, WAREHOUSE_ORDER_STATUS, shipmentEditable } from "./packing-status";
 import { ShipmentLabelPanel, type PackingRun as Run } from "./shipment-label-panel";
 
@@ -151,6 +152,9 @@ function ShipmentCard({
   run: Run;
 }) {
   const shipment = useShipment(orderId, warehouseId, shipmentId);
+  // Kiện đang chọn để gộp / tách sang lô riêng
+  const [selected, setSelected] = useState<number[]>([]);
+  const [selectError, setSelectError] = useState<string | null>(null);
 
   if (shipment.isPending) return <Skeleton className="h-48" />;
   if (shipment.isError) return <Alert tone="danger" title={errorMessage(shipment.error)} />;
@@ -158,6 +162,10 @@ function ShipmentCard({
   const data = shipment.data;
   const editable = shipmentEditable(data);
   const allScanned = data.parcels.every((parcel) => parcel.scanComplete);
+  const toggleSelected = (parcelId: number) =>
+    setSelected((current) =>
+      current.includes(parcelId) ? current.filter((id) => id !== parcelId) : [...current, parcelId],
+    );
 
   return (
     <Card>
@@ -200,9 +208,47 @@ function ShipmentCard({
               editable={editable}
               pending={pending}
               run={run}
+              selected={selected.includes(parcel.parcelId)}
+              onToggleSelected={editable && data.parcels.length > 1 ? () => toggleSelected(parcel.parcelId) : undefined}
             />
           ))}
         </div>
+        {editable && data.parcels.length > 1 ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/50 p-3 text-sm">
+            <span className="text-muted-foreground">Đã chọn {selected.length} kiện:</span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={async () => {
+                const blocker = mergeBlocker(data.parcels, selected);
+                setSelectError(blocker);
+                if (blocker) return;
+                if (await run({ kind: "mergeParcels", shipmentId, parcelIds: selected }, "Đã gộp kiện."))
+                  setSelected([]);
+              }}
+            >
+              <Combine /> Gộp kiện
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={async () => {
+                const body = splitShipmentBody(data.parcels, selected);
+                if ("error" in body) return setSelectError(body.error);
+                setSelectError(null);
+                if (
+                  await run({ kind: "splitShipment", shipmentId, parcels: body.parcels }, "Đã tách sang lô giao riêng.")
+                )
+                  setSelected([]);
+              }}
+            >
+              <Split /> Tách sang lô giao riêng
+            </Button>
+            {selectError ? <span className="w-full text-xs text-danger">{selectError}</span> : null}
+          </div>
+        ) : null}
         {editable && remainingItems.length > 0 ? (
           <Button
             variant="outline"
@@ -228,6 +274,15 @@ function ShipmentCard({
 
         {editable ? (
           <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+            <ConfirmButton
+              loading={pending}
+              confirmLabel="Xác nhận xóa lô (hàng về danh sách chưa gói)"
+              onConfirm={async () => {
+                await run({ kind: "deleteShipment", shipmentId }, "Đã xóa lô giao.");
+              }}
+            >
+              <Trash2 /> Xóa lô
+            </ConfirmButton>
             <Button
               disabled={pending || data.parcels.length === 0}
               onClick={() => run({ kind: "confirm", shipmentId }, "Đã xác nhận đóng gói.")}
@@ -252,13 +307,20 @@ function ParcelCard({
   editable,
   pending,
   run,
+  selected,
+  onToggleSelected,
 }: {
   shipmentId: number;
   parcel: Parcel;
   editable: boolean;
   pending: boolean;
   run: Run;
+  selected: boolean;
+  onToggleSelected?: () => void;
 }) {
+  const [splitting, setSplitting] = useState(false);
+  const [splitQty, setSplitQty] = useState<Record<number, number>>({});
+  const [splitError, setSplitError] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [editingSpec, setEditingSpec] = useState(false);
   const spec = parcel.finalSpec;
@@ -270,7 +332,18 @@ function ParcelCard({
   return (
     <div className="space-y-3 rounded-xl border border-border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-medium">Kiện hàng {parcel.parcelNumber}</p>
+        <label className="flex items-center gap-2 font-medium">
+          {onToggleSelected ? (
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--ink)]"
+              checked={selected}
+              onChange={onToggleSelected}
+              aria-label={`Chọn kiện ${parcel.parcelNumber}`}
+            />
+          ) : null}
+          Kiện hàng {parcel.parcelNumber}
+        </label>
         <div className="flex flex-wrap gap-1">
           {parcel.scanComplete ? <Badge tone="success">Đã quét đủ</Badge> : <Badge>Chưa quét đủ</Badge>}
           {parcel.isOversized ? <Badge tone="warning">Cồng kềnh</Badge> : null}
@@ -297,6 +370,62 @@ function ParcelCard({
         {formatNumber(spec.totalWeight)} g · {formatNumber(spec.length)}×{formatNumber(spec.width)}×
         {formatNumber(spec.height)} cm
       </p>
+
+      {editable && parcel.totalItemQuantity > 1 ? (
+        splitting ? (
+          <form
+            className="space-y-2 rounded-lg bg-muted p-2 text-sm"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const body = splitParcelItems(parcel, splitQty);
+              if ("error" in body) return setSplitError(body.error);
+              setSplitError(null);
+              if (
+                await run(
+                  { kind: "splitParcel", shipmentId, parcelId: parcel.parcelId, items: body.items },
+                  "Đã tách kiện.",
+                )
+              ) {
+                setSplitting(false);
+                setSplitQty({});
+              }
+            }}
+          >
+            <p className="font-medium">Chuyển sang kiện mới</p>
+            {parcel.items.map((item) => (
+              <label key={item.productVariantId} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate">{item.productName ?? item.sku}</span>
+                <Input
+                  aria-label={`Số lượng chuyển ${item.productName ?? item.sku}`}
+                  inputMode="numeric"
+                  className="w-20 text-right"
+                  placeholder={`/${item.quantity}`}
+                  value={splitQty[item.productVariantId] ?? ""}
+                  onChange={(e) =>
+                    setSplitQty((current) => ({
+                      ...current,
+                      [item.productVariantId]: Number(e.target.value.replace(/\D/g, "")),
+                    }))
+                  }
+                />
+              </label>
+            ))}
+            {splitError ? <p className="text-xs text-danger">{splitError}</p> : null}
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={pending}>
+                Tách
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setSplitting(false)}>
+                Hủy
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={() => setSplitting(true)}>
+            <Scissors /> Tách kiện
+          </Button>
+        )
+      ) : null}
 
       {editable ? (
         <>

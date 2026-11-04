@@ -191,6 +191,20 @@ export type PackingAction =
       items: { orderItemId: number; productVariantId: number; quantity: number }[];
     }
   | { kind: "deleteParcel"; shipmentId: number; parcelId: number }
+  // Tách / gộp (parcel-split-rules.ts dựng body): chuyển một phần hàng sang kiện mới, gộp kiện, tách kiện sang lô giao riêng
+  | {
+      kind: "splitParcel";
+      shipmentId: number;
+      parcelId: number;
+      items: { productVariantId: number; quantity: number }[];
+    }
+  | { kind: "mergeParcels"; shipmentId: number; parcelIds: number[] }
+  | {
+      kind: "splitShipment";
+      shipmentId: number;
+      parcels: { parcelId: number; items: { productVariantId: number; quantity: number }[] }[];
+    }
+  | { kind: "deleteShipment"; shipmentId: number }
   | { kind: "scan"; shipmentId: number; parcelId: number; code: string; quantity: number }
   | { kind: "resetScans"; shipmentId: number; parcelId: number }
   | {
@@ -228,6 +242,29 @@ export function usePackingAction(orderId: number, warehouseId: number) {
         case "deleteParcel":
           await api.DELETE(`${prefix}/{shipmentId}/parcels/{parcelId}`, {
             params: { path: { ...base, shipmentId: action.shipmentId, parcelId: action.parcelId } },
+          });
+          return;
+        case "splitParcel":
+          await api.POST(`${prefix}/{shipmentId}/parcels/{parcelId}/split`, {
+            params: { path: { ...base, shipmentId: action.shipmentId, parcelId: action.parcelId } },
+            body: { parcelItems: action.items },
+          });
+          return;
+        case "mergeParcels":
+          await api.POST(`${prefix}/{shipmentId}/parcels/merge`, {
+            params: { path: { ...base, shipmentId: action.shipmentId } },
+            body: { parcelIds: action.parcelIds },
+          });
+          return;
+        case "splitShipment":
+          await api.POST(`${prefix}/{shipmentId}/split`, {
+            params: { path: { ...base, shipmentId: action.shipmentId } },
+            body: { parcels: action.parcels },
+          });
+          return;
+        case "deleteShipment":
+          await api.DELETE(`${prefix}/{shipmentId}`, {
+            params: { path: { ...base, shipmentId: action.shipmentId } },
           });
           return;
         case "scan":
