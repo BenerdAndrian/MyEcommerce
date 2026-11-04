@@ -153,7 +153,10 @@ public class FrontendApiGapTests
         Assert.NotEmpty(all);
         Assert.All(all, x => Assert.Equal(1, x.WarehouseID));
 
-        Assert.NotEmpty(await app.RunAsync(sp => sp.GetRequiredService<IInventoryService>().GetByWarehouseIdAsync(1)));
+        var rows = await app.RunAsync(sp => sp.GetRequiredService<IInventoryService>().GetByWarehouseIdAsync(1));
+        Assert.NotEmpty(rows);
+        // 2026-11-04: trước SKU / tên kho rỗng (không nạp phiên bản, kho); nay kèm tên sản phẩm
+        Assert.All(rows, x => Assert.False(string.IsNullOrEmpty(x.ProductVariantName) || string.IsNullOrEmpty(x.WarehouseName) || string.IsNullOrEmpty(x.ProductName)));
         await Assert.ThrowsAsync<ForbiddenException>(() => app.RunAsync(sp => sp.GetRequiredService<IInventoryService>().GetByWarehouseIdAsync(2)));
 
         // Variant 3 chỉ có tồn ở kho 2 → danh sách theo variant rỗng với nhân viên kho 1

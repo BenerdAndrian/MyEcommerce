@@ -2,7 +2,11 @@ public class StockResponseDto
 {
     public int StockID{set;get;}
     public int ProductVariantID{set;get;}
+    // SKU của phiên bản
     public string ProductVariantName{set;get;} =null!;
+    // Tên sản phẩm (rỗng khi truy vấn không nạp sản phẩm)
+    public int ProductId { get; set; }
+    public string ProductName { get; set; } = "";
     public int WarehouseID{set;get;}
     public string WarehouseName{set;get;} = null!;
     public int OnHand{set;get;}

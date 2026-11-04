@@ -9,6 +9,8 @@ public class StockProfile : Profile
             .ForMember(x => x.StockID, opt => opt.MapFrom(x => x.Id))
             .ForMember(x => x.ProductVariantName, opt => opt.MapFrom(x => x.ProductVariants != null ? x.ProductVariants.SKU : string.Empty))
             .ForMember(x => x.WarehouseName, opt => opt.MapFrom(x => x.Warehouse != null ? x.Warehouse.WarehouseName : string.Empty))
+            .ForMember(x => x.ProductId, opt => opt.MapFrom(x => x.ProductVariants != null ? x.ProductVariants.ProductID : 0))
+            .ForMember(x => x.ProductName, opt => opt.MapFrom(x => x.ProductVariants != null && x.ProductVariants.Product != null ? x.ProductVariants.Product.ProductName : string.Empty))
             // Điền sau bởi InventoryService.WithExpiryAsync (module lô)
             .ForMember(x => x.Expired, opt => opt.Ignore())
             .ForMember(x => x.UsableAvailable, opt => opt.Ignore());

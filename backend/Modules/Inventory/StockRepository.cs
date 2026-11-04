@@ -35,11 +35,15 @@ public class StockRepository
          stock?.ReservedQuantity += reservedQuantity;
     }
 
+    // Màn tồn kho theo kho: chỉ đọc, kèm phiên bản + sản phẩm + kho để hiện SKU / tên (trước không nạp → SKU, tên kho rỗng)
     public async Task<List<Stock>?> GetProductVariantsByWarehouseAsync(int warehouseId)
     {
-        var stocks = await _dbSet.Where(x => x.WarehouseID == warehouseId).ToListAsync();
-        if (stocks == null) return null;
-        return stocks;
+        return await _dbSet.AsNoTracking()
+            .Where(x => x.WarehouseID == warehouseId)
+            .Include(x => x.ProductVariants).ThenInclude(x => x.Product)
+            .Include(x => x.Warehouse)
+            .OrderBy(x => x.ProductVariants.SKU)
+            .ToListAsync();
     }
     public async Task<List<Stock>> GetAllProductVariantStocks(List<int> ids)
     {
