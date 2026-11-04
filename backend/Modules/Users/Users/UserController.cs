@@ -41,6 +41,11 @@ public class UserController : ControllerBase
         return Ok(user);
     }
 
+    // Khách (và nhân viên) tự sửa hồ sơ của mình
+    [Authorize]
+    [HttpPatch("me")]
+    public async Task<IActionResult> UpdateMe(UpdateMyProfileDto dto) => Ok(await _userService.UpdateMyProfileAsync(dto));
+
     [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
 

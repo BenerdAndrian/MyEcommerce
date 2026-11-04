@@ -12,6 +12,8 @@ public class UserResponseDto
         // null = tài khoản tạo tại quầy chỉ bằng SĐT (T1)
         public string? Email { get; set; }
         public string? PhoneNumber { get; set; }
+        // null = SĐT chưa xác minh bằng OTP (vd. nhân viên nhập tại quầy)
+        public DateTime? PhoneVerifiedAt { get; set; }
         public string? FullName { get; set; }
  
         public int RoleID { get; set; }

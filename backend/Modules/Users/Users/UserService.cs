@@ -10,13 +10,16 @@ public class UserService : IUserService
     private readonly ICurrentUserService _currentUserService;
     private readonly IAuthRepository _authRepository;
     private readonly IUserRoleService _userRoleService;
+    private readonly TimeProvider _timeProvider;
     public UserService(
         IUserRepository userRepository,
         IUnitOfWork unitOfWork,
         ICurrentUserService currentUserService,
         IAuthRepository authRepository,
-        IUserRoleService userRoleService)
+        IUserRoleService userRoleService,
+        TimeProvider timeProvider)
     {
+        _timeProvider = timeProvider;
         _userRoleService = userRoleService;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
@@ -31,6 +34,17 @@ public class UserService : IUserService
     public async Task<UserResponseDto> GetUserById(int id) =>
         await _userRepository.GetUserResponseAsync(id)
             ?? throw new NotFoundException("Không tìm thấy thông tin user");
+
+    public async Task<UserResponseDto> UpdateMyProfileAsync(UpdateMyProfileDto dto)
+    {
+        var user = await _userRepository.GetByIdAsync(_currentUserService.UserId);
+        if (user == null || AccountStatusRules.IsDeleted(user)) throw new NotFoundException("Không tìm thấy tài khoản.");
+
+        user.FullName = CustomerNameRules.Normalize(dto.FullName);
+        user.UpdatedAt = _timeProvider.GetUtcNow().UtcDateTime;
+        await _unitOfWork.SaveChangesAsync();
+        return await GetUserById(user.Id);
+    }
 
      public async Task<UserResponseDto> UpdateUserById(int id, UpdateUserDto updateUserDto)
     {

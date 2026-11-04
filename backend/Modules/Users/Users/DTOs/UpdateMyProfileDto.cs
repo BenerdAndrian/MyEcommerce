@@ -1,10 +1,6 @@
-using System.ComponentModel.DataAnnotations;
-
-public class UpdateMyProfileDto //for user
+// Khách tự sửa hồ sơ (PATCH api/User/me). Email đổi qua api/Auth/change-email, SĐT qua api/Auth/phone/link (OTP),
+// tên đăng nhập cố định.
+public class UpdateMyProfileDto
 {
-        [StringLength(100)]
-        public string UserName{set;get;}
-        [EmailAddress]
-        public string Email{set;get;}
-        
+    public string? FullName { get; set; }
 }

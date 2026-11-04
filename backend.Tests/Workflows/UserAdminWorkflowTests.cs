@@ -23,6 +23,24 @@ public class UserAdminWorkflowTests
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => sp.GetRequiredService<IRoleService>().GetRoleById(999)));
     }
 
+    // Khách tự sửa họ tên (PATCH api/User/me): chỉ hồ sơ của chính mình, chuẩn hóa khoảng trắng, rỗng = bỏ tên, quá dài 400
+    [Fact]
+    public async Task Customers_edit_their_own_name_with_the_shared_name_rule()
+    {
+        await using var app = new AppHarness();
+        app.ActAs(3, "Customer");
+
+        var me = await app.RunAsync(sp => Users(sp).UpdateMyProfileAsync(new UpdateMyProfileDto { FullName = "  Nguyễn   Văn  Minh " }));
+        Assert.Equal(3, me.UserID);
+        Assert.Equal("Nguyễn Văn Minh", me.FullName);
+        Assert.Contains("Customer", me.Roles);
+        Assert.Null((await app.RunAsync(sp => Users(sp).GetUserById(2))).FullName);
+
+        Assert.Null((await app.RunAsync(sp => Users(sp).UpdateMyProfileAsync(new UpdateMyProfileDto { FullName = "   " }))).FullName);
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            app.RunAsync(sp => Users(sp).UpdateMyProfileAsync(new UpdateMyProfileDto { FullName = new string('a', CustomerNameRules.MaxLength + 1) })));
+    }
+
     [Fact]
     public async Task Users_edit_only_themselves_without_role_or_email_changes_and_names_stay_unique()
     {

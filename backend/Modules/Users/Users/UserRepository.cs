@@ -92,6 +92,7 @@ public class UserRepository
             UserName = x.UserName,
             Email = x.Email,
             PhoneNumber = x.PhoneNumber,
+            PhoneVerifiedAt = x.PhoneVerifiedAt,
             FullName = x.FullName,
             RoleID = x.RoleID,
             RoleName = x.Role.RoleName,
