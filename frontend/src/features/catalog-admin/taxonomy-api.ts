@@ -61,8 +61,7 @@ export function useCategoryMutations() {
     }),
     remove: useMutation({
       mutationFn: async (id: number) => {
-        // Backend trả câu chữ thường ("xóa category thành công"), không phải JSON → đọc dạng text
-        await api.DELETE("/api/Category/{id}", { params: { path: { id } }, parseAs: "text" });
+        await api.DELETE("/api/Category/{id}", { params: { path: { id } } });
       },
       onSuccess: refresh,
     }),

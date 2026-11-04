@@ -35,13 +35,13 @@ public class ProductImageController : ControllerBase
     public async Task<IActionResult> ChangePrimaryImg(int productID, int productImageID)
     {
         await _imageService.ChangePrimaryImageAsync(productID, productImageID);
-        return Ok("chuyển ảnh chính thành công. ");
+        return NoContent();
     }
     [Authorize(Roles = "Admin")]
     [HttpDelete("{productImageID}")]
     public async Task<IActionResult> DeleteProductImage(int productImageID)
     {
         await _imageService.DeleteProductImageAsync(productImageID);
-        return Ok("Xóa ảnh sản phẩm thành công.");
+        return NoContent();
     }
 }

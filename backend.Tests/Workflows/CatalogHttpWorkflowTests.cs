@@ -52,6 +52,27 @@ public class CatalogHttpWorkflowTests
         Assert.Equal(("Áo thun cập nhật", "Mô tả mới", otherCategoryId, (int?)null), (saved.ProductName, saved.Description, saved.CategoryID, saved.BrandId));
     }
 
+    // 2026-11-04: xóa danh mục / option trước đây trả 200 kèm câu chữ thường (không phải JSON) → client JSON lỗi dù đã xóa xong
+    [Fact]
+    public async Task Catalog_deletes_answer_no_content()
+    {
+        await using var app = await AppHarness.StartHttpAsync();
+        app.ActAs(1, "Admin");
+        var category = await (await app.Http.PostAsJsonAsync("/api/Category", new { categoryName = "Danh mục xóa", categoryDescription = "" }))
+            .Content.ReadFromJsonAsync<CategoryResponseDto>();
+        var deleted = await app.Http.DeleteAsync($"/api/Category/{category!.CategoryID}");
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Empty(await deleted.Content.ReadAsStringAsync());
+
+        var product = await (await app.Http.PostAsJsonAsync("/api/Product", new { productName = "SP option xóa", description = "d", categoryID = 1, hasOptions = true }))
+            .Content.ReadFromJsonAsync<ProductResponseDto>();
+        var option = await (await app.Http.PostAsJsonAsync($"/api/ProductOption/{product!.ProductID}", new { name = "Màu", values = new[] { "Đen" } }))
+            .Content.ReadFromJsonAsync<ProductOptionResponseDto>();
+        var optionDeleted = await app.Http.DeleteAsync($"/api/ProductOption/{option!.ProductOptionID}");
+        Assert.Equal(HttpStatusCode.NoContent, optionDeleted.StatusCode);
+        Assert.Empty(await optionDeleted.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task Attribute_validator_runs_over_http_with_vietnamese_messages()
     {

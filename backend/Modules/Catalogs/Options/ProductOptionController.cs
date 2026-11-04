@@ -33,7 +33,7 @@ public class ProductOptionController : ControllerBase
      public async Task<IActionResult> DeleteProductOption(int productOptionID)
     {
         await _productOptionService.DeleteProductOption(productOptionID);
-        return Ok("Xoa san pham thanh cong");
+        return NoContent();
     }
     
     [Authorize(Roles = "Admin")]

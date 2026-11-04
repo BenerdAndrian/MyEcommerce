@@ -54,7 +54,7 @@ public class CategoryController : ControllerBase
     public async Task<IActionResult> DeleteCategoryById(int id)
     {
         await _CategoryService.DeleteCategoryById(id);
-        return Ok("xóa category thành công");
+        return NoContent();
     }
 
 }
