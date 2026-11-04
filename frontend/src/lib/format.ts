@@ -2,9 +2,15 @@
 
 const LOCALE = "vi-VN";
 
-export function formatMoney(amount: number | null | undefined, currency = "VND"): string {
+// Mã tiền tệ trống / sai (dữ liệu cũ, trường chưa gán) không được làm sập cả trang: hiện số kèm mã gốc, mã trống coi như VND
+export function formatMoney(amount: number | null | undefined, currency: string | null | undefined = "VND"): string {
   if (amount === null || amount === undefined || Number.isNaN(amount)) return "—";
-  return new Intl.NumberFormat(LOCALE, { style: "currency", currency }).format(amount);
+  const code = currency?.trim().toUpperCase() || "VND";
+  try {
+    return new Intl.NumberFormat(LOCALE, { style: "currency", currency: code }).format(amount);
+  } catch {
+    return `${new Intl.NumberFormat(LOCALE).format(amount)} ${code}`;
+  }
 }
 
 // Backend trả thời gian UTC có hậu tố Z; hiển thị theo giờ của trình duyệt

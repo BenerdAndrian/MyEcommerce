@@ -13,6 +13,13 @@ describe("formatMoney", () => {
     expect(formatMoney(null)).toBe("—");
     expect(formatMoney(undefined)).toBe("—");
   });
+
+  it("mã tiền tệ trống / sai không làm sập trang", () => {
+    expect(normalize(formatMoney(20900, ""))).toBe("20.900 ₫");
+    expect(normalize(formatMoney(20900, null))).toBe("20.900 ₫");
+    expect(normalize(formatMoney(5, "usd"))).toContain("US$");
+    expect(normalize(formatMoney(5, "??"))).toBe("5 ??");
+  });
 });
 
 describe("formatDate / formatDateTime", () => {
