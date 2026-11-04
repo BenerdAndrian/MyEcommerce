@@ -10,6 +10,7 @@ import { ProductGallery } from "@/features/catalog/product-gallery";
 import { ProductPurchase } from "@/features/cart/product-purchase";
 import type { Category } from "@/features/catalog/types";
 import { SectionHeading } from "@/features/home/section-heading";
+import { ProductReviews } from "@/features/reviews/product-reviews";
 
 type Params = Promise<{ id: string }>;
 
@@ -117,6 +118,8 @@ async function ProductDetail({ params }: { params: Params }) {
           </div>
         </div>
       </div>
+
+      <ProductReviews productId={product.productID} />
 
       {relatedItems.length > 0 ? (
         <section>
