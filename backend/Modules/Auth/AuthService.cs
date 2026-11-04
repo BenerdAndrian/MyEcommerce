@@ -16,11 +16,13 @@ public class AuthService : IAuthService
     private readonly IUserRoleService _userRoleService;
     private readonly IAccountService _accountService;
     private readonly IAccountDeletionService _accountDeletionService;
+    private readonly TimeProvider _timeProvider;
 
     public AuthService(IRoleRepository roleRepository, IAuthRepository authRepository, IUserRepository userRepository,
         IOptions<JwtSettings> jwtOptions, IUnitOfWork unitOfWork, IUserRoleService userRoleService, IAccountService accountService,
-        IAccountDeletionService accountDeletionService)
+        IAccountDeletionService accountDeletionService, TimeProvider timeProvider)
     {
+        _timeProvider = timeProvider;
         _accountDeletionService = accountDeletionService;
         _accountService = accountService;
         _userRoleService = userRoleService;
@@ -56,6 +58,8 @@ public class AuthService : IAuthService
             Email = registerRequestDto.Email,
             HashedPassword = HashedPassword,
             RoleID = customerRole.Id,
+            // Không có interceptor gán thời điểm tạo: thiếu dòng này hồ sơ hiện "thành viên từ 0001-01-01"
+            CreatedAt = _timeProvider.GetUtcNow().UtcDateTime,
         };
 
         await _userRepository.AddAsync(user);
