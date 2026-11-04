@@ -37,7 +37,10 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
           <span className="display block text-2xl">{shopName}</span>
           <span className="eyebrow text-accent">Quản trị</span>
         </Link>
-        <AdminSidebar />
+        {/* usePathname ở route động (/admin/users/[id]) là dữ liệu theo request → phải nằm trong Suspense */}
+        <Suspense fallback={<Skeleton className="h-10 w-full bg-ink-foreground/10 md:h-64" />}>
+          <AdminSidebar />
+        </Suspense>
       </aside>
       <div className="flex flex-1 flex-col">
         <header className="flex h-16 items-center justify-end border-b border-border bg-card px-4 md:px-8">
