@@ -196,6 +196,9 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
             </p>
             <p className="text-muted-foreground">{data.shippingAddress}</p>
             {data.customerNote ? <p className="text-muted-foreground">Ghi chú: {data.customerNote}</p> : null}
+            <Link href={`/account/chat?order=${data.orderID}`} className="inline-block pt-2 font-semibold underline-offset-4 hover:underline">
+              Chat với cửa hàng về đơn này
+            </Link>
           </section>
           <section className="space-y-2 rounded-2xl bg-ink p-5 text-sm text-ink-foreground">
             <p className="eyebrow text-accent">Thanh toán</p>
