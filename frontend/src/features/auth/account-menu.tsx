@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Skeleton } from "@/components/ui/feedback";
 import { isStaff } from "@/lib/auth/roles";
 import { cn } from "@/lib/cn";
+import { NotificationBell } from "@/features/notifications/notification-list";
 import { useSession } from "./session-context";
 
 // Cụm biểu tượng góc phải header: Tài khoản / Yêu thích / Giỏ hàng (+ Quản trị cho nhân viên, Đăng xuất).
@@ -49,6 +50,7 @@ export function AccountMenu() {
     <div className="flex items-center gap-1">
       {user && isStaff(user.roles) ? <HeaderAction href="/admin" label="Quản trị" icon={LayoutDashboard} /> : null}
       <HeaderAction href={user ? "/account" : "/login"} label={user ? user.userName : "Tài khoản"} icon={User} />
+      {user ? <NotificationBell /> : null}
       <HeaderAction href="/account/wishlist" label="Yêu thích" icon={Heart} />
       <HeaderAction href="/cart" label="Giỏ hàng" icon={ShoppingBag} />
       {user ? (
