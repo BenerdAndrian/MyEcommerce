@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ExternalLink, Plus, RefreshCw, ScanLine, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Plus, ScanLine, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/common/confirm-button";
@@ -16,21 +16,10 @@ import {
   usePackingAction,
   usePackingDetail,
   useShipment,
-  type PackingAction,
   type Parcel,
-  type Rate,
-  type ShipmentManagement,
 } from "./packing-api";
-import {
-  LABEL_STATUS,
-  LabelStatus,
-  SHIPMENT_STATUS,
-  WAREHOUSE_ORDER_STATUS,
-  canBuyLabel,
-  shipmentEditable,
-} from "./packing-status";
-
-type Run = (action: PackingAction, done?: string) => Promise<ShipmentManagement | void | false>;
+import { LABEL_STATUS, SHIPMENT_STATUS, WAREHOUSE_ORDER_STATUS, shipmentEditable } from "./packing-status";
+import { ShipmentLabelPanel, type PackingRun as Run } from "./shipment-label-panel";
 
 // Đóng gói một đơn tại một kho: hàng được phân bổ (đã gói / còn lại), từng kiện giao với các kiện hàng,
 // quét mã, sửa kích thước thật, xác nhận đóng gói → lấy giá → chọn giá → mua nhãn (tạo vận đơn thật ở hãng).
@@ -162,8 +151,6 @@ function ShipmentCard({
   run: Run;
 }) {
   const shipment = useShipment(orderId, warehouseId, shipmentId);
-  const [rates, setRates] = useState<ShipmentManagement | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
 
   if (shipment.isPending) return <Skeleton className="h-48" />;
   if (shipment.isError) return <Alert tone="danger" title={errorMessage(shipment.error)} />;
@@ -171,7 +158,6 @@ function ShipmentCard({
   const data = shipment.data;
   const editable = shipmentEditable(data);
   const allScanned = data.parcels.every((parcel) => parcel.scanComplete);
-  const rateList = rates?.availableRates?.rates ?? [];
 
   return (
     <Card>
@@ -254,89 +240,9 @@ function ShipmentCard({
           </div>
         ) : null}
 
-        {canBuyLabel(data) ? (
-          <div className="space-y-3 border-t border-border pt-4">
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                disabled={pending}
-                onClick={async () => {
-                  const result = await run({ kind: "rates", shipmentId });
-                  if (result) {
-                    setRates(result);
-                    setSelected(null);
-                  }
-                }}
-              >
-                <RefreshCw /> Lấy giá vận chuyển
-              </Button>
-            </div>
-            {rates?.availableRates?.addressRejected ? (
-              <Alert tone="danger" title="Hãng không nhận địa chỉ giao này." />
-            ) : null}
-            {rates && rateList.length === 0 && !rates.availableRates?.addressRejected ? (
-              <p className="text-sm text-muted-foreground">Không có giá phù hợp.</p>
-            ) : null}
-            <ul className="space-y-2">
-              {rateList.map((rate) => (
-                <RateRow
-                  key={rate.rateId}
-                  rate={rate}
-                  checked={selected === rate.rateId}
-                  onSelect={async () => {
-                    if (await run({ kind: "selectRate", shipmentId, rateId: rate.rateId })) setSelected(rate.rateId);
-                  }}
-                />
-              ))}
-            </ul>
-            {selected ? (
-              <ConfirmButton
-                size="md"
-                confirmLabel="Mua nhãn (tạo vận đơn ở hãng, có phí)"
-                loading={pending}
-                onConfirm={async () => {
-                  if (await run({ kind: "buyLabel", shipmentId, rateId: selected }, "Đã mua nhãn.")) setRates(null);
-                }}
-              >
-                Mua nhãn
-              </ConfirmButton>
-            ) : null}
-          </div>
-        ) : null}
-
-        {data.labelPurchaseStatus === LabelStatus.InProgress ? (
-          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-            <p className="text-sm">
-              Lần mua nhãn trước chưa rõ kết quả. Đối soát với hãng (sau ít phút) trước khi mua lại.
-            </p>
-            <Button
-              variant="outline"
-              disabled={pending}
-              onClick={() => run({ kind: "reconcile", shipmentId }, "Đã đối soát với hãng.")}
-            >
-              Đối soát nhãn
-            </Button>
-          </div>
-        ) : null}
+        <ShipmentLabelPanel shipmentId={shipmentId} shipment={data} pending={pending} run={run} />
       </CardContent>
     </Card>
-  );
-}
-
-function RateRow({ rate, checked, onSelect }: { rate: Rate; checked: boolean; onSelect: () => void }) {
-  return (
-    <li>
-      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm has-[:checked]:border-ink">
-        <span className="flex items-center gap-2">
-          <input type="radio" name="rate" checked={checked} onChange={onSelect} />
-          <span>
-            <span className="font-medium">{rate.carrier}</span> · {rate.service}
-            {rate.deliveryDays ? <span className="text-muted-foreground"> · {rate.deliveryDays} ngày</span> : null}
-          </span>
-        </span>
-        <span className="font-semibold">{formatMoney(rate.rate, rate.currency)}</span>
-      </label>
-    </li>
   );
 }
 
