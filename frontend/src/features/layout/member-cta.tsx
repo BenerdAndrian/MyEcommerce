@@ -20,8 +20,8 @@ export function MemberCta() {
         </p>
       </div>
       <Button asChild size="lg">
-        <Link href={user ? "/account" : "/login"}>
-          {user ? "Tài khoản của tôi" : "Đăng nhập / Đăng ký"} <ArrowRight />
+        <Link href={user ? "/account" : "/register"}>
+          {user ? "Tài khoản của tôi" : "Đăng ký thành viên"} <ArrowRight />
         </Link>
       </Button>
     </div>
