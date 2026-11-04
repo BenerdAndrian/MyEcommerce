@@ -16,7 +16,7 @@ Mỗi bước là một luồng hoàn chỉnh, demo được ngay; trạng thái
 | 7 | Sau bán | Yêu cầu đổi / trả, gửi hàng trả, thanh toán phí (nếu có) | Duyệt, nhận hàng, kiểm hàng, gửi hàng thay thế / gửi lại | AfterSales, AfterSaleAddOn | 🟨 khách: gửi yêu cầu (trả / đổi, ảnh, cách gửi, địa chỉ), danh sách, chi tiết (vận đơn, khoản thu + VNPay, khai mã tự gửi, hủy) xong — chưa thử với đơn đã giao thật; quản trị chưa |
 | 8 | Hoàn tiền | Trạng thái hoàn tiền trong đơn | Nghĩa vụ hoàn tiền: duyệt, gửi cổng, xác nhận có mã tham chiếu | PaymentRefund | 🟨 khách: khối Hoàn tiền trong chi tiết đơn (backend thêm API chỉ đọc) xong; quản trị chưa |
 | 9 | Khuyến mãi | Voucher của tôi, hạng thành viên / điểm | Chương trình (campaign), khuyến mãi, voucher, coupon, hạng | Campaign, Promotion, Voucher, Coupon, Ranking | 🟨 khách: ví voucher + trang thành viên xong; quản trị chưa |
-| 10 | Đánh giá | Viết / xem đánh giá, bình luận (chỉ người đã mua) | Kiểm duyệt, báo cáo vi phạm | Rating, Comment, Report | ⬜ |
+| 10 | Đánh giá | Viết / xem đánh giá, bình luận (chỉ người đã mua) | Kiểm duyệt, báo cáo vi phạm | Rating, Comment, Report | 🟨 khách: sao + bình luận + trả lời + ảnh + thích ở trang sản phẩm xong (chưa thử với người đã mua); quản trị chưa |
 | 11 | Thông báo + chat | Chuông thông báo (SignalR), chat với shop | Hộp chat nhân viên | Notification, Chat | ⬜ |
 | 12 | Báo cáo + cấu hình | — | Thống kê doanh thu, hóa đơn điện tử, cài đặt kinh doanh, tỷ giá | Statistics, SalesInvoices, Settings, ExchangeRate | ⬜ |
 
