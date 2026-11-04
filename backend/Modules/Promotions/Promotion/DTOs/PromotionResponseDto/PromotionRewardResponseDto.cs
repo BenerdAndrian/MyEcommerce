@@ -8,6 +8,9 @@ public class PromotionRewardResponseDto
 
     public decimal? MaxDiscountAmount { get; set; }
 
+    // Áp trên tổng / từng sản phẩm: màn sửa cần giá trị này (thiếu → sửa khuyến mãi làm mất phạm vi đã chọn)
+    public RewardApplicationScope? RewardApplicationScope { get; set; }
+
     // Quà tặng (sản phẩm + số lượng)
     public int? ProductVariantId { get; set; }
     public int? ProductId { get; set; }

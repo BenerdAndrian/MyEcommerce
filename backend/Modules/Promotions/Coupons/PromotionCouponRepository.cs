@@ -46,7 +46,7 @@ public class PromotionCouponRepository : BaseRepository<PromotionCoupon>, IPromo
             .ToListAsync();
     }
 
-    public async Task<List<PromotionCoupon>> QueryCoupons(QueryCouponDto dto)
+    public async Task<PagedResult<PromotionCoupon>> QueryCoupons(QueryCouponDto dto)
     {
         IQueryable<PromotionCoupon> query = _dbSet.AsNoTracking();
 
@@ -75,10 +75,7 @@ public class PromotionCouponRepository : BaseRepository<PromotionCoupon>, IPromo
             },
             x => x.Id);
 
-        // PAGINATION
-        return await query
-            .Skip((dto.CurrentPage - 1) * dto.PageSize)
-            .Take(dto.PageSize)
-            .ToListAsync();
+        // PAGINATION (cùng dạng PagedResult với mọi danh sách khác)
+        return await query.ToPagedResultAsync(dto.CurrentPage, dto.PageSize);
     }
 }

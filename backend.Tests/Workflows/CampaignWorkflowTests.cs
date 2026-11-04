@@ -40,6 +40,8 @@ public class CampaignWorkflowTests
         await using (var db = app.CreateDbContext())
             id = (await db.Set<es.Campaign>().SingleAsync(x => x.Title == "Thu 2026")).Id;
         Assert.NotNull(created);
+        // Ngày tạo được ghi (trước đây 0001-01-01)
+        Assert.True(created.CreatedAt > DateTime.UtcNow.AddMinutes(-5));
 
         // Mô tả bỏ trống khi tạo: lưu rỗng (trước: 500 vì cột NOT NULL)
         var noDescription = Dto("Đông 2026");

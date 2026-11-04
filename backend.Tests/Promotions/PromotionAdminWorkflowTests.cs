@@ -72,7 +72,7 @@ public class PromotionAdminWorkflowTests
                 new() { PromotionRuleType = PromotionRuleType.Quantity, PromotionOperator = PromotionOperator.GreaterThanOrEqual, Value = 2 }
             ],
             PromotionTargets = [new() { ProductId = 1 }, new() { CategoryId = 1 }],
-            PromotionRewards = [new() { PromotionRewardTypes = PromotionRewardTypes.DiscountPercentage, Value = 15, MaxDiscountAmount = 20000 }]
+            PromotionRewards = [new() { PromotionRewardTypes = PromotionRewardTypes.DiscountPercentage, RewardApplicationScope = RewardApplicationScope.PerUnit, Value = 15, MaxDiscountAmount = 20000 }]
         };
         await Svc(app, s => s.UpdatePromotion(created.PromotionId, update));
 
@@ -99,7 +99,8 @@ public class PromotionAdminWorkflowTests
 
         var detail = await Svc(app, s => s.GetPromotionById(created.PromotionId));
         Assert.Equal(2, detail.PromotionRules.Count);
-        Assert.Single(detail.PromotionRewards);
+        // Phạm vi áp thưởng trả về để màn sửa giữ đúng (trước đây thiếu → sửa lại thành "trên tổng")
+        Assert.Equal(RewardApplicationScope.PerUnit, Assert.Single(detail.PromotionRewards).RewardApplicationScope);
         Assert.Equal(2, detail.PromotionTargets.Count);
         Assert.Contains(detail.PromotionTargets, x => x.ProductName != null);
     }

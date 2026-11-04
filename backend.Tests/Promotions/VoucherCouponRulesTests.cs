@@ -335,7 +335,21 @@ public class VoucherCouponRulesTests
         await using var app = s.App;
         var coupons = (IServiceProvider sp) => sp.GetRequiredService<ICouponService>();
 
-        Assert.Contains(await app.RunAsync(sp => coupons(sp).GetAllCoupons(new QueryCouponDto { SortBy = "UsedCount", Descending = true })), x => x.PromotionCouponId == s.CouponId);
+        // Danh sách coupon trả PagedResult như mọi danh sách khác
+        var page = await app.RunAsync(sp => coupons(sp).GetAllCoupons(new QueryCouponDto { SortBy = "UsedCount", Descending = true }));
+        Assert.Contains(page.Items, x => x.PromotionCouponId == s.CouponId);
+        Assert.Equal(1, page.CurrentPage);
+        Assert.True(page.TotalItems >= 1);
+
+        // Danh sách khuyến mãi có trạng thái / thời gian / ưu tiên cho màn quản trị
+        var promotions = await app.RunAsync(sp => sp.GetRequiredService<IPromotionService>().GetAllPromotions(new QueryPromotionDto { Search = "USER1K" }));
+        var listed = Assert.Single(promotions.Items);
+        Assert.True(listed.IsActive);
+        Assert.True(listed.IsUserAppliedPromotion);
+        Assert.Equal(1, listed.Priority);
+        Assert.Equal(100, listed.UsageLimit);
+        Assert.NotNull(listed.EndedAt);
+        Assert.True(listed.StartedAt < listed.EndedAt);
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).GetAllCoupons(new QueryCouponDto { SortBy = "Password" })));
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).GetAllCoupons(new QueryCouponDto { PageSize = 0 })));
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => coupons(sp).GetAllCoupons(new QueryCouponDto { CurrentPage = 0 })));

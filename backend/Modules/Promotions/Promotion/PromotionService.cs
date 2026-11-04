@@ -75,7 +75,7 @@ public class PromotionService : IPromotionService
         if (promotion == null)
         {
             throw new NotFoundException(
-                "Không tìm thấy promotion.");
+                "Không tìm thấy khuyến mãi.");
         }
 
         return _mapper.Map<PromotionDetailResponseDto>(
@@ -118,7 +118,7 @@ public class PromotionService : IPromotionService
             dto.PromotionCode))
     {
         throw new ConflictException(
-            "Promotion code đã tồn tại.");
+            "Mã khuyến mãi đã tồn tại.");
     }
 
     if (await _promotionRepository
@@ -126,7 +126,7 @@ public class PromotionService : IPromotionService
             dto.PromotionName))
     {
         throw new ConflictException(
-            "Tên Promotion đã tồn tại.");
+            "Tên khuyến mãi đã tồn tại.");
     }
 
     var promotion =
@@ -181,7 +181,7 @@ public class PromotionService : IPromotionService
     if (promotion == null)
     {
         throw new NotFoundException(
-            "Không tìm thấy promotion.");
+            "Không tìm thấy khuyến mãi.");
     }
 
     ValidatePromotionInfo(
@@ -212,7 +212,7 @@ public class PromotionService : IPromotionService
             id))
     {
         throw new ConflictException(
-            "Promotion code đã tồn tại.");
+            "Mã khuyến mãi đã tồn tại.");
     }
 
     if (await _promotionRepository
@@ -221,7 +221,7 @@ public class PromotionService : IPromotionService
             id))
     {
         throw new ConflictException(
-            "Tên Promotion đã tồn tại.");
+            "Tên khuyến mãi đã tồn tại.");
     }
 
     // Lượt đang giữ chỗ (đơn chưa xong) cũng là lượt đã cấp
@@ -230,7 +230,7 @@ public class PromotionService : IPromotionService
         promotion.UsedCount + promotion.Reserve)
     {
         throw new BadRequestException(
-            "UsageLimit không thể nhỏ hơn số lượt đã dùng và đang giữ chỗ.");
+            "Giới hạn lượt dùng không được nhỏ hơn số lượt đã dùng và đang giữ chỗ.");
     }
 
     // =============================================
@@ -344,13 +344,13 @@ public class PromotionService : IPromotionService
         if (promotion == null)
         {
             throw new NotFoundException(
-                "Không tìm thấy promotion.");
+                "Không tìm thấy khuyến mãi.");
         }
 
         if (promotion.UsedCount > 0 || promotion.Reserve > 0)
         {
             throw new BadRequestException(
-                "Promotion đã được sử dụng hoặc đang giữ chỗ cho đơn hàng, không thể xóa.");
+                "Khuyến mãi đã được dùng hoặc đang giữ chỗ cho đơn hàng nên không xóa được, chỉ tắt được.");
         }
 
         _promotionRepository
@@ -374,13 +374,13 @@ public class PromotionService : IPromotionService
         if (promotion == null)
         {
             throw new NotFoundException(
-                "Không tìm thấy promotion.");
+                "Không tìm thấy khuyến mãi.");
         }
 
         if (promotion.IsActive)
         {
             throw new BadRequestException(
-                "Promotion đang active.");
+                "Khuyến mãi đang bật rồi.");
         }
 
         if (promotion.UsageLimit.HasValue &&
@@ -388,7 +388,7 @@ public class PromotionService : IPromotionService
             promotion.UsageLimit.Value)
         {
             throw new BadRequestException(
-                "Promotion đã hết lượt sử dụng.");
+                "Khuyến mãi đã hết lượt sử dụng.");
         }
 
         if (promotion.EndedAt.HasValue &&
@@ -396,7 +396,7 @@ public class PromotionService : IPromotionService
             DateTime.UtcNow)
         {
             throw new BadRequestException(
-                "Promotion đã hết hạn.");
+                "Khuyến mãi đã hết hạn.");
         }
 
         promotion.IsActive = true;
@@ -421,13 +421,13 @@ public class PromotionService : IPromotionService
         if (promotion == null)
         {
             throw new NotFoundException(
-                "Không tìm thấy promotion.");
+                "Không tìm thấy khuyến mãi.");
         }
 
         if (!promotion.IsActive)
         {
             throw new BadRequestException(
-                "Promotion đã bị vô hiệu.");
+                "Khuyến mãi đang tắt rồi.");
         }
 
         promotion.IsActive = false;
@@ -502,7 +502,7 @@ public class PromotionService : IPromotionService
             usageLimit.Value <= 0)
         {
             throw new BadRequestException(
-                "UsageLimit phải lớn hơn 0.");
+                "Giới hạn lượt dùng phải lớn hơn 0.");
         }
 
         if (priority < 0)
@@ -514,7 +514,7 @@ public class PromotionService : IPromotionService
         if (startedAt == default)
         {
             throw new BadRequestException(
-                "StartedAt không hợp lệ.");
+                "Thời gian bắt đầu không hợp lệ.");
         }
 
         if (unlimited)
@@ -522,7 +522,7 @@ public class PromotionService : IPromotionService
             if (endedAt.HasValue)
             {
                 throw new BadRequestException(
-                    "Promotion không giới hạn thời gian không được có EndedAt.");
+                    "Khuyến mãi không giới hạn thời gian thì không đặt ngày kết thúc.");
             }
 
             return;
@@ -531,13 +531,13 @@ public class PromotionService : IPromotionService
         if (!endedAt.HasValue)
         {
             throw new BadRequestException(
-                "Promotion có thời hạn phải có EndedAt.");
+                "Khuyến mãi có thời hạn phải có ngày kết thúc.");
         }
 
         if (startedAt >= endedAt.Value)
         {
             throw new BadRequestException(
-                "StartedAt phải nhỏ hơn EndedAt.");
+                "Thời gian bắt đầu phải trước thời gian kết thúc.");
         }
     }
 
@@ -554,14 +554,14 @@ public class PromotionService : IPromotionService
         !logicalOperator.HasValue)
     {
         throw new BadRequestException(
-            "Promotion có từ 2 rule trở lên phải có LogicalOperator.");
+            "Có từ 2 điều kiện trở lên thì phải chọn cách kết hợp (tất cả / một trong).");
     }
 
     if (rules.Count <= 1 &&
         logicalOperator.HasValue)
     {
         throw new BadRequestException(
-            "LogicalOperator chỉ được sử dụng khi promotion có ít nhất 2 rule.");
+            "Chỉ chọn cách kết hợp điều kiện khi có từ 2 điều kiện trở lên.");
     }
 
     foreach (var rule in rules)
@@ -606,7 +606,7 @@ private static void ValidateRule(
         targets.Count == 0)
     {
         throw new BadRequestException(
-            "Điều kiện số lượng/giá trị sản phẩm cần ít nhất một đối tượng áp dụng (target).");
+            "Điều kiện số lượng / tiền của sản phẩm cần ít nhất một đối tượng áp dụng.");
     }
 
     switch (rule.PromotionRuleType)
@@ -621,7 +621,7 @@ private static void ValidateRule(
 
         default:
             throw new BadRequestException(
-                $"PromotionRuleType '{rule.PromotionRuleType}' không được hỗ trợ.");
+                $"Loại điều kiện {(int)rule.PromotionRuleType} không được hỗ trợ.");
     }
 }
 
@@ -637,12 +637,12 @@ private static void ValidateRule(
             var variant =
                 await _productVariantRepository.GetByIdAsync(reward.ProductVariantId!.Value)
                 ?? throw new BadRequestException(
-                    $"Không tìm thấy variant quà tặng {reward.ProductVariantId}.");
+                    $"Không tìm thấy phiên bản quà tặng #{reward.ProductVariantId}.");
 
             if (reward.ProductId.HasValue && reward.ProductId != variant.ProductID)
             {
                 throw new BadRequestException(
-                    "ProductId của quà tặng không khớp với variant.");
+                    "Sản phẩm quà tặng không khớp với phiên bản đã chọn.");
             }
 
             reward.ProductId = variant.ProductID;
@@ -655,7 +655,7 @@ private static void ValidateRule(
         if (rewards.Count == 0)
         {
             throw new BadRequestException(
-                "Promotion phải có ít nhất một reward.");
+                "Khuyến mãi cần ít nhất một phần thưởng.");
         }
 
         foreach (var reward in rewards)
@@ -671,28 +671,28 @@ private static void ValidateRule(
             reward.ProductId <= 0)
         {
             throw new BadRequestException(
-                "ProductId không hợp lệ.");
+                "Sản phẩm không hợp lệ.");
         }
 
         if (reward.Value.HasValue &&
             reward.Value.Value < 0)
         {
             throw new BadRequestException(
-                "Reward Value không được nhỏ hơn 0.");
+                "Giá trị phần thưởng không được âm.");
         }
 
         if (reward.MaxDiscountAmount.HasValue &&
             reward.MaxDiscountAmount.Value <= 0)
         {
             throw new BadRequestException(
-                "MaxDiscountAmount phải lớn hơn 0.");
+                "Mức giảm tối đa phải lớn hơn 0.");
         }
 
         if (reward.Quantity.HasValue &&
             reward.Quantity.Value <= 0)
         {
             throw new BadRequestException(
-                "ProductQuantity phải lớn hơn 0.");
+                "Số lượng quà phải lớn hơn 0.");
         }
 
         if (reward.PromotionRewardTypes
@@ -743,7 +743,7 @@ private static void ValidateRule(
                 reward.ProductId.HasValue)
             {
                 throw new BadRequestException(
-                    "FreeShipping không được có Value, ProductId, CategoryId hoặc ProductQuantity.");
+                    "Miễn phí vận chuyển không kèm số tiền, sản phẩm hay số lượng.");
             }
         }
 
@@ -754,19 +754,19 @@ private static void ValidateRule(
                 reward.ProductVariantId <= 0)
             {
                 throw new BadRequestException(
-                    "Gifting phải có ProductVariantId của quà tặng.");
+                    "Tặng quà cần chọn phiên bản quà tặng.");
             }
 
             if (!reward.Quantity.HasValue ||
                 reward.Quantity <= 0)
             {
                 throw new BadRequestException(
-                    "Gifting phải có ProductQuantity lớn hơn 0.");
+                    "Tặng quà cần số lượng lớn hơn 0.");
             }
         }
         if(reward.RewardApplicationScope == RewardApplicationScope.Total && reward.PromotionRewardTypes == PromotionRewardTypes.DiscountFixedPrice && reward.MaxDiscountAmount.HasValue)
         {
-            throw new BadRequestException("giảm giá total scope đã có value, không cần MaxDiscount làm gì nữa.");
+            throw new BadRequestException("Giảm số tiền trên tổng đã là mức cố định nên không đặt mức giảm tối đa.");
         }
     }
 
@@ -792,35 +792,35 @@ private static void ValidateRule(
             if (count != 1)
             {
                 throw new BadRequestException(
-                    "Mỗi PromotionTarget phải có đúng một trong ProductVariantId, ProductId, CategoryId hoặc TagId.");
+                    "Mỗi đối tượng áp dụng chỉ chọn đúng một: phiên bản, sản phẩm, danh mục hoặc tag.");
             }
 
             if (target.ProductVariantId <= 0 &&
                 target.ProductVariantId.HasValue)
             {
                 throw new BadRequestException(
-                    "ProductVariantId không hợp lệ.");
+                    "Phiên bản không hợp lệ.");
             }
 
             if (target.ProductId <= 0 &&
                 target.ProductId.HasValue)
             {
                 throw new BadRequestException(
-                    "ProductId không hợp lệ.");
+                    "Sản phẩm không hợp lệ.");
             }
 
             if (target.CategoryId <= 0 &&
                 target.CategoryId.HasValue)
             {
                 throw new BadRequestException(
-                    "CategoryId không hợp lệ.");
+                    "Danh mục không hợp lệ.");
             }
 
             if (target.TagId <= 0 &&
                 target.TagId.HasValue)
             {
                 throw new BadRequestException(
-                    "TagId không hợp lệ.");
+                    "Tag không hợp lệ.");
             }
         }
     }
@@ -915,7 +915,7 @@ private static void ValidateRule(
         if (exists == null)
         {
             throw new NotFoundException(
-                "Không tìm thấy promotion.");
+                "Không tìm thấy khuyến mãi.");
         }
     }
     private bool IsTargetMatched(

@@ -12,5 +12,5 @@ public interface IPromotionCouponRepository : IBaseRepository<PromotionCoupon>
 
     Task<List<PromotionCoupon>> GetCouponsByPromotionId(int promotionId);
 
-    Task<List<PromotionCoupon>> QueryCoupons(QueryCouponDto dto);
+    Task<PagedResult<PromotionCoupon>> QueryCoupons(QueryCouponDto dto);
 }

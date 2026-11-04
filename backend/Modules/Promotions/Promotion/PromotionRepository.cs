@@ -248,7 +248,15 @@ public class PromotionRepository
             PromotionName = x.PromotionName,
             Description = x.Description,
             UsedCount = x.UsedCount,
-            CreatedAt = x.CreatedAt
+            CreatedAt = x.CreatedAt,
+            IsActive = x.IsActive,
+            StartedAt = x.StartedAt,
+            EndedAt = x.EndedAt,
+            Priority = x.Priority,
+            IsStackable = x.IsStackable,
+            IsUserAppliedPromotion = x.IsUserAppliedPromotion,
+            Channels = x.Channels,
+            UsageLimit = x.UsageLimit
         })
         .ToPagedResultAsync(
             dto.CurrentPage,

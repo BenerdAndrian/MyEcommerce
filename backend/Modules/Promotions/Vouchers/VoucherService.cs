@@ -582,7 +582,7 @@ public class VoucherService : IVoucherService
         if (dto.PromotionId <= 0)
         {
             throw new BadRequestException(
-                "PromotionId không hợp lệ.");
+                "Chương trình khuyến mãi không hợp lệ.");
         }
 
         if (dto.UsageLimit < 0)
@@ -608,7 +608,7 @@ public class VoucherService : IVoucherService
         if (dto.StartedAt == default)
         {
             throw new BadRequestException(
-                "StartedAt không hợp lệ.");
+                "Thời gian bắt đầu không hợp lệ.");
         }
 
         ValidateTime(
@@ -638,7 +638,7 @@ public class VoucherService : IVoucherService
         if (dto.StartedAt == default)
         {
             throw new BadRequestException(
-                "StartedAt không hợp lệ.");
+                "Thời gian bắt đầu không hợp lệ.");
         }
 
         ValidateTime(
@@ -655,35 +655,35 @@ public class VoucherService : IVoucherService
         if (startedAt == default)
         {
             throw new BadRequestException(
-                "StartedAt không hợp lệ.");
+                "Thời gian bắt đầu không hợp lệ.");
         }
 
         if (endedAt.HasValue &&
             startedAt >= endedAt.Value)
         {
             throw new BadRequestException(
-                "StartedAt phải nhỏ hơn EndedAt.");
+                "Thời gian bắt đầu phải trước thời gian kết thúc.");
         }
 
         if (validTimeDays.HasValue &&
             validTimeDays.Value <= TimeSpan.Zero)
         {
             throw new BadRequestException(
-                "ValidTimeDays phải lớn hơn 0.");
+                "Số ngày hiệu lực sau khi cấp phải lớn hơn 0.");
         }
 
         if (endedAt.HasValue &&
             validTimeDays.HasValue)
         {
             throw new BadRequestException(
-                "Voucher không được đồng thời có EndedAt và ValidTimeDays.");
+                "Voucher chỉ dùng một trong hai: ngày kết thúc hoặc số ngày hiệu lực sau khi cấp.");
         }
 
         if (!endedAt.HasValue &&
             !validTimeDays.HasValue)
         {
             throw new BadRequestException(
-                "Voucher phải có EndedAt hoặc ValidTimeDays.");
+                "Voucher cần ngày kết thúc hoặc số ngày hiệu lực sau khi cấp.");
         }
     }
 
@@ -696,7 +696,7 @@ public class VoucherService : IVoucherService
         if (startedAt < promotion.StartedAt)
         {
             throw new BadRequestException(
-                "Voucher không được bắt đầu trước Promotion.");
+                "Voucher không được bắt đầu trước khuyến mãi.");
         }
 
         // Promotion có thời hạn cố định
@@ -705,20 +705,20 @@ public class VoucherService : IVoucherService
             if (!endedAt.HasValue)
             {
                 throw new BadRequestException(
-                    "Voucher thuộc promotion có thời hạn phải có EndedAt.");
+                    "Khuyến mãi có ngày kết thúc nên voucher phải có ngày kết thúc.");
             }
 
             if (endedAt.Value >
                 promotion.EndedAt.Value)
             {
                 throw new BadRequestException(
-                    "Thời gian kết thúc của voucher không được vượt quá thời gian kết thúc của promotion.");
+                    "Voucher không được kết thúc sau khuyến mãi.");
             }
 
             if (validTimeDays.HasValue)
             {
                 throw new BadRequestException(
-                    "Voucher thuộc promotion có thời hạn không được sử dụng ValidTimeDays.");
+                    "Khuyến mãi có ngày kết thúc nên voucher không dùng số ngày hiệu lực sau khi cấp.");
             }
 
             return;
@@ -728,13 +728,13 @@ public class VoucherService : IVoucherService
         if (!validTimeDays.HasValue)
         {
             throw new BadRequestException(
-                "Promotion không có thời hạn nên voucher phải sử dụng ValidTimeDays.");
+                "Khuyến mãi không giới hạn thời gian nên voucher cần số ngày hiệu lực sau khi cấp.");
         }
 
         if (endedAt.HasValue)
         {
             throw new BadRequestException(
-                "Promotion không có thời hạn nên voucher không được có EndedAt.");
+                "Khuyến mãi không giới hạn thời gian nên voucher không đặt ngày kết thúc.");
         }
     }
 
