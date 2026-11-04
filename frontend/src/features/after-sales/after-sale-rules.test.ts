@@ -4,6 +4,7 @@ import {
   afterSaleActions,
   AfterSaleType,
   canRequestAfterSale,
+  exchangeTargetText,
   isCustomerPaidReason,
   reasonLabel,
   RequestStatus,
@@ -108,5 +109,12 @@ describe("afterSaleFormData", () => {
     expect(form.has("PickUpAddressId")).toBe(false);
     expect(form.has("Note")).toBe(false);
     expect(form.has("OrderItemId")).toBe(false);
+  });
+});
+
+describe("exchangeTargetText", () => {
+  it("tên + SKU khi backend trả, không thì mã phiên bản", () => {
+    expect(exchangeTargetText({ productVariantId: 3, exchangeQuantity: 2, productName: "Áo", sku: "AO-L" })).toBe("Áo (AO-L) × 2");
+    expect(exchangeTargetText({ productVariantId: 3, exchangeQuantity: 1, productName: null, sku: null })).toBe("Phiên bản #3 × 1");
   });
 });

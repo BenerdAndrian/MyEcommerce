@@ -187,6 +187,10 @@ public class AfterSalesRepository
             .Include(x => x.Item)
             .Include(x => x.ExchangeItem)
                 .ThenInclude(x => x!.AddOns)
+            // Tên + SKU của hàng đổi sang cho màn chi tiết (Admin / kho / khách)
+            .Include(x => x.ExchangeItem)
+                .ThenInclude(x => x!.ProductVariant)
+                    .ThenInclude(x => x.Product)
             .Include(x => x.AfterSalePickUpAddressSnapshot)
             .Include(x => x.AfterSaleDeliveryAddressSnapshot)
             .Include(x => x.Warehouse);

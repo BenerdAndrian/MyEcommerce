@@ -1,4 +1,5 @@
 using backend.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace backend.Tests.Workflows;
@@ -43,5 +44,20 @@ public class AfterSaleListQueryTests
         Assert.Equal(afterSaleId, Assert.Single(mine.Items).AfterSaleId);
         app.ActAs(OtherCustomerId, "Customer");
         Assert.Empty((await app.RunAsync(sp => AfterSales(sp).GetMyAfterSalesAsync(new() { Search = orderId.ToString() }, default))).Items);
+    }
+
+    [Fact]
+    public async Task Exchange_detail_names_the_replacement_product_and_sku()
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        await using var _ = app;
+        var afterSaleId = await AfterSaleLogisticsWorkflowTests.CreateExchangeAsync(app, orderId, toVariant: 3);
+        await app.ActAsAdminOperatorAsync(1);
+        var detail = await app.RunAsync(sp => AfterSales(sp).GetAfterSalesByIdAsync(afterSaleId, default));
+
+        await using var db = app.CreateDbContext();
+        var variant = await db.ProductVariants.AsNoTracking().Include(x => x.Product).SingleAsync(x => x.Id == 3);
+        Assert.Equal(variant.SKU, detail.AfterSaleExchangeItems.Sku);
+        Assert.Equal(variant.Product.ProductName, detail.AfterSaleExchangeItems.ProductName);
     }
 }

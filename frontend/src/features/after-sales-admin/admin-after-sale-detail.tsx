@@ -11,6 +11,7 @@ import { Alert, Skeleton } from "@/components/ui/feedback";
 import { Label, Select, Textarea } from "@/components/ui/input";
 import {
   AFTER_SALE_TYPE,
+  exchangeTargetText,
   AfterSaleType,
   INSPECTION_STATUS,
   reasonLabel,
@@ -115,7 +116,7 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
             />
             {d.afterSaleExchangeItems ? (
               <p>
-                Đổi sang: phiên bản #{d.afterSaleExchangeItems.productVariantId} × {d.afterSaleExchangeItems.exchangeQuantity}
+                Đổi sang: {exchangeTargetText(d.afterSaleExchangeItems)}
                 {d.afterSaleExchangeItems.addOns.length > 0
                   ? ` · kèm ${d.afterSaleExchangeItems.addOns.map((a) => a.name).join(", ")}`
                   : ""}

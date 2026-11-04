@@ -119,3 +119,14 @@ export function afterSaleActions(input: AfterSaleActionInput) {
     pay: open && input.payments.some((p) => p.status === PaymentStatus.Pending),
   };
 }
+
+// Hàng đổi sang: tên + SKU (backend trả từ phiên bản); thiếu thì hiện mã phiên bản
+export function exchangeTargetText(item: {
+  productVariantId: number;
+  exchangeQuantity: number;
+  productName: string | null;
+  sku: string | null;
+}): string {
+  const name = item.productName ? `${item.productName}${item.sku ? ` (${item.sku})` : ""}` : `Phiên bản #${item.productVariantId}`;
+  return `${name} × ${item.exchangeQuantity}`;
+}

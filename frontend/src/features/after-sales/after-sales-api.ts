@@ -30,7 +30,12 @@ export type AfterSaleDetail = AfterSaleSummary & {
   inspectedAt: string | null;
   note: string | null;
   afterSaleItems: { orderItemId: number; productVariantId: number; returnQuantity: number } | null;
-  afterSaleExchangeItems: { productVariantId: number; exchangeQuantity: number } | null;
+  afterSaleExchangeItems: {
+    productVariantId: number;
+    exchangeQuantity: number;
+    productName: string | null;
+    sku: string | null;
+  } | null;
   inspectionStatus: InspectionStatusValue;
   inspectionNote: string | null;
 };

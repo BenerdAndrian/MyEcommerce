@@ -41,6 +41,9 @@ public class AfterSaleExchangeItemDto
 {
     public int ProductVariantId{set;get;}
     public int ExchangeQuantity{set;get;}
+    // Hàng đổi sang: tên sản phẩm + SKU phiên bản (để màn chi tiết không chỉ hiện mã)
+    public string? ProductName{set;get;}
+    public string? Sku{set;get;}
     // s15t: add-on của món thay thế (tính vào chênh lệch giá)
     public List<OrderItemAddOnResponseDto> AddOns{set;get;} = [];
 }

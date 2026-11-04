@@ -26026,10 +26026,14 @@
         "type": "object",
         "properties": {
           "providerReference": {
+            "maxLength": 100,
+            "minLength": 0,
             "type": "string",
             "nullable": true
           },
           "note": {
+            "maxLength": 500,
+            "minLength": 0,
             "type": "string",
             "nullable": true
           }
@@ -27306,10 +27310,14 @@
         "type": "object",
         "properties": {
           "reason": {
+            "maxLength": 500,
+            "minLength": 0,
             "type": "string",
             "nullable": true
           },
           "providerReference": {
+            "maxLength": 100,
+            "minLength": 0,
             "type": "string",
             "nullable": true
           }
@@ -28417,6 +28425,8 @@
         "type": "object",
         "properties": {
           "note": {
+            "maxLength": 500,
+            "minLength": 0,
             "type": "string",
             "nullable": true
           }

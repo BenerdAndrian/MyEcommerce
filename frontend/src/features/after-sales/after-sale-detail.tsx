@@ -15,6 +15,7 @@ import { formatDateTime, formatMoney } from "@/lib/format";
 import {
   AFTER_SALE_TYPE,
   afterSaleActions,
+  exchangeTargetText,
   AfterSaleType,
   INSPECTION_STATUS,
   PAYMENT_PURPOSE_LABEL,
@@ -82,6 +83,9 @@ export function AfterSaleDetailView({ id }: { id: number }) {
               </p>
             </div>
           </div>
+        ) : null}
+        {d.afterSaleExchangeItems ? (
+          <p className="text-sm">Đổi sang: {exchangeTargetText(d.afterSaleExchangeItems)}</p>
         ) : null}
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           <Info label="Lý do" value={reasonLabel(d.afterSaleType, d.afterSaleType === AfterSaleType.Return ? d.returnReason : d.exchangeReason)} />
