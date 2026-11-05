@@ -22,8 +22,11 @@ namespace es
         public string? FullName{set;get;}
 
         public string HashedPassword{set;get;}= null!;
-        // Chưa có ảnh đại diện lúc đăng ký
+        // Chưa có ảnh đại diện lúc đăng ký; tự đổi / gỡ qua IUserAvatarService
         public string? AvatarUrl{set;get;}
+        // PublicId trên Cloudinary để xóa ảnh cũ qua outbox khi thay / gỡ / đóng tài khoản (2026-11-05)
+        [StringLength(255)]
+        public string? AvatarPublicId{set;get;}
         public int RoleID{set;get;}
         [ForeignKey("RoleID")]
         public virtual Role Role{set;get;} = null!;

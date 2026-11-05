@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { z } from "zod";
 import { FormField } from "@/components/common/form-field";
@@ -14,7 +14,10 @@ import { formatDateTime } from "@/lib/format";
 import { applyServerErrors } from "@/lib/forms";
 import { useInvoiceProfile, useSaveInvoiceProfile } from "@/features/invoices/invoice-api";
 import { InvoiceBuyerForm } from "@/features/invoices/invoice-buyer-form";
-import { requestPhoneCode, useLinkPhone, useProfile, useUpdateProfile, type Profile } from "./profile-api";
+import { ConfirmButton } from "@/components/common/confirm-button";
+import { ProductImage } from "@/features/catalog/product-image";
+import { requestPhoneCode, useAvatar, useLinkPhone, useProfile, useUpdateProfile, type Profile } from "./profile-api";
+import { AVATAR_TYPES, avatarFileBlocker } from "./profile-rules";
 
 // Hồ sơ cá nhân: họ tên sửa tự do; SĐT đổi qua mã OTP gửi tới số mới; tên đăng nhập cố định; email ở trang Bảo mật
 export function ProfileForm() {
@@ -29,6 +32,7 @@ export function ProfileForm() {
         <p className="eyebrow">Tài khoản</p>
         <h1 className="display text-4xl">Hồ sơ</h1>
       </header>
+      <AvatarSection profile={profile.data} />
       <NameSection profile={profile.data} />
       <PhoneSection profile={profile.data} />
       <InvoiceProfileSection />
@@ -42,6 +46,93 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <p className="eyebrow">{title}</p>
       {children}
     </section>
+  );
+}
+
+// Ảnh đại diện: chọn ảnh → xem trước → lưu (tải lên) hoặc bỏ; gỡ ảnh hiện tại có xác nhận
+function AvatarSection({ profile }: { profile: Profile }) {
+  const { upload, remove } = useAvatar();
+  const input = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<{ file: File; preview: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const file = picked?.file ?? null;
+  const preview = picked?.preview ?? null;
+
+  // Ảnh xem trước là object URL: thu hồi khi đổi ảnh / rời trang
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  const setFile = (next: File | null) => setPicked(next ? { file: next, preview: URL.createObjectURL(next) } : null);
+  const choose = (selected: File | undefined) => {
+    setError(null);
+    if (!selected) return;
+    const blocker = avatarFileBlocker(selected);
+    if (blocker) return setError(blocker);
+    setFile(selected);
+  };
+  const run = async (action: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await action();
+      setFile(null);
+      if (input.current) input.current.value = "";
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+  const name = profile.fullName || profile.userName;
+
+  return (
+    <Section title="Ảnh đại diện">
+      <div className="flex flex-wrap items-center gap-4">
+        {preview ? (
+          // Xem trước ảnh trên máy (blob:) — không qua next/image
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={preview} alt="Ảnh đại diện mới" className="size-20 rounded-full object-cover" />
+        ) : (
+          <ProductImage src={profile.avatarUrl} alt={`Ảnh đại diện của ${name}`} sizes="80px" className="size-20 rounded-full" />
+        )}
+        <div className="flex flex-wrap gap-2">
+          <input
+            ref={input}
+            type="file"
+            accept={AVATAR_TYPES.join(",")}
+            className="sr-only"
+            id="avatar-file"
+            onChange={(e) => choose(e.target.files?.[0])}
+          />
+          {file ? (
+            <>
+              <Button loading={upload.isPending} onClick={() => file && run(() => upload.mutateAsync(file))}>
+                Lưu ảnh
+              </Button>
+              <Button variant="ghost" disabled={upload.isPending} onClick={() => setFile(null)}>
+                Hủy
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={() => input.current?.click()}>
+                {profile.avatarUrl ? "Đổi ảnh" : "Chọn ảnh"}
+              </Button>
+              {profile.avatarUrl ? (
+                <ConfirmButton
+                  confirmLabel="Gỡ ảnh đại diện"
+                  loading={remove.isPending}
+                  onConfirm={() => run(() => remove.mutateAsync())}
+                >
+                  Gỡ ảnh
+                </ConfirmButton>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">JPEG, PNG, WebP hoặc GIF, tối đa 2 MB.</p>
+      {error ? <Alert tone="danger" title={error} /> : null}
+      {upload.isSuccess && !file ? <Alert tone="success" title="Đã lưu ảnh đại diện." /> : null}
+    </Section>
   );
 }
 

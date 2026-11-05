@@ -22820,6 +22820,48 @@
         }
       }
     },
+    "/api/User/me/avatar": {
+      "put": {
+        "tags": [
+          "UserAvatar"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              },
+              "encoding": {
+                "file": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "UserAvatar"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/admin/users/{userId}/roles": {
       "get": {
         "tags": [
@@ -32906,6 +32948,9 @@
     },
     {
       "name": "UserAddress"
+    },
+    {
+      "name": "UserAvatar"
     },
     {
       "name": "UserRoles"

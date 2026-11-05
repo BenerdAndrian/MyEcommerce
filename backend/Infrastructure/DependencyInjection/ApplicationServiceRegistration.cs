@@ -275,6 +275,10 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IProductVariantService, ProductVariantService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IUserService, UserService>();
+        // Ảnh đại diện (2026-11-05): tự đổi / gỡ + xóa ảnh khi đóng tài khoản
+        services.Configure<UserAvatarOptions>(configuration.GetSection(UserAvatarOptions.Section));
+        services.AddScoped<IUserAvatarService, UserAvatarService>();
+        services.AddScoped<IAccountDataAnonymizer, UserAvatarPrivacy>();
         services.AddScoped<HubCallerPrincipal>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IInventoryService, InventoryService>();

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
+import { sendForm } from "@/lib/api/form";
 
 // Hồ sơ người dùng hiện tại (GET /api/User/me)
 export type Profile = {
@@ -34,6 +35,26 @@ export function useUpdateProfile() {
       (await api.PATCH("/api/User/me", { body: input })).data as unknown as Profile,
     onSuccess: (profile) => queryClient.setQueryData(PROFILE_QUERY_KEY, profile),
   });
+}
+
+// Ảnh đại diện: tải lên (multipart, trường "file") / gỡ; backend trả hồ sơ mới. Ảnh cũ backend tự hẹn xóa.
+export function useAvatar() {
+  const queryClient = useQueryClient();
+  const save = (profile: Profile) => queryClient.setQueryData(PROFILE_QUERY_KEY, profile);
+  return {
+    upload: useMutation({
+      mutationFn: (file: File) => {
+        const form = new FormData();
+        form.append("file", file);
+        return sendForm<Profile>("PUT", "/api/User/me/avatar", form);
+      },
+      onSuccess: save,
+    }),
+    remove: useMutation({
+      mutationFn: async () => (await api.DELETE("/api/User/me/avatar")).data as unknown as Profile,
+      onSuccess: save,
+    }),
+  };
 }
 
 // Đổi / gắn SĐT bằng OTP: xin mã → nhập mã. SĐT đã thuộc tài khoản khác → 409.

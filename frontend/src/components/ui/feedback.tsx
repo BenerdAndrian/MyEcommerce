@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 // Nhãn (Badge), hộp thông báo (Alert), khung chờ (Skeleton): các mảnh phản hồi trạng thái dùng chung.
 
 export const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide",
+  "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide",
   {
     variants: {
       tone: {

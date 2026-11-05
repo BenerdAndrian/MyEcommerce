@@ -15,7 +15,9 @@ public class UserProfile : Profile
             .ForMember(x => x.CreatedAt, opt => opt.Ignore())
             .ForMember(x => x.UpdatedAt, opt => opt.Ignore())
             .ForMember(x => x.HashedPassword, opt => opt.Ignore())
+            // Ảnh đại diện chỉ qua IUserAvatarService
             .ForMember(x => x.AvatarUrl, opt => opt.Ignore())
+            .ForMember(x => x.AvatarPublicId, opt => opt.Ignore())
             .ForMember(x => x.Role, opt => opt.Ignore())
             .ForMember(x => x.UserAddresses, opt => opt.Ignore())
             // Khóa / đóng tài khoản chỉ qua AccountStatusService (s15c)
@@ -42,7 +44,9 @@ public class UserProfile : Profile
             .ForMember(x => x.CreatedAt, opt => opt.Ignore())
             .ForMember(x => x.UpdatedAt, opt => opt.Ignore())
             .ForMember(x => x.HashedPassword, opt => opt.Ignore())
+            // Ảnh đại diện chỉ qua IUserAvatarService
             .ForMember(x => x.AvatarUrl, opt => opt.Ignore())
+            .ForMember(x => x.AvatarPublicId, opt => opt.Ignore())
             .ForMember(x => x.Role, opt => opt.Ignore())
             .ForMember(x => x.UserAddresses, opt => opt.Ignore())
             // Khóa / đóng tài khoản chỉ qua AccountStatusService (s15c)
