@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
-import type { AddOn, addOnPayload } from "./addon-rules";
+import type { AddOn, OverrideTarget, PackagingOverride, addOnPayload } from "./addon-rules";
 
 // Add-on (Admin): gắn với một sản phẩm hoặc dùng chung cho cả danh mục; sản phẩm có thể tắt add-on chung của danh mục
 const ADDONS_KEY = ["admin-addons"] as const;
@@ -67,4 +67,58 @@ export function useAddOnExclusions(productId: number) {
     onSuccess: (data) => queryClient.setQueryData(exclusionsKey(productId), data),
   });
   return { query, set };
+}
+
+// Quy cách ghi đè khi có add-on đóng gói (theo sản phẩm / phiên bản). GET trả mọi bản ghi của add-on.
+const overridesKey = (addOnId: number) => ["admin-addon-overrides", addOnId] as const;
+
+export function useAddOnPackagingOverrides(addOnId: number) {
+  return useQuery({
+    queryKey: overridesKey(addOnId),
+    queryFn: async () =>
+      (
+        await api.GET("/api/admin/addons/{addOnId}/packaging-overrides", { params: { path: { addOnId } } })
+      ).data as unknown as PackagingOverride[],
+  });
+}
+
+export function useAddOnPackagingOverrideMutations(addOnId: number) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: overridesKey(addOnId) });
+  return {
+    save: useMutation({
+      mutationFn: async ({
+        target,
+        body,
+      }: {
+        target: OverrideTarget;
+        body: { weight: number; length: number; width: number; height: number };
+      }) => {
+        if (target.kind === "product")
+          await api.PUT("/api/admin/addons/{addOnId}/packaging-overrides/products/{productId}", {
+            params: { path: { addOnId, productId: target.id } },
+            body,
+          });
+        else
+          await api.PUT("/api/admin/addons/{addOnId}/packaging-overrides/variants/{productVariantId}", {
+            params: { path: { addOnId, productVariantId: target.id } },
+            body,
+          });
+      },
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: async (target: OverrideTarget) => {
+        if (target.kind === "product")
+          await api.DELETE("/api/admin/addons/{addOnId}/packaging-overrides/products/{productId}", {
+            params: { path: { addOnId, productId: target.id } },
+          });
+        else
+          await api.DELETE("/api/admin/addons/{addOnId}/packaging-overrides/variants/{productVariantId}", {
+            params: { path: { addOnId, productVariantId: target.id } },
+          });
+      },
+      onSuccess: refresh,
+    }),
+  };
 }

@@ -196,3 +196,53 @@ export function addOnPayload(form: AddOnForm) {
       : [],
   };
 }
+
+// ---- Quy cách khi khách chọn add-on đóng gói (hộp quà…) cho đúng sản phẩm / phiên bản ----
+// Backend (AddOnPackagingRules.Resolve): bản ghi đè = quy cách 1 đơn vị ĐẦY ĐỦ (hàng + hộp) khi có add-on;
+// phiên bản có bản ghi riêng thắng bản ghi chung của sản phẩm; không có → dùng thông số chung của add-on.
+export type PackagingOverride = {
+  overrideId: number;
+  addOnId: number;
+  productId: number | null;
+  productVariantId: number | null;
+  weight: number;
+  length: number;
+  width: number;
+  height: number;
+};
+
+export type OverrideTarget = { kind: "product"; id: number } | { kind: "variant"; id: number };
+
+// Add-on đóng gói đang áp dụng cho sản phẩm: riêng của sản phẩm + dùng chung của danh mục chưa bị tắt
+export function packagingAddOnsFor(own: readonly AddOn[], shared: readonly AddOn[], excludedIds: ReadonlySet<number>): AddOn[] {
+  return [...own, ...shared.filter((addOn) => !excludedIds.has(addOn.addOnId))].filter(
+    (addOn) => addOn.packagingEffect !== 0,
+  );
+}
+
+export function overrideFor(overrides: readonly PackagingOverride[], target: OverrideTarget): PackagingOverride | undefined {
+  return overrides.find((o) =>
+    target.kind === "variant" ? o.productVariantId === target.id : o.productId === target.id && o.productVariantId === null,
+  );
+}
+
+// Thông số chung của add-on khi chưa có bản ghi đè (để Admin biết đang dùng gì)
+// (Thay: kích thước hộp + cân hàng cộng cân hộp; Cộng thêm theo từng cái: cộng cả cân và kích thước; theo dòng: chỉ cân, chia đều)
+export function addOnPackagingText(
+  addOn: Pick<
+    AddOn,
+    "packagingEffect" | "pricingBasis" | "packagingWeight" | "packagingLength" | "packagingWidth" | "packagingHeight"
+  >,
+): string {
+  const size = `${addOn.packagingLength}×${addOn.packagingWidth}×${addOn.packagingHeight} cm`;
+  if (addOn.packagingEffect === 2) return `hộp ${size}, cân = hàng + ${addOn.packagingWeight} g`;
+  if (addOn.pricingBasis === 1) return `cộng ${addOn.packagingWeight} g cho cả dòng`;
+  return `mỗi cái cộng ${addOn.packagingWeight} g và ${size}`;
+}
+
+// Cùng luật AddOnPackagingRules.ValidateOverride: cả 4 số > 0
+export function overrideBlocker(values: { weight: string; length: string; width: string; height: string }): string | null {
+  return Object.values(values).every((v) => Number(v) > 0)
+    ? null
+    : "Quy cách ghi đè cần cân nặng (gram) và kích thước (cm) lớn hơn 0.";
+}
