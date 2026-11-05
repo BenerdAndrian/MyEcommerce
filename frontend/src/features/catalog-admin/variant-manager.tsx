@@ -23,14 +23,19 @@ import {
   type AdminOption,
   type AdminVariant,
 } from "./variant-rules";
-import { SKU_MAX } from "./product-rules";
+import { CategoryAttributeFields } from "./category-attribute-fields";
+import { useCategoryTemplates } from "./product-admin-api";
+import { SKU_MAX, attributesOfLevel, toAttributeInputs, type CategoryAttribute } from "./product-rules";
 
 type Run = (action: VariantAction, done: string) => Promise<boolean>;
 
 // Option (màu, size…) và phiên bản (thứ thật sự được bán: giá, SKU, mã vạch) của một sản phẩm.
 // Luật tổ hợp (mỗi phiên bản đủ mọi option, không trùng tổ hợp, giới hạn số tổ hợp) do backend kiểm; màn hình báo lỗi backend.
-export function VariantManager({ productId }: { productId: number }) {
+export function VariantManager({ productId, categoryId }: { productId: number; categoryId: number }) {
   const options = useProductOptions(productId);
+  // Thông số cấp phiên bản của danh mục: nhập khi tạo phiên bản (bắt buộc thì backend chặn nếu thiếu)
+  const templates = useCategoryTemplates(categoryId);
+  const variantAttributes = attributesOfLevel(templates.data?.attributes ?? [], 1);
   const variants = useProductVariants(productId);
   const action = useVariantAction(productId);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
@@ -41,7 +46,9 @@ export function VariantManager({ productId }: { productId: number }) {
       const result = await action.mutateAsync(input);
       setMessage({
         tone: "success",
-        text: result ? `Đã tạo ${result.created.length} phiên bản, bỏ qua ${result.skippedExisting} tổ hợp đã có.` : done,
+        text: result
+          ? `Đã tạo ${result.created.length} phiên bản, bỏ qua ${result.skippedExisting} tổ hợp đã có.`
+          : done,
       });
       return true;
     } catch (error) {
@@ -60,9 +67,9 @@ export function VariantManager({ productId }: { productId: number }) {
       {message ? <Alert tone={message.tone} title={message.text} /> : null}
       <OptionsCard options={optionList} hasVariants={variants.data.length > 0} pending={action.isPending} run={run} />
       {optionList.length > 0 ? (
-        <GenerateCard options={optionList} pending={action.isPending} run={run} />
+        <GenerateCard options={optionList} attributes={variantAttributes} pending={action.isPending} run={run} />
       ) : variants.data.length === 0 ? (
-        <DefaultVariantCard pending={action.isPending} run={run} />
+        <DefaultVariantCard attributes={variantAttributes} pending={action.isPending} run={run} />
       ) : null}
       <VariantsCard options={optionList} variants={variants.data} pending={action.isPending} run={run} />
     </div>
@@ -89,7 +96,9 @@ function OptionsCard({
     <Card>
       <CardHeader>
         <CardTitle>Tùy chọn</CardTitle>
-        <CardDescription>Ví dụ Màu (Đen, Trắng), Size (M, L). Mỗi phiên bản chọn một giá trị của mỗi tùy chọn.</CardDescription>
+        <CardDescription>
+          Ví dụ Màu (Đen, Trắng), Size (M, L). Mỗi phiên bản chọn một giá trị của mỗi tùy chọn.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         {options.map((option) => (
@@ -99,7 +108,10 @@ function OptionsCard({
               <ConfirmButton
                 disabled={pending}
                 onConfirm={async () => {
-                  await run({ kind: "deleteOption", optionId: option.productOptionID }, `Đã xóa tùy chọn ${option.name}.`);
+                  await run(
+                    { kind: "deleteOption", optionId: option.productOptionID },
+                    `Đã xóa tùy chọn ${option.name}.`,
+                  );
                 }}
               >
                 Xóa tùy chọn
@@ -115,7 +127,9 @@ function OptionsCard({
                       disabled={pending}
                       aria-label={`Xóa giá trị ${value.value}`}
                       className="rounded-full p-0.5 hover:bg-foreground/10 disabled:opacity-50"
-                      onClick={() => run({ kind: "deleteValue", valueId: value.optionValueID }, `Đã xóa ${value.value}.`)}
+                      onClick={() =>
+                        run({ kind: "deleteValue", valueId: value.optionValueID }, `Đã xóa ${value.value}.`)
+                      }
                     >
                       <X className="size-3" />
                     </button>
@@ -129,7 +143,10 @@ function OptionsCard({
                 event.preventDefault();
                 const value = (newValues[option.productOptionID] ?? "").trim();
                 if (!value) return;
-                const ok = await run({ kind: "addValue", optionId: option.productOptionID, value }, `Đã thêm ${value}.`);
+                const ok = await run(
+                  { kind: "addValue", optionId: option.productOptionID, value },
+                  `Đã thêm ${value}.`,
+                );
                 if (ok) setNewValues((current) => ({ ...current, [option.productOptionID]: "" }));
               }}
             >
@@ -138,7 +155,9 @@ function OptionsCard({
                 placeholder="Giá trị mới"
                 maxLength={OPTION_VALUE_MAX}
                 value={newValues[option.productOptionID] ?? ""}
-                onChange={(event) => setNewValues((current) => ({ ...current, [option.productOptionID]: event.target.value }))}
+                onChange={(event) =>
+                  setNewValues((current) => ({ ...current, [option.productOptionID]: event.target.value }))
+                }
               />
               <Button type="submit" variant="outline" disabled={pending}>
                 <Plus /> Thêm
@@ -215,10 +234,47 @@ function OptionsCard({
 }
 
 // Sinh phiên bản theo tổ hợp giá trị đã chọn; tổ hợp đã có được backend bỏ qua (gọi lại an toàn)
-function GenerateCard({ options, pending, run }: { options: AdminOption[]; pending: boolean; run: Run }) {
+// Ô thông số cấp phiên bản dùng chung cho thẻ sinh tổ hợp và thẻ phiên bản mặc định
+function useVariantAttributeValues(attributes: CategoryAttribute[]) {
+  const [values, setValues] = useState<Record<number, string>>({});
+  const [errors, setErrors] = useState<Record<number, string>>({});
+  const fields =
+    attributes.length > 0 ? (
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Thông số của phiên bản (áp cho mọi phiên bản tạo lần này, sửa riêng sau)</p>
+        <CategoryAttributeFields
+          idPrefix="new-variant-attribute"
+          attributes={attributes}
+          values={values}
+          errors={errors}
+          onChange={(id, value) => setValues((current) => ({ ...current, [id]: value }))}
+        />
+      </div>
+    ) : null;
+  // null = còn lỗi (đã hiện dưới ô)
+  const collect = () => {
+    const result = toAttributeInputs(attributes, values, 1);
+    setErrors(result.errors);
+    return Object.keys(result.errors).length > 0 ? null : result.inputs;
+  };
+  return { fields, collect, reset: () => setValues({}) };
+}
+
+function GenerateCard({
+  options,
+  attributes,
+  pending,
+  run,
+}: {
+  options: AdminOption[];
+  attributes: CategoryAttribute[];
+  pending: boolean;
+  run: Run;
+}) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [price, setPrice] = useState("");
   const [prefix, setPrefix] = useState("");
+  const specs = useVariantAttributeValues(attributes);
   const count = combinationCount(options, selected);
   const priceValue = Number(price);
   const valid = count > 0 && count <= MAX_COMBINATIONS && price.trim() !== "" && priceValue >= 0;
@@ -235,7 +291,9 @@ function GenerateCard({ options, pending, run }: { options: AdminOption[]; pendi
     <Card>
       <CardHeader>
         <CardTitle>Tạo phiên bản theo tổ hợp</CardTitle>
-        <CardDescription>Chọn giá trị của từng tùy chọn; mỗi tổ hợp thành một phiên bản cùng giá, sửa giá riêng sau.</CardDescription>
+        <CardDescription>
+          Chọn giá trị của từng tùy chọn; mỗi tổ hợp thành một phiên bản cùng giá, sửa giá riêng sau.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {options.map((option) => (
@@ -271,16 +329,28 @@ function GenerateCard({ options, pending, run }: { options: AdminOption[]; pendi
             />
           </div>
         </div>
+        {specs.fields}
         <div className="flex flex-wrap items-center gap-3">
           <Button
             disabled={!valid || pending}
             loading={pending}
             onClick={async () => {
+              const attributeInputs = specs.collect();
+              if (!attributeInputs) return;
               const ok = await run(
-                { kind: "generate", optionValueIds: [...selected], price: priceValue, skuPrefix: prefix.trim() || null },
+                {
+                  kind: "generate",
+                  optionValueIds: [...selected],
+                  price: priceValue,
+                  skuPrefix: prefix.trim() || null,
+                  attributes: attributeInputs,
+                },
                 "",
               );
-              if (ok) setSelected(new Set());
+              if (ok) {
+                setSelected(new Set());
+                specs.reset();
+              }
             }}
           >
             Tạo {count > 0 ? count : ""} phiên bản
@@ -295,32 +365,51 @@ function GenerateCard({ options, pending, run }: { options: AdminOption[]; pendi
 }
 
 // Sản phẩm không tùy chọn mà chưa có phiên bản (vd. tạo với "có tùy chọn" rồi đổi ý): tạo phiên bản mặc định
-function DefaultVariantCard({ pending, run }: { pending: boolean; run: Run }) {
+function DefaultVariantCard({
+  attributes,
+  pending,
+  run,
+}: {
+  attributes: CategoryAttribute[];
+  pending: boolean;
+  run: Run;
+}) {
   const [price, setPrice] = useState("");
   const [sku, setSku] = useState("");
+  const specs = useVariantAttributeValues(attributes);
   return (
     <Card>
       <CardHeader>
         <CardTitle>Phiên bản mặc định</CardTitle>
-        <CardDescription>Sản phẩm chưa có phiên bản nên chưa bán được. Thêm tùy chọn ở trên, hoặc tạo một phiên bản duy nhất.</CardDescription>
+        <CardDescription>
+          Sản phẩm chưa có phiên bản nên chưa bán được. Thêm tùy chọn ở trên, hoặc tạo một phiên bản duy nhất.
+        </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="default-price">Giá bán (VND)</Label>
-          <Input id="default-price" type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} />
+      <CardContent className="space-y-4">
+        {specs.fields}
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="default-price">Giá bán (VND)</Label>
+            <Input id="default-price" type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="default-sku">SKU (bỏ trống → tự sinh)</Label>
+            <Input id="default-sku" maxLength={SKU_MAX} value={sku} onChange={(e) => setSku(e.target.value)} />
+          </div>
+          <Button
+            disabled={pending || price.trim() === "" || Number(price) < 0}
+            onClick={() => {
+              const attributeInputs = specs.collect();
+              if (!attributeInputs) return;
+              void run(
+                { kind: "createDefault", price: Number(price), sku: sku.trim() || null, attributes: attributeInputs },
+                "Đã tạo phiên bản mặc định.",
+              );
+            }}
+          >
+            Tạo phiên bản
+          </Button>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="default-sku">SKU (bỏ trống → tự sinh)</Label>
-          <Input id="default-sku" maxLength={SKU_MAX} value={sku} onChange={(e) => setSku(e.target.value)} />
-        </div>
-        <Button
-          disabled={pending || price.trim() === "" || Number(price) < 0}
-          onClick={() =>
-            run({ kind: "createDefault", price: Number(price), sku: sku.trim() || null }, "Đã tạo phiên bản mặc định.")
-          }
-        >
-          Tạo phiên bản
-        </Button>
       </CardContent>
     </Card>
   );
@@ -340,7 +429,11 @@ function VariantsCard({
   const [editingId, setEditingId] = useState<number | null>(null);
 
   const columns: Column<AdminVariant>[] = [
-    { key: "name", header: "Phiên bản", cell: (variant) => <span className="font-medium">{variantLabel(variant, options)}</span> },
+    {
+      key: "name",
+      header: "Phiên bản",
+      cell: (variant) => <span className="font-medium">{variantLabel(variant, options)}</span>,
+    },
     {
       key: "sku",
       header: "SKU / mã vạch",

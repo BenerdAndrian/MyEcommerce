@@ -37,4 +37,8 @@ public class CreateProductDto
         // O2: tạo luôn option (cần HasOptions = true; thường từ mẫu của danh mục) và thông số cấp sản phẩm trong 1 request
         public List<CreateProductOptionDto> Options{set;get;} = new();
         public List<CreateProductAttributeDto> Attributes{set;get;} = new();
+
+        // Sản phẩm không tùy chọn: thông số cấp phiên bản của variant mặc định (bắt buộc của danh mục phải có).
+        // Có tùy chọn → nhập theo từng phiên bản khi tạo / sinh phiên bản.
+        public List<CreateProductAttributeDto> VariantAttributes{set;get;} = new();
 }

@@ -26995,6 +26995,7 @@ export interface components {
             initialStocks?: components["schemas"]["InitialStockDto"][] | null;
             options?: components["schemas"]["CreateProductOptionDto"][] | null;
             attributes?: components["schemas"]["CreateProductAttributeDto"][] | null;
+            variantAttributes?: components["schemas"]["CreateProductAttributeDto"][] | null;
         };
         CreateProductOptionDto: {
             name?: string | null;
@@ -27011,6 +27012,7 @@ export interface components {
             price: number;
             optionValueIDs?: number[] | null;
             initialStocks?: components["schemas"]["InitialStockDto"][] | null;
+            attributes?: components["schemas"]["CreateProductAttributeDto"][] | null;
         };
         CreateProductVariantSpecificationDto: {
             /** Format: int32 */
@@ -27305,6 +27307,7 @@ export interface components {
             price?: number;
             skuPrefix?: string | null;
             initialStocks?: components["schemas"]["InitialStockDto"][] | null;
+            attributes?: components["schemas"]["CreateProductAttributeDto"][] | null;
         };
         GoodsReceiptLineInputDto: {
             /** Format: int32 */

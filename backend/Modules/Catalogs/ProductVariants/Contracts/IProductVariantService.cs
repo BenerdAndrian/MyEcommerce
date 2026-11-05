@@ -17,4 +17,7 @@ public interface IProductVariantService
     Task DeleteAsync(int id);
 
     Task SetActiveAsync(int id, bool isActive);
+
+    // Đổi danh mục: mọi phiên bản (kể cả ngừng bán) phải có thông số bắt buộc cấp phiên bản của danh mục mới → 400 nêu phiên bản thiếu
+    Task EnsureRequiredSpecsForCategoryAsync(int productId, int categoryId);
 }

@@ -5,14 +5,20 @@ public class ProductVariantSpecificationService
     private readonly IAttributeRepository _attributeRepository;
     private readonly IProductVariantRepository _productVariantRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IProductRepository _productRepository;
+    private readonly IOptionTemplateService _templates;
 
     // Trước s12: không SaveChanges → thông số variant không bao giờ được lưu
     public ProductVariantSpecificationService(
         IProductVariantSpecificationRepository repository,
         IAttributeRepository attributeRepository,
         IProductVariantRepository productVariantRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IProductRepository productRepository,
+        IOptionTemplateService templates)
     {
+        _productRepository = productRepository;
+        _templates = templates;
         _productVariantRepository = productVariantRepository;
         _unitOfWork = unitOfWork;
         _repository = repository;
@@ -98,6 +104,17 @@ public class ProductVariantSpecificationService
     public async Task DeleteAsync(int id)
     {
         var entity = await GetOrThrowAsync(id);
+
+        // Thông số bắt buộc cấp phiên bản của danh mục không gỡ được (user 2026-11-05, cùng luật cấp sản phẩm); sửa giá trị thì được
+        var variant = await _productVariantRepository.GetByIdAsync(entity.ProductVariantId)
+            ?? throw new NotFoundException("Không tìm thấy variant.");
+        var product = await _productRepository.GetByIdAsync(variant.ProductID)
+            ?? throw new NotFoundException("Không tìm thấy sản phẩm.");
+        var remaining = (await _repository.GetByProductVariantIdAsync(entity.ProductVariantId))
+            .Where(x => x.Id != entity.Id)
+            .Select(x => x.AttributeId);
+        if ((await _templates.MissingRequiredAttributesAsync(product.CategoryID, remaining, AttributeLevel.Variant)).Count > 0)
+            throw new BadRequestException($"Không xóa được: \"{entity.Attribute.Name}\" là thông số bắt buộc của phiên bản. Hãy sửa giá trị thay vì xóa.");
 
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync();

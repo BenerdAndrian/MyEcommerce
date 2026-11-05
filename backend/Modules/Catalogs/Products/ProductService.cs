@@ -66,8 +66,9 @@ public class ProductService : IProductService
         // Sản phẩm không tùy chọn bán qua 1 variant mặc định → cần giá ngay; có tùy chọn thì giá/tồn nhập theo từng variant
         if (createProductDto.HasOptions)
         {
-            if (createProductDto.Price != null || !string.IsNullOrWhiteSpace(createProductDto.Sku) || createProductDto.InitialStocks.Count > 0)
-                throw new BadRequestException("Sản phẩm có tùy chọn: giá, SKU và tồn kho nhập theo từng biến thể.");
+            if (createProductDto.Price != null || !string.IsNullOrWhiteSpace(createProductDto.Sku) || createProductDto.InitialStocks.Count > 0
+                || (createProductDto.VariantAttributes?.Count ?? 0) > 0)
+                throw new BadRequestException("Sản phẩm có tùy chọn: giá, SKU, tồn kho và thông số phiên bản nhập theo từng biến thể.");
         }
         else if (createProductDto.Price == null)
         {
@@ -116,7 +117,8 @@ public class ProductService : IProductService
                     SKU = createProductDto.Sku,
                     Price = createProductDto.Price!.Value,
                     OptionValueIDs = [],
-                    InitialStocks = createProductDto.InitialStocks
+                    InitialStocks = createProductDto.InitialStocks,
+                    Attributes = createProductDto.VariantAttributes ?? []
                 });
                 defaultVariantId = variant.ProductVariantID;
             }
@@ -167,6 +169,7 @@ public class ProductService : IProductService
         {
             var current = await _productAttributeService.GetByProductIdAsync(id);
             await EnsureRequiredCategoryAttributesAsync(updateProductDto.CategoryID, current.Select(a => a.AttributeId));
+            await _productVariantService.EnsureRequiredSpecsForCategoryAsync(id, updateProductDto.CategoryID);
         }
 
         product.ProductName = updateProductDto.ProductName;

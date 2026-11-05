@@ -19,6 +19,7 @@ public class ProductVariantService : IProductVariantService
     private readonly IMapper _mapper;
     private readonly IVariantBarcodeService _barcodes;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IOptionTemplateService _templates;
 
     public ProductVariantService(
         IInventoryService inventoryService,
@@ -32,8 +33,10 @@ public class ProductVariantService : IProductVariantService
         IUnitOfWork unitOfWork,
         IMapper mapper,
         IVariantBarcodeService barcodes,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IOptionTemplateService templates)
     {
+        _templates = templates;
         _barcodes = barcodes;
         _currentUserService = currentUserService;
         _specifications = specifications;
@@ -75,6 +78,15 @@ public class ProductVariantService : IProductVariantService
         // 3. OptionValue có thật, thuộc product, tổ hợp hợp lệ (VariantOptionRules)
         var optionValues = await LoadProductOptionValuesAsync(id, dto.OptionValueIDs);
         await EnsureValidCombinationAsync(id, null, optionValues);
+
+        // 3b. Thông số cấp phiên bản (user 2026-11-05): mỗi thông số một lần, đủ thông số bắt buộc cấp phiên bản của danh mục.
+        //     Mọi đường tạo phiên bản (lẻ, sinh tổ hợp, mặc định khi tạo sản phẩm) đi qua đây.
+        var attributes = dto.Attributes ?? [];
+        if (attributes.GroupBy(x => x.AttributeId).Any(g => g.Count() > 1))
+            throw new BadRequestException("Mỗi thông số của phiên bản chỉ nhập một lần.");
+        var missing = await _templates.MissingRequiredAttributesAsync(product.CategoryID, attributes.Select(x => x.AttributeId), AttributeLevel.Variant);
+        if (missing.Count > 0)
+            throw new BadRequestException($"Thiếu thông số bắt buộc của phiên bản: {string.Join(", ", missing)}.");
 
         // 4. Tạo ProductVariant + ProductVariantValue
         var productVariants = _mapper.Map<ProductVariants>(dto);
@@ -122,6 +134,19 @@ public class ProductVariantService : IProductVariantService
                 });
             }
 
+            // Thông số cấp phiên bản: cùng luật kiểu giá trị như sửa sau (ProductVariantSpecificationService); lỗi → rollback cả phiên bản
+            foreach (var attribute in attributes)
+            {
+                await _specifications.CreateAsync(productVariants.Id, new CreateProductVariantSpecificationDto
+                {
+                    SpecificationId = attribute.AttributeId,
+                    ValueString = attribute.ValueString,
+                    ValueDecimal = attribute.ValueDecimal,
+                    ValueBool = attribute.ValueBool,
+                    ValueInt = attribute.ValueInt
+                });
+            }
+
             if (ownsTransaction)
                 await _unitOfWork.CommitTransactionAsync();
         }
@@ -133,6 +158,18 @@ public class ProductVariantService : IProductVariantService
         }
 
         return _mapper.Map<GetProductVariantResponseDto>(productVariants);
+    }
+
+    public async Task EnsureRequiredSpecsForCategoryAsync(int productId, int categoryId)
+    {
+        foreach (var variant in await _productVariantRepository.GetByProductIdAsync(productId))
+        {
+            var present = (await _specifications.GetByProductVariantIdAsync(variant.Id)).Select(x => x.AttributeId);
+            var missing = await _templates.MissingRequiredAttributesAsync(categoryId, present, AttributeLevel.Variant);
+            if (missing.Count > 0)
+                throw new BadRequestException(
+                    $"Phiên bản {variant.SKU} thiếu thông số bắt buộc của danh mục mới: {string.Join(", ", missing)}. Thêm thông số cho phiên bản trước khi đổi danh mục.");
+        }
     }
 
     // Tồn ban đầu: số lượng không âm, mỗi kho 1 dòng; dòng 0 bỏ qua (kho chưa có hàng = 0)

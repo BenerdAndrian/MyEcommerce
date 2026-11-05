@@ -6,13 +6,15 @@ import { Alert, Skeleton } from "@/components/ui/feedback";
 import { Label, Select } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
 import { useCategoryTemplates } from "./product-admin-api";
+import { attributesOfLevel } from "./product-rules";
 import { useAttributes, useVariantAttributeAction, useVariantAttributes } from "./spec-api";
 import { SpecListEditor } from "./spec-list-editor";
 import { useProductOptions, useProductVariants } from "./variant-api";
 import { variantLabel } from "./variant-rules";
 
 // Thông số cấp phiên bản (vd dung lượng pin theo cỡ, khối lượng theo màu): chọn phiên bản rồi sửa như thông số sản phẩm.
-// Thông số danh mục khai cấp phiên bản được gợi ý đầu danh sách. Chỉ hiện khi sản phẩm có nhiều phiên bản.
+// Thông số danh mục khai cấp phiên bản được gợi ý đầu danh sách; loại bắt buộc không xóa được (backend chặn) và báo thiếu.
+// Hiện khi có nhiều phiên bản, hoặc danh mục có thông số cấp phiên bản (phiên bản mặc định cũng cần).
 export function VariantSpecsEditor({ productId, categoryId }: { productId: number; categoryId: number }) {
   const variants = useProductVariants(productId);
   const options = useProductOptions(productId);
@@ -24,9 +26,12 @@ export function VariantSpecsEditor({ productId, categoryId }: { productId: numbe
   const specs = useVariantAttributes(variantId);
   const action = useVariantAttributeAction(variantId);
 
-  if (variants.isPending || list.length <= 1) return null;
-  const suggested = new Set(
-    (templates.data?.attributes ?? []).filter((item) => item.level === 1).map((item) => item.attributeId),
+  const variantLevel = attributesOfLevel(templates.data?.attributes ?? [], 1);
+  if (variants.isPending || list.length === 0 || (list.length === 1 && variantLevel.length === 0)) return null;
+  const suggested = new Set(variantLevel.map((item) => item.attributeId));
+  const required = new Set(variantLevel.filter((item) => item.isRequired).map((item) => item.attributeId));
+  const missing = variantLevel.filter(
+    (item) => item.isRequired && specs.data && !specs.data.some((spec) => spec.attributeId === item.attributeId),
   );
 
   return (
@@ -54,12 +59,19 @@ export function VariantSpecsEditor({ productId, categoryId }: { productId: numbe
         </div>
         {specs.isPending ? <Skeleton className="h-24" /> : null}
         {specs.isError ? <Alert tone="danger" title={errorMessage(specs.error)} /> : null}
+        {missing.length > 0 ? (
+          <Alert
+            tone="warning"
+            title={`Phiên bản này thiếu thông số bắt buộc của danh mục: ${missing.map((item) => item.name).join(", ")}`}
+          />
+        ) : null}
         {specs.data ? (
           <SpecListEditor
             key={variantId}
             specs={specs.data.map((spec) => ({ ...spec, id: spec.productVariantAttributeId }))}
             library={library.data ?? []}
             suggested={suggested}
+            required={required}
             emptyText="Phiên bản này chưa có thông số riêng."
             actions={{
               pending: action.isPending,

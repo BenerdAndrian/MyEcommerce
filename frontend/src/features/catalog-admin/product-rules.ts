@@ -119,18 +119,24 @@ export type AttributeInput = {
   valueInt?: number;
 };
 
+// Thông số danh mục theo cấp: 0 sản phẩm, 1 phiên bản (bắt buộc ở cả hai cấp — backend kiểm, user 2026-11-05)
+export function attributesOfLevel(attributes: readonly CategoryAttribute[], level: 0 | 1): CategoryAttribute[] {
+  return attributes.filter((item) => item.level === level).toSorted((a, b) => a.sortOrder - b.sortOrder);
+}
+
 export function productLevelAttributes(attributes: readonly CategoryAttribute[]): CategoryAttribute[] {
-  return attributes.filter((item) => item.level === 0).toSorted((a, b) => a.sortOrder - b.sortOrder);
+  return attributesOfLevel(attributes, 0);
 }
 
 // Ô nhập (chuỗi) → giá trị đúng kiểu cho backend; ô trống bị bỏ qua. Lỗi trả theo attributeId để hiện dưới ô.
 export function toAttributeInputs(
   attributes: readonly CategoryAttribute[],
   raw: Record<number, string>,
+  level: 0 | 1 = 0,
 ): { inputs: AttributeInput[]; errors: Record<number, string> } {
   const inputs: AttributeInput[] = [];
   const errors: Record<number, string> = {};
-  for (const attribute of productLevelAttributes(attributes)) {
+  for (const attribute of attributesOfLevel(attributes, level)) {
     const value = (raw[attribute.attributeId] ?? "").trim();
     if (value === "") {
       if (attribute.isRequired) errors[attribute.attributeId] = "Thông số bắt buộc của danh mục.";

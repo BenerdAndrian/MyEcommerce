@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addableAttributes,
+  attributesOfLevel,
   productFormSchema,
   attributeRawValue,
   toAttributeInputs,
@@ -105,5 +106,23 @@ describe("addableAttributes", () => {
   it("bỏ thông số đã có, đưa thông số gợi ý của danh mục lên đầu", () => {
     const library = [{ attributeId: 1 }, { attributeId: 2 }, { attributeId: 3 }, { attributeId: 4 }];
     expect(addableAttributes(library, [{ attributeId: 2 }], new Set([4])).map((a) => a.attributeId)).toEqual([4, 1, 3]);
+  });
+});
+
+describe("thông số theo cấp (user 2026-11-05: bắt buộc ở cả cấp phiên bản)", () => {
+  const attr = (attributeId: number, level: 0 | 1, isRequired: boolean, sortOrder = 0) =>
+    ({ attributeId, name: `TS${attributeId}`, unit: null, dataType: 1, level, isRequired, sortOrder }) as const;
+  const list = [attr(1, 0, true), attr(2, 1, true, 2), attr(3, 1, false, 1)];
+
+  it("lọc theo cấp, theo thứ tự của danh mục", () => {
+    expect(attributesOfLevel(list, 1).map((a) => a.attributeId)).toEqual([3, 2]);
+    expect(attributesOfLevel(list, 0).map((a) => a.attributeId)).toEqual([1]);
+  });
+
+  it("cấp phiên bản: thiếu ô bắt buộc báo lỗi, ô tùy chọn trống bỏ qua", () => {
+    expect(toAttributeInputs(list, {}, 1).errors).toEqual({ 2: "Thông số bắt buộc của danh mục." });
+    expect(toAttributeInputs(list, { 2: "0.3" }, 1)).toEqual({ inputs: [{ attributeId: 2, valueDecimal: 0.3 }], errors: {} });
+    // Mặc định vẫn là cấp sản phẩm
+    expect(toAttributeInputs(list, { 2: "0.3" }).errors).toEqual({ 1: "Thông số bắt buộc của danh mục." });
   });
 });

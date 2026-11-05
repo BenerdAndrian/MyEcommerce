@@ -73,9 +73,11 @@ public interface IOptionTemplateService
     Task<CategoryTemplatesDto> SetCategoryOptionTemplatesAsync(int categoryId, List<int> templateIds, CancellationToken ct = default);
     Task<CategoryTemplatesDto> SetCategoryAttributesAsync(int categoryId, List<CategoryAttributeInputDto> attributes, CancellationToken ct = default);
     Task<CategoryTemplatesDto> GetCategoryTemplatesAsync(int categoryId, CancellationToken ct = default);
-    // Một chỗ cho luật "thông số bắt buộc (cấp sản phẩm) của danh mục": tên các thông số bắt buộc không có trong attributeIds.
-    // Dùng khi tạo sản phẩm, đổi danh mục và xóa thông số của sản phẩm. Danh mục lạ → 404.
-    Task<List<string>> MissingRequiredAttributesAsync(int categoryId, IEnumerable<int> attributeIds, CancellationToken ct = default);
+    // Một chỗ cho luật "thông số bắt buộc của danh mục" theo cấp: tên các thông số bắt buộc của cấp đó không có trong attributeIds.
+    // Cấp sản phẩm: tạo sản phẩm, đổi danh mục, xóa thông số sản phẩm. Cấp phiên bản (user 2026-11-05): tạo phiên bản
+    // (lẻ / sinh tổ hợp / mặc định), đổi danh mục, xóa thông số phiên bản. Danh mục lạ → 404.
+    Task<List<string>> MissingRequiredAttributesAsync(int categoryId, IEnumerable<int> attributeIds, AttributeLevel level = AttributeLevel.Product,
+        CancellationToken ct = default);
 }
 
 public class OptionTemplateService(StoreDbContext db) : IOptionTemplateService
@@ -230,11 +232,12 @@ public class OptionTemplateService(StoreDbContext db) : IOptionTemplateService
         };
     }
 
-    public async Task<List<string>> MissingRequiredAttributesAsync(int categoryId, IEnumerable<int> attributeIds, CancellationToken ct = default)
+    public async Task<List<string>> MissingRequiredAttributesAsync(int categoryId, IEnumerable<int> attributeIds, AttributeLevel level = AttributeLevel.Product,
+        CancellationToken ct = default)
     {
         var present = attributeIds.ToHashSet();
         return (await GetCategoryTemplatesAsync(categoryId, ct)).Attributes
-            .Where(x => x.IsRequired && x.Level == AttributeLevel.Product && !present.Contains(x.AttributeId))
+            .Where(x => x.IsRequired && x.Level == level && !present.Contains(x.AttributeId))
             .Select(x => x.Name)
             .ToList();
     }

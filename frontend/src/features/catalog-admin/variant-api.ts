@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { PRODUCTS_KEY } from "./product-admin-api";
+import type { AttributeInput } from "./product-rules";
 import type { AdminOption, AdminVariant } from "./variant-rules";
 
 // Option + phiên bản của một sản phẩm (Admin). Mọi thay đổi tải lại cả option, phiên bản và sản phẩm (giá thấp / cao nhất đổi theo).
@@ -32,8 +33,14 @@ export type VariantAction =
   | { kind: "deleteOption"; optionId: number }
   | { kind: "addValue"; optionId: number; value: string }
   | { kind: "deleteValue"; valueId: number }
-  | { kind: "generate"; optionValueIds: number[]; price: number; skuPrefix: string | null }
-  | { kind: "createDefault"; price: number; sku: string | null }
+  | {
+      kind: "generate";
+      optionValueIds: number[];
+      price: number;
+      skuPrefix: string | null;
+      attributes: AttributeInput[];
+    }
+  | { kind: "createDefault"; price: number; sku: string | null; attributes: AttributeInput[] }
   | { kind: "updateVariant"; variantId: number; sku: string; barcode: string; price: number; optionValueIds: number[] }
   | { kind: "setVariantActive"; variantId: number; active: boolean }
   | { kind: "deleteVariant"; variantId: number };
@@ -48,7 +55,11 @@ export function useVariantAction(productId: number) {
         case "addOption":
           await api.POST("/api/ProductOption/{productID}", {
             params: { path: { productID: productId } },
-            body: { name: action.name, values: action.values, valueForExistingVariants: action.valueForExistingVariants },
+            body: {
+              name: action.name,
+              values: action.values,
+              valueForExistingVariants: action.valueForExistingVariants,
+            },
           });
           return;
         case "deleteOption":
@@ -69,20 +80,31 @@ export function useVariantAction(productId: number) {
           return (
             await api.POST("/api/products/{productId}/variants/generate", {
               params: { path: { productId } },
-              body: { optionValueIds: action.optionValueIds, price: action.price, skuPrefix: action.skuPrefix },
+              // attributes: thông số cấp phiên bản cho mọi phiên bản mới (bắt buộc của danh mục phải có)
+              body: {
+                optionValueIds: action.optionValueIds,
+                price: action.price,
+                skuPrefix: action.skuPrefix,
+                attributes: action.attributes,
+              },
             })
           ).data as unknown as GenerateResult;
         case "createDefault":
           await api.POST("/api/products/{productId}/variants", {
             params: { path: { productId } },
-            body: { sku: action.sku, price: action.price, optionValueIDs: [] },
+            body: { sku: action.sku, price: action.price, optionValueIDs: [], attributes: action.attributes },
           });
           return;
         case "updateVariant":
           // Barcode "" = xóa mã (UpdateProductVariantDto)
           await api.PUT("/api/product-variants/{id}", {
             params: { path: { id: action.variantId } },
-            body: { sku: action.sku, barcode: action.barcode, price: action.price, optionValueIDs: action.optionValueIds },
+            body: {
+              sku: action.sku,
+              barcode: action.barcode,
+              price: action.price,
+              optionValueIDs: action.optionValueIds,
+            },
           });
           return;
         case "setVariantActive":

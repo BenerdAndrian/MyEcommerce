@@ -98,8 +98,12 @@ export function useProductMutations() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: PRODUCTS_KEY });
   return {
     create: useMutation({
-      mutationFn: async (input: ReturnType<typeof toCreatePayload> & { attributes: AttributeInput[] }) =>
-        (await api.POST("/api/Product", { body: input })).data as unknown as AdminProduct,
+      mutationFn: async (
+        input: ReturnType<typeof toCreatePayload> & {
+          attributes: AttributeInput[];
+          variantAttributes: AttributeInput[];
+        },
+      ) => (await api.POST("/api/Product", { body: input })).data as unknown as AdminProduct,
       onSuccess: refresh,
     }),
     update: useMutation({

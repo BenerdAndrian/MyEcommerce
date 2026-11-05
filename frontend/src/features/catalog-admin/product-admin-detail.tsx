@@ -57,7 +57,7 @@ export function ProductAdminDetail({ productId }: { productId: number }) {
       />
 
       <ProductForm key={data.productID} product={data} />
-      <VariantManager productId={data.productID} />
+      <VariantManager productId={data.productID} categoryId={data.categoryID} />
       <ProductImageManager productId={data.productID} />
       <PackagingSpecEditor productId={data.productID} />
       <ProductTags productId={data.productID} />

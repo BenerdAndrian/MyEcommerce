@@ -21,4 +21,7 @@ public class CreateProductVariantDto
 
     // Tồn ban đầu theo kho; không gửi = 0 ở mọi kho
     public List<InitialStockDto> InitialStocks { get; set; } = new();
+
+    // Thông số cấp phiên bản lưu cùng lúc tạo; thông số bắt buộc cấp phiên bản của danh mục phải có (user 2026-11-05)
+    public List<CreateProductAttributeDto> Attributes { get; set; } = new();
 }

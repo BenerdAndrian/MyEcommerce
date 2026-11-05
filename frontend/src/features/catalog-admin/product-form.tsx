@@ -8,15 +8,10 @@ import { FormField } from "@/components/common/form-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
-import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { Input, Select, Textarea } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
 import { applyServerErrors } from "@/lib/forms";
-import {
-  useCategoryTemplates,
-  useProductMutations,
-  useWarehouses,
-  type AdminProduct,
-} from "./product-admin-api";
+import { useCategoryTemplates, useProductMutations, useWarehouses, type AdminProduct } from "./product-admin-api";
 import {
   PRODUCT_DESCRIPTION_MAX,
   PRODUCT_NAME_MAX,
@@ -25,6 +20,7 @@ import {
   STOCK_TRACKING_LABEL,
   acceptsInitialStock,
   productFormSchema,
+  attributesOfLevel,
   productLevelAttributes,
   toAttributeInputs,
   toCreatePayload,
@@ -32,6 +28,7 @@ import {
   type CategoryAttribute,
   type ProductFormValues,
 } from "./product-rules";
+import { CategoryAttributeFields } from "./category-attribute-fields";
 import { useAdminBrands, useAdminCategories } from "./taxonomy-api";
 
 function initialValues(product: AdminProduct | null): ProductFormValues {
@@ -65,8 +62,13 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
   const [saved, setSaved] = useState(false);
   const [attributeValues, setAttributeValues] = useState<Record<number, string>>({});
   const [attributeErrors, setAttributeErrors] = useState<Record<number, string>>({});
+  const [variantValues, setVariantValues] = useState<Record<number, string>>({});
+  const [variantErrors, setVariantErrors] = useState<Record<number, string>>({});
 
-  const form = useForm<ProductFormValues>({ resolver: zodResolver(productFormSchema), defaultValues: initialValues(product) });
+  const form = useForm<ProductFormValues>({
+    resolver: zodResolver(productFormSchema),
+    defaultValues: initialValues(product),
+  });
   const stocks = useFieldArray({ control: form.control, name: "stocks" });
   const [categoryId, hasOptions, stockTracking] = useWatch({
     control: form.control,
@@ -74,6 +76,8 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
   });
   const templates = useCategoryTemplates(creating && Number(categoryId) > 0 ? Number(categoryId) : null);
   const attributes = productLevelAttributes(templates.data?.attributes ?? []);
+  // Không tùy chọn → backend tạo phiên bản mặc định ngay: thông số cấp phiên bản của danh mục nhập ở đây
+  const variantAttributes = hasOptions ? [] : attributesOfLevel(templates.data?.attributes ?? [], 1);
 
   // Mỗi kho một ô tồn đầu kỳ (chỉ khi tạo mới); kho tải xong sau khi form đã dựng → bổ sung dòng còn thiếu
   const { replace: replaceStocks } = stocks;
@@ -88,9 +92,15 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
     try {
       if (creating) {
         const { inputs, errors } = toAttributeInputs(attributes, attributeValues);
+        const variant = toAttributeInputs(variantAttributes, variantValues, 1);
         setAttributeErrors(errors);
-        if (Object.keys(errors).length > 0) return;
-        const created = await create.mutateAsync({ ...toCreatePayload(values), attributes: inputs });
+        setVariantErrors(variant.errors);
+        if (Object.keys(errors).length > 0 || Object.keys(variant.errors).length > 0) return;
+        const created = await create.mutateAsync({
+          ...toCreatePayload(values),
+          attributes: inputs,
+          variantAttributes: variant.inputs,
+        });
         router.push(`/admin/products/${created.productID}`);
       } else {
         await update.mutateAsync({ id: product.productID, input: toUpdatePayload(values) });
@@ -165,7 +175,8 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
               <input type="checkbox" {...form.register("isActive")} /> Đang bán (hiện trên cửa hàng)
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" {...form.register("changeOfMindReturnable")} /> Nhận trả vì đổi ý / không giống hình
+              <input type="checkbox" {...form.register("changeOfMindReturnable")} /> Nhận trả vì đổi ý / không giống
+              hình
             </label>
           </CardContent>
         </Card>
@@ -175,7 +186,8 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
             <CardHeader>
               <CardTitle>Giá và tồn kho</CardTitle>
               <CardDescription>
-                Sản phẩm có nhiều phiên bản (màu, size…) thì bật tùy chọn: tạo xong sẽ thêm option và giá từng phiên bản.
+                Sản phẩm có nhiều phiên bản (màu, size…) thì bật tùy chọn: tạo xong sẽ thêm option và giá từng phiên
+                bản.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -217,10 +229,25 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
 
         {creating && attributes.length > 0 ? (
           <AttributesCard
+            title="Thông số kỹ thuật"
+            description="Theo mẫu của danh mục đã chọn."
+            idPrefix="attribute"
             attributes={attributes}
             values={attributeValues}
             errors={attributeErrors}
             onChange={(id, value) => setAttributeValues((current) => ({ ...current, [id]: value }))}
+          />
+        ) : null}
+
+        {creating && variantAttributes.length > 0 ? (
+          <AttributesCard
+            title="Thông số của phiên bản"
+            description="Thông số cấp phiên bản theo mẫu của danh mục, lưu vào phiên bản mặc định."
+            idPrefix="variant-attribute"
+            attributes={variantAttributes}
+            values={variantValues}
+            errors={variantErrors}
+            onChange={(id, value) => setVariantValues((current) => ({ ...current, [id]: value }))}
           />
         ) : null}
 
@@ -239,13 +266,19 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
   );
 }
 
-// Thông số cấp sản phẩm theo mẫu của danh mục; ô bắt buộc do danh mục quy định
+// Thông số theo mẫu của danh mục (cấp sản phẩm, hoặc cấp phiên bản cho phiên bản mặc định); ô bắt buộc do danh mục quy định
 function AttributesCard({
+  title,
+  description,
+  idPrefix,
   attributes,
   values,
   errors,
   onChange,
 }: {
+  title: string;
+  description: string;
+  idPrefix: string;
   attributes: CategoryAttribute[];
   values: Record<number, string>;
   errors: Record<number, string>;
@@ -254,45 +287,17 @@ function AttributesCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Thông số kỹ thuật</CardTitle>
-        <CardDescription>Theo mẫu của danh mục đã chọn.</CardDescription>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4 md:grid-cols-2">
-        {attributes.map((attribute) => {
-          const id = `attribute-${attribute.attributeId}`;
-          const label = attribute.unit ? `${attribute.name} (${attribute.unit})` : attribute.name;
-          const value = values[attribute.attributeId] ?? "";
-          const error = errors[attribute.attributeId];
-          return (
-            <div key={attribute.attributeId} className="space-y-1.5">
-              <Label htmlFor={id}>
-                {label}
-                {attribute.isRequired ? <span className="text-danger"> *</span> : null}
-              </Label>
-              {attribute.dataType === 2 ? (
-                <Select
-                  id={id}
-                  value={value}
-                  aria-invalid={error ? true : undefined}
-                  onChange={(event) => onChange(attribute.attributeId, event.target.value)}
-                >
-                  <option value="">—</option>
-                  <option value="true">Có</option>
-                  <option value="false">Không</option>
-                </Select>
-              ) : (
-                <Input
-                  id={id}
-                  value={value}
-                  type={attribute.dataType === 0 ? "text" : "number"}
-                  aria-invalid={error ? true : undefined}
-                  onChange={(event) => onChange(attribute.attributeId, event.target.value)}
-                />
-              )}
-              {error ? <p className="text-xs text-danger">{error}</p> : null}
-            </div>
-          );
-        })}
+      <CardContent>
+        <CategoryAttributeFields
+          idPrefix={idPrefix}
+          attributes={attributes}
+          values={values}
+          errors={errors}
+          onChange={onChange}
+        />
       </CardContent>
     </Card>
   );

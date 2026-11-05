@@ -19,6 +19,9 @@ public class GenerateVariantsDto
 
     // Tồn ban đầu cho MỖI variant mới (tùy chọn)
     public List<InitialStockDto> InitialStocks { get; set; } = new();
+
+    // Thông số cấp phiên bản cho MỖI variant mới (sửa riêng từng phiên bản sau); bắt buộc của danh mục phải có
+    public List<CreateProductAttributeDto> Attributes { get; set; } = new();
 }
 
 public class GenerateVariantsResultDto
@@ -121,7 +124,8 @@ public class VariantGeneratorService(
                     SKU = prefix == null ? null : $"{prefix}-{VariantCombinationRules.SkuPart(combination.Select(id => valueText[id]))}",
                     Price = dto.Price,
                     OptionValueIDs = combination,
-                    InitialStocks = dto.InitialStocks ?? []
+                    InitialStocks = dto.InitialStocks ?? [],
+                    Attributes = dto.Attributes ?? []
                 }));
             }
 

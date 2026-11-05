@@ -26696,6 +26696,13 @@
               "$ref": "#/components/schemas/CreateProductAttributeDto"
             },
             "nullable": true
+          },
+          "variantAttributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateProductAttributeDto"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -26774,6 +26781,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InitialStockDto"
+            },
+            "nullable": true
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateProductAttributeDto"
             },
             "nullable": true
           }
@@ -27706,6 +27720,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InitialStockDto"
+            },
+            "nullable": true
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateProductAttributeDto"
             },
             "nullable": true
           }
