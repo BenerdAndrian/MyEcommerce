@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { formatMoney } from "@/lib/format";
 import type { PackingAction, Rate, ShipmentManagement } from "./packing-api";
-import { LabelStatus, canBuyLabel } from "./packing-status";
+import { LabelStatus, canBuyLabel, uniqueRates } from "./packing-status";
 
 export type PackingRun = (action: PackingAction, done?: string) => Promise<ShipmentManagement | void | false>;
 
@@ -26,7 +26,7 @@ export function ShipmentLabelPanel({
 }) {
   const [rates, setRates] = useState<ShipmentManagement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const rateList = rates?.availableRates?.rates ?? [];
+  const rateList = uniqueRates(rates?.availableRates?.rates ?? []);
 
   return (
     <>

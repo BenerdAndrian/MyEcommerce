@@ -100,3 +100,11 @@ export function canBuyLabel(shipment: { packingStatus: number; labelPurchaseStat
     shipment.labelPurchaseStatus !== LabelStatus.InProgress
   );
 }
+
+// Giá lấy được từ hãng: backend gắn cùng một giá của hãng vào nhiều cách giao (vd. "Tiết kiệm" = rẻ nhất và "Nhanh" =
+// nhanh nhất cùng trỏ một giá GHN khi hãng chỉ có một dịch vụ) → cùng rateId. Màn mua nhãn chọn theo rateId nên chỉ
+// hiện một dòng mỗi rateId (giữ thứ tự backend trả).
+export function uniqueRates<T extends { rateId: string }>(rates: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return rates.filter((rate) => (seen.has(rate.rateId) ? false : (seen.add(rate.rateId), true)));
+}

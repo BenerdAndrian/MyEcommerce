@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ALL_WAREHOUSE_STATUSES, LabelStatus, canBuyLabel, queueQuery, shipmentEditable } from "./packing-status";
+import {
+  ALL_WAREHOUSE_STATUSES,
+  LabelStatus,
+  canBuyLabel,
+  queueQuery,
+  shipmentEditable,
+  uniqueRates,
+} from "./packing-status";
 
 describe("packing permissions", () => {
   it("edits only while packing and without a carrier label", () => {
@@ -27,5 +34,16 @@ describe("hàng đợi kho", () => {
   it("tìm theo mã đơn: mọi trạng thái, không phụ thuộc tab", () => {
     expect(queueQuery("todo", "9114")).toEqual({ statuses: ALL_WAREHOUSE_STATUSES, newestFirst: true });
     expect(ALL_WAREHOUSE_STATUSES).toHaveLength(16);
+  });
+});
+
+describe("giá mua nhãn", () => {
+  it("một dòng mỗi rateId (cùng giá hãng gắn vào nhiều cách giao), giữ thứ tự", () => {
+    const rates = [
+      { rateId: "GHN:standard", method: 0 },
+      { rateId: "GHN:standard", method: 2 },
+      { rateId: "GHN:heavy", method: 0 },
+    ];
+    expect(uniqueRates(rates)).toEqual([rates[0], rates[2]]);
   });
 });
