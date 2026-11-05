@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { useTransferShippingAction, type TransferShippingAction } from "./transfer-api";
-import type { StockTransfer } from "./transfer-rules";
+import { TransferStatus, type StockTransfer } from "./transfer-rules";
 import {
   TRANSFER_LABEL_STATUS,
   TRANSFER_PARCEL_STATUS,
@@ -76,10 +76,12 @@ export function TransferShippingPanel({
           </span>
         ) : null}
       </header>
-      <p className="text-xs text-muted-foreground">
-        Không mua vận đơn = vận chuyển nội bộ. Đã mua vận đơn thì xuất kho phải đủ số trên phiếu; hãng lấy hàng sẽ tự ghi
-        &quot;đã xuất&quot;.
-      </p>
+      {transfer.status === TransferStatus.Approved ? (
+        <p className="text-xs text-muted-foreground">
+          Không mua vận đơn = vận chuyển nội bộ. Đã mua vận đơn thì xuất kho phải đủ số trên phiếu; hãng lấy hàng sẽ tự
+          ghi &quot;đã xuất&quot;. Chỉ nhân viên phụ trách kho đi lấy giá / mua vận đơn.
+        </p>
+      ) : null}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
         <Stamp label="Báo giá" at={shipping.quotedAt} />
         <Stamp label="Mua vận đơn" at={shipping.purchasedAt} />

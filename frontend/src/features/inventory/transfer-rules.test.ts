@@ -21,7 +21,8 @@ const line = (patch: Partial<TransferLine> = {}): TransferLine => ({
   ...patch,
 });
 
-const transfer = (status: number, lines = [line()]): StockTransfer => ({
+// ops: cờ backend tính cho người đang xem (vận hành kho đi / kho đến)
+const transfer = (status: number, lines = [line()], ops = { from: false, to: false }): StockTransfer => ({
   transferId: 1,
   code: "DC000001",
   fromWarehouseId: 1,
@@ -37,13 +38,18 @@ const transfer = (status: number, lines = [line()]): StockTransfer => ({
   shippingMode: null,
   completedAt: null,
   closeReason: null,
+  canOperateFrom: ops.from,
+  canOperateTo: ops.to,
   lines,
   events: [{ action: 0, userId: 7, userName: "kho_hcm", at: "2026-11-05T00:00:00Z", note: null }],
 });
 
-const admin = { userId: 1, isAdmin: true, operableWarehouseIds: [] };
-const hcmStaff = { userId: 7, isAdmin: false, operableWarehouseIds: [1] };
-const hnStaff = { userId: 8, isAdmin: false, operableWarehouseIds: [2] };
+const admin = { userId: 1, isAdmin: true };
+const hcmStaff = { userId: 7, isAdmin: false };
+const hnStaff = { userId: 8, isAdmin: false };
+// Nhân viên kho HCM (kho đi) / kho HN (kho đến) — backend trả cờ vận hành tương ứng; Admin không được phân công → cả hai false
+const FROM = { from: true, to: false };
+const TO = { from: false, to: true };
 
 describe("điều chuyển kho", () => {
   it("chỉ Admin duyệt / từ chối; người đề xuất hủy phiếu chưa duyệt, phiếu đã duyệt chỉ Admin hủy", () => {
@@ -62,12 +68,20 @@ describe("điều chuyển kho", () => {
   });
 
   it("kho đi xuất phiếu đã duyệt; kho đến nhận khi còn hàng đang chuyển; Admin ghi mất / hỏng", () => {
-    expect(transferActions(transfer(TransferStatus.Approved), hcmStaff).canShip).toBe(true);
-    expect(transferActions(transfer(TransferStatus.Approved), hnStaff).canShip).toBe(false);
-    const shipped = transfer(TransferStatus.Shipped, [line({ shippedQuantity: 5, inTransitQuantity: 5 })]);
-    expect(transferActions(shipped, hnStaff)).toMatchObject({ canReceive: true, canResolve: false });
-    expect(transferActions(shipped, hcmStaff).canReceive).toBe(false);
-    expect(transferActions(shipped, admin).canResolve).toBe(true);
+    expect(transferActions(transfer(TransferStatus.Approved, undefined, FROM), hcmStaff).canShip).toBe(true);
+    expect(transferActions(transfer(TransferStatus.Approved, undefined, TO), hnStaff).canShip).toBe(false);
+    // Admin không được phân công kho đi → không có nút xuất (backend trả 403)
+    expect(transferActions(transfer(TransferStatus.Approved), admin).canShip).toBe(false);
+    const inTransit = [line({ shippedQuantity: 5, inTransitQuantity: 5 })];
+    expect(transferActions(transfer(TransferStatus.Shipped, inTransit, TO), hnStaff)).toMatchObject({
+      canReceive: true,
+      canResolve: false,
+    });
+    expect(transferActions(transfer(TransferStatus.Shipped, inTransit, FROM), hcmStaff).canReceive).toBe(false);
+    expect(transferActions(transfer(TransferStatus.Shipped, inTransit), admin)).toMatchObject({
+      canReceive: false,
+      canResolve: true,
+    });
     const done = transfer(TransferStatus.Discrepancy, [line({ shippedQuantity: 5, receivedQuantity: 5 })]);
     expect(transferActions(done, admin)).toMatchObject({ canReceive: false, canResolve: false });
   });

@@ -73,7 +73,7 @@ export type TransferShipping = {
   parcels: TransferParcel[];
 };
 
-// canOperateFrom: Admin hoặc người phụ trách kho đi (chỉ kho đi lấy giá / mua / hủy label)
+// canOperateFrom: người phụ trách kho đi (cờ backend trên phiếu; Admin không tự vận hành kho) (chỉ kho đi lấy giá / mua / hủy label)
 export function transferShippingActions(transfer: StockTransfer, shipping: TransferShipping, canOperateFrom: boolean) {
   const approved = transfer.status === TransferStatus.Approved;
   const holdsLabel =

@@ -92,9 +92,15 @@ public sealed class StockTransferService(
     {
         var transfer = await db.Set<StockTransfer>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new NotFoundException("Không tìm thấy phiếu điều chuyển.");
-        if (!IsAdmin && !await operators.CanOperateAsync(transfer.FromWarehouseId, ct) && !await operators.CanOperateAsync(transfer.ToWarehouseId, ct))
+        var canFrom = await operators.CanOperateAsync(transfer.FromWarehouseId, ct);
+        var canTo = await operators.CanOperateAsync(transfer.ToWarehouseId, ct);
+        if (!IsAdmin && !canFrom && !canTo)
             throw new NotFoundException("Không tìm thấy phiếu điều chuyển.");
-        return await GetDtoAsync(id, ct);
+        var dto = await GetDtoAsync(id, ct);
+        // Màn chi tiết hiện nút xuất / nhận / vận đơn theo cùng luật backend dùng khi thao tác (Admin không tự vận hành kho)
+        dto.CanOperateFrom = canFrom;
+        dto.CanOperateTo = canTo;
+        return dto;
     }
 
     // T2 + T3: chỉ Admin; duyệt = giữ hàng ở kho đi (không đủ hàng bán được → 409, không giữ dòng nào)

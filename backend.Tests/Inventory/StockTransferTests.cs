@@ -40,6 +40,26 @@ public class StockTransferTests
         Lines = [new StockTransferLineInputDto { ProductVariantId = Variant, Quantity = quantity }]
     };
 
+    // Màn chi tiết lấy nút xuất / nhận / vận đơn từ cờ này: cùng IStockOperators với thao tác; Admin không được phân công → false
+    [Fact]
+    public async Task Detail_tells_the_viewer_which_side_of_the_transfer_they_operate()
+    {
+        await using var app = new AppHarness();
+        var w1 = await WarehouseStaffAsync(app, "w1_flags", 1);
+        var w2 = await WarehouseStaffAsync(app, "w2_flags", 2);
+        app.ActAs(AdminId, "Admin");
+        var id = (await app.RunAsync(sp => Transfers(sp).CreateAsync(Request(1)))).TransferId;
+
+        var asAdmin = await app.RunAsync(sp => Transfers(sp).GetAsync(id));
+        Assert.Equal((false, false), (asAdmin.CanOperateFrom, asAdmin.CanOperateTo));
+        app.ActAs(w1, "Warehouse");
+        var asFrom = await app.RunAsync(sp => Transfers(sp).GetAsync(id));
+        Assert.Equal((true, false), (asFrom.CanOperateFrom, asFrom.CanOperateTo));
+        app.ActAs(w2, "Warehouse");
+        var asTo = await app.RunAsync(sp => Transfers(sp).GetAsync(id));
+        Assert.Equal((false, true), (asTo.CanOperateFrom, asTo.CanOperateTo));
+    }
+
     [Fact]
     public async Task Transfer_is_approved_by_admin_reserved_shipped_and_received_with_every_step_recorded()
     {

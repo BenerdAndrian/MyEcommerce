@@ -67,14 +67,14 @@ export type StockTransfer = {
   shippingMode: number | null;
   completedAt: string | null;
   closeReason: string | null;
+  // Backend tính theo người đang xem (nhân viên kho được phân công / quản lý cửa hàng); Admin không tự vận hành kho
+  canOperateFrom: boolean;
+  canOperateTo: boolean;
   lines: TransferLine[];
   events: { action: number; userId: number; userName: string; at: string; note: string | null }[];
 };
 
-export type TransferViewer = { userId: number; isAdmin: boolean; operableWarehouseIds: number[] };
-
-const canOperate = (me: TransferViewer, warehouseId: number) =>
-  me.isAdmin || me.operableWarehouseIds.includes(warehouseId);
+export type TransferViewer = { userId: number; isAdmin: boolean };
 
 export function transferActions(t: StockTransfer, me: TransferViewer) {
   const requestedBy = t.events.find((e) => e.action === 0)?.userId;
@@ -85,10 +85,10 @@ export function transferActions(t: StockTransfer, me: TransferViewer) {
     canCancel:
       (t.status === TransferStatus.Requested && (me.isAdmin || requestedBy === me.userId)) ||
       (t.status === TransferStatus.Approved && me.isAdmin),
-    canShip: t.status === TransferStatus.Approved && canOperate(me, t.fromWarehouseId),
+    canShip: t.status === TransferStatus.Approved && t.canOperateFrom,
     canReceive:
       (t.status === TransferStatus.Shipped || t.status === TransferStatus.Discrepancy) &&
-      canOperate(me, t.toWarehouseId) &&
+      t.canOperateTo &&
       t.lines.some((l) => l.inTransitQuantity > 0),
     canResolve:
       me.isAdmin &&

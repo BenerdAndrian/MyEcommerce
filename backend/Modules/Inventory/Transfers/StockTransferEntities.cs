@@ -227,6 +227,9 @@ public class StockTransferDto
     public TransferShippingMode? ShippingMode { get; set; }
     public DateTime? CompletedAt { get; set; }
     public string? CloseReason { get; set; }
+    // Người đang xem vận hành được kho đi / kho đến (IStockOperators). Chỉ có ở GET chi tiết; phản hồi của thao tác ghi để false.
+    public bool CanOperateFrom { get; set; }
+    public bool CanOperateTo { get; set; }
     public List<StockTransferLineDto> Lines { get; set; } = [];
     public List<StockTransferEventDto> Events { get; set; } = [];
 }

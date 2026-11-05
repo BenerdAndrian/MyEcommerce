@@ -11,7 +11,6 @@ import { useSession } from "@/features/auth/session-context";
 import { errorMessage } from "@/lib/api/errors";
 import { hasRole } from "@/lib/auth/roles";
 import { formatDateTime } from "@/lib/format";
-import { useMyWarehouses } from "@/features/warehouses/warehouse-api";
 import { useTransfer, useTransferAction, useTransferShipping } from "./transfer-api";
 import { TransferShippingPanel } from "./transfer-shipping-panel";
 import { shipsByCarrier, showsShippingPanel } from "./transfer-shipping-rules";
@@ -28,7 +27,6 @@ import {
 export function TransferDetail({ id }: { id: number }) {
   const { user } = useSession();
   const isAdmin = user ? hasRole(user.roles, "Admin") : false;
-  const myWarehouses = useMyWarehouses(user !== null && !isAdmin);
   const transfer = useTransfer(id);
   const shipping = useTransferShipping(id);
   const action = useTransferAction();
@@ -38,14 +36,8 @@ export function TransferDetail({ id }: { id: number }) {
   if (transfer.isPending) return <Skeleton className="h-96" />;
   if (transfer.isError) return <Alert tone="danger" title={errorMessage(transfer.error)} />;
   const t = transfer.data;
-  const can = transferActions(t, {
-    userId: user?.id ?? 0,
-    isAdmin,
-    operableWarehouseIds: (myWarehouses.data ?? []).map((w) => w.warehouseId),
-  });
+  const can = transferActions(t, { userId: user?.id ?? 0, isAdmin });
   const simple = (kind: "approve" | "reject" | "cancel") => action.mutate({ kind, id, note });
-  // Cùng điều kiện "kho đi" với canShip: Admin hoặc người phụ trách kho đi
-  const canOperateFrom = isAdmin || (myWarehouses.data ?? []).some((w) => w.warehouseId === t.fromWarehouseId);
   const byCarrier = shipsByCarrier(shipping.data);
 
   return (
@@ -68,7 +60,7 @@ export function TransferDetail({ id }: { id: number }) {
 
       {shipping.isError ? <Alert tone="danger" title={errorMessage(shipping.error)} /> : null}
       {shipping.data && showsShippingPanel(t, shipping.data) ? (
-        <TransferShippingPanel transfer={t} shipping={shipping.data} canOperateFrom={canOperateFrom} />
+        <TransferShippingPanel transfer={t} shipping={shipping.data} canOperateFrom={t.canOperateFrom} />
       ) : null}
 
       {can.canApprove || can.canReject || can.canCancel ? (
