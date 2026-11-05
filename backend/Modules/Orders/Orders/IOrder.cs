@@ -26,6 +26,8 @@ public interface IOrderService
 
     // Hủy đơn online quá hạn (kiểm tra lại điều kiện trong transaction). false = không còn đủ điều kiện.
     Task<bool> ExpireUnpaidOrderAsync(int orderId, CancellationToken cancellationToken = default);
+    // Luật 65: Admin đóng tay khoản kẹt là "chưa thanh toán" → hủy như hết hạn, không hỏi cổng; false = đơn không còn đủ điều kiện
+    Task<bool> CloseUnpaidOrderAsNotPaidAsync(int orderId, string reason, CancellationToken cancellationToken = default);
 
     // Trạng thái fulfillment (Packing → … → Delivered) do OrderFulfillmentStatusCalculator
     // tính từ OrderWarehouse; admin chỉ xác nhận đơn.

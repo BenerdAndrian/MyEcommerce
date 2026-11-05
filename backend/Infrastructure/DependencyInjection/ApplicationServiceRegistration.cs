@@ -368,6 +368,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IPaymentProvider, VnPayPaymentProvider>();
         services.AddScoped<IPaymentProviderRegistry, PaymentProviderRegistry>();
         services.AddScoped<IOnlinePaymentService, OnlinePaymentService>();
+        // Luật 65: Admin đóng tay khoản thanh toán kẹt (chưa trả / đã trả) + nhật ký
+        services.AddScoped<IPaymentManualResolutionService, PaymentManualResolutionService>();
         services.AddScoped<IVnPayService, VnPayService>();
         // QueryDR (merchant_webapi) đối soát trước khi hủy đơn quá hạn; không retry tự động
         services.AddHttpClient<IVnPayQueryClient, VnPayQueryClient>((sp, client) =>

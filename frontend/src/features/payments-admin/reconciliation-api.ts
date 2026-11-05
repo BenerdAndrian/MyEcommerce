@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 
 // Đối soát thanh toán online (Admin): payment quá hạn / khoản thu đổi trả mà truy vấn cổng chưa kết luận được.
-// Không có nút "hủy bất chấp": đơn chỉ bị hủy khi cổng xác nhận chưa thanh toán (cùng luật với worker).
+// Hệ thống không tự hủy khi cổng chưa kết luận; khoản đã đánh dấu cần kiểm tra thì Admin đóng tay được (luật 65, có nhật ký).
 
 export type ReconcileItem = {
   orderId: number;
@@ -50,9 +50,13 @@ export function useReconcileNow() {
       const result = (
         await api.POST("/api/admin/payments/reconciliation/{orderId}", { params: { path: { orderId: item.orderId } } })
       ).data as unknown as { cancelled: boolean; unresolved: ReconcileItem | null };
-      if (result.cancelled) return { tone: "success", text: "Cổng xác nhận chưa thanh toán → đơn đã hủy theo luật quá hạn." };
+      if (result.cancelled)
+        return { tone: "success", text: "Cổng xác nhận chưa thanh toán → đơn đã hủy theo luật quá hạn." };
       if (result.unresolved)
-        return { tone: "warning", text: `Cổng chưa kết luận: ${result.unresolved.lastReconcileResult ?? "chưa rõ"}. Giữ nguyên, thử lại sau.` };
+        return {
+          tone: "warning",
+          text: `Cổng chưa kết luận: ${result.unresolved.lastReconcileResult ?? "chưa rõ"}. Giữ nguyên, thử lại sau.`,
+        };
       return { tone: "success", text: "Đã xử lý xong (đã thanh toán hoặc không còn cần đối soát)." };
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
@@ -77,8 +81,55 @@ export function outcomeText(outcome: string, reason: string): ReconcileOutcome {
     case "Paid":
       return { tone: "success", text: `Cổng xác nhận đã thanh toán — đã ghi nhận. ${reason}` };
     case "NotPaid":
-      return { tone: "success", text: `Cổng xác nhận chưa thanh toán — giao dịch đã đóng, khách trả lại được. ${reason}` };
+      return {
+        tone: "success",
+        text: `Cổng xác nhận chưa thanh toán — giao dịch đã đóng, khách trả lại được. ${reason}`,
+      };
     default:
       return { tone: "warning", text: `Cổng chưa kết luận (${reason}). Giữ nguyên, thử lại sau.` };
   }
+}
+
+// ---- Luật 65: Admin đóng tay khoản kẹt (đã đánh dấu cần kiểm tra) sau khi tự kiểm trên trang quản trị của cổng ----
+// "Chưa thanh toán": đơn hủy như hết hạn / khoản đổi trả đóng link cũ. "Đã thanh toán": cần mã giao dịch của cổng + số tiền khớp.
+export const MANUAL_REASON_MIN = 10; // PaymentManualRules.MinReason của backend
+
+export type ManualClose =
+  | { kind: "notPaid"; reason: string }
+  | { kind: "paid"; transactionId: number; providerTransactionNo: string; amount: number; reason: string };
+
+export function manualCloseBlocker(input: ManualClose): string | null {
+  if (input.reason.trim().length < MANUAL_REASON_MIN)
+    return `Ghi lý do (tối thiểu ${MANUAL_REASON_MIN} ký tự): đã kiểm gì trên cổng thanh toán.`;
+  if (input.kind === "paid") {
+    if (!Number.isInteger(input.transactionId) || input.transactionId <= 0) return "Chọn giao dịch (TxnRef).";
+    if (!input.providerTransactionNo.trim()) return "Nhập mã giao dịch của cổng thanh toán.";
+    if (!(input.amount > 0)) return "Nhập số tiền thấy trên cổng.";
+  }
+  return null;
+}
+
+export function useManualClose(paymentId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: ManualClose) => {
+      const path = { params: { path: { paymentId } } };
+      if (input.kind === "notPaid")
+        await api.POST("/api/admin/payments/reconciliation/payments/{paymentId}/close-not-paid", {
+          ...path,
+          body: { reason: input.reason.trim() },
+        });
+      else
+        await api.POST("/api/admin/payments/reconciliation/payments/{paymentId}/close-paid", {
+          ...path,
+          body: {
+            transactionId: input.transactionId,
+            providerTransactionNo: input.providerTransactionNo.trim(),
+            amount: input.amount,
+            reason: input.reason.trim(),
+          },
+        });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
+  });
 }

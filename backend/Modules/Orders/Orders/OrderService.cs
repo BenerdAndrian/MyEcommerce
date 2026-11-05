@@ -1363,7 +1363,23 @@ public partial class OrderService : IOrderService
         // Entity đã track từ bước đối soát là trạng thái cũ: IPN có thể vừa ghi Paid ở request khác
         _unitOfWork.ClearChangeTracker();
 
-        await _unitOfWork.BeginTransactionAsync();
+        return await CancelExpiredUnpaidCoreAsync(orderId, "Hệ thống: quá hạn thanh toán");
+    }
+
+    // Luật 65 (user 2026-11-05): Admin đóng tay khoản kẹt là "chưa thanh toán" sau khi kiểm trên cổng → bỏ bước hỏi cổng,
+    // hủy đơn đúng như hết hạn (cùng điều kiện ShouldExpire, nhả hàng, giao dịch chờ → Failed). Chạy được trong transaction của caller.
+    public async Task<bool> CloseUnpaidOrderAsNotPaidAsync(int orderId, string reason, CancellationToken cancellationToken = default)
+    {
+        _unitOfWork.ClearChangeTracker();
+        return await CancelExpiredUnpaidCoreAsync(orderId, $"Admin đóng tay (chưa thanh toán): {reason}");
+    }
+
+    // Hủy đơn chờ thanh toán đã quá hạn (một chỗ cho hết hạn tự động và đóng tay); false = không còn đủ điều kiện, không đổi gì
+    private async Task<bool> CancelExpiredUnpaidCoreAsync(int orderId, string auditReason)
+    {
+        var ownsTransaction = !_unitOfWork.HasActiveTransaction;
+        if (ownsTransaction)
+            await _unitOfWork.BeginTransactionAsync();
 
         try
         {
@@ -1373,7 +1389,8 @@ public partial class OrderService : IOrderService
 
             if (order == null || payment == null || paymentMethod == null)
             {
-                await _unitOfWork.RollbackTransactionAsync();
+                if (ownsTransaction)
+                    await _unitOfWork.RollbackTransactionAsync();
                 return false;
             }
 
@@ -1390,11 +1407,12 @@ public partial class OrderService : IOrderService
                     now,
                     _unpaidOrderOptions))
             {
-                await _unitOfWork.RollbackTransactionAsync();
+                if (ownsTransaction)
+                    await _unitOfWork.RollbackTransactionAsync();
                 return false;
             }
 
-            _audit.Use("Hệ thống: quá hạn thanh toán");
+            _audit.Use(auditReason);
             await CancelOrderCoreAsync(order);
 
             payment.PaymentStatus = PaymentStatus.Failed;
@@ -1406,11 +1424,12 @@ public partial class OrderService : IOrderService
             }
 
             await _unitOfWork.SaveChangesAsync();
-            await _unitOfWork.CommitTransactionAsync();
+            if (ownsTransaction)
+                await _unitOfWork.CommitTransactionAsync();
 
             return true;
         }
-        catch (Exception ex) when (ex is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException or ConflictException)
+        catch (Exception ex) when (ownsTransaction && ex is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException or ConflictException)
         {
             // IPN/thao tác khác đổi payment/tồn kho/đơn giữa lúc kiểm và lúc ghi: không hủy, lượt sau xét lại
             await _unitOfWork.RollbackTransactionAsync();
@@ -1419,7 +1438,9 @@ public partial class OrderService : IOrderService
         }
         catch
         {
-            await _unitOfWork.RollbackTransactionAsync();
+            // Trong transaction của caller (đóng tay): lỗi đi lên để caller rollback cả nhật ký
+            if (ownsTransaction)
+                await _unitOfWork.RollbackTransactionAsync();
             throw;
         }
     }

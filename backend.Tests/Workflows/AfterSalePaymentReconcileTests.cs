@@ -15,9 +15,9 @@ public class AfterSalePaymentReconcileTests
     private const int CustomerId = 3;
     private const int AdminId = 1;
 
-    private sealed record Due(AppHarness App, int OrderId, int AfterSaleId, int PaymentId, decimal Amount);
+    internal sealed record Due(AppHarness App, int OrderId, int AfterSaleId, int PaymentId, decimal Amount);
 
-    private static async Task<Due> PricierExchangeAwaitingPaymentAsync(IDictionary<string, string?>? config = null)
+    internal static async Task<Due> PricierExchangeAwaitingPaymentAsync(IDictionary<string, string?>? config = null)
     {
         var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync(config);
         var afterSaleId = await AfterSaleLogisticsWorkflowTests.CreateExchangeAsync(app, orderId, toVariant: 5, reason: ExchangeReason.SpoiledProduct);
@@ -29,7 +29,7 @@ public class AfterSalePaymentReconcileTests
         return new Due(app, orderId, afterSaleId, payment.Id, payment.Amount);
     }
 
-    private static async Task<int> OpenLinkAsync(Due due)
+    internal static async Task<int> OpenLinkAsync(Due due)
     {
         due.App.ActAs(CustomerId, "Customer");
         var url = await due.App.RunAsync(sp => sp.GetRequiredService<IOnlinePaymentService>().CreateAfterSalePaymentUrlAsync(due.AfterSaleId, "127.0.0.1"));

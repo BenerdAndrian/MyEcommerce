@@ -95,6 +95,10 @@ public interface IOnlinePaymentService
         CancellationToken cancellationToken = default);
 
     Task<List<int>> GetAfterSalePaymentIdsDueForReconcileAsync(DateTime utcNow);
+
+    // Luật 65: Admin xác nhận đã thấy tiền trên cổng (mã giao dịch của cổng) → ghi nhận đúng như callback thành công
+    // (idempotent; tiền về sau khi đơn hủy / khoản đã đóng / trùng → nghĩa vụ hoàn). Caller kiểm điều kiện + số tiền.
+    Task<PaymentCallbackOutcome> RecordConfirmedPaymentAsync(int transactionId, string providerTransactionNo);
 }
 
 public class OnlinePaymentService : IOnlinePaymentService
@@ -540,6 +544,17 @@ public class OnlinePaymentService : IOnlinePaymentService
         await _unitOfWork.SaveChangesAsync();
 
         return PaymentCallbackOutcome.Confirmed;
+    }
+
+    public async Task<PaymentCallbackOutcome> RecordConfirmedPaymentAsync(int transactionId, string providerTransactionNo)
+    {
+        var transaction = await _paymentTransactionRepository.GetByIdAsync(transactionId)
+            ?? throw new NotFoundException("Không tìm thấy giao dịch.");
+        var payment = await _paymentRepository.GetByIdAsync(transaction.PaymentId)
+            ?? throw new NotFoundException("Không tìm thấy khoản thanh toán.");
+        var provider = await ProviderForAsync(payment)
+            ?? throw new BadRequestException("Khoản này không thanh toán qua cổng online.");
+        return await ApplyProviderResultAsync(transaction, isSuccess: true, providerTransactionNo, provider.Code);
     }
 
     // =========================================================

@@ -11828,6 +11828,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/payments/reconciliation/payments/{paymentId}/close-not-paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    paymentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ClosePaymentNotPaidDto"];
+                    "text/json": components["schemas"]["ClosePaymentNotPaidDto"];
+                    "application/*+json": components["schemas"]["ClosePaymentNotPaidDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payments/reconciliation/payments/{paymentId}/close-paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    paymentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ClosePaymentPaidDto"];
+                    "text/json": components["schemas"]["ClosePaymentPaidDto"];
+                    "application/*+json": components["schemas"]["ClosePaymentPaidDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payments/reconciliation/payments/{paymentId}/manual-resolutions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    paymentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/payments/reconciliation": {
         parameters: {
             query?: never;
@@ -26871,6 +26988,17 @@ export interface components {
             quantity?: number;
             addOns?: components["schemas"]["AddOnSelectionInput"][] | null;
             modifierOptionIds?: number[] | null;
+        };
+        ClosePaymentNotPaidDto: {
+            reason?: string | null;
+        };
+        ClosePaymentPaidDto: {
+            /** Format: int32 */
+            transactionId?: number;
+            providerTransactionNo?: string | null;
+            /** Format: double */
+            amount?: number;
+            reason?: string | null;
         };
         CloseShiftDto: {
             /** Format: double */

@@ -11,10 +11,10 @@ public class UnpaidOrderQueryDrWorkflowTests
 {
     private const int CustomerId = 3;
 
-    private sealed record Placed(AppHarness App, int OrderId, int TxnRef, string VnpAmount);
+    internal sealed record Placed(AppHarness App, int OrderId, int TxnRef, string VnpAmount);
 
     // Đặt đơn VNPay (1 giao dịch Pending), rồi lùi hạn thanh toán + tuổi link để worker coi là quá hạn
-    private static async Task<Placed> PlaceExpiredVnPayOrderAsync(
+    internal static async Task<Placed> PlaceExpiredVnPayOrderAsync(
         IDictionary<string, string?>? configuration = null,
         bool legacyOrderWithoutDeadline = false,
         int linkAgeMinutes = 40)
