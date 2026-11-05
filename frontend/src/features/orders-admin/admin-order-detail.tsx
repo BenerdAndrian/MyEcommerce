@@ -12,6 +12,7 @@ import {
   ORDER_STATUS,
   OrderStatus,
   SHIPMENT_EVENT_LABELS,
+  carrierStatusText,
 } from "@/features/orders/order-status";
 import { useOrderTracking } from "@/features/orders/orders-api";
 import { PAYMENT_STATUS } from "@/features/orders/payment-status";
@@ -221,7 +222,7 @@ function ShippingCard({ order }: { order: AdminOrderDetail }) {
                 <p className="font-medium">{SHIPMENT_EVENT_LABELS[event.status] ?? `Trạng thái ${event.status}`}</p>
                 <p className="text-xs text-muted-foreground">
                   {formatDateTime(event.occuredAt)}
-                  {event.description ? ` · ${event.description}` : ""}
+                  {event.description ? ` · ${carrierStatusText(event.description)}` : ""}
                 </p>
               </li>
             ))}

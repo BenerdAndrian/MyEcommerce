@@ -22,6 +22,7 @@ import {
   OrderStatus,
   progressStep,
   SHIPMENT_EVENT_LABELS,
+  carrierStatusText,
 } from "./order-status";
 import { OrderRefunds } from "./order-refunds";
 import { useMyCancelRequests, useMyOrder, useOrderAction, useOrderTracking, type OrderDetail } from "./orders-api";
@@ -172,7 +173,7 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
                         />
                         <p className="text-sm font-semibold">{SHIPMENT_EVENT_LABELS[event.status] ?? "Cập nhật"}</p>
                         {event.description ? (
-                          <p className="text-sm text-muted-foreground">{event.description}</p>
+                          <p className="text-sm text-muted-foreground">{carrierStatusText(event.description)}</p>
                         ) : null}
                         <p className="text-xs text-muted-foreground">{formatDateTime(event.occuredAt)}</p>
                       </li>

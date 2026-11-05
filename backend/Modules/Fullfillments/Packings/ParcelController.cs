@@ -11,11 +11,14 @@ namespace Ecommerce.API.Controllers;
 public class WarehousePackingController : ControllerBase
 {
     private readonly IPackingService _packingService;
+    private readonly IShipmentTrackingService _trackingService;
 
     public WarehousePackingController(
-        IPackingService packingService)
+        IPackingService packingService,
+        IShipmentTrackingService trackingService)
     {
         _packingService = packingService;
+        _trackingService = trackingService;
     }
 
     // =========================================================
@@ -87,6 +90,26 @@ public class WarehousePackingController : ControllerBase
                 cancellationToken);
 
         return Ok(result);
+    }
+
+    // Hành trình hãng vận chuyển của một kiện giao (webhook / đối soát ghi vào), mới nhất trước. Nhân viên kho xem được
+    // kho mình (kể cả dòng sự cố của hãng, khách không thấy dòng đó).
+    [HttpGet("shipments/{shipmentId:int}/tracking")]
+    public async Task<IActionResult> GetShipmentTracking(
+        int orderId,
+        int warehouseId,
+        int shipmentId,
+        CancellationToken cancellationToken)
+    {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
+        var events = await _trackingService.GetAllShippingTrackingEventsAsync(shipmentId);
+        return Ok(events
+            .OrderByDescending(x => x.OccuredAt)
+            .ThenByDescending(x => x.Id)
+            .Select(ShipmentTrackingEventDto.From)
+            .ToList());
     }
 
     [HttpPost("shipments")]

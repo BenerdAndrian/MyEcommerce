@@ -13,6 +13,7 @@ import { ProductImage } from "@/features/catalog/product-image";
 import { errorMessage } from "@/lib/api/errors";
 import { formatDateTime, formatMoney, formatNumber } from "@/lib/format";
 import { usePackingAction, usePackingDetail, useShipment, type Parcel } from "./packing-api";
+import { CarrierTrackingPanel } from "./carrier-tracking-panel";
 import { FailedDeliveryPanel } from "./failed-delivery-panel";
 import { mergeBlocker, splitParcelItems, splitShipmentBody } from "./parcel-split-rules";
 import { LABEL_STATUS, SHIPMENT_STATUS, WAREHOUSE_ORDER_STATUS, shipmentEditable } from "./packing-status";
@@ -197,6 +198,9 @@ function ShipmentCard({
               </Button>
             ) : null}
           </div>
+        ) : null}
+        {data.trackingNumber ? (
+          <CarrierTrackingPanel orderId={orderId} warehouseId={warehouseId} shipmentId={shipmentId} />
         ) : null}
 
         <div className="grid gap-3 lg:grid-cols-2">

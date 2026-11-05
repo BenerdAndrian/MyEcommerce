@@ -290,6 +290,37 @@ public class WarehouseScopeTests
         await AssertForbiddenAsync(app, OperateOnWarehouse1(orderId, shipmentId));
     }
 
+    // Hành trình hãng của một kiện giao trên màn kho: nhân viên kho của kho đó xem được (mới nhất trước, gồm cả dòng sự
+    // cố khách không thấy); nhân viên kho khác 403; shipment không thuộc kho trên route 404
+    [Fact]
+    public async Task Warehouse_staff_read_carrier_tracking_of_their_own_shipments_only()
+    {
+        var (app, orderId, shipmentId) = await SetupAsync();
+        await using var _app = app;
+        await using (var db = app.CreateDbContext())
+        {
+            db.Set<ShipmentTrackingEvent>().AddRange(
+                new ShipmentTrackingEvent { OrderWarehouseShipmentId = shipmentId, status = ShipmentStatus.PickUpScheduled, Description = "GHN: picking", OccuredAt = new DateTime(2030, 1, 1, 8, 0, 0, DateTimeKind.Utc), TrackingCode = "T1" },
+                new ShipmentTrackingEvent { OrderWarehouseShipmentId = shipmentId, status = ShipmentStatus.Exception, Description = "GHN: damage", OccuredAt = new DateTime(2030, 1, 1, 9, 0, 0, DateTimeKind.Utc), TrackingCode = "T1" });
+            await db.SaveChangesAsync();
+        }
+
+        Task<Microsoft.AspNetCore.Mvc.IActionResult> Read(int warehouseId) => app.RunAsync(sp =>
+            new Ecommerce.API.Controllers.WarehousePackingController(Packing(sp), sp.GetRequiredService<IShipmentTrackingService>())
+                .GetShipmentTracking(orderId, warehouseId, shipmentId, default));
+
+        AsStaff(app, StaffA);
+        var ok = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await Read(1));
+        var events = Assert.IsType<List<ShipmentTrackingEventDto>>(ok.Value);
+        Assert.Equal("GHN: damage", events[0].Description);
+        Assert.Contains(events, x => x.Description == "GHN: picking");
+        Assert.True(events.Zip(events.Skip(1)).All(p => p.First.OccuredAt >= p.Second.OccuredAt));
+
+        AsStaff(app, StaffB);
+        await Assert.ThrowsAsync<ForbiddenException>(() => Read(1));
+        await Assert.ThrowsAsync<NotFoundException>(() => Read(2));
+    }
+
     // Bộ lọc kho của nhân viên (GET api/warehouse/my-warehouses): Admin thấy mọi kho, nhân viên chỉ kho được phân công,
     // chưa phân kho → rỗng; Admin kiêm Warehouse vẫn thấy mọi kho (xem toàn cục)
     [Fact]

@@ -23925,6 +23925,47 @@
         }
       }
     },
+    "/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments/{shipmentId}/tracking": {
+      "get": {
+        "tags": [
+          "WarehousePacking"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments/{shipmentId}/split": {
       "post": {
         "tags": [

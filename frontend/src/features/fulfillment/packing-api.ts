@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PagedResult } from "@/features/catalog/types";
+import type { TrackingEvent } from "@/features/orders/orders-api";
 import { api, type Schemas } from "@/lib/api/client";
 
 // Hàng đợi kho + đóng gói (Admin / nhân viên kho được phân công). Kiện giao (shipment) và kiện hàng (parcel) được lập sẵn
@@ -187,6 +188,22 @@ export function useShipment(orderId: number, warehouseId: number, shipmentId: nu
           params: { path: { orderId, warehouseId, shipmentId } },
         })
       ).data as unknown as Shipment,
+  });
+}
+
+// Hành trình hãng của một kiện giao (mới nhất trước). Chưa có realtime: hỏi lại mỗi 60 s khi đã có vận đơn.
+export function useShipmentTracking(orderId: number, warehouseId: number, shipmentId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: [...packingKey(orderId, warehouseId), "tracking", shipmentId],
+    enabled,
+    refetchInterval: enabled ? 60_000 : false,
+    queryFn: async () =>
+      ((
+        await api.GET(
+          "/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments/{shipmentId}/tracking",
+          { params: { path: { orderId, warehouseId, shipmentId } } },
+        )
+      ).data ?? []) as unknown as TrackingEvent[],
   });
 }
 

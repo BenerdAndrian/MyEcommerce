@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderActions, OrderStatus, progressStep, type OrderActionInput } from "./order-status";
+import { carrierStatusText, orderActions, OrderStatus, progressStep, type OrderActionInput } from "./order-status";
 import { PaymentStatus } from "./payment-status";
 
 const NOW = Date.UTC(2026, 10, 3, 12);
@@ -61,5 +61,15 @@ describe("progressStep", () => {
     expect(progressStep(OrderStatus.OutForDelivery)).toBe(3);
     expect(progressStep(OrderStatus.CustomerReceived)).toBe(4);
     expect(progressStep(OrderStatus.Cancelled)).toBe(-1);
+  });
+});
+
+describe("carrierStatusText", () => {
+  it("mã GHN → tiếng Việt; mã lạ / hãng khác giữ nguyên; rỗng → null", () => {
+    expect(carrierStatusText("GHN: picking")).toBe("GHN · Shipper đang tới lấy hàng");
+    expect(carrierStatusText("GHN: delivered")).toBe("GHN · Giao thành công");
+    expect(carrierStatusText("GHN: new_code")).toBe("GHN: new_code");
+    expect(carrierStatusText("Arrived at facility")).toBe("Arrived at facility");
+    expect(carrierStatusText(null)).toBeNull();
   });
 });

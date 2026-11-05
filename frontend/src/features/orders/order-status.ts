@@ -135,3 +135,39 @@ export const SHIPMENT_EVENT_LABELS: Record<number, string> = {
   9: "Đã hủy",
   10: "Sự cố vận chuyển",
 };
+
+// Mã trạng thái gốc của hãng trong mô tả hành trình ("GHN: picking") → tiếng Việt theo bảng mã trạng thái của GHN.
+// Hãng / mã chưa có trong bảng → giữ nguyên mô tả (vd. EasyPost gửi sẵn câu mô tả).
+const GHN_STATUS_TEXT: Record<string, string> = {
+  ready_to_pick: "Chờ lấy hàng",
+  picking: "Shipper đang tới lấy hàng",
+  money_collect_picking: "Đang thu tiền người gửi",
+  picked: "Đã lấy hàng",
+  storing: "Hàng đang ở kho GHN",
+  transporting: "Đang luân chuyển",
+  sorting: "Đang phân loại",
+  delivering: "Shipper đang giao hàng",
+  money_collect_delivering: "Đang thu tiền người nhận",
+  delivered: "Giao thành công",
+  delivery_fail: "Giao không thành công",
+  waiting_to_return: "Chờ hoàn về",
+  return: "Hoàn hàng",
+  return_transporting: "Đang luân chuyển hàng hoàn",
+  return_sorting: "Đang phân loại hàng hoàn",
+  returning: "Đang hoàn hàng",
+  return_fail: "Hoàn hàng không thành công",
+  returned: "Đã hoàn về",
+  cancel: "Đã hủy đơn",
+  exception: "Sự cố, đang xử lý",
+  damage: "Hàng bị hư hỏng",
+  lost: "Hàng thất lạc",
+  scrap: "Hàng bị tiêu hủy",
+};
+
+export function carrierStatusText(description: string | null | undefined): string | null {
+  if (!description) return null;
+  const match = /^GHN:\s*(\S+)$/.exec(description.trim());
+  if (!match) return description;
+  const text = GHN_STATUS_TEXT[match[1]];
+  return text ? `GHN · ${text}` : description;
+}
