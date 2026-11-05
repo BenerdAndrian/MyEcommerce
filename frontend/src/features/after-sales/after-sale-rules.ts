@@ -65,7 +65,11 @@ export const ReturnMethod = { Carrier: 0, InStore: 1, SelfShip: 2 } as const;
 export type ReturnMethodValue = (typeof ReturnMethod)[keyof typeof ReturnMethod];
 export const RETURN_METHODS = [
   { value: ReturnMethod.Carrier, label: "Shop gọi hãng vận chuyển tới lấy", hint: "Cần địa chỉ lấy hàng." },
-  { value: ReturnMethod.SelfShip, label: "Tôi tự gửi tới kho", hint: "Tự chọn hãng, tự trả cước, khai mã vận đơn sau khi được duyệt." },
+  {
+    value: ReturnMethod.SelfShip,
+    label: "Tôi tự gửi tới kho",
+    hint: "Tự chọn hãng, tự trả cước, khai mã vận đơn sau khi được duyệt.",
+  },
 ] as const;
 export const RETURN_METHOD_LABEL: Record<ReturnMethodValue, string> = {
   0: "Hãng vận chuyển tới lấy",
@@ -127,6 +131,26 @@ export function exchangeTargetText(item: {
   productName: string | null;
   sku: string | null;
 }): string {
-  const name = item.productName ? `${item.productName}${item.sku ? ` (${item.sku})` : ""}` : `Phiên bản #${item.productVariantId}`;
+  const name = item.productName
+    ? `${item.productName}${item.sku ? ` (${item.sku})` : ""}`
+    : `Phiên bản #${item.productVariantId}`;
   return `${name} × ${item.exchangeQuantity}`;
+}
+
+// AfterSaleChargeKind: thành phần của một khoản thanh toán đổi hàng
+export const CHARGE_KIND_LABEL: Record<number, string> = {
+  1: "Chênh lệch giá",
+  2: "Phí gửi hàng đổi",
+  3: "Phần bù phí gửi hàng đổi",
+};
+
+// Dòng giải thích của một khoản: chỉ hiện khi khoản gồm nhiều thành phần (một thành phần thì tên khoản đã đủ)
+export function paymentBreakdown(
+  paymentId: number,
+  lines: readonly { paymentId: number; kind: number; amount: number }[],
+): { label: string; amount: number }[] {
+  const own = lines.filter((line) => line.paymentId === paymentId);
+  return own.length > 1
+    ? own.map((line) => ({ label: CHARGE_KIND_LABEL[line.kind] ?? "Khoản khác", amount: line.amount }))
+    : [];
 }

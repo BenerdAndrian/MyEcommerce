@@ -67,6 +67,8 @@ export type AfterSaleLogistics = {
     trackingCode: string | null;
   }[];
   payments: { paymentId: number; purpose: number; amount: number; status: PaymentStatusValue; paidAt: string | null }[];
+  // Thành phần của từng khoản thanh toán (khoản gộp đổi hàng = chênh lệch giá + phí gửi hàng đổi)
+  chargeLines: { id: number; paymentId: number; kind: number; amount: number }[];
 };
 
 const KEY = ["after-sales"] as const;

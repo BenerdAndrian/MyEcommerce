@@ -9,6 +9,7 @@ import {
   reasonLabel,
   RequestStatus,
   ReturnMethod,
+  paymentBreakdown,
 } from "./after-sale-rules";
 import { afterSaleFormData, type NewAfterSale } from "./after-sales-api";
 
@@ -114,7 +115,27 @@ describe("afterSaleFormData", () => {
 
 describe("exchangeTargetText", () => {
   it("tên + SKU khi backend trả, không thì mã phiên bản", () => {
-    expect(exchangeTargetText({ productVariantId: 3, exchangeQuantity: 2, productName: "Áo", sku: "AO-L" })).toBe("Áo (AO-L) × 2");
-    expect(exchangeTargetText({ productVariantId: 3, exchangeQuantity: 1, productName: null, sku: null })).toBe("Phiên bản #3 × 1");
+    expect(exchangeTargetText({ productVariantId: 3, exchangeQuantity: 2, productName: "Áo", sku: "AO-L" })).toBe(
+      "Áo (AO-L) × 2",
+    );
+    expect(exchangeTargetText({ productVariantId: 3, exchangeQuantity: 1, productName: null, sku: null })).toBe(
+      "Phiên bản #3 × 1",
+    );
+  });
+});
+
+describe("paymentBreakdown", () => {
+  it("tách khoản gộp đổi hàng thành chênh lệch giá + phí gửi hàng đổi; khoản một thành phần không tách", () => {
+    const lines = [
+      { paymentId: 9122, kind: 1, amount: 300000 },
+      { paymentId: 9122, kind: 2, amount: 63650 },
+      { paymentId: 9123, kind: 3, amount: 1500 },
+    ];
+    expect(paymentBreakdown(9122, lines)).toEqual([
+      { label: "Chênh lệch giá", amount: 300000 },
+      { label: "Phí gửi hàng đổi", amount: 63650 },
+    ]);
+    expect(paymentBreakdown(9123, lines)).toEqual([]);
+    expect(paymentBreakdown(9121, lines)).toEqual([]);
   });
 });
