@@ -2,16 +2,19 @@
 
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
+import { LiveIndicator } from "@/components/common/live-indicator";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
-import { SHIPMENT_EVENT_LABELS, carrierStatusText } from "@/features/orders/order-status";
+import { SHIPMENT_EVENT_LABELS, carrierStatusText, trackingIsLive } from "@/features/orders/order-status";
+import { useOnNewTrackingEvent } from "@/features/orders/use-live-tracking";
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
-import { useShipmentTracking } from "./packing-api";
+import { useRefreshPackingStatus, useShipmentTracking } from "./packing-api";
 
 // Trạng thái bên hãng vận chuyển của một kiện giao trên màn kho: dòng mới nhất (vd. "GHN · Shipper đang tới lấy hàng")
-// + hành trình đầy đủ (mở / gập). Dữ liệu do webhook / đối soát của hãng ghi vào; màn tự hỏi lại mỗi 60 s.
+// + hành trình đầy đủ (mở / gập). Dữ liệu do webhook / đối soát của hãng ghi vào; màn tự hỏi lại mỗi 60 s (chấm "Trực
+// tiếp") tới khi kiện tới trạng thái cuối; có mốc mới → làm mới luôn trạng thái kiện / đơn trên trang.
 export function CarrierTrackingPanel({
   orderId,
   warehouseId,
@@ -25,15 +28,20 @@ export function CarrierTrackingPanel({
   const [open, setOpen] = useState(false);
   const events = tracking.data ?? [];
   const latest = events[0];
+  const live = tracking.isSuccess && trackingIsLive(events);
+  useOnNewTrackingEvent(latest?.id, useRefreshPackingStatus(orderId, warehouseId, shipmentId));
 
   return (
     <div className="space-y-2 rounded-xl border border-border p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p>
+        <p className="flex flex-wrap items-center gap-x-1">
+          {live ? <LiveIndicator className="mr-1" title="Tự cập nhật mỗi 60 giây từ hãng vận chuyển" /> : null}
           <span className="text-muted-foreground">Trạng thái hãng: </span>
           {latest ? (
             <>
-              <span className="font-medium">{carrierStatusText(latest.description) ?? SHIPMENT_EVENT_LABELS[latest.status]}</span>
+              <span className="font-medium">
+                {carrierStatusText(latest.description) ?? SHIPMENT_EVENT_LABELS[latest.status]}
+              </span>
               <span className="text-muted-foreground"> · {formatDateTime(latest.occuredAt)}</span>
             </>
           ) : tracking.isPending ? (

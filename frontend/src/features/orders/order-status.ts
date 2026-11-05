@@ -171,3 +171,13 @@ export function carrierStatusText(description: string | null | undefined): strin
   const text = GHN_STATUS_TEXT[match[1]];
   return text ? `GHN · ${text}` : description;
 }
+
+// Hành trình hãng tự cập nhật (chưa có realtime: hỏi lại định kỳ) tới khi kiện tới trạng thái cuối
+// (ShipmentStatus Delivered 6, Returned 8, Cancelled 9). Chưa có mốc nào = đang chờ hãng → vẫn hỏi lại.
+export const TRACKING_REFRESH_MS = 60_000;
+const FINAL_TRACKING_STATUSES = new Set([6, 8, 9]);
+
+export function trackingIsLive(eventsNewestFirst: readonly { status: number }[] | undefined): boolean {
+  const latest = eventsNewestFirst?.[0];
+  return latest === undefined || !FINAL_TRACKING_STATUSES.has(latest.status);
+}

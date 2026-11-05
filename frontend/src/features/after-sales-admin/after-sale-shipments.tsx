@@ -14,6 +14,7 @@ import { LABEL_STATUS, LabelStatus, SHIPMENT_STATUS } from "@/features/fulfillme
 import { ShipmentLabelPanel, type PackingRun } from "@/features/fulfillment/shipment-label-panel";
 import { PAYMENT_STATUS } from "@/features/orders/payment-status";
 import { useMyWarehouses, warehouseLabel } from "@/features/warehouses/warehouse-api";
+import { CarrierTrackingPanel } from "@/features/fulfillment/carrier-tracking-panel";
 import { errorMessage } from "@/lib/api/errors";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import type { AfterSaleRun } from "./admin-after-sale-detail";
@@ -67,13 +68,17 @@ export function ShipmentsSection({
           <dl className="grid gap-2 sm:grid-cols-2">
             {logistics.returnShippingQuote !== null ? (
               <Row
-                label={logistics.customerPaysReturnShipping ? "Phí gửi trả (khách chịu, ước tính)" : "Phí gửi trả (ước tính)"}
+                label={
+                  logistics.customerPaysReturnShipping ? "Phí gửi trả (khách chịu, ước tính)" : "Phí gửi trả (ước tính)"
+                }
                 value={formatMoney(logistics.returnShippingQuote, currency)}
               />
             ) : null}
             {logistics.priceGapAmount !== null ? (
               <Row
-                label={logistics.priceGapAmount >= 0 ? "Khách trả thêm (chênh lệch giá)" : "Hoàn khách (chênh lệch giá)"}
+                label={
+                  logistics.priceGapAmount >= 0 ? "Khách trả thêm (chênh lệch giá)" : "Hoàn khách (chênh lệch giá)"
+                }
                 value={`${formatMoney(Math.abs(logistics.priceGapAmount), currency)}${logistics.isPriceGapProcessed ? " · đã xử lý" : ""}`}
               />
             ) : null}
@@ -89,11 +94,16 @@ export function ShipmentsSection({
         {logistics.payments.length > 0 ? (
           <ul className="space-y-2">
             {logistics.payments.map((payment) => (
-              <li key={payment.paymentId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 p-3">
+              <li
+                key={payment.paymentId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 p-3"
+              >
                 <span>
                   {ADMIN_PAYMENT_PURPOSE[payment.purpose] ?? `Khoản thu ${payment.purpose}`} ·{" "}
                   <span className="font-medium">{formatMoney(payment.amount, currency)}</span>
-                  {payment.paidAt ? <span className="text-muted-foreground"> · {formatDateTime(payment.paidAt)}</span> : null}
+                  {payment.paidAt ? (
+                    <span className="text-muted-foreground"> · {formatDateTime(payment.paidAt)}</span>
+                  ) : null}
                 </span>
                 <StatusBadge value={payment.status} map={PAYMENT_STATUS} />
               </li>
@@ -105,7 +115,9 @@ export function ShipmentsSection({
           {actions.replacement ? (
             <Button
               disabled={pending}
-              onClick={() => run({ kind: "replacement" }, "Đã giữ hàng và tạo vận đơn hàng đổi. Lấy giá và mua nhãn bên dưới.")}
+              onClick={() =>
+                run({ kind: "replacement" }, "Đã giữ hàng và tạo vận đơn hàng đổi. Lấy giá và mua nhãn bên dưới.")
+              }
             >
               Tạo vận đơn hàng đổi
             </Button>
@@ -237,6 +249,13 @@ function AfterSaleShipmentCard({
           ) : null}
         </div>
       ) : null}
+      {shipment.trackingCode ? (
+        <CarrierTrackingPanel
+          orderId={shipment.orderId}
+          warehouseId={shipment.warehouseId}
+          shipmentId={shipment.shipmentId}
+        />
+      ) : null}
       {message ? <Alert tone={message.tone} title={message.text} /> : null}
 
       {detail.isPending ? <Skeleton className="h-10" /> : null}
@@ -256,7 +275,12 @@ function AfterSaleShipmentCard({
         </Button>
       ) : null}
       {canApproveVariance && approving ? (
-        <VarianceForm shipmentId={shipment.shipmentId} pending={pending} run={run} onClose={() => setApproving(false)} />
+        <VarianceForm
+          shipmentId={shipment.shipmentId}
+          pending={pending}
+          run={run}
+          onClose={() => setApproving(false)}
+        />
       ) : null}
     </div>
   );

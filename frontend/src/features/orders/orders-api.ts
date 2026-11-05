@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
-import type { OrderStatusValue } from "./order-status";
+import { TRACKING_REFRESH_MS, trackingIsLive, type OrderStatusValue } from "./order-status";
 import type { PaymentStatusValue } from "./payment-status";
 
 // Đơn hàng của khách đang đăng nhập. Các endpoint này trả IActionResult nên OpenAPI chưa có kiểu → khai báo ở đây.
@@ -103,6 +103,8 @@ export function useOrderTracking(orderId: number, enabled: boolean) {
   return useQuery({
     queryKey: [...ordersKey, orderId, "tracking"],
     enabled,
+    // Hỏi lại mỗi 60 s tới khi kiện tới trạng thái cuối (trackingIsLive)
+    refetchInterval: (query) => (enabled && trackingIsLive(query.state.data) ? TRACKING_REFRESH_MS : false),
     queryFn: async () => {
       const events = ((
         await api.GET("/api/Shipment/ShipmentTrackingEvents/{orderID}", { params: { path: { orderID: orderId } } })

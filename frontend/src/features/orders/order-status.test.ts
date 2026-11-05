@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carrierStatusText, orderActions, OrderStatus, progressStep, type OrderActionInput } from "./order-status";
+import { carrierStatusText, trackingIsLive, orderActions, OrderStatus, progressStep, type OrderActionInput } from "./order-status";
 import { PaymentStatus } from "./payment-status";
 
 const NOW = Date.UTC(2026, 10, 3, 12);
@@ -71,5 +71,15 @@ describe("carrierStatusText", () => {
     expect(carrierStatusText("GHN: new_code")).toBe("GHN: new_code");
     expect(carrierStatusText("Arrived at facility")).toBe("Arrived at facility");
     expect(carrierStatusText(null)).toBeNull();
+  });
+});
+
+describe("trackingIsLive", () => {
+  it("tự cập nhật tới khi mốc mới nhất là trạng thái cuối", () => {
+    expect(trackingIsLive(undefined)).toBe(true);
+    expect(trackingIsLive([])).toBe(true);
+    expect(trackingIsLive([{ status: 2 }])).toBe(true);
+    expect(trackingIsLive([{ status: 5 }, { status: 6 }])).toBe(true);
+    for (const final of [6, 8, 9]) expect(trackingIsLive([{ status: final }, { status: 5 }])).toBe(false);
   });
 });

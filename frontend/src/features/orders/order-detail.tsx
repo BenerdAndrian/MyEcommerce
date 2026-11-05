@@ -23,10 +23,13 @@ import {
   progressStep,
   SHIPMENT_EVENT_LABELS,
   carrierStatusText,
+  trackingIsLive,
 } from "./order-status";
 import { OrderRefunds } from "./order-refunds";
 import { useMyCancelRequests, useMyOrder, useOrderAction, useOrderTracking, type OrderDetail } from "./orders-api";
 import { PAYMENT_STATUS } from "./payment-status";
+import { useOnNewTrackingEvent } from "./use-live-tracking";
+import { LiveIndicator } from "@/components/common/live-indicator";
 
 // Chi tiết đơn của khách: tiến trình, hành động được phép (theo order-status.ts), sản phẩm, giao hàng + hành trình,
 // thanh toán, tiền. Mọi hành động gửi lên backend; backend từ chối thì hiện lý do.
@@ -35,6 +38,8 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
   const cancelRequests = useMyCancelRequests();
   const hasShipments = (order.data?.shipments.length ?? 0) > 0;
   const tracking = useOrderTracking(orderId, hasShipments);
+  // Hãng có mốc mới (webhook đổi trạng thái kiện) → tải lại đơn để trạng thái + nút (đã nhận / đổi trả) theo kịp
+  useOnNewTrackingEvent(tracking.data?.[0]?.id, () => void order.refetch());
   const action = useOrderAction(orderId);
   const [showCancelForm, setShowCancelForm] = useState(false);
 
@@ -146,7 +151,12 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
 
           {hasShipments ? (
             <section className="space-y-3">
-              <h2 className="text-lg font-semibold">Vận chuyển</h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">Vận chuyển</h2>
+                {tracking.isSuccess && trackingIsLive(tracking.data) ? (
+                  <LiveIndicator title="Hành trình tự cập nhật mỗi 60 giây" />
+                ) : null}
+              </div>
               <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
                 {data.shipments.map((shipment) => (
                   <div key={shipment.shipmentId} className="flex flex-wrap items-center gap-2 text-sm">
@@ -197,7 +207,10 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
             </p>
             <p className="text-muted-foreground">{data.shippingAddress}</p>
             {data.customerNote ? <p className="text-muted-foreground">Ghi chú: {data.customerNote}</p> : null}
-            <Link href={`/account/chat?order=${data.orderID}`} className="inline-block pt-2 font-semibold underline-offset-4 hover:underline">
+            <Link
+              href={`/account/chat?order=${data.orderID}`}
+              className="inline-block pt-2 font-semibold underline-offset-4 hover:underline"
+            >
               Chat với cửa hàng về đơn này
             </Link>
           </section>

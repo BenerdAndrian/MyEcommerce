@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PagedResult } from "@/features/catalog/types";
+import { TRACKING_REFRESH_MS, trackingIsLive } from "@/features/orders/order-status";
 import type { TrackingEvent } from "@/features/orders/orders-api";
 import { api, type Schemas } from "@/lib/api/client";
 
@@ -191,12 +192,12 @@ export function useShipment(orderId: number, warehouseId: number, shipmentId: nu
   });
 }
 
-// Hành trình hãng của một kiện giao (mới nhất trước). Chưa có realtime: hỏi lại mỗi 60 s khi đã có vận đơn.
+// Hành trình hãng của một kiện giao (mới nhất trước). Chưa có realtime: hỏi lại mỗi 60 s tới khi kiện tới trạng thái cuối.
 export function useShipmentTracking(orderId: number, warehouseId: number, shipmentId: number, enabled: boolean) {
   return useQuery({
     queryKey: [...packingKey(orderId, warehouseId), "tracking", shipmentId],
     enabled,
-    refetchInterval: enabled ? 60_000 : false,
+    refetchInterval: (query) => (enabled && trackingIsLive(query.state.data) ? TRACKING_REFRESH_MS : false),
     queryFn: async () =>
       ((
         await api.GET(
@@ -205,6 +206,17 @@ export function useShipmentTracking(orderId: number, warehouseId: number, shipme
         )
       ).data ?? []) as unknown as TrackingEvent[],
   });
+}
+
+// Làm mới trạng thái đơn tại kho + một kiện giao (vd. hành trình hãng vừa có mốc mới do webhook đổi trạng thái)
+export function useRefreshPackingStatus(orderId: number, warehouseId: number, shipmentId: number) {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: [...packingKey(orderId, warehouseId), "detail"] }),
+      queryClient.invalidateQueries({ queryKey: [...packingKey(orderId, warehouseId), "shipment", shipmentId] }),
+      queryClient.invalidateQueries({ queryKey: QUEUE_KEY }),
+    ]);
 }
 
 export type PackingAction =

@@ -13,6 +13,7 @@ import {
   OrderStatus,
   SHIPMENT_EVENT_LABELS,
   carrierStatusText,
+  trackingIsLive,
 } from "@/features/orders/order-status";
 import { useOrderTracking } from "@/features/orders/orders-api";
 import { PAYMENT_STATUS } from "@/features/orders/payment-status";
@@ -28,6 +29,7 @@ import {
   type AdminOrderDetail,
 } from "./admin-orders-api";
 import { auditFieldLabel, auditValueText } from "./audit-labels";
+import { LiveIndicator } from "@/components/common/live-indicator";
 
 // Chi tiết đơn (Admin): người nhận, hàng, tiền, thanh toán, vận chuyển + hành trình, yêu cầu hủy, lịch sử thay đổi.
 // Admin chỉ xác nhận đơn đang chờ; đóng gói / giao do kho làm, hủy sau xác nhận đi qua yêu cầu hủy của khách.
@@ -199,7 +201,12 @@ function ShippingCard({ order }: { order: AdminOrderDetail }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Vận chuyển</CardTitle>
+        <CardTitle className="flex items-center justify-between gap-3">
+          Vận chuyển
+          {tracking.isSuccess && trackingIsLive(tracking.data) && order.shipments.length > 0 ? (
+            <LiveIndicator title="Hành trình tự cập nhật mỗi 60 giây" />
+          ) : null}
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {order.shipments.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có kiện giao.</p> : null}
