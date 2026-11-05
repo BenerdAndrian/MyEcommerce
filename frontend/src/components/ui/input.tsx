@@ -1,3 +1,5 @@
+"use client";
+
 import { cn } from "@/lib/cn";
 
 // Ô nhập, ô nhiều dòng, ô chọn dùng chung một kiểu viền / focus / lỗi (aria-invalid → viền đỏ).
@@ -6,8 +8,19 @@ const fieldBase =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 " +
   "aria-invalid:border-danger aria-invalid:focus-visible:ring-danger";
 
-export function Input({ className, ...props }: React.ComponentProps<"input">) {
-  return <input className={cn(fieldBase, "h-11", className)} {...props} />;
+// Ô số đang được chọn: lăn chuột (để cuộn trang) thì trình duyệt tự tăng / giảm giá trị — từng làm giá 13 000 thành 12 998.
+// Rời ô trước khi lăn: trang vẫn cuộn, giá trị giữ nguyên. Gõ phím / mũi tên vẫn đổi số như thường.
+export function Input({ className, onWheel, ...props }: React.ComponentProps<"input">) {
+  return (
+    <input
+      className={cn(fieldBase, "h-11", className)}
+      onWheel={(event) => {
+        if (props.type === "number" && document.activeElement === event.currentTarget) event.currentTarget.blur();
+        onWheel?.(event);
+      }}
+      {...props}
+    />
+  );
 }
 
 export function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
