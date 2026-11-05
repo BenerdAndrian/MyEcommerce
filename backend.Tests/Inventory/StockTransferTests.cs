@@ -218,6 +218,17 @@ public class StockTransferTests
         await app.RunAsync(sp => Levels(sp).UpsertReorderPointAsync(new ReorderPointUpsertDto { ProductVariantId = Variant, MinQuantity = available }));
         Assert.Equal("Variant", (await app.RunAsync(sp => Levels(sp).GetLowStockAsync(1))).Single(x => x.ProductVariantId == Variant).MinSource);
         var off = await app.RunAsync(sp => Levels(sp).UpsertReorderPointAsync(new ReorderPointUpsertDto { WarehouseId = 1, ProductVariantId = Variant, MinQuantity = 0 }));
+        // Màn ngưỡng tồn: kèm tên kho / sản phẩm / SKU (cấp sản phẩm không có SKU, mọi kho không có tên kho)
+        string sku, productName, warehouseName;
+        await using (var db = app.CreateDbContext())
+        {
+            var v = await db.Set<ProductVariants>().Include(x => x.Product).SingleAsync(x => x.Id == Variant);
+            (sku, productName) = (v.SKU, v.Product.ProductName);
+            warehouseName = await db.Set<Warehouse>().Where(x => x.Id == 1).Select(x => x.WarehouseName).SingleAsync();
+        }
+        Assert.Equal((warehouseName, productName, sku), (off.WarehouseName, off.ProductName, off.Sku));
+        var productPoint = (await app.RunAsync(sp => Levels(sp).GetReorderPointsAsync(null))).Single(x => x.ProductId == productId);
+        Assert.Equal((null, productName, null), (productPoint.WarehouseName, productPoint.ProductName, productPoint.Sku));
         Assert.DoesNotContain(await app.RunAsync(sp => Levels(sp).GetLowStockAsync(1)), x => x.ProductVariantId == Variant);
         // Xóa ngưỡng kho → quay về ngưỡng variant
         await app.RunAsync(sp => Levels(sp).DeleteReorderPointAsync(off.ReorderPointId));
@@ -232,7 +243,8 @@ public class StockTransferTests
         Assert.All(await app.RunAsync(sp => Levels(sp).GetLowStockAsync(null)), x => Assert.Equal(2, x.WarehouseId));
         await Assert.ThrowsAsync<ForbiddenException>(() => app.RunAsync(sp => Levels(sp).GetLowStockAsync(1)));
         // Gợi ý bổ sung từ hàng dưới ngưỡng
-        Assert.Contains(await app.RunAsync(sp => Replenishment(sp).SuggestAsync(2)), x => x.ProductVariantId == Variant && x.SuggestedQuantity > 0);
+        Assert.Contains(await app.RunAsync(sp => Replenishment(sp).SuggestAsync(2)),
+            x => x.ProductVariantId == Variant && x.SuggestedQuantity > 0 && x.Sku == sku && x.ProductName == productName);
 
         // Báo cáo thống kê: không truyền ngưỡng = ngưỡng cấu hình; truyền = lọc nhanh
         app.ActAs(AdminId, "Admin");

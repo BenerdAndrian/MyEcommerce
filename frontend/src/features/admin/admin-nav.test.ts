@@ -18,6 +18,8 @@ describe("menu quản trị", () => {
       "/admin/inventory",
       "/admin/transfers",
       "/admin/stocktakes",
+      "/admin/low-stock",
+      "/admin/replenishment",
       "/admin/chat",
     ]);
   });

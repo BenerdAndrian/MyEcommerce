@@ -31,7 +31,15 @@ export function useTransfer(id: number) {
 type Lines = { productVariantId: number; quantity: number }[];
 
 export type TransferAction =
-  | { kind: "create"; fromWarehouseId: number; toWarehouseId: number; reason?: string; lines: Lines }
+  // replenishmentRequestId: phiếu đáp ứng một yêu cầu bổ sung hàng đã duyệt (kho đến = kho xin)
+  | {
+      kind: "create";
+      fromWarehouseId: number;
+      toWarehouseId: number;
+      reason?: string;
+      lines: Lines;
+      replenishmentRequestId?: number;
+    }
   | { kind: "approve" | "reject" | "cancel"; id: number; note?: string }
   | { kind: "ship"; id: number; lines?: Lines; shippingNote?: string }
   | { kind: "receive"; id: number; lines: Lines; final: boolean; note?: string }
@@ -51,6 +59,7 @@ export function useTransferAction() {
                 toWarehouseId: action.toWarehouseId,
                 reason: note(action.reason),
                 lines: action.lines,
+                replenishmentRequestId: action.replenishmentRequestId,
               },
             });
           case "approve":
@@ -91,6 +100,8 @@ export function useTransferAction() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: KEY }),
         queryClient.invalidateQueries({ queryKey: ["admin-stock"] }),
+        // Phiếu gắn yêu cầu bổ sung → số "đang về" của yêu cầu đổi
+        queryClient.invalidateQueries({ queryKey: ["replenishment"] }),
       ]),
   });
 }

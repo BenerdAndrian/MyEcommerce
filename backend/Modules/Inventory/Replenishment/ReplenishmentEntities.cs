@@ -222,6 +222,11 @@ public class ReorderPointDto
     public int? ProductId { get; set; }
     public int MinQuantity { get; set; }
     public DateTime UpdatedAt { get; set; }
+    // Tên để màn ngưỡng tồn hiện (null = không tìm thấy / mọi kho)
+    public string? WarehouseName { get; set; }
+    public string? ProductName { get; set; }
+    // SKU khi ngưỡng đặt cho một variant (ngưỡng cấp sản phẩm: null)
+    public string? Sku { get; set; }
 }
 
 public class LowStockItemDto
@@ -255,6 +260,9 @@ public class ReplenishmentSuggestionDto
     public int SuggestedQuantity { get; set; }
     public ReplenishmentReason Reason { get; set; }
     public string Detail { get; set; } = "";
+    // Tên + SKU cho màn tạo yêu cầu (điền ở ReplenishmentService.SuggestAsync)
+    public string Sku { get; set; } = "";
+    public string ProductName { get; set; } = "";
 }
 
 // ---------- Luật thuần ----------

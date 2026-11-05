@@ -1,5 +1,7 @@
 import {
   ArrowLeftRight,
+  PackagePlus,
+  TriangleAlert,
   ClipboardCheck,
   BadgeCheck,
   FileText,
@@ -55,6 +57,8 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/inventory", label: "Tồn kho", icon: Boxes, roles: ["Admin", "Warehouse"] },
   { href: "/admin/transfers", label: "Điều chuyển kho", icon: ArrowLeftRight, roles: ["Admin", "Warehouse"] },
   { href: "/admin/stocktakes", label: "Kiểm kê", icon: ClipboardCheck, roles: ["Admin", "Warehouse"] },
+  { href: "/admin/low-stock", label: "Hàng sắp hết", icon: TriangleAlert, roles: ["Admin", "Warehouse"] },
+  { href: "/admin/replenishment", label: "Bổ sung hàng", icon: PackagePlus, roles: ["Admin", "Warehouse"] },
   { href: "/admin/shipping", label: "Giao hàng", icon: Truck, roles: ["Admin"] },
   { href: "/admin/promotions", label: "Khuyến mãi", icon: BadgePercent, roles: ["Admin"] },
   { href: "/admin/campaigns", label: "Chiến dịch", icon: Megaphone, roles: ["Admin"] },

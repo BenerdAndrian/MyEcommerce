@@ -164,7 +164,14 @@ public sealed class ReplenishmentService(
         foreach (var source in suggestionSources)
             all.AddRange(await source.SuggestAsync(warehouseId, ct));
         // Một variant một gợi ý: lấy số lớn nhất (phiếu hẹn và dưới ngưỡng có thể trùng)
-        return all.GroupBy(x => x.ProductVariantId).Select(g => g.OrderByDescending(x => x.SuggestedQuantity).First()).OrderBy(x => x.ProductVariantId).ToList();
+        var result = all.GroupBy(x => x.ProductVariantId).Select(g => g.OrderByDescending(x => x.SuggestedQuantity).First()).OrderBy(x => x.ProductVariantId).ToList();
+        var ids = result.Select(x => x.ProductVariantId).ToList();
+        var names = await db.Set<ProductVariants>().AsNoTracking().Where(v => ids.Contains(v.Id))
+            .Select(v => new { v.Id, v.SKU, Name = v.Product.ProductName }).ToDictionaryAsync(v => v.Id, ct);
+        foreach (var x in result)
+            if (names.TryGetValue(x.ProductVariantId, out var n))
+                (x.Sku, x.ProductName) = (n.SKU ?? "", n.Name);
+        return result;
     }
 
     private async Task<ReplenishmentDto> BuildAsync(int id, CancellationToken ct)
@@ -230,9 +237,15 @@ public sealed class StockLevelService(
         var q = db.Set<StockReorderPoint>().AsNoTracking();
         if (warehouseId != null)
             q = q.Where(x => x.WarehouseId == warehouseId || x.WarehouseId == null);
+        // Tên kho / sản phẩm / SKU: subquery tương quan trong cùng một truy vấn (bảng ngưỡng không có navigation)
         return await q.OrderBy(x => x.Id).Select(x => new ReorderPointDto
         {
-            ReorderPointId = x.Id, WarehouseId = x.WarehouseId, ProductVariantId = x.ProductVariantId, ProductId = x.ProductId, MinQuantity = x.MinQuantity, UpdatedAt = x.UpdatedAt
+            ReorderPointId = x.Id, WarehouseId = x.WarehouseId, ProductVariantId = x.ProductVariantId, ProductId = x.ProductId, MinQuantity = x.MinQuantity, UpdatedAt = x.UpdatedAt,
+            WarehouseName = db.Set<Warehouse>().Where(w => w.Id == x.WarehouseId).Select(w => w.WarehouseName).FirstOrDefault(),
+            ProductName = x.ProductVariantId != null
+                ? db.Set<ProductVariants>().Where(v => v.Id == x.ProductVariantId).Select(v => v.Product.ProductName).FirstOrDefault()
+                : db.Set<Product>().Where(p => p.Id == x.ProductId).Select(p => p.ProductName).FirstOrDefault(),
+            Sku = db.Set<ProductVariants>().Where(v => v.Id == x.ProductVariantId).Select(v => v.SKU).FirstOrDefault()
         }).ToListAsync(ct);
     }
 
