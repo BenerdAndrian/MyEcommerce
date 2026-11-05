@@ -3,6 +3,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PagedResult } from "@/features/catalog/types";
 import { TRACKING_REFRESH_MS, trackingIsLive } from "@/features/orders/order-status";
+import { pollInterval } from "@/features/realtime/realtime-events";
+import { useRealtimeLive } from "@/features/realtime/realtime-provider";
 import type { TrackingEvent } from "@/features/orders/orders-api";
 import { api, type Schemas } from "@/lib/api/client";
 
@@ -194,10 +196,13 @@ export function useShipment(orderId: number, warehouseId: number, shipmentId: nu
 
 // Hành trình hãng của một kiện giao (mới nhất trước). Chưa có realtime: hỏi lại mỗi 60 s tới khi kiện tới trạng thái cuối.
 export function useShipmentTracking(orderId: number, warehouseId: number, shipmentId: number, enabled: boolean) {
+  // Kênh realtime sống: mốc hãng mới tới qua gợi ý "shipment"; hỏi lại thưa chỉ để dự phòng
+  const live = useRealtimeLive();
   return useQuery({
     queryKey: [...packingKey(orderId, warehouseId), "tracking", shipmentId],
     enabled,
-    refetchInterval: (query) => (enabled && trackingIsLive(query.state.data) ? TRACKING_REFRESH_MS : false),
+    refetchInterval: (query) =>
+      enabled && trackingIsLive(query.state.data) ? pollInterval(live, TRACKING_REFRESH_MS) : false,
     queryFn: async () =>
       ((
         await api.GET(

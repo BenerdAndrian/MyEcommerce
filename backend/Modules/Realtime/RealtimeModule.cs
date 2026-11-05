@@ -50,6 +50,10 @@ public sealed class SignalRStoreScreenPush(IHubContext<StoreHub> hub, IHubContex
 
     public Task ShopperChangedAsync(int userId, string entity, int id, CancellationToken ct = default) =>
         shoppers.Clients.User(userId.ToString(System.Globalization.CultureInfo.InvariantCulture)).SendAsync(NotificationHub.ChangedMethod, new { entity, id }, ct);
+
+    public Task UsersChangedAsync(IReadOnlyCollection<int> userIds, string entity, int id, CancellationToken ct = default) =>
+        shoppers.Clients.Users(userIds.Select(x => x.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList())
+            .SendAsync(NotificationHub.ChangedMethod, new { entity, id }, ct);
 }
 
 public static class RealtimeModule

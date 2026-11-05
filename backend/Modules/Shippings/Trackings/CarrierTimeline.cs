@@ -19,6 +19,9 @@ public static class CarrierTimelineRules
 }
 
 // Hãng báo sự cố với một kiện của đơn (một lần cho mỗi dòng hành trình mới)
+// 2026-11-05: có một dòng hành trình hãng mới cho kiện giao (kể cả chặng không đổi trạng thái) → màn kho tải lại (WarehouseRealtimeHints)
+public sealed record ShipmentTrackingRecorded(int OrderId, int ShipmentId, int WarehouseId) : DomainEvent;
+
 public sealed record CarrierExceptionReported(int OrderId, int ShipmentId, int WarehouseId, string TrackingCode, string? Description) : DomainEvent;
 
 // Label đã mua quá N giờ mà hãng chưa lấy hàng (một lần cho mỗi lần mua label)

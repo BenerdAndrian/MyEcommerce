@@ -124,6 +124,7 @@ public class ShipmentTrackingService
             TrackingCode = update.TrackingCode
         });
 
+        _outbox.Add(new ShipmentTrackingRecorded(shipment.OrderWarehouse.OrderId, shipment.Id, shipment.OrderWarehouse.WarehouseId));
         if (update.Status == ShipmentStatus.Exception)
             _outbox.Add(new CarrierExceptionReported(shipment.OrderWarehouse.OrderId, shipment.Id, shipment.OrderWarehouse.WarehouseId,
                 update.TrackingCode, update.Description));
@@ -210,6 +211,7 @@ public class ShipmentTrackingService
                 OccuredAt = update.OccurredAt,
                 TrackingCode = update.TrackingCode
             });
+            _outbox.Add(new ShipmentTrackingRecorded(shipment.OrderWarehouse.OrderId, shipment.Id, shipment.OrderWarehouse.WarehouseId));
 
             var order =
                 await _orderRepository.GetWithFulfillmentAsync(

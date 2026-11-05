@@ -3,13 +3,36 @@ import { LIVE_FALLBACK_POLL_MS, keysToRefresh, pollInterval, reconnectDelay } fr
 
 describe("gợi ý realtime → dữ liệu cần tải lại", () => {
   it("vừa nối: tải lại mọi nhóm realtime phụ trách", () => {
-    expect(keysToRefresh("ready", {})).toEqual([["notifications"], ["orders"], ["after-sales"], ["chat"]]);
+    expect(keysToRefresh("ready", {})).toEqual([
+      ["notifications"],
+      ["orders"],
+      ["after-sales"],
+      ["chat"],
+      ["warehouse-queue"],
+      ["packing"],
+      ["admin-after-sales"],
+      ["stock-transfers"],
+      ["admin-stock"],
+      ["replenishment"],
+    ]);
   });
 
   it("thông báo, đơn, đổi trả, chat", () => {
     expect(keysToRefresh("notification", {})).toEqual([["notifications"]]);
     expect(keysToRefresh("changed", { entity: "order", id: 7 })).toEqual([["orders"]]);
-    expect(keysToRefresh("changed", { entity: "afterSale", id: 3 })).toEqual([["after-sales"], ["orders"]]);
+    expect(keysToRefresh("changed", { entity: "afterSale", id: 3 })).toEqual([
+      ["after-sales"],
+      ["admin-after-sales"],
+      ["orders"],
+    ]);
+    expect(keysToRefresh("changed", { entity: "warehouseOrder", id: 9 })).toEqual([["warehouse-queue"], ["packing"]]);
+    expect(keysToRefresh("changed", { entity: "shipment", id: 4 })).toEqual([["packing"], ["admin-after-sales"]]);
+    expect(keysToRefresh("changed", { entity: "stockTransfer", id: 1 })).toEqual([
+      ["stock-transfers"],
+      ["admin-stock"],
+      ["replenishment"],
+    ]);
+    expect(keysToRefresh("changed", { entity: "replenishment", id: 2 })).toEqual([["replenishment"]]);
     expect(keysToRefresh("changed", { entity: "khác" })).toEqual([]);
     expect(keysToRefresh("changed", null)).toEqual([]);
     expect(keysToRefresh("chat", { conversationId: 1 })).toEqual([["chat"]]);

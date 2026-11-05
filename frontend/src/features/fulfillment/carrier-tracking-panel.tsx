@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { SHIPMENT_EVENT_LABELS, carrierStatusText, trackingIsLive } from "@/features/orders/order-status";
 import { useOnNewTrackingEvent } from "@/features/orders/use-live-tracking";
+import { useRealtimeLive } from "@/features/realtime/realtime-provider";
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
@@ -29,13 +30,20 @@ export function CarrierTrackingPanel({
   const events = tracking.data ?? [];
   const latest = events[0];
   const live = tracking.isSuccess && trackingIsLive(events);
+  // Kênh realtime (BFF) đang sống: mốc mới tới ngay qua gợi ý "shipment"
+  const realtime = useRealtimeLive();
   useOnNewTrackingEvent(latest?.id, useRefreshPackingStatus(orderId, warehouseId, shipmentId));
 
   return (
     <div className="space-y-2 rounded-xl border border-border p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex flex-wrap items-center gap-x-1">
-          {live ? <LiveIndicator className="mr-1" title="Tự cập nhật mỗi 60 giây từ hãng vận chuyển" /> : null}
+          {live ? (
+            <LiveIndicator
+              className="mr-1"
+              title={realtime ? "Cập nhật ngay khi hãng vận chuyển báo" : "Tự cập nhật mỗi 60 giây từ hãng vận chuyển"}
+            />
+          ) : null}
           <span className="text-muted-foreground">Trạng thái hãng: </span>
           {latest ? (
             <>

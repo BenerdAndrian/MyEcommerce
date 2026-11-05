@@ -10,20 +10,33 @@ const NOTIFICATIONS: Key = ["notifications"];
 const ORDERS: Key = ["orders"];
 const AFTER_SALES: Key = ["after-sales"];
 const CHAT: Key = ["chat"];
+// Màn kho (gợi ý tới nhân viên được phân công + Admin, backend WarehouseRealtimeHints)
+const WAREHOUSE_QUEUE: Key = ["warehouse-queue"];
+const PACKING: Key = ["packing"]; // trang đóng gói + kiện giao + hành trình hãng (cũng dùng ở vận đơn đổi / trả)
+const ADMIN_AFTER_SALES: Key = ["admin-after-sales"];
+const STOCK_TRANSFERS: Key = ["stock-transfers"];
+const STOCK: Key = ["admin-stock"];
+const REPLENISHMENT: Key = ["replenishment"];
+const STAFF: Key[] = [WAREHOUSE_QUEUE, PACKING, ADMIN_AFTER_SALES, STOCK_TRANSFERS, STOCK, REPLENISHMENT];
 
 export function keysToRefresh(event: RealtimeEventName, data: unknown): Key[] {
   switch (event) {
     // Vừa nối (lần đầu / sau khi rớt): có thể đã lỡ gợi ý → tải lại mọi thứ realtime phụ trách
     case "ready":
-      return [NOTIFICATIONS, ORDERS, AFTER_SALES, CHAT];
+      return [NOTIFICATIONS, ORDERS, AFTER_SALES, CHAT, ...STAFF];
     case "notification":
       return [NOTIFICATIONS];
     case "changed": {
       const entity = (data as { entity?: unknown } | null)?.entity;
       // Đơn đổi → danh sách + chi tiết + hành trình + hoàn tiền của đơn (cùng prefix "orders")
       if (entity === "order") return [ORDERS];
-      // Đổi trả đổi → trang đổi trả + khoản hoàn / trạng thái đơn liên quan
-      if (entity === "afterSale") return [AFTER_SALES, ORDERS];
+      // Đổi trả đổi → trang đổi trả (khách + quản trị) + khoản hoàn / trạng thái đơn liên quan
+      if (entity === "afterSale") return [AFTER_SALES, ADMIN_AFTER_SALES, ORDERS];
+      // Màn kho
+      if (entity === "warehouseOrder") return [WAREHOUSE_QUEUE, PACKING];
+      if (entity === "shipment") return [PACKING, ADMIN_AFTER_SALES];
+      if (entity === "stockTransfer") return [STOCK_TRANSFERS, STOCK, REPLENISHMENT];
+      if (entity === "replenishment") return [REPLENISHMENT];
       return [];
     }
     case "chat":
