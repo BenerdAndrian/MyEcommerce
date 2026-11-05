@@ -10,9 +10,19 @@ public class WarehouseStaffDto
     public DateTime CreatedAt { get; set; }
 }
 
+// Kho người đang đăng nhập được xem (bộ lọc kho ở màn đóng gói / đổi trả / tồn kho của nhân viên)
+public class MyWarehouseDto
+{
+    public int WarehouseId { get; set; }
+    public string WarehouseName { get; set; } = string.Empty;
+    public bool IsActive { get; set; }
+}
+
 public interface IWarehouseStaffService
 {
     Task<List<WarehouseStaffDto>> GetAsync(int? warehouseId, int? userId);
+    // Admin: mọi kho; nhân viên kho: kho được phân công (cùng phạm vi IWarehouseScope.ViewableWarehouseIdsAsync)
+    Task<List<MyWarehouseDto>> GetMineAsync(CancellationToken cancellationToken = default);
     // Idempotent. User phải mang role Warehouse (thêm qua PUT api/admin/users/{id}/roles/Warehouse).
     Task<WarehouseStaffDto> AssignAsync(int userId, int warehouseId);
     Task UnassignAsync(int userId, int warehouseId);
@@ -26,6 +36,7 @@ public class WarehouseStaffService : IWarehouseStaffService
     private readonly IWarehouseRepository _warehouseRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IWarehouseScope _warehouseScope;
 
     public WarehouseStaffService(
         IBaseRepository<UserWarehouse> assignments,
@@ -33,8 +44,10 @@ public class WarehouseStaffService : IWarehouseStaffService
         IUserRoleService userRoleService,
         IWarehouseRepository warehouseRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IWarehouseScope warehouseScope)
     {
+        _warehouseScope = warehouseScope;
         _assignments = assignments;
         _userRepository = userRepository;
         _userRoleService = userRoleService;
@@ -55,6 +68,16 @@ public class WarehouseStaffService : IWarehouseStaffService
             users[id] = (await _userRepository.GetByIdAsync(id))?.UserName ?? string.Empty;
 
         return rows.Select(x => ToDto(x, users[x.UserId])).ToList();
+    }
+
+    public async Task<List<MyWarehouseDto>> GetMineAsync(CancellationToken cancellationToken = default)
+    {
+        var viewable = await _warehouseScope.ViewableWarehouseIdsAsync(cancellationToken);
+        var ids = viewable?.ToList();
+        var rows = await _warehouseRepository.GetAllAsync(q => q
+            .Where(x => ids == null || ids.Contains(x.Id))
+            .OrderBy(x => x.WarehouseName));
+        return rows.Select(x => new MyWarehouseDto { WarehouseId = x.Id, WarehouseName = x.WarehouseName, IsActive = x.IsActive }).ToList();
     }
 
     public async Task<WarehouseStaffDto> AssignAsync(int userId, int warehouseId)
@@ -135,4 +158,14 @@ public class WarehouseStaffController : ControllerBase
         await _service.UnassignAsync(userId, warehouseId);
         return NoContent();
     }
+}
+
+// GET api/warehouse/my-warehouses: danh sách kho cho bộ lọc của nhân viên kho (api/Warehouse chỉ Admin đọc được)
+[ApiController]
+[Route("api/warehouse/my-warehouses")]
+[Authorize(Roles = "Admin,Warehouse")]
+public class MyWarehousesController(IWarehouseStaffService service) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Get(CancellationToken cancellationToken) => Ok(await service.GetMineAsync(cancellationToken));
 }

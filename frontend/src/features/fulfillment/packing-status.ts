@@ -22,15 +22,29 @@ export const WAREHOUSE_ORDER_STATUS: StatusMap<number> = {
   15: { label: "Giao không thành công", tone: "danger" },
 };
 
-// Tab của hàng đợi kho → các OrderWarehouseStatus tương ứng
+// Tab của hàng đợi kho → các OrderWarehouseStatus tương ứng. Tab việc cần làm: cũ nhất trước (FIFO); tab lịch sử
+// (đã bàn giao cho hãng, đã giao / đóng): mới nhất trước để tra lại đơn vừa gửi.
 export const QUEUE_TABS = [
-  { key: "todo", label: "Cần đóng gói", statuses: [0, 1] },
-  { key: "packed", label: "Chờ mua nhãn", statuses: [2] },
-  { key: "labelled", label: "Chờ hãng lấy", statuses: [3] },
-  { key: "failed", label: "Giao không thành công", statuses: [15] },
+  { key: "todo", label: "Cần đóng gói", statuses: [0, 1], newestFirst: false },
+  { key: "packed", label: "Chờ mua nhãn", statuses: [2], newestFirst: false },
+  { key: "labelled", label: "Chờ hãng lấy", statuses: [3], newestFirst: false },
+  { key: "failed", label: "Giao không thành công", statuses: [15], newestFirst: false },
   // Không gửi trạng thái = mặc định của backend: việc đang mở (đóng gói, chờ nhãn, cần nhãn mới)
-  { key: "open", label: "Mọi việc đang mở", statuses: [] as number[] },
+  { key: "open", label: "Mọi việc đang mở", statuses: [] as number[], newestFirst: false },
+  { key: "shipping", label: "Đang giao", statuses: [4, 5, 6, 7], newestFirst: true },
+  { key: "closed", label: "Đã giao / đóng", statuses: [8, 9, 10, 11, 12, 13, 14], newestFirst: true },
 ] as const;
+export type QueueTabKey = (typeof QUEUE_TABS)[number]["key"];
+
+// Tìm theo mã đơn: tìm mọi trạng thái (đơn đã giao / đã trả cũng ra), không chỉ trong tab đang mở
+export const ALL_WAREHOUSE_STATUSES = Object.keys(WAREHOUSE_ORDER_STATUS).map(Number);
+
+export function queueQuery(tab: QueueTabKey, search: string | undefined) {
+  const current = QUEUE_TABS.find((item) => item.key === tab) ?? QUEUE_TABS[0];
+  return search
+    ? { statuses: ALL_WAREHOUSE_STATUSES, newestFirst: true }
+    : { statuses: [...current.statuses], newestFirst: current.newestFirst };
+}
 
 // OrderWarehouseShipmentStatus
 export const SHIPMENT_STATUS: StatusMap<number> = {

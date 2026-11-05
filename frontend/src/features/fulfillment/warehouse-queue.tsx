@@ -9,12 +9,12 @@ import { Pagination } from "@/components/common/pagination";
 import { Button } from "@/components/ui/button";
 import { Alert, Badge } from "@/components/ui/feedback";
 import { Input, Select } from "@/components/ui/input";
-import { useAdminWarehouses } from "@/features/warehouses/warehouse-api";
+import { useMyWarehouses } from "@/features/warehouses/warehouse-api";
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useWarehouseQueue, type QueueItem } from "./packing-api";
-import { QUEUE_TABS, WAREHOUSE_ORDER_STATUS } from "./packing-status";
+import { QUEUE_TABS, WAREHOUSE_ORDER_STATUS, queueQuery, type QueueTabKey } from "./packing-status";
 
 const COLUMNS: Column<QueueItem>[] = [
   {
@@ -58,20 +58,29 @@ const COLUMNS: Column<QueueItem>[] = [
   },
 ];
 
-// Hàng đợi của kho (Admin thấy mọi kho, nhân viên chỉ kho được phân công): lọc theo bước đóng gói, tìm mã đơn
+// Hàng đợi của kho (Admin thấy mọi kho, nhân viên chỉ kho được phân công — danh sách kho lấy từ my-warehouses):
+// lọc theo bước đóng gói, tab lịch sử (đang giao, đã giao / đóng), tìm mã đơn ở mọi trạng thái
 export function WarehouseQueue() {
-  const warehouses = useAdminWarehouses();
+  const warehouses = useMyWarehouses();
   const [warehouseId, setWarehouseId] = useState<number | undefined>();
-  const [tab, setTab] = useState<(typeof QUEUE_TABS)[number]["key"]>("todo");
+  const [tab, setTab] = useState<QueueTabKey>("todo");
   const [search, setSearch] = useState("");
   const [applied, setApplied] = useState<string | undefined>();
   const [page, setPage] = useState(1);
-  const current = QUEUE_TABS.find((item) => item.key === tab) ?? QUEUE_TABS[0];
-  const queue = useWarehouseQueue({ warehouseId, statuses: [...current.statuses], search: applied, page });
+  const { statuses, newestFirst } = queueQuery(tab, applied);
+  const queue = useWarehouseQueue({ warehouseId, statuses, search: applied, page, newestFirst });
+  // Một kho: không cần bộ lọc
+  const showWarehouseFilter = (warehouses.data?.length ?? 0) > 1;
 
   return (
     <div className="space-y-4">
+      {warehouses.data?.length === 0 ? (
+        <Alert tone="warning" title="Bạn chưa được phân công kho nào">
+          Nhờ quản trị viên phân công kho ở màn Kho để thấy đơn cần đóng gói.
+        </Alert>
+      ) : null}
       <div className="flex flex-wrap items-end gap-3">
+        {showWarehouseFilter ? (
         <Select
           aria-label="Kho"
           className="w-56"
@@ -83,11 +92,13 @@ export function WarehouseQueue() {
         >
           <option value="">Mọi kho</option>
           {(warehouses.data ?? []).map((warehouse) => (
-            <option key={warehouse.warehouseID} value={warehouse.warehouseID}>
+            <option key={warehouse.warehouseId} value={warehouse.warehouseId}>
               {warehouse.warehouseName}
+              {warehouse.isActive ? "" : " (ngừng hoạt động)"}
             </option>
           ))}
         </Select>
+        ) : null}
         <form
           role="search"
           className="flex gap-2"
@@ -97,7 +108,13 @@ export function WarehouseQueue() {
             setPage(1);
           }}
         >
-          <Input aria-label="Mã đơn" placeholder="Mã đơn" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input
+            aria-label="Mã đơn"
+            placeholder="Mã đơn (mọi trạng thái)"
+            inputMode="numeric"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <Button type="submit" variant="outline" size="icon" aria-label="Tìm">
             <Search />
           </Button>
@@ -109,14 +126,17 @@ export function WarehouseQueue() {
             key={item.key}
             type="button"
             role="tab"
-            aria-selected={tab === item.key}
+            aria-selected={!applied && tab === item.key}
             onClick={() => {
               setTab(item.key);
               setPage(1);
+              // Chọn tab = bỏ tìm theo mã đơn
+              setSearch("");
+              setApplied(undefined);
             }}
             className={cn(
               "shrink-0 rounded-full px-4 py-2 text-sm font-medium",
-              tab === item.key ? "bg-ink text-ink-foreground" : "bg-muted hover:bg-secondary",
+              !applied && tab === item.key ? "bg-ink text-ink-foreground" : "bg-muted hover:bg-secondary",
             )}
           >
             {item.label}
@@ -129,7 +149,7 @@ export function WarehouseQueue() {
         rows={queue.data?.items}
         rowKey={(row) => row.orderWarehouseId}
         isLoading={queue.isPending}
-        emptyTitle="Không có đơn ở bước này"
+        emptyTitle={applied ? `Không có đơn #${applied} ở kho của bạn` : "Không có đơn ở bước này"}
       />
       {queue.data ? (
         <div className="flex items-center justify-between gap-4">

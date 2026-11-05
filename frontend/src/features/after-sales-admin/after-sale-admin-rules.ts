@@ -73,6 +73,9 @@ export const NOTE_MIN = 3; // gia hạn / ghi nhận bàn giao / đóng yêu c�
 export const HANDOVER_EXTRA_DAYS_MAX = 30;
 
 export type AdminActionInput = {
+  // Admin quyết định (duyệt, bàn giao, đóng, báo phí, hoàn add-on, hủy nhãn, duyệt phí vượt); nhân viên kho chỉ vận hành
+  // (vận đơn trả, nhận hàng, kiểm hàng, gửi hàng đổi / gửi trả lại) — cùng phân quyền của AfterSalesController
+  isAdmin: boolean;
   type: AfterSaleTypeValue;
   status: RequestStatusValue;
   inspectionStatus: InspectionStatusValue;
@@ -104,28 +107,29 @@ export function adminAfterSaleActions(input: AdminActionInput) {
     (p) => p.purpose === AfterSalePaymentPurpose.SendBackShipping && p.status === PaymentStatus.Paid,
   );
 
+  const admin = input.isAdmin;
   return {
-    review: input.status === RequestStatus.Pending,
+    review: admin && input.status === RequestStatus.Pending,
     // Chỉ khi hãng tới lấy (tự gửi: khách tự lo; mang tới cửa hàng: không có vận đơn)
     prepareReturnShipment:
       awaitingReturn && input.returnMethod === ReturnMethod.Carrier && !live(input, ShipmentPurpose.Return),
-    handover: awaitingReturn && !inStore && input.returnHandedOverAt === null,
+    handover: admin && awaitingReturn && !inStore && input.returnHandedOverAt === null,
     receive: awaitingReturn && !inStore && input.receivingWarehouseId !== null,
-    closeNotReturned: awaitingReturn,
+    closeNotReturned: admin && awaitingReturn,
     inspect: approved && received && !inspected,
     replacement:
       approved && passed && input.type === AfterSaleType.Exchange && !pendingPayment &&
       !live(input, ShipmentPurpose.Replacement),
-    quoteSendBack: approved && rejected && input.sendBackShippingAmount === null,
+    quoteSendBack: admin && approved && rejected && input.sendBackShippingAmount === null,
     sendBack: approved && rejected && sendBackPaid && !live(input, ShipmentPurpose.SendBack),
     // Hoàn phí dịch vụ kèm theo: Admin quyết sau khi kiểm hàng đạt
-    addOnRefunds: passed,
+    addOnRefunds: admin && passed,
     // Ghi bù nghĩa vụ hoàn tiền (idempotent) khi trả hàng đã đạt kiểm định
-    refundObligation: passed && input.type === AfterSaleType.Return,
+    refundObligation: admin && passed && input.type === AfterSaleType.Return,
   };
 }
 
-// Hủy nhãn: đã mua và hãng chưa lấy hàng (OrderWarehouseShipmentStatus ≤ Đã mua nhãn)
-export function canVoidLabel(shipment: { status: number; labelPurchaseStatus: number }): boolean {
-  return shipment.labelPurchaseStatus === LabelStatus.Purchased && shipment.status <= 2;
+// Hủy nhãn (chỉ Admin): đã mua và hãng chưa lấy hàng (OrderWarehouseShipmentStatus ≤ Đã mua nhãn)
+export function canVoidLabel(shipment: { status: number; labelPurchaseStatus: number }, isAdmin: boolean): boolean {
+  return isAdmin && shipment.labelPurchaseStatus === LabelStatus.Purchased && shipment.status <= 2;
 }

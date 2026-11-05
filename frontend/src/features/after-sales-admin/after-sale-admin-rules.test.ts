@@ -11,6 +11,7 @@ import {
 } from "./after-sale-admin-rules";
 
 const base: AdminActionInput = {
+  isAdmin: true,
   type: AfterSaleType.Return,
   status: RequestStatus.Approved,
   inspectionStatus: InspectionStatus.Pending,
@@ -70,6 +71,21 @@ describe("adminAfterSaleActions", () => {
     expect(on({ ...paid, shipments: [{ purpose: ShipmentPurpose.SendBack, status: 1 }] })).toEqual([]);
   });
 
+  it("nhân viên kho: chỉ thao tác vận hành (vận đơn trả, nhận, kiểm, gửi hàng đổi / trả lại), không quyết định", () => {
+    const staff = { isAdmin: false } as const;
+    expect(on({ ...staff, status: RequestStatus.Pending })).toEqual([]);
+    expect(on({ ...staff, receivingWarehouseId: 1 })).toEqual(["prepareReturnShipment", "receive"]);
+    expect(on({ ...staff, returnReceivedAt: "x" })).toEqual(["inspect"]);
+    const passed = { ...staff, returnReceivedAt: "x", inspectionStatus: InspectionStatus.Approved } as const;
+    expect(on(passed)).toEqual([]);
+    expect(on({ ...passed, type: AfterSaleType.Exchange })).toEqual(["replacement"]);
+    const rejected = { ...staff, returnReceivedAt: "x", inspectionStatus: InspectionStatus.Rejected } as const;
+    expect(on(rejected)).toEqual([]);
+    expect(on({ ...rejected, sendBackShippingAmount: 1, payments: [{ purpose: 2, status: PaymentStatus.Paid }] })).toEqual([
+      "sendBack",
+    ]);
+  });
+
   it("yêu cầu đã đóng: không còn nút nào", () => {
     for (const status of [RequestStatus.Completed, RequestStatus.Declined, RequestStatus.Cancelled, RequestStatus.ClosedNotReturned])
       expect(on({ status })).toEqual([]);
@@ -77,10 +93,11 @@ describe("adminAfterSaleActions", () => {
 });
 
 describe("canVoidLabel", () => {
-  it("chỉ khi đã mua nhãn và hãng chưa lấy hàng", () => {
-    expect(canVoidLabel({ labelPurchaseStatus: 0, status: 2 })).toBe(true);
-    expect(canVoidLabel({ labelPurchaseStatus: 0, status: 3 })).toBe(false);
-    expect(canVoidLabel({ labelPurchaseStatus: 5, status: 2 })).toBe(false);
+  it("chỉ Admin, khi đã mua nhãn và hãng chưa lấy hàng", () => {
+    expect(canVoidLabel({ labelPurchaseStatus: 0, status: 2 }, true)).toBe(true);
+    expect(canVoidLabel({ labelPurchaseStatus: 0, status: 3 }, true)).toBe(false);
+    expect(canVoidLabel({ labelPurchaseStatus: 5, status: 2 }, true)).toBe(false);
+    expect(canVoidLabel({ labelPurchaseStatus: 0, status: 2 }, false)).toBe(false);
   });
 });
 

@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, Badge } from "@/components/ui/feedback";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { useSession } from "@/features/auth/session-context";
-import { useAdminWarehouses } from "@/features/warehouses/warehouse-api";
+import { useMyWarehouses } from "@/features/warehouses/warehouse-api";
 import { hasRole } from "@/lib/auth/roles";
 import { errorMessage } from "@/lib/api/errors";
 import { formatNumber } from "@/lib/format";
@@ -22,7 +22,6 @@ import {
   useMyStock,
   useStockAction,
   useWarehouseStock,
-  warehousesFromStock,
   type StockRow,
   type VariantLookup,
 } from "./inventory-api";
@@ -33,11 +32,10 @@ import {
 export function InventoryView() {
   const { user } = useSession();
   const isAdmin = user !== null && hasRole(user.roles, "Admin");
-  const adminWarehouses = useAdminWarehouses(isAdmin);
+  // Kho chọn được: Admin mọi kho, nhân viên kho được phân công (kể cả kho chưa có dòng tồn nào)
+  const myWarehouses = useMyWarehouses(user !== null);
   const myStock = useMyStock(user !== null && !isAdmin);
-  const warehouseOptions = isAdmin
-    ? (adminWarehouses.data ?? []).map((w) => ({ id: w.warehouseID, name: w.warehouseName }))
-    : warehousesFromStock(myStock.data ?? []);
+  const warehouseOptions = (myWarehouses.data ?? []).map((w) => ({ id: w.warehouseId, name: w.warehouseName }));
   const [warehouseId, setWarehouseId] = useState<number | null>(null);
   const selected = warehouseId ?? warehouseOptions[0]?.id ?? null;
   const adminStock = useWarehouseStock(isAdmin ? selected : null);

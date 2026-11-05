@@ -12,7 +12,7 @@ import { errorMessage } from "@/lib/api/errors";
 import { hasRole } from "@/lib/auth/roles";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
-import { useMyStock, warehousesFromStock } from "./inventory-api";
+import { useMyWarehouses } from "@/features/warehouses/warehouse-api";
 import { useStocktake, useStocktakeAction } from "./stocktake-api";
 import {
   STOCKTAKE_STATUS,
@@ -28,7 +28,7 @@ import {
 export function StocktakeDetail({ id }: { id: number }) {
   const { user } = useSession();
   const isAdmin = user ? hasRole(user.roles, "Admin") : false;
-  const myStock = useMyStock(user !== null && !isAdmin);
+  const myWarehouses = useMyWarehouses(user !== null && !isAdmin);
   const sheet = useStocktake(id);
   const action = useStocktakeAction();
 
@@ -37,7 +37,7 @@ export function StocktakeDetail({ id }: { id: number }) {
   const s = sheet.data;
   const can = stocktakeActions(s, {
     isAdmin,
-    canOperate: warehousesFromStock(myStock.data ?? []).some((w) => w.id === s.warehouseId),
+    canOperate: (myWarehouses.data ?? []).some((w) => w.warehouseId === s.warehouseId),
   });
 
   return (

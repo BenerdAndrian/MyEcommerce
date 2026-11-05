@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LabelStatus, canBuyLabel, shipmentEditable } from "./packing-status";
+import { ALL_WAREHOUSE_STATUSES, LabelStatus, canBuyLabel, queueQuery, shipmentEditable } from "./packing-status";
 
 describe("packing permissions", () => {
   it("edits only while packing and without a carrier label", () => {
@@ -13,5 +13,19 @@ describe("packing permissions", () => {
     expect(canBuyLabel({ packingStatus: 1, labelPurchaseStatus: LabelStatus.NeedsReplacement })).toBe(true);
     expect(canBuyLabel({ packingStatus: 1, labelPurchaseStatus: LabelStatus.Purchased })).toBe(false);
     expect(canBuyLabel({ packingStatus: 0, labelPurchaseStatus: LabelStatus.NotPurchased })).toBe(false);
+  });
+});
+
+describe("hàng đợi kho", () => {
+  it("tab việc cần làm cũ nhất trước, tab lịch sử mới nhất trước", () => {
+    expect(queueQuery("todo", undefined)).toEqual({ statuses: [0, 1], newestFirst: false });
+    expect(queueQuery("open", undefined)).toEqual({ statuses: [], newestFirst: false });
+    expect(queueQuery("shipping", undefined)).toEqual({ statuses: [4, 5, 6, 7], newestFirst: true });
+    expect(queueQuery("closed", undefined).statuses).toEqual([8, 9, 10, 11, 12, 13, 14]);
+  });
+
+  it("tìm theo mã đơn: mọi trạng thái, không phụ thuộc tab", () => {
+    expect(queueQuery("todo", "9114")).toEqual({ statuses: ALL_WAREHOUSE_STATUSES, newestFirst: true });
+    expect(ALL_WAREHOUSE_STATUSES).toHaveLength(16);
   });
 });

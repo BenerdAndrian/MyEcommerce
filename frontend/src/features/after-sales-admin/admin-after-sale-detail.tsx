@@ -19,8 +19,10 @@ import {
   RETURN_METHOD_LABEL,
 } from "@/features/after-sales/after-sale-rules";
 import { ProductImage } from "@/features/catalog/product-image";
+import { useSession } from "@/features/auth/session-context";
 import { useAdminOrder, type AdminOrderDetail } from "@/features/orders-admin/admin-orders-api";
 import { errorMessage } from "@/lib/api/errors";
+import { hasRole } from "@/lib/auth/roles";
 import { formatDateTime } from "@/lib/format";
 import { AddOnRefundSection } from "./after-sale-addon-refunds";
 import { adminAfterSaleActions, inspectionReasonLabel, NOTE_MAX } from "./after-sale-admin-rules";
@@ -45,8 +47,10 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
   const detail = useAdminAfterSale(id);
   const logistics = useAdminAfterSaleLogistics(id);
   const action = useAdminAfterSaleAction(id);
+  const { user } = useSession();
+  const isAdmin = user ? hasRole(user.roles, "Admin") : false;
   // Tên / ảnh hàng + tiền tệ lấy từ đơn (chỉ Admin xem được đơn; kho thấy mã phiên bản, tiền theo VND mặc định)
-  const order = useAdminOrder(detail.data?.orderId ?? 0, { enabled: detail.data !== undefined });
+  const order = useAdminOrder(detail.data?.orderId ?? 0, { enabled: isAdmin && detail.data !== undefined });
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
   const run: AfterSaleRun = async (input, done) => {
@@ -68,6 +72,7 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
   const d = detail.data;
   const l = logistics.data;
   const actions = adminAfterSaleActions({
+    isAdmin,
     type: d.afterSaleType,
     status: d.afterSaleRequestStatus,
     inspectionStatus: d.inspectionStatus,
@@ -153,7 +158,14 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
       {actions.review ? <ReviewCard pending={pending} run={run} /> : null}
 
       <ProgressSection logistics={l} actions={actions} pending={pending} run={run} />
-      <ShipmentsSection logistics={l} actions={actions} currency={currency} pending={pending} run={run} />
+      <ShipmentsSection
+        logistics={l}
+        actions={actions}
+        isAdmin={isAdmin}
+        currency={currency}
+        pending={pending}
+        run={run}
+      />
       {actions.addOnRefunds ? <AddOnRefundSection afterSaleId={id} currency={currency} pending={pending} run={run} /> : null}
 
       {actions.refundObligation ? (

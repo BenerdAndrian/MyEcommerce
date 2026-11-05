@@ -4804,7 +4804,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CommentResponseDto"][];
+                        "application/json": components["schemas"]["CommentResponseDto"][];
+                        "text/json": components["schemas"]["CommentResponseDto"][];
+                    };
                 };
             };
         };
@@ -4839,7 +4843,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CommentDetailsResponseDto"];
+                        "application/json": components["schemas"]["CommentDetailsResponseDto"];
+                        "text/json": components["schemas"]["CommentDetailsResponseDto"];
+                    };
                 };
             };
         };
@@ -9877,6 +9885,39 @@ export interface paths {
                 path: {
                     orderId: number;
                 };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/warehouse/my-warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -26741,6 +26782,53 @@ export interface components {
             /** Format: double */
             countedCash?: number;
             note?: string | null;
+        };
+        CommentDetailsResponseDto: {
+            /** Format: int32 */
+            commentId?: number;
+            /** Format: int32 */
+            productId?: number;
+            productName?: string | null;
+            userName?: string | null;
+            isShopComment?: boolean;
+            isActive?: boolean;
+            content?: string | null;
+            /** Format: int32 */
+            likeCount?: number;
+            /** Format: int32 */
+            imageCount?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string | null;
+            images?: string[] | null;
+            /** Format: int32 */
+            parentCommentId?: number | null;
+            replies?: components["schemas"]["CommentResponseDto"][] | null;
+        };
+        CommentResponseDto: {
+            /** Format: int32 */
+            commentId?: number;
+            /** Format: int32 */
+            productId?: number;
+            productName?: string | null;
+            userName?: string | null;
+            isShopComment?: boolean;
+            isActive?: boolean;
+            content?: string | null;
+            /** Format: int32 */
+            likeCount?: number;
+            /** Format: int32 */
+            imageCount?: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string | null;
+            /** Format: int32 */
+            parentCommentId?: number | null;
+            /** Format: int32 */
+            replyCount?: number;
+            replies?: components["schemas"]["CommentResponseDto"][] | null;
         };
         CompletePaymentRefundDto: {
             providerReference?: string | null;

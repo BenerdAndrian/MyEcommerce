@@ -10,11 +10,10 @@ import { Alert } from "@/components/ui/feedback";
 import { Input, Select } from "@/components/ui/input";
 import { useSession } from "@/features/auth/session-context";
 import { useAdminCategories } from "@/features/catalog-admin/taxonomy-api";
-import { useAdminWarehouses } from "@/features/warehouses/warehouse-api";
+import { useMyWarehouses } from "@/features/warehouses/warehouse-api";
 import { errorMessage } from "@/lib/api/errors";
-import { hasRole } from "@/lib/auth/roles";
 import { formatDateTime, formatMoney } from "@/lib/format";
-import { lookupVariant, useMyStock, warehousesFromStock } from "./inventory-api";
+import { lookupVariant } from "./inventory-api";
 import { useStocktakeAction, useStocktakes, useVarianceReport } from "./stocktake-api";
 import { STOCKTAKE_STATUS, type Stocktake } from "./stocktake-rules";
 
@@ -22,12 +21,9 @@ import { STOCKTAKE_STATUS, type Stocktake } from "./stocktake-rules";
 export function StocktakeList() {
   const router = useRouter();
   const { user } = useSession();
-  const isAdmin = user ? hasRole(user.roles, "Admin") : false;
-  const adminWarehouses = useAdminWarehouses(isAdmin);
-  const myStock = useMyStock(user !== null && !isAdmin);
-  const warehouses = isAdmin
-    ? (adminWarehouses.data ?? []).map((w) => ({ id: w.warehouseID, name: w.warehouseName }))
-    : warehousesFromStock(myStock.data ?? []);
+  // Admin mọi kho, nhân viên kho được phân công
+  const myWarehouses = useMyWarehouses(user !== null);
+  const warehouses = (myWarehouses.data ?? []).map((w) => ({ id: w.warehouseId, name: w.warehouseName }));
   const [warehouseId, setWarehouseId] = useState<number | null>(null);
   const selected = warehouseId ?? warehouses[0]?.id ?? null;
   const [status, setStatus] = useState<number | undefined>(undefined);

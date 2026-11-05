@@ -11,7 +11,7 @@ import { useSession } from "@/features/auth/session-context";
 import { errorMessage } from "@/lib/api/errors";
 import { hasRole } from "@/lib/auth/roles";
 import { formatDateTime } from "@/lib/format";
-import { useMyStock, warehousesFromStock } from "./inventory-api";
+import { useMyWarehouses } from "@/features/warehouses/warehouse-api";
 import { useTransfer, useTransferAction } from "./transfer-api";
 import {
   TRANSFER_ACTION,
@@ -26,7 +26,7 @@ import {
 export function TransferDetail({ id }: { id: number }) {
   const { user } = useSession();
   const isAdmin = user ? hasRole(user.roles, "Admin") : false;
-  const myStock = useMyStock(user !== null && !isAdmin);
+  const myWarehouses = useMyWarehouses(user !== null && !isAdmin);
   const transfer = useTransfer(id);
   const action = useTransferAction();
   const [note, setNote] = useState("");
@@ -38,7 +38,7 @@ export function TransferDetail({ id }: { id: number }) {
   const can = transferActions(t, {
     userId: user?.id ?? 0,
     isAdmin,
-    operableWarehouseIds: warehousesFromStock(myStock.data ?? []).map((w) => w.id),
+    operableWarehouseIds: (myWarehouses.data ?? []).map((w) => w.warehouseId),
   });
   const simple = (kind: "approve" | "reject" | "cancel") => action.mutate({ kind, id, note });
 

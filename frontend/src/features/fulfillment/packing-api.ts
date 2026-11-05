@@ -138,7 +138,13 @@ export type ShipmentManagement = {
 const QUEUE_KEY = ["warehouse-queue"] as const;
 const packingKey = (orderId: number, warehouseId: number) => ["packing", orderId, warehouseId] as const;
 
-export function useWarehouseQueue(query: { warehouseId?: number; statuses: number[]; search?: string; page: number }) {
+export function useWarehouseQueue(query: {
+  warehouseId?: number;
+  statuses: number[];
+  search?: string;
+  page: number;
+  newestFirst?: boolean;
+}) {
   return useQuery({
     queryKey: [...QUEUE_KEY, query],
     queryFn: async () =>
@@ -151,6 +157,7 @@ export function useWarehouseQueue(query: { warehouseId?: number; statuses: numbe
               Search: query.search || undefined,
               CurrentPage: query.page,
               PageSize: 20,
+              Descending: query.newestFirst || undefined,
             },
           },
         })

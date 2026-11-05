@@ -13,7 +13,7 @@ import { usePackingAction, useShipment } from "@/features/fulfillment/packing-ap
 import { LABEL_STATUS, LabelStatus, SHIPMENT_STATUS } from "@/features/fulfillment/packing-status";
 import { ShipmentLabelPanel, type PackingRun } from "@/features/fulfillment/shipment-label-panel";
 import { PAYMENT_STATUS } from "@/features/orders/payment-status";
-import { useAdminWarehouses, warehouseLabel } from "@/features/warehouses/warehouse-api";
+import { useMyWarehouses, warehouseLabel } from "@/features/warehouses/warehouse-api";
 import { errorMessage } from "@/lib/api/errors";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import type { AfterSaleRun } from "./admin-after-sale-detail";
@@ -35,12 +35,15 @@ type LogisticsShipment = AdminAfterSaleLogistics["shipments"][number];
 export function ShipmentsSection({
   logistics,
   actions,
+  isAdmin,
   currency,
   pending,
   run,
 }: {
   logistics: AdminAfterSaleLogistics;
   actions: Actions;
+  // Hủy nhãn + duyệt phí nhãn vượt chỉ Admin (nhân viên kho vẫn lấy giá / mua / in nhãn)
+  isAdmin: boolean;
   // Tiền tệ của đơn gốc (khoản thu after-sale tính theo tiền tệ đơn)
   currency: string;
   pending: boolean;
@@ -129,6 +132,7 @@ export function ShipmentsSection({
               key={shipment.shipmentId}
               shipment={shipment}
               quoteIsFinal={logistics.shippingQuoteIsFinal}
+              isAdmin={isAdmin}
               pending={pending}
               run={run}
             />
@@ -157,11 +161,13 @@ export function ShipmentsSection({
 function AfterSaleShipmentCard({
   shipment,
   quoteIsFinal,
+  isAdmin,
   pending,
   run,
 }: {
   shipment: LogisticsShipment;
   quoteIsFinal: boolean;
+  isAdmin: boolean;
   pending: boolean;
   run: AfterSaleRun;
 }) {
@@ -170,7 +176,7 @@ function AfterSaleShipmentCard({
   const packing = usePackingAction(shipment.orderId, shipment.warehouseId);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [approving, setApproving] = useState(false);
-  const warehouses = useAdminWarehouses();
+  const warehouses = useMyWarehouses();
 
   // Thao tác packing (giá / nhãn / đối soát) → làm mới cả logistics của yêu cầu
   const packingRun: PackingRun = async (input, done) => {
@@ -189,7 +195,7 @@ function AfterSaleShipmentCard({
   const labelOpen =
     shipment.labelPurchaseStatus !== LabelStatus.Purchased && shipment.labelPurchaseStatus !== LabelStatus.InProgress;
   // Giá chốt: nhãn hàng đổi đắt hơn ngưỡng → Admin duyệt mức phí tối đa (shop chịu phần vượt)
-  const canApproveVariance = quoteIsFinal && shipment.purpose === ShipmentPurpose.Replacement && labelOpen;
+  const canApproveVariance = isAdmin && quoteIsFinal && shipment.purpose === ShipmentPurpose.Replacement && labelOpen;
 
   return (
     <div className="space-y-3 rounded-xl border border-border p-4">
@@ -218,7 +224,7 @@ function AfterSaleShipmentCard({
               </a>
             </Button>
           ) : null}
-          {canVoidLabel(shipment) ? (
+          {canVoidLabel(shipment, isAdmin) ? (
             <ConfirmButton
               confirmLabel="Gọi hãng hủy nhãn"
               loading={pending}

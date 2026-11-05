@@ -51,9 +51,22 @@ export function useAdminWarehouses(enabled = true) {
   });
 }
 
-// Tên kho theo id (danh sách chỉ Admin đọc được; không có → "Kho #id")
-export function warehouseLabel(warehouses: readonly AdminWarehouse[] | undefined, id: number): string {
-  return warehouses?.find((w) => w.warehouseID === id)?.warehouseName ?? `Kho #${id}`;
+// Kho người đang đăng nhập được xem (GET api/warehouse/my-warehouses): Admin mọi kho, nhân viên kho chỉ kho được
+// phân công. Dùng cho bộ lọc / tên kho ở các màn kho mà cả hai vai trò cùng mở (api/Warehouse chỉ Admin đọc được).
+export type MyWarehouse = { warehouseId: number; warehouseName: string; isActive: boolean };
+
+export function useMyWarehouses(enabled = true) {
+  return useQuery({
+    queryKey: ["my-warehouses"],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => ((await api.GET("/api/warehouse/my-warehouses")).data ?? []) as unknown as MyWarehouse[],
+  });
+}
+
+// Tên kho theo id (không có trong danh sách → "Kho #id")
+export function warehouseLabel(warehouses: readonly MyWarehouse[] | undefined, id: number): string {
+  return warehouses?.find((w) => w.warehouseId === id)?.warehouseName ?? `Kho #${id}`;
 }
 
 export async function previewWarehouseAddress(input: { provinceId: number; wardId: number; addressDetail: string }) {
@@ -66,8 +79,9 @@ export function useWarehouseMutations() {
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: WAREHOUSES_KEY }),
-      // Danh sách kho rút gọn dùng ở form sản phẩm (tồn đầu kỳ)
+      // Danh sách kho rút gọn dùng ở form sản phẩm (tồn đầu kỳ) + bộ lọc kho của các màn kho
       queryClient.invalidateQueries({ queryKey: ["warehouses"] }),
+      queryClient.invalidateQueries({ queryKey: ["my-warehouses"] }),
     ]);
   return {
     save: useMutation({

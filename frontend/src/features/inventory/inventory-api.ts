@@ -64,13 +64,6 @@ export function useMyStock(enabled: boolean) {
   });
 }
 
-// Các kho xuất hiện trong dữ liệu tồn (không trùng, theo tên) — danh sách kho của nhân viên kho
-export function warehousesFromStock(rows: StockRow[]): { id: number; name: string }[] {
-  const byId = new Map<number, string>();
-  for (const row of rows) byId.set(row.warehouseID, row.warehouseName);
-  return [...byId.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "vi"));
-}
-
 // Tra hàng theo mã quét / mã vạch / SKU (một chỗ với màn đóng gói, nhận hàng PO)
 export async function lookupVariant(code: string) {
   return (await api.GET("/api/warehouse/variants/lookup", { params: { query: { code } } }))

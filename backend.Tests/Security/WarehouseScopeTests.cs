@@ -290,6 +290,32 @@ public class WarehouseScopeTests
         await AssertForbiddenAsync(app, OperateOnWarehouse1(orderId, shipmentId));
     }
 
+    // Bộ lọc kho của nhân viên (GET api/warehouse/my-warehouses): Admin thấy mọi kho, nhân viên chỉ kho được phân công,
+    // chưa phân kho → rỗng; Admin kiêm Warehouse vẫn thấy mọi kho (xem toàn cục)
+    [Fact]
+    public async Task My_warehouses_follow_the_view_scope()
+    {
+        var (app, _, _) = await SetupAsync();
+        await using var _app = app;
+        int allWarehouses;
+        await using (var db = app.CreateDbContext())
+            allWarehouses = await db.Set<Warehouse>().CountAsync();
+
+        AsPureAdmin(app);
+        Assert.Equal(allWarehouses, (await app.RunAsync(sp => Staff(sp).GetMineAsync(default))).Count);
+        AsAdminWarehouse(app);
+        Assert.Equal(allWarehouses, (await app.RunAsync(sp => Staff(sp).GetMineAsync(default))).Count);
+        AsStaff(app, StaffA);
+        Assert.Equal([1], (await app.RunAsync(sp => Staff(sp).GetMineAsync(default))).Select(x => x.WarehouseId));
+        AsStaff(app, StaffNone);
+        Assert.Empty(await app.RunAsync(sp => Staff(sp).GetMineAsync(default)));
+
+        var roles = typeof(MyWarehousesController)
+            .GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
+            .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Single().Roles;
+        Assert.Equal("Admin,Warehouse", roles);
+    }
+
     [Fact]
     public void Role_and_staff_management_endpoints_are_admin_only()
     {

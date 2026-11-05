@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
-import { useAdminWarehouses, warehouseLabel } from "@/features/warehouses/warehouse-api";
+import { useMyWarehouses, warehouseLabel } from "@/features/warehouses/warehouse-api";
 import { formatDateTime } from "@/lib/format";
 import type { AfterSaleRun } from "./admin-after-sale-detail";
 import {
@@ -34,7 +34,7 @@ export function ProgressSection({
   run: AfterSaleRun;
 }) {
   const [form, setForm] = useState<Form>(null);
-  const warehouses = useAdminWarehouses();
+  const warehouses = useMyWarehouses();
   const anyAction = actions.prepareReturnShipment || actions.handover || actions.receive || actions.closeNotReturned || actions.inspect;
   const steps = [
     { label: "Hạn bàn giao hàng trả", value: logistics.returnHandoverDeadline },
