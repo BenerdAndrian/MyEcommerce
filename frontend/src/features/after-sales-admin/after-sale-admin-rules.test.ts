@@ -5,6 +5,7 @@ import { adminAfterSalesHref, parseAdminAfterSaleFilters } from "./after-sale-ad
 import {
   adminAfterSaleActions,
   canVoidLabel,
+  noteLabel,
   ShipmentPurpose,
   tabStatuses,
   type AdminActionInput,
@@ -59,7 +60,9 @@ describe("adminAfterSaleActions", () => {
     const exchange = { ...received, type: AfterSaleType.Exchange };
     expect(on(exchange)).toEqual(["addOnRefunds", "replacement"]);
     expect(on({ ...exchange, payments: [{ purpose: 5, status: PaymentStatus.Pending }] })).toEqual(["addOnRefunds"]);
-    expect(on({ ...exchange, shipments: [{ purpose: ShipmentPurpose.Replacement, status: 0 }] })).toEqual(["addOnRefunds"]);
+    expect(on({ ...exchange, shipments: [{ purpose: ShipmentPurpose.Replacement, status: 0 }] })).toEqual([
+      "addOnRefunds",
+    ]);
   });
 
   it("không đạt: báo phí → khách trả → gửi trả lại một lần", () => {
@@ -81,13 +84,18 @@ describe("adminAfterSaleActions", () => {
     expect(on({ ...passed, type: AfterSaleType.Exchange })).toEqual(["replacement"]);
     const rejected = { ...staff, returnReceivedAt: "x", inspectionStatus: InspectionStatus.Rejected } as const;
     expect(on(rejected)).toEqual([]);
-    expect(on({ ...rejected, sendBackShippingAmount: 1, payments: [{ purpose: 2, status: PaymentStatus.Paid }] })).toEqual([
-      "sendBack",
-    ]);
+    expect(
+      on({ ...rejected, sendBackShippingAmount: 1, payments: [{ purpose: 2, status: PaymentStatus.Paid }] }),
+    ).toEqual(["sendBack"]);
   });
 
   it("yêu cầu đã đóng: không còn nút nào", () => {
-    for (const status of [RequestStatus.Completed, RequestStatus.Declined, RequestStatus.Cancelled, RequestStatus.ClosedNotReturned])
+    for (const status of [
+      RequestStatus.Completed,
+      RequestStatus.Declined,
+      RequestStatus.Cancelled,
+      RequestStatus.ClosedNotReturned,
+    ])
       expect(on({ status })).toEqual([]);
   });
 });
@@ -105,7 +113,12 @@ describe("bộ lọc URL", () => {
   const params = (text: string) => new URLSearchParams(text);
 
   it("mặc định tab Chờ duyệt; giá trị lạ bị bỏ", () => {
-    expect(parseAdminAfterSaleFilters(params("tab=x&type=5&page=-1"))).toEqual({ tab: "pending", type: undefined, search: undefined, page: 1 });
+    expect(parseAdminAfterSaleFilters(params("tab=x&type=5&page=-1"))).toEqual({
+      tab: "pending",
+      type: undefined,
+      search: undefined,
+      page: 1,
+    });
     expect(tabStatuses("all").statuses).toEqual([]);
     expect(tabStatuses("open").statuses).toEqual([RequestStatus.Approved]);
   });
@@ -114,7 +127,18 @@ describe("bộ lọc URL", () => {
     const current = parseAdminAfterSaleFilters(params("tab=open&type=1&q=12&page=3"));
     expect(current).toEqual({ tab: "open", type: 1, search: "12", page: 3 });
     expect(adminAfterSalesHref(current, { type: undefined })).toBe("/admin/after-sales?tab=open&q=12");
-    expect(adminAfterSalesHref(current, { tab: "pending", search: undefined, type: undefined })).toBe("/admin/after-sales");
+    expect(adminAfterSalesHref(current, { tab: "pending", search: undefined, type: undefined })).toBe(
+      "/admin/after-sales",
+    );
     expect(adminAfterSalesHref(current, { page: 2 })).toBe("/admin/after-sales?tab=open&type=1&q=12&page=2");
+  });
+});
+
+describe("noteLabel", () => {
+  it("ghi rõ khách thấy / không bắt buộc", () => {
+    expect(noteLabel({ customerVisible: true, optional: true })).toBe("Ghi chú (khách thấy, không bắt buộc)");
+    expect(noteLabel({ customerVisible: true, optional: false })).toBe("Ghi chú (khách thấy)");
+    expect(noteLabel({ customerVisible: false, optional: true })).toBe("Ghi chú (không bắt buộc)");
+    expect(noteLabel({ customerVisible: false, optional: false })).toBe("Ghi chú");
   });
 });

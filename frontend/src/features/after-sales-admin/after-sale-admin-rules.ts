@@ -21,7 +21,12 @@ export const ADMIN_AFTER_SALE_TABS = [
   {
     key: "closed",
     label: "Đã đóng",
-    statuses: [RequestStatus.Completed, RequestStatus.Declined, RequestStatus.Cancelled, RequestStatus.ClosedNotReturned],
+    statuses: [
+      RequestStatus.Completed,
+      RequestStatus.Declined,
+      RequestStatus.Cancelled,
+      RequestStatus.ClosedNotReturned,
+    ],
   },
   { key: "all", label: "Tất cả", statuses: [] as RequestStatusValue[] },
 ] as const;
@@ -118,7 +123,10 @@ export function adminAfterSaleActions(input: AdminActionInput) {
     closeNotReturned: admin && awaitingReturn,
     inspect: approved && received && !inspected,
     replacement:
-      approved && passed && input.type === AfterSaleType.Exchange && !pendingPayment &&
+      approved &&
+      passed &&
+      input.type === AfterSaleType.Exchange &&
+      !pendingPayment &&
       !live(input, ShipmentPurpose.Replacement),
     quoteSendBack: admin && approved && rejected && input.sendBackShippingAmount === null,
     sendBack: approved && rejected && sendBackPaid && !live(input, ShipmentPurpose.SendBack),
@@ -132,4 +140,12 @@ export function adminAfterSaleActions(input: AdminActionInput) {
 // Hủy nhãn (chỉ Admin): đã mua và hãng chưa lấy hàng (OrderWarehouseShipmentStatus ≤ Đã mua nhãn)
 export function canVoidLabel(shipment: { status: number; labelPurchaseStatus: number }, isAdmin: boolean): boolean {
   return isAdmin && shipment.labelPurchaseStatus === LabelStatus.Purchased && shipment.status <= 2;
+}
+
+// Nhãn ô ghi chú ở các bước đổi / trả: ghi rõ khi khách đọc được (ghi chú xử lý, ghi chú kiểm hàng) và khi được bỏ trống
+export function noteLabel(options: { customerVisible: boolean; optional: boolean }): string {
+  const parts = [options.customerVisible ? "khách thấy" : null, options.optional ? "không bắt buộc" : null].filter(
+    Boolean,
+  );
+  return parts.length ? `Ghi chú (${parts.join(", ")})` : "Ghi chú";
 }

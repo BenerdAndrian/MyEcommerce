@@ -9,6 +9,7 @@ import { useMyWarehouses, warehouseLabel } from "@/features/warehouses/warehouse
 import { formatDateTime } from "@/lib/format";
 import type { AfterSaleRun } from "./admin-after-sale-detail";
 import {
+  noteLabel,
   HANDOVER_EXTRA_DAYS_MAX,
   INSPECTION_REJECT_REASONS,
   NOTE_MAX,
@@ -35,7 +36,8 @@ export function ProgressSection({
 }) {
   const [form, setForm] = useState<Form>(null);
   const warehouses = useMyWarehouses();
-  const anyAction = actions.prepareReturnShipment || actions.handover || actions.receive || actions.closeNotReturned || actions.inspect;
+  const anyAction =
+    actions.prepareReturnShipment || actions.handover || actions.receive || actions.closeNotReturned || actions.inspect;
   const steps = [
     { label: "Hạn bàn giao hàng trả", value: logistics.returnHandoverDeadline },
     { label: "Quá hạn bàn giao", value: logistics.handoverOverdueAt },
@@ -66,7 +68,8 @@ export function ProgressSection({
         ) : null}
         {logistics.selfShipTrackingCode ? (
           <p>
-            Khách tự gửi: {logistics.selfShipCarrier} · mã <span className="font-mono">{logistics.selfShipTrackingCode}</span>
+            Khách tự gửi: {logistics.selfShipCarrier} · mã{" "}
+            <span className="font-mono">{logistics.selfShipTrackingCode}</span>
           </p>
         ) : null}
         {logistics.receivingWarehouseId ? (
@@ -77,7 +80,9 @@ export function ProgressSection({
           {actions.prepareReturnShipment ? (
             <Button
               disabled={pending}
-              onClick={() => run({ kind: "returnShipment" }, "Đã tạo vận đơn trả hàng. Lấy giá và mua nhãn ở mục Vận đơn.")}
+              onClick={() =>
+                run({ kind: "returnShipment" }, "Đã tạo vận đơn trả hàng. Lấy giá và mua nhãn ở mục Vận đơn.")
+              }
             >
               Tạo vận đơn trả hàng
             </Button>
@@ -113,9 +118,12 @@ export function ProgressSection({
             title="Xác nhận kho đã nhận hàng trả"
             submit="Xác nhận đã nhận"
             minLength={0}
+            customerVisible
             pending={pending}
             onCancel={() => setForm(null)}
-            onSubmit={async (note) => done(await run({ kind: "receive", note: note || null }, "Đã ghi nhận kho nhận hàng."))}
+            onSubmit={async (note) =>
+              done(await run({ kind: "receive", note: note || null }, "Đã ghi nhận kho nhận hàng."))
+            }
           />
         ) : null}
         {form === "pass" ? (
@@ -123,6 +131,7 @@ export function ProgressSection({
             title="Kiểm hàng đạt (trả hàng → tạo khoản hoàn; đổi hàng → xử lý chênh lệch, gửi hàng đổi)"
             submit="Ghi kiểm hàng đạt"
             minLength={0}
+            customerVisible
             pending={pending}
             onCancel={() => setForm(null)}
             onSubmit={async (note) =>
@@ -130,7 +139,9 @@ export function ProgressSection({
             }
           />
         ) : null}
-        {form === "fail" ? <InspectionFailForm pending={pending} onCancel={() => setForm(null)} run={run} onDone={() => setForm(null)} /> : null}
+        {form === "fail" ? (
+          <InspectionFailForm pending={pending} onCancel={() => setForm(null)} run={run} onDone={() => setForm(null)} />
+        ) : null}
         {form === "handover" ? (
           <HandoverForm pending={pending} onCancel={() => setForm(null)} run={run} onDone={() => setForm(null)} />
         ) : null}
@@ -139,10 +150,11 @@ export function ProgressSection({
         ) : null}
         {form === "close" ? (
           <NoteForm
-            title="Đóng yêu cầu vì không nhận được hàng (khách thấy ghi chú). Nếu đã mua nhãn trả hàng, hủy nhãn trước để hoàn phần khách trả trước."
+            title="Đóng yêu cầu vì không nhận được hàng. Nếu đã mua nhãn trả hàng, hủy nhãn trước để hoàn phần khách trả trước."
             submit="Đóng yêu cầu"
             danger
             minLength={NOTE_MIN}
+            customerVisible
             pending={pending}
             onCancel={() => setForm(null)}
             onSubmit={async (note) => done(await run({ kind: "closeNotReturned", note }, "Đã đóng yêu cầu."))}
@@ -157,6 +169,7 @@ function NoteForm({
   title,
   submit,
   minLength,
+  customerVisible,
   danger,
   pending,
   onSubmit,
@@ -165,6 +178,8 @@ function NoteForm({
   title: string;
   submit: string;
   minLength: number;
+  // Ghi chú hiện cho khách (ghi chú xử lý / kiểm hàng): ghi rõ trên nhãn để kho không viết ghi chú nội bộ vào đây
+  customerVisible?: boolean;
   danger?: boolean;
   pending: boolean;
   onSubmit: (note: string) => Promise<unknown>;
@@ -186,7 +201,9 @@ function NoteForm({
       <p className="font-medium">{title}</p>
       {error ? <Alert tone="danger" title={error} /> : null}
       <div className="space-y-1.5">
-        <Label htmlFor="after-sale-note">{minLength > 0 ? "Ghi chú" : "Ghi chú (không bắt buộc)"}</Label>
+        <Label htmlFor="after-sale-note">
+          {noteLabel({ customerVisible: customerVisible ?? false, optional: minLength === 0 })}
+        </Label>
         <Textarea id="after-sale-note" maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <FormButtons submit={submit} danger={danger} pending={pending} onCancel={onCancel} />
@@ -315,7 +332,10 @@ function ExtendForm({
           return setError(`Số ngày từ 1 đến ${HANDOVER_EXTRA_DAYS_MAX}.`);
         if (text.length < NOTE_MIN) return setError(`Ghi chú cần ít nhất ${NOTE_MIN} ký tự.`);
         setError(null);
-        const ok = await run({ kind: "extendHandover", extraDays: extra, note: text }, `Đã gia hạn bàn giao ${extra} ngày.`);
+        const ok = await run(
+          { kind: "extendHandover", extraDays: extra, note: text },
+          `Đã gia hạn bàn giao ${extra} ngày.`,
+        );
         if (ok) onDone();
       }}
     >
