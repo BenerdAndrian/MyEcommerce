@@ -6,9 +6,10 @@ import { ApiError } from "@/lib/api/errors";
 import { LoginRequiredProvider } from "@/features/auth/login-required";
 import { SessionProvider } from "@/features/auth/session-context";
 import { GuestSync } from "@/features/cart/guest-sync";
+import { RealtimeProvider } from "@/features/realtime/realtime-provider";
 
 // Provider phía client dùng chung toàn app: cache dữ liệu server (TanStack Query) + phiên đăng nhập
-// + hộp thoại "cần đăng nhập" + chuyển giỏ / yêu thích của khách vào tài khoản sau khi đăng nhập.
+// + kênh realtime (gợi ý tải lại qua /bff/realtime) + hộp thoại "cần đăng nhập" + chuyển giỏ / yêu thích của khách vào tài khoản sau khi đăng nhập.
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
     () =>
@@ -28,10 +29,12 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <LoginRequiredProvider>
-          {children}
-          <GuestSync />
-        </LoginRequiredProvider>
+        <RealtimeProvider>
+          <LoginRequiredProvider>
+            {children}
+            <GuestSync />
+          </LoginRequiredProvider>
+        </RealtimeProvider>
       </SessionProvider>
     </QueryClientProvider>
   );

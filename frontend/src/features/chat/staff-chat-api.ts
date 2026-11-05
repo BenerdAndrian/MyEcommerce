@@ -1,9 +1,11 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { pollInterval } from "@/features/realtime/realtime-events";
+import { useRealtimeLive } from "@/features/realtime/realtime-provider";
 import { api } from "@/lib/api/client";
 import { toApiError } from "@/lib/api/errors";
-import { CHAT_POLL_MS, chatFormData, type ChatMessage } from "./chat-api";
+import { CHAT_LIVE_FALLBACK_MS, CHAT_POLL_MS, chatFormData, type ChatMessage } from "./chat-api";
 
 // Hộp chat của nhân viên (Admin hoặc người được cấp quyền chat): hàng chờ, nhận, trả lời, trả về hàng chờ, đóng, chặn.
 // Quyền thật do backend kiểm (grant theo hàng chờ, chỉ người phụ trách mới trả lời được).
@@ -52,9 +54,10 @@ export function conversationActions(c: StaffConversation, me: { id: number; isAd
 }
 
 export function useStaffQueue(status: number | null) {
+  const live = useRealtimeLive();
   return useQuery({
     queryKey: [...KEY, "queue", status],
-    refetchInterval: CHAT_POLL_MS,
+    refetchInterval: pollInterval(live, CHAT_POLL_MS, CHAT_LIVE_FALLBACK_MS),
     refetchIntervalInBackground: false,
     queryFn: async () =>
       (
@@ -66,10 +69,11 @@ export function useStaffQueue(status: number | null) {
 }
 
 export function useStaffConversation(id: number | null) {
+  const live = useRealtimeLive();
   return useQuery({
     queryKey: [...KEY, "conversation", id],
     enabled: id !== null,
-    refetchInterval: CHAT_POLL_MS,
+    refetchInterval: pollInterval(live, CHAT_POLL_MS, CHAT_LIVE_FALLBACK_MS),
     queryFn: async () =>
       (await api.GET("/api/chat/conversations/{id}", { params: { path: { id: id! } } }))
         .data as unknown as StaffConversation,
@@ -77,11 +81,12 @@ export function useStaffConversation(id: number | null) {
 }
 
 export function useStaffMessages(id: number | null) {
+  const live = useRealtimeLive();
   return useInfiniteQuery({
     queryKey: [...KEY, "messages", id],
     enabled: id !== null,
     initialPageParam: null as number | null,
-    refetchInterval: CHAT_POLL_MS,
+    refetchInterval: pollInterval(live, CHAT_POLL_MS, CHAT_LIVE_FALLBACK_MS),
     refetchIntervalInBackground: false,
     queryFn: async ({ pageParam }) =>
       (

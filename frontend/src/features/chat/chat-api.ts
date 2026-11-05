@@ -1,6 +1,8 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { pollInterval } from "@/features/realtime/realtime-events";
+import { useRealtimeLive } from "@/features/realtime/realtime-provider";
 import { api } from "@/lib/api/client";
 import { ApiError, toApiError } from "@/lib/api/errors";
 
@@ -27,6 +29,8 @@ export type ChatMessage = {
 type MessagePage = { items: ChatMessage[]; nextBeforeId: number | null };
 
 export const CHAT_POLL_MS = 8_000;
+// Kênh realtime đang sống: tin mới tới qua gợi ý "chat", hỏi lại mỗi phút chỉ để dự phòng
+export const CHAT_LIVE_FALLBACK_MS = 60_000;
 const KEY = ["chat", "me"] as const;
 
 // null = chưa có cuộc trò chuyện; "disabled" = shop tắt chat
@@ -51,11 +55,12 @@ export function useMyConversation() {
 
 // Trang mới nhất trước (backend trả mới → cũ); "xem tin cũ hơn" dùng nextBeforeId
 export function useMyMessages(enabled: boolean) {
+  const live = useRealtimeLive();
   return useInfiniteQuery({
     queryKey: [...KEY, "messages"],
     enabled,
     initialPageParam: null as number | null,
-    refetchInterval: CHAT_POLL_MS,
+    refetchInterval: pollInterval(live, CHAT_POLL_MS, CHAT_LIVE_FALLBACK_MS),
     refetchIntervalInBackground: false,
     queryFn: async ({ pageParam }) =>
       (
