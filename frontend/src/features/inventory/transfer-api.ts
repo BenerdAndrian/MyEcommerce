@@ -3,9 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import type { StockTransfer } from "./transfer-rules";
+import type { TransferShipping } from "./transfer-shipping-rules";
 
 // Điều chuyển kho: danh sách (lọc trạng thái / kho), chi tiết, tạo, duyệt / từ chối / hủy, xuất, nhận, xử lý chênh lệch.
-// Vận chuyển qua hãng (mua vận đơn cho phiếu điều chuyển) chưa có màn: xuất kho ở đây = vận chuyển nội bộ.
+// Vận chuyển qua hãng: useTransferShipping / useTransferShippingAction (panel vận đơn ở chi tiết phiếu).
 const KEY = ["stock-transfers"] as const;
 
 export function useTransfers(query: { status?: number; warehouseId?: number }) {
@@ -103,5 +104,53 @@ export function useTransferAction() {
         // Phiếu gắn yêu cầu bổ sung → số "đang về" của yêu cầu đổi
         queryClient.invalidateQueries({ queryKey: ["replenishment"] }),
       ]),
+  });
+}
+
+// ---- Vận đơn qua hãng (kho đi lấy giá → mua label; không mua = vận chuyển nội bộ) ----
+export function useTransferShipping(id: number) {
+  return useQuery({
+    queryKey: [...KEY, "shipping", id],
+    queryFn: async () =>
+      (await api.GET("/api/inventory/transfers/{id}/shipping", { params: { path: { id } } }))
+        .data as unknown as TransferShipping,
+  });
+}
+
+export type TransferShippingAction =
+  // Không gửi kiện = backend ước tính từ quy cách đóng gói của hàng
+  | { kind: "rates"; parcels?: { weight: number; length: number; width: number; height: number }[] }
+  // Mua label = tạo vận đơn thật ở hãng (có phí)
+  | { kind: "buyLabel"; rateId: string }
+  | { kind: "reconcile" }
+  | { kind: "voidLabel" };
+
+export function useTransferShippingAction(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (action: TransferShippingAction): Promise<TransferShipping> => {
+      const path = { params: { path: { id } } };
+      const res = await (() => {
+        switch (action.kind) {
+          case "rates":
+            return api.POST("/api/inventory/transfers/{id}/shipping/rates", {
+              ...path,
+              body: { parcels: action.parcels ?? null },
+            });
+          case "buyLabel":
+            return api.POST("/api/inventory/transfers/{id}/shipping/buy-label", {
+              ...path,
+              body: { rateId: action.rateId },
+            });
+          case "reconcile":
+            return api.POST("/api/inventory/transfers/{id}/shipping/reconcile", path);
+          case "voidLabel":
+            return api.POST("/api/inventory/transfers/{id}/shipping/void-label", path);
+        }
+      })();
+      return res.data as unknown as TransferShipping;
+    },
+    // Label đổi → nhật ký + trạng thái phiếu (hãng lấy hàng tự ghi xuất) cũng đổi
+    onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
 }

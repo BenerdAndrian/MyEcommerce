@@ -12,7 +12,9 @@ import { errorMessage } from "@/lib/api/errors";
 import { hasRole } from "@/lib/auth/roles";
 import { formatDateTime } from "@/lib/format";
 import { useMyWarehouses } from "@/features/warehouses/warehouse-api";
-import { useTransfer, useTransferAction } from "./transfer-api";
+import { useTransfer, useTransferAction, useTransferShipping } from "./transfer-api";
+import { TransferShippingPanel } from "./transfer-shipping-panel";
+import { shipsByCarrier, showsShippingPanel } from "./transfer-shipping-rules";
 import {
   TRANSFER_ACTION,
   TRANSFER_STATUS,
@@ -28,6 +30,7 @@ export function TransferDetail({ id }: { id: number }) {
   const isAdmin = user ? hasRole(user.roles, "Admin") : false;
   const myWarehouses = useMyWarehouses(user !== null && !isAdmin);
   const transfer = useTransfer(id);
+  const shipping = useTransferShipping(id);
   const action = useTransferAction();
   const [note, setNote] = useState("");
   const [panel, setPanel] = useState<"ship" | "receive" | "resolve" | null>(null);
@@ -41,6 +44,9 @@ export function TransferDetail({ id }: { id: number }) {
     operableWarehouseIds: (myWarehouses.data ?? []).map((w) => w.warehouseId),
   });
   const simple = (kind: "approve" | "reject" | "cancel") => action.mutate({ kind, id, note });
+  // Cùng điều kiện "kho đi" với canShip: Admin hoặc người phụ trách kho đi
+  const canOperateFrom = isAdmin || (myWarehouses.data ?? []).some((w) => w.warehouseId === t.fromWarehouseId);
+  const byCarrier = shipsByCarrier(shipping.data);
 
   return (
     <div className="space-y-6 text-sm">
@@ -59,6 +65,11 @@ export function TransferDetail({ id }: { id: number }) {
       {t.shippingNote ? <p className="text-muted-foreground">Vận chuyển: {t.shippingNote}</p> : null}
 
       <LinesTable lines={t.lines} />
+
+      {shipping.isError ? <Alert tone="danger" title={errorMessage(shipping.error)} /> : null}
+      {shipping.data && showsShippingPanel(t, shipping.data) ? (
+        <TransferShippingPanel transfer={t} shipping={shipping.data} canOperateFrom={canOperateFrom} />
+      ) : null}
 
       {can.canApprove || can.canReject || can.canCancel ? (
         <section className="space-y-2 rounded-2xl border border-border bg-card p-4">
@@ -114,7 +125,15 @@ export function TransferDetail({ id }: { id: number }) {
           </Button>
         ) : null}
       </div>
-      {panel ? <QuantityPanel key={panel} kind={panel} transfer={t} onDone={() => setPanel(null)} /> : null}
+      {panel ? (
+        <QuantityPanel
+          key={panel}
+          kind={panel}
+          transfer={t}
+          lockFull={panel === "ship" && byCarrier}
+          onDone={() => setPanel(null)}
+        />
+      ) : null}
       {action.isError ? <Alert tone="danger" title={errorMessage(action.error)} /> : null}
 
       <section className="space-y-1">
@@ -169,14 +188,17 @@ function LinesTable({ lines }: { lines: TransferLine[] }) {
   );
 }
 
-// Xuất (mặc định đủ số đã duyệt), nhận (mặc định đủ số đang chuyển), ghi mất / hỏng (Admin, có lý do)
+// Xuất (mặc định đủ số đã duyệt), nhận (mặc định đủ số đang chuyển), ghi mất / hỏng (Admin, có lý do).
+// lockFull: đã mua vận đơn → xuất đúng đủ số (label khai đủ hàng; muốn xuất ít hơn phải hủy vận đơn trước).
 function QuantityPanel({
   kind,
   transfer: t,
+  lockFull = false,
   onDone,
 }: {
   kind: "ship" | "receive" | "resolve";
   transfer: StockTransfer;
+  lockFull?: boolean;
   onDone: () => void;
 }) {
   const action = useTransferAction();
@@ -196,7 +218,7 @@ function QuantityPanel({
   const submit = async () => {
     const lines = quantityLines(
       t.lines,
-      values,
+      lockFull ? Object.fromEntries(t.lines.map((l) => [l.productVariantId, max(l)])) : values,
       max,
       kind === "ship"
         ? "Chưa xuất sản phẩm nào: hủy phiếu thay vì xuất 0."
@@ -226,6 +248,11 @@ function QuantityPanel({
   return (
     <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
       <p className="font-semibold">{title}</p>
+      {lockFull ? (
+        <p className="text-xs text-muted-foreground">
+          Đi bằng vận đơn đã mua: xuất đủ số trên phiếu. Muốn xuất ít hơn, hủy vận đơn trước.
+        </p>
+      ) : null}
       {t.lines
         .filter((l) => max(l) > 0)
         .map((l) => (
@@ -238,7 +265,8 @@ function QuantityPanel({
                 aria-label={`Số lượng ${l.sku}`}
                 inputMode="numeric"
                 className="w-20 text-right"
-                value={values[l.productVariantId] ?? 0}
+                readOnly={lockFull}
+                value={lockFull ? max(l) : (values[l.productVariantId] ?? 0)}
                 onChange={(e) =>
                   setValues((v) => ({ ...v, [l.productVariantId]: Number(e.target.value.replace(/\D/g, "")) }))
                 }
