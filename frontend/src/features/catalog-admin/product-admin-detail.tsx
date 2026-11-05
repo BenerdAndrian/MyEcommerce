@@ -19,6 +19,7 @@ import { ProductImageManager } from "./product-image-manager";
 import { ProductSpecsEditor } from "./product-specs-editor";
 import { ProductTags } from "./product-tags";
 import { VariantManager } from "./variant-manager";
+import { VariantSpecsEditor } from "./variant-specs-editor";
 
 // Chi tiết sản phẩm (Admin): sửa thông tin chung, xóa (chỉ khi chưa có đơn / tồn / dữ liệu liên quan — nếu không thì ngừng bán).
 export function ProductAdminDetail({ productId }: { productId: number }) {
@@ -64,6 +65,7 @@ export function ProductAdminDetail({ productId }: { productId: number }) {
       <AddOnPackagingOverrides productId={data.productID} categoryId={data.categoryID} />
 
       <ProductSpecsEditor productId={data.productID} categoryId={data.categoryID} />
+      <VariantSpecsEditor productId={data.productID} categoryId={data.categoryID} />
 
       <Card className="border-danger/40">
         <CardHeader>

@@ -202,3 +202,51 @@ export function useProductAttributeAction(productId: number) {
       ]),
   });
 }
+
+// ---- Thông số cấp phiên bản (vd dung lượng pin từng màu / cỡ): GET công khai, sửa / xóa chỉ Admin ----
+export type VariantAttribute = Omit<ProductAttribute, "productAttributeId"> & {
+  productVariantAttributeId: number;
+  productVariantId: number;
+};
+
+const variantAttributesKey = (variantId: number) => ["admin-variant-attributes", variantId] as const;
+
+export function useVariantAttributes(variantId: number | null) {
+  return useQuery({
+    queryKey: variantAttributesKey(variantId ?? 0),
+    enabled: variantId !== null,
+    queryFn: async () =>
+      ((
+        await api.GET("/api/product-variants/{productVariantId}/specifications", {
+          params: { path: { productVariantId: variantId! } },
+        })
+      ).data ?? []) as unknown as VariantAttribute[],
+  });
+}
+
+export function useVariantAttributeAction(variantId: number | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (action: ProductAttributeAction) => {
+      switch (action.kind) {
+        case "add":
+          // Backend đặt tên trường là specificationId (= attributeId)
+          await api.POST("/api/product-variants/{productVariantId}/specifications", {
+            params: { path: { productVariantId: variantId! } },
+            body: { ...action.input, specificationId: action.input.attributeId },
+          });
+          return;
+        case "update":
+          await api.PUT("/api/product-variant-specifications/{id}", {
+            params: { path: { id: action.id } },
+            body: action.input,
+          });
+          return;
+        case "delete":
+          await api.DELETE("/api/product-variant-specifications/{id}", { params: { path: { id: action.id } } });
+          return;
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: variantAttributesKey(variantId ?? 0) }),
+  });
+}

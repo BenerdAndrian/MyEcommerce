@@ -41,8 +41,8 @@ export function AddOnPackagingOverrides({ productId, categoryId }: { productId: 
       <CardHeader>
         <CardTitle>Quy cách khi có dịch vụ đóng gói</CardTitle>
         <CardDescription>
-          Cân nặng và kích thước của 1 đơn vị đã đóng gói khi khách chọn dịch vụ (vd hộp quà). Để trống thì dùng thông số
-          chung của dịch vụ.
+          Cân nặng và kích thước của 1 đơn vị đã đóng gói khi khách chọn dịch vụ (vd hộp quà). Để trống thì dùng thông
+          số chung của dịch vụ.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addableAttributes,
   productFormSchema,
   attributeRawValue,
   toAttributeInputs,
@@ -97,5 +98,12 @@ describe("single attribute values", () => {
     expect(toAttributeValue(1, attributeRawValue(stored))).toEqual({ value: { valueDecimal: 6.1 } });
     expect(toAttributeValue(2, "false")).toEqual({ value: { valueBool: false } });
     expect(toAttributeValue(3, "abc")).toEqual({ error: "Nhập số nguyên." });
+  });
+});
+
+describe("addableAttributes", () => {
+  it("bỏ thông số đã có, đưa thông số gợi ý của danh mục lên đầu", () => {
+    const library = [{ attributeId: 1 }, { attributeId: 2 }, { attributeId: 3 }, { attributeId: 4 }];
+    expect(addableAttributes(library, [{ attributeId: 2 }], new Set([4])).map((a) => a.attributeId)).toEqual([4, 1, 3]);
   });
 });

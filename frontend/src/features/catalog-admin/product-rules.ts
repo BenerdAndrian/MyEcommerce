@@ -185,3 +185,14 @@ export function attributeRawValue(value: {
   if (value.valueInt !== null) return String(value.valueInt);
   return "";
 }
+
+// Thông số thư viện còn thêm được (chưa có trong danh sách), thông số gợi ý của danh mục đứng đầu
+export function addableAttributes<T extends { attributeId: number }>(
+  library: readonly T[],
+  present: readonly { attributeId: number }[],
+  suggested: ReadonlySet<number>,
+): T[] {
+  return library
+    .filter((item) => !present.some((spec) => spec.attributeId === item.attributeId))
+    .toSorted((a, b) => Number(suggested.has(b.attributeId)) - Number(suggested.has(a.attributeId)));
+}
