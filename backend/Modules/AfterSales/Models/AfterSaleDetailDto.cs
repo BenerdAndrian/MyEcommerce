@@ -35,6 +35,9 @@ public class AfterSaleItemDto
     public int OrderItemId{set;get;}
     public int ProductVariantId{set;get;}
     public int ReturnQuantity{set;get;}
+    // Hàng trả: tên sản phẩm + SKU (màn kho không đọc được đơn của Admin)
+    public string? ProductName{set;get;}
+    public string? Sku{set;get;}
 }
 
 public class AfterSaleExchangeItemDto

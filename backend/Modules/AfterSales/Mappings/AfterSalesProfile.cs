@@ -15,7 +15,9 @@ public class AfterSalesProfile : Profile
             .ForMember(x => x.PickUpAddress, opt => opt.MapFrom(x => x.AfterSalePickUpAddressSnapshot))
             .ForMember(x => x.DeliveryAddress, opt => opt.MapFrom(x => x.AfterSaleDeliveryAddressSnapshot));
 
-        CreateMap<AfterSalesItem, AfterSaleItemDto>();
+        CreateMap<AfterSalesItem, AfterSaleItemDto>()
+            .ForMember(x => x.ProductName, opt => opt.MapFrom(x => x.ProductVariants != null ? x.ProductVariants.Product.ProductName : null))
+            .ForMember(x => x.Sku, opt => opt.MapFrom(x => x.ProductVariants != null ? x.ProductVariants.SKU : null));
 
         CreateMap<AfterSalesExchangeItem, AfterSaleExchangeItemDto>()
             .ForMember(x => x.ExchangeQuantity, opt => opt.MapFrom(x => x.Quantity))

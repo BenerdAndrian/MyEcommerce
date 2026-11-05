@@ -184,7 +184,10 @@ public class AfterSalesRepository
             .AsTracking()
             .Include(x => x.User)
             .Include(x => x.Order)
+            // Tên + SKU của hàng trả: nhân viên kho không đọc được đơn (API đơn chỉ Admin) nên cần ngay trên yêu cầu
             .Include(x => x.Item)
+                .ThenInclude(x => x!.ProductVariants)
+                    .ThenInclude(x => x.Product)
             .Include(x => x.ExchangeItem)
                 .ThenInclude(x => x!.AddOns)
             // Tên + SKU của hàng đổi sang cho màn chi tiết (Admin / kho / khách)

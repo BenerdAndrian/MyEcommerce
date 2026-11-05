@@ -100,16 +100,25 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
         actions={<StatusBadge value={d.afterSaleRequestStatus} map={REQUEST_STATUS} />}
       />
       {message ? <Alert tone={message.tone} title={message.text} /> : null}
-      {d.resolutionNote ? <Alert tone="info" title="Ghi chú xử lý (khách thấy)">{d.resolutionNote}</Alert> : null}
+      {d.resolutionNote ? (
+        <Alert tone="info" title="Ghi chú xử lý (khách thấy)">
+          {d.resolutionNote}
+        </Alert>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>
               Hàng {d.afterSaleType === AfterSaleType.Return ? "trả" : "đổi"} ·{" "}
-              <Link href={`/admin/orders/${d.orderId}`} className="underline">
-                Đơn #{d.orderId}
-              </Link>
+              {/* Trang đơn chỉ Admin mở được; nhân viên kho thấy mã đơn dạng chữ */}
+              {isAdmin ? (
+                <Link href={`/admin/orders/${d.orderId}`} className="underline">
+                  Đơn #{d.orderId}
+                </Link>
+              ) : (
+                <>Đơn #{d.orderId}</>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
@@ -118,6 +127,8 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
               orderItemId={d.afterSaleItems?.orderItemId ?? null}
               variantId={d.afterSaleItems?.productVariantId ?? d.afterSaleExchangeItems?.productVariantId ?? null}
               quantity={d.afterSaleItems?.returnQuantity ?? d.afterSaleExchangeItems?.exchangeQuantity ?? 0}
+              productName={d.afterSaleItems?.productName ?? null}
+              sku={d.afterSaleItems?.sku ?? null}
             />
             {d.afterSaleExchangeItems ? (
               <p>
@@ -130,7 +141,10 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
             <dl className="grid gap-2">
               <Info
                 label="Lý do"
-                value={reasonLabel(d.afterSaleType, d.afterSaleType === AfterSaleType.Return ? d.returnReason : d.exchangeReason)}
+                value={reasonLabel(
+                  d.afterSaleType,
+                  d.afterSaleType === AfterSaleType.Return ? d.returnReason : d.exchangeReason,
+                )}
               />
               <Info label="Cách gửi trả" value={RETURN_METHOD_LABEL[d.returnMethod]} />
               <Info label="Lấy hàng tại" value={addressText(d.pickUpAddress)} />
@@ -149,7 +163,9 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
           <CardContent className="space-y-2 text-sm">
             <StatusBadge value={d.inspectionStatus} map={INSPECTION_STATUS} />
             {d.inspectedAt ? <p className="text-muted-foreground">Lúc {formatDateTime(d.inspectedAt)}</p> : null}
-            {inspectionReasonLabel(d.inspectionReason) ? <p>Lý do: {inspectionReasonLabel(d.inspectionReason)}</p> : null}
+            {inspectionReasonLabel(d.inspectionReason) ? (
+              <p>Lý do: {inspectionReasonLabel(d.inspectionReason)}</p>
+            ) : null}
             {d.inspectionNote ? <p>Ghi chú: {d.inspectionNote}</p> : null}
           </CardContent>
         </Card>
@@ -166,7 +182,9 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
         pending={pending}
         run={run}
       />
-      {actions.addOnRefunds ? <AddOnRefundSection afterSaleId={id} currency={currency} pending={pending} run={run} /> : null}
+      {actions.addOnRefunds ? (
+        <AddOnRefundSection afterSaleId={id} currency={currency} pending={pending} run={run} />
+      ) : null}
 
       {actions.refundObligation ? (
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -174,7 +192,9 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
           <ConfirmButton
             confirmLabel="Ghi khoản hoàn"
             loading={pending}
-            onConfirm={async () => void (await run({ kind: "refundObligation" }, "Đã ghi khoản hoàn tiền (nếu chưa có)."))}
+            onConfirm={async () =>
+              void (await run({ kind: "refundObligation" }, "Đã ghi khoản hoàn tiền (nếu chưa có)."))
+            }
           >
             Ghi bù khoản hoàn
           </ConfirmButton>
@@ -189,16 +209,33 @@ function ReturnedItem({
   orderItemId,
   variantId,
   quantity,
+  productName,
+  sku,
 }: {
   order: AdminOrderDetail | undefined;
   orderItemId: number | null;
   variantId: number | null;
   quantity: number;
+  // Từ chính yêu cầu (nhân viên kho không có dữ liệu đơn): tên + SKU khi không có dòng đơn để hiện ảnh / tùy chọn
+  productName: string | null;
+  sku: string | null;
 }) {
   const item =
     order?.orderItems.find((x) => x.orderItemID === orderItemId) ??
     order?.orderItems.find((x) => x.productVariantID === variantId);
-  if (!item) return <p>Phiên bản #{variantId ?? "—"} × {quantity}</p>;
+  if (!item)
+    return productName ? (
+      <div>
+        <p className="font-semibold">{productName}</p>
+        <p className="text-muted-foreground">
+          {sku ? <span className="font-mono">{sku}</span> : null} · SL {quantity}
+        </p>
+      </div>
+    ) : (
+      <p>
+        Phiên bản #{variantId ?? "—"} × {quantity}
+      </p>
+    );
   return (
     <div className="flex gap-4">
       <ProductImage src={item.imageUrl} alt={item.productName} sizes="64px" className="size-16 shrink-0 rounded-xl" />
@@ -258,7 +295,11 @@ function ReviewCard({ pending, run }: { pending: boolean; run: AfterSaleRun }) {
             {reasons.data && reasons.data.length > 0 ? (
               <div className="space-y-1.5">
                 <Label htmlFor="after-sale-reject-template">Mẫu lý do</Label>
-                <Select id="after-sale-reject-template" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+                <Select
+                  id="after-sale-reject-template"
+                  value={templateId}
+                  onChange={(e) => setTemplateId(e.target.value)}
+                >
                   <option value="">— Không dùng mẫu —</option>
                   {reasons.data.map((item) => (
                     <option key={item.reasonTemplateId} value={item.reasonTemplateId}>
@@ -270,7 +311,12 @@ function ReviewCard({ pending, run }: { pending: boolean; run: AfterSaleRun }) {
             ) : null}
             <div className="space-y-1.5">
               <Label htmlFor="after-sale-reject-note">Lý do (khách sẽ thấy)</Label>
-              <Textarea id="after-sale-reject-note" maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
+              <Textarea
+                id="after-sale-reject-note"
+                maxLength={NOTE_MAX}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </div>
             <div className="flex gap-2">
               <Button type="submit" variant="danger" loading={pending}>

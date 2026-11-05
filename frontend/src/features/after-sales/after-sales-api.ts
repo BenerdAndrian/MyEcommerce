@@ -29,7 +29,14 @@ export type AfterSaleSummary = {
 export type AfterSaleDetail = AfterSaleSummary & {
   inspectedAt: string | null;
   note: string | null;
-  afterSaleItems: { orderItemId: number; productVariantId: number; returnQuantity: number } | null;
+  afterSaleItems: {
+    orderItemId: number;
+    productVariantId: number;
+    returnQuantity: number;
+    // Tên + SKU hàng trả (backend gửi kèm: nhân viên kho không đọc được đơn của Admin)
+    productName?: string | null;
+    sku?: string | null;
+  } | null;
   afterSaleExchangeItems: {
     productVariantId: number;
     exchangeQuantity: number;
@@ -141,7 +148,10 @@ export function useCreateAfterSale() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: NewAfterSale) =>
-      postForm<AfterSaleDetail>(input.type === 0 ? "/api/after-sales/returns" : "/api/after-sales/exchanges", afterSaleFormData(input)),
+      postForm<AfterSaleDetail>(
+        input.type === 0 ? "/api/after-sales/returns" : "/api/after-sales/exchanges",
+        afterSaleFormData(input),
+      ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
 }

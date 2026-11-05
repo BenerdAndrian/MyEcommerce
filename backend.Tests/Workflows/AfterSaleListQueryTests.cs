@@ -47,7 +47,7 @@ public class AfterSaleListQueryTests
     }
 
     [Fact]
-    public async Task Exchange_detail_names_the_replacement_product_and_sku()
+    public async Task Exchange_detail_names_the_returned_and_replacement_products()
     {
         var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
         await using var _ = app;
@@ -59,5 +59,11 @@ public class AfterSaleListQueryTests
         var variant = await db.ProductVariants.AsNoTracking().Include(x => x.Product).SingleAsync(x => x.Id == 3);
         Assert.Equal(variant.SKU, detail.AfterSaleExchangeItems.Sku);
         Assert.Equal(variant.Product.ProductName, detail.AfterSaleExchangeItems.ProductName);
+
+        // Hàng trả cũng có tên + SKU (nhân viên kho không đọc được đơn của Admin)
+        var returned = await db.ProductVariants.AsNoTracking().Include(x => x.Product)
+            .SingleAsync(x => x.Id == detail.AfterSaleItems.ProductVariantId);
+        Assert.Equal(returned.SKU, detail.AfterSaleItems.Sku);
+        Assert.Equal(returned.Product.ProductName, detail.AfterSaleItems.ProductName);
     }
 }
