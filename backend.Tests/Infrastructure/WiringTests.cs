@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
 namespace backend.Tests.Infrastructure;
@@ -21,6 +22,7 @@ public class WiringTests
         {
             EnvironmentName = "Development"
         });
+        builder.Logging.ClearProviders().AddConsole();
 
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {

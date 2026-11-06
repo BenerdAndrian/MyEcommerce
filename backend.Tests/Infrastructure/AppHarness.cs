@@ -74,6 +74,10 @@ public sealed class AppHarness : IAsyncDisposable
     {
         _http = http;
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        // Test không ghi log ra hệ điều hành (Windows Event Log có thể cần quyền riêng).
+        // Giữ lỗi trong bộ nhớ cho cả chế độ service và HTTP.
+        builder.Logging.ClearProviders();
+        builder.Logging.AddProvider(ServerErrors);
 
         var settings = new Dictionary<string, string?>
         {
@@ -122,8 +126,6 @@ public sealed class AppHarness : IAsyncDisposable
         if (http)
         {
             builder.WebHost.UseSetting(WebHostDefaults.ServerUrlsKey, "http://127.0.0.1:0");
-            builder.Logging.ClearProviders();
-            builder.Logging.AddProvider(ServerErrors);
             builder.Services.AddApiControllers()
                 .AddApplicationPart(typeof(ExceptionMiddleware).Assembly);
             builder.Services.AddAuthentication(HarnessAuthHandler.Scheme)

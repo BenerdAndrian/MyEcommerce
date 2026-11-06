@@ -3,6 +3,7 @@ using InteractHub.Api.Infrastructure.Redis;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
 namespace backend.Tests.Promotions;
@@ -17,6 +18,7 @@ public class PromotionEngineCheckoutTests
         using var db = new SqliteTestDb();
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.Logging.ClearProviders().AddConsole();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Jwt:Key"] = "test-key-test-key-test-key-test-key-1234"
