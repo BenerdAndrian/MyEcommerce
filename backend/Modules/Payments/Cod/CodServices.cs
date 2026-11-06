@@ -47,8 +47,8 @@ public interface ICodEligibility
 {
     // Đơn này (khách, địa chỉ, hãng của mọi kiện, tổng tiền) được chọn COD không, kèm lý do
     Task<CodDecision> CheckAsync(int userId, string? countryCode, IReadOnlyCollection<string> providers, decimal total, CancellationToken ct = default);
-    // Phí thu hộ khách trả cho tổng đơn (trước phí) theo cài đặt của shop; 0 = shop chịu
-    Task<decimal> FeeAsync(decimal baseTotal, string currency, CancellationToken ct = default);
+    // Mức phí thu hộ khách trả hiện tại của shop (0 + 0 = shop chịu); phí = CodFeeRules.Fee(tổng trước phí, mức, tiền tệ)
+    Task<CodFeeTerms> FeeTermsAsync(CancellationToken ct = default);
 }
 
 public interface ICodRefusals
@@ -82,11 +82,9 @@ public sealed class CodEligibility(ICodAvailabilityPolicy policy, ICodRefusals r
         return reason == null ? CodDecision.Yes : CodDecision.No(reason);
     }
 
-    public async Task<decimal> FeeAsync(decimal baseTotal, string currency, CancellationToken ct = default) =>
-        CodFeeRules.Fee(baseTotal,
-            await settings.GetIntAsync(BusinessSettingKeys.CodFeeFixed, ct),
-            await settings.GetIntAsync(BusinessSettingKeys.CodFeePerMille, ct),
-            currency);
+    public async Task<CodFeeTerms> FeeTermsAsync(CancellationToken ct = default) =>
+        new(await settings.GetIntAsync(BusinessSettingKeys.CodFeeFixed, ct),
+            await settings.GetIntAsync(BusinessSettingKeys.CodFeePerMille, ct));
 }
 
 public sealed class CodRefusals(StoreDbContext db, IBusinessSettingsService settings) : ICodRefusals

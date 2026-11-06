@@ -289,11 +289,12 @@ public partial class OrderService : IOrderService
             }
         }
 
-        // COD: phí thu hộ khách trả (shop đặt, mặc định 0) cộng vào tổng — cùng công thức với checkout (CodFeeRules)
-        var codFee = _counter.PaymentMethodId == null && session.FulfilmentMethod == FulfilmentMethod.Delivery
-                     && paymentMethod.PaymentMethodType == PaymentMethodType.Cod
-            ? await _codEligibility.FeeAsync(total, _orderCurrency)
-            : 0m;
+        // COD: phí thu hộ khách trả (shop đặt, mặc định 0) cộng vào tổng — cùng công thức với checkout (CodFeeRules); mức phí snapshot lên đơn
+        var codFeeTerms = _counter.PaymentMethodId == null && session.FulfilmentMethod == FulfilmentMethod.Delivery
+                          && paymentMethod.PaymentMethodType == PaymentMethodType.Cod
+            ? await _codEligibility.FeeTermsAsync()
+            : CodFeeTerms.None;
+        var codFee = CodFeeRules.Fee(total, codFeeTerms, _orderCurrency);
         total += codFee;
 
         EnsureSameAmount(total, session.TotalPromotionAppliedOrderPrice);
@@ -347,10 +348,6 @@ public partial class OrderService : IOrderService
                     materials,
                     lineChoices);
 
-            // COD: phí thu hộ lên đơn + chia cho các dòng (để GHN thu đủ theo kiện, hóa đơn có dòng riêng; không hoàn khi trả hàng)
-            order.CodFeeAmount = codFee;
-            OrderItemPricing.ApplyCodFee(order.OrderItems, codFee, order.Currency);
-
             // s15v F&B 1b: món làm khi gọi chụp định lượng hiện tại lên dòng (giữ / xuất / hủy theo đúng lượng này); 1d: ± tùy chọn
             await ApplyRecipesAsync(order, variants.Values, lineChoices);
 
@@ -376,6 +373,13 @@ public partial class OrderService : IOrderService
 
             // Snapshot tiền thực trả theo item (cơ sở hoàn tiền, policy 5.2/6)
             ApplyItemPricingSnapshot(order, evaluation, discountOnTotal, plan.ItemOptions);
+
+            // COD: phí thu hộ lên đơn + chia cho các dòng theo tiền sau giảm (nên chạy sau snapshot giảm giá);
+            // GHN thu đủ theo kiện, hóa đơn có dòng riêng; không hoàn khi trả hàng
+            order.CodFeeAmount = codFee;
+            order.CodFeeFixedAmount = codFeeTerms.FixedAmount;
+            order.CodFeePerMille = codFeeTerms.PerMille;
+            OrderItemPricing.ApplyCodFee(order.OrderItems, codFee, order.Currency);
 
             // Hạn thanh toán chốt lúc tạo đơn (policy 8): admin đổi timeout sau đó chỉ áp cho đơn mới.
             // COD/không trả trước: không có hạn.
@@ -1888,7 +1892,7 @@ public partial class OrderService : IOrderService
             var productDiscount =
                 CheckoutPricing.RoundDiscount(evaluation.TotalDiscountAmount, order.Currency);
 
-            // Phí thu hộ đã chốt lúc đặt giữ nguyên khi đổi địa chỉ
+            // Tổng trước phí thu hộ (phí ship mới)
             var total =
                 CheckoutPricing.CalculateOrderTotal(
                     order.SubTotal,
@@ -1897,7 +1901,27 @@ public partial class OrderService : IOrderService
                     order.LoyaltyDiscountAmount,
                     shippingFee,
                     shippingDiscount,
-                    order.Currency) + order.CodFeeAmount;
+                    order.Currency);
+
+            // Đơn COD: xét lại điều kiện COD với hãng / tổng mới (như lúc đặt) rồi tính lại phí thu hộ theo tổng mới,
+            // với mức phí đã snapshot lúc đặt (admin đổi cài đặt sau đó không ảnh hưởng đơn này)
+            decimal codFee;
+            if (!isPaid && paymentMethod.PaymentMethodType == PaymentMethodType.Cod)
+            {
+                var cod = await _codEligibility.CheckAsync(
+                    userId,
+                    address.Country?.CountryCode,
+                    CodEligibilityRules.SelectedProviders(plan.ItemOptions.Where(x => selectedMethods.ContainsKey(x.ProductVariantId))),
+                    total);
+                if (!cod.Available)
+                    throw new BadRequestException(cod.Reason!);
+                codFee = CodFeeRules.Fee(total, new CodFeeTerms(order.CodFeeFixedAmount, order.CodFeePerMille), order.Currency);
+            }
+            else
+            {
+                codFee = order.CodFeeAmount;
+            }
+            total += codFee;
 
             if (isPaid && total != order.TotalAmount)
             {
@@ -1958,6 +1982,9 @@ public partial class OrderService : IOrderService
                 evaluation,
                 productDiscount,
                 plan.ItemOptions.Where(x => selectedMethods.ContainsKey(x.ProductVariantId)));
+
+            order.CodFeeAmount = codFee;
+            OrderItemPricing.ApplyCodFee(order.OrderItems, codFee, order.Currency);
 
             if (!isPaid && payment.Amount != total)
             {

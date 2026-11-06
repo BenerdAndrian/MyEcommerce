@@ -65,6 +65,56 @@ public class CodFeeTests
         Assert.Equal(order.TotalAmount, lines.Sum(x => x.Amount));
     }
 
+    // Đổi địa chỉ đơn COD: xét lại điều kiện COD và tính lại phí theo tổng mới, với mức phí đã chốt lúc đặt
+    [Fact]
+    public async Task Address_change_recalculates_the_fee_with_the_terms_snapshotted_at_placement()
+    {
+        await using var app = await CodWorkflowTests.CodAppAsync();
+        await SetAsync(app, BusinessSettingKeys.CodFeeFixed, 10_000);
+        await SetAsync(app, BusinessSettingKeys.CodFeePerMille, 5);
+        var checkout = await app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(1, new CheckoutItemDto { Quantity = 1 }));
+        var placed = await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().PlaceOrderAsync(checkout.CheckoutSessionId.ToString()));
+
+        int addressId;
+        await using (var db = app.CreateDbContext())
+        {
+            var order = await db.Set<es.Order>().AsNoTracking().SingleAsync(x => x.Id == placed.OrderId);
+            Assert.Equal((10_000m, 5), (order.CodFeeFixedAmount, order.CodFeePerMille));
+            addressId = (await db.Set<UserAddress>().AsNoTracking().FirstAsync(x => x.UserId == 3)).Id;
+        }
+
+        // Admin đổi mức phí sau khi đặt: không áp cho đơn này. Hãng báo giá cao hơn → tổng trước phí đổi → phí ‰ đổi theo
+        await SetAsync(app, BusinessSettingKeys.CodFeeFixed, 99_000);
+        app.Carrier.RateTemplates = app.Carrier.RateTemplates.Select(x => (x.Service, x.Carrier, x.Rate * 3, x.Days)).ToList();
+        await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().ChangeShippingAddressAsync(placed.OrderId, addressId));
+
+        await using (var db = app.CreateDbContext())
+        {
+            var order = await db.Set<es.Order>().AsNoTracking().Include(x => x.OrderItems).SingleAsync(x => x.Id == placed.OrderId);
+            var baseTotal = order.TotalAmount - order.CodFeeAmount;
+            Assert.NotEqual(placed.TotalAmount - checkout.CodFeeAmount, baseTotal);
+            Assert.Equal(CodFeeRules.Fee(baseTotal, 10_000, 5, "VND"), order.CodFeeAmount);
+            Assert.Equal(order.CodFeeAmount, order.OrderItems.Sum(x => x.CodFeeAmount));
+            var payment = await db.Set<es.Payment>().AsNoTracking().SingleAsync(x => x.OrderId == order.Id && x.Purpose == PaymentPurpose.Order);
+            Assert.Equal(order.TotalAmount, payment.Amount);
+        }
+    }
+
+    [Fact]
+    public async Task Address_change_rechecks_cod_eligibility_with_the_new_total()
+    {
+        await using var app = await CodWorkflowTests.CodAppAsync();
+        var checkout = await app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(1, new CheckoutItemDto { Quantity = 1 }));
+        var placed = await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().PlaceOrderAsync(checkout.CheckoutSessionId.ToString()));
+        await SetAsync(app, BusinessSettingKeys.CodMaxOrderAmount, 1_000);
+        int addressId;
+        await using (var db = app.CreateDbContext())
+            addressId = (await db.Set<UserAddress>().AsNoTracking().FirstAsync(x => x.UserId == 3)).Id;
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            app.RunAsync(sp => sp.GetRequiredService<IOrderService>().ChangeShippingAddressAsync(placed.OrderId, addressId)));
+    }
+
     [Fact]
     public async Task Carrier_collects_the_fee_with_the_parcels()
     {

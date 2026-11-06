@@ -35,7 +35,15 @@ public static class CodEligibilityRules
     }
 
     // Hãng của rate đang chọn ở mọi kiện của phiên (rate cũ không có mã hãng = EasyPost)
-    public static IReadOnlySet<string> SelectedProviders(IEnumerable<CheckoutShipmentCache> items)
+    public static IReadOnlySet<string> SelectedProviders(IEnumerable<CheckoutShipmentCache> items) =>
+        SelectedProviders(items.Select(x => (x.Shipments, x.ShippingMethods)));
+
+    // Cùng luật cho phương án giao lập lại khi đổi địa chỉ đơn (ItemShippingOptionDto)
+    public static IReadOnlySet<string> SelectedProviders(IEnumerable<ItemShippingOptionDto> items) =>
+        SelectedProviders(items.Select(x => (x.Shipments, x.ShippingMethods)));
+
+    private static IReadOnlySet<string> SelectedProviders(
+        IEnumerable<(List<ItemShipmentDto> Shipments, List<ItemShippingMethodDto> ShippingMethods)> items)
     {
         var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in items)
@@ -54,11 +62,21 @@ public static class CodEligibilityRules
     }
 }
 
+// Mức phí thu hộ khách trả của shop (cài đặt kinh doanh), snapshot lên đơn lúc đặt để đổi địa chỉ tính lại đúng mức cũ
+public sealed record CodFeeTerms(decimal FixedAmount, int PerMille)
+{
+    public static readonly CodFeeTerms None = new(0m, 0);
+}
+
 public static class CodFeeRules
 {
     // Phí thu hộ khách trả (design/cod.md §5, user 2026-11-06: shop tự đặt) = cố định + tổng đơn trước phí × ‰ (làm tròn theo tiền tệ)
+    public static decimal Fee(decimal baseTotal, CodFeeTerms terms, string currency) =>
+        Math.Max(0m, terms.FixedAmount)
+        + (terms.PerMille <= 0 ? 0m : CurrencyPrecision.Round(Math.Max(0m, baseTotal) * terms.PerMille / 1000m, currency));
+
     public static decimal Fee(decimal baseTotal, int fixedAmount, int perMille, string currency) =>
-        Math.Max(0, fixedAmount) + (perMille <= 0 ? 0m : CurrencyPrecision.Round(Math.Max(0m, baseTotal) * perMille / 1000m, currency));
+        Fee(baseTotal, new CodFeeTerms(fixedAmount, perMille), currency);
 }
 
 public static class CodAmountRules

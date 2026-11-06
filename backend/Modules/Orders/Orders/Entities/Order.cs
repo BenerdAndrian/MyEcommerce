@@ -49,6 +49,9 @@ namespace es
         public decimal HolidaySurchargeAmount { get; set; }
         // COD: phí thu hộ khách trả (shop đặt; 0 = shop chịu) — đã nằm trong TotalAmount, chia cho dòng (OrderItem.CodFeeAmount)
         public decimal CodFeeAmount { get; set; }
+        // COD: mức phí thu hộ (cố định + ‰) lúc đặt; đổi địa chỉ tính lại phí theo đúng mức này
+        public decimal CodFeeFixedAmount { get; set; }
+        public int CodFeePerMille { get; set; }
         // ISO 4217 của mọi số tiền trong order (StoreCurrencyOptions.BaseCurrency lúc đặt)
         public string Currency { get; set; } = "VND";
 

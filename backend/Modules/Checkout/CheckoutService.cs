@@ -1665,7 +1665,9 @@ private decimal CalculateSelectedShippingFee(
                 codSelected = false;
             }
         }
-        session.CodFeeAmount = codSelected && cod.Available ? await _codEligibility.FeeAsync(baseTotal, session.Currency) : 0m;
+        session.CodFeeAmount = codSelected && cod.Available
+            ? CodFeeRules.Fee(baseTotal, await _codEligibility.FeeTermsAsync(), session.Currency)
+            : 0m;
         session.TotalPromotionAppliedOrderPrice = baseTotal + session.CodFeeAmount;
     }
 
