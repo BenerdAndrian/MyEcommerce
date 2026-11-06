@@ -5785,6 +5785,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/Order/me/{orderId}/refunds/{refundId}/recipient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: number;
+                    refundId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RefundRecipientRequest"];
+                    "text/json": components["schemas"]["RefundRecipientRequest"];
+                    "application/*+json": components["schemas"]["RefundRecipientRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CustomerRefundDto"];
+                        "application/json": components["schemas"]["CustomerRefundDto"];
+                        "text/json": components["schemas"]["CustomerRefundDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dine-in/stores/{storeId}/floor": {
         parameters: {
             query?: never;
@@ -12461,6 +12507,47 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payment-refunds/{refundId}/recipient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    refundId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RefundRecipientRequest"];
+                    "text/json": components["schemas"]["RefundRecipientRequest"];
+                    "application/*+json": components["schemas"]["RefundRecipientRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -27786,6 +27873,23 @@ export interface components {
         CustomerNoteRequest: {
             note?: string | null;
         };
+        CustomerRefundDto: {
+            /** Format: int32 */
+            refundId?: number;
+            /** Format: int32 */
+            afterSaleId?: number | null;
+            /** Format: double */
+            amount?: number;
+            currency?: string | null;
+            reason?: components["schemas"]["PaymentRefundReason"];
+            status?: components["schemas"]["PaymentRefundStatus"];
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            completedAt?: string | null;
+            needsBankAccount?: boolean;
+            recipientMasked?: string | null;
+        };
         /**
          * Format: int32
          * @enum {integer}
@@ -28245,6 +28349,11 @@ export interface components {
         PaymentRefundNoteDto: {
             note?: string | null;
         };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        PaymentRefundReason: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
         /**
          * Format: int32
          * @enum {integer}
@@ -28841,6 +28950,11 @@ export interface components {
         };
         RecordStocktakeCountsDto: {
             lines?: components["schemas"]["StocktakeCountDto"][] | null;
+        };
+        RefundRecipientRequest: {
+            bankName?: string | null;
+            accountNumber?: string | null;
+            accountName?: string | null;
         };
         RegisterRequestDto: {
             username: string;

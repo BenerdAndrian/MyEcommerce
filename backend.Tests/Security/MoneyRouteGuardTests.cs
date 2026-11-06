@@ -20,6 +20,9 @@ public class MoneyRouteGuardTests
         ["PATCH api/Payment/{paymentMethodId}/active"] = "bật / tắt phương thức thanh toán (cấu hình)",
         ["PATCH api/Payment/{paymentMethodId}/deactive"] = "bật / tắt phương thức thanh toán (cấu hình)",
         ["PUT api/admin/sales-invoices/{id:int}/buyer"] = "chỉ khi hóa đơn chưa phát hành (đã phát hành → hóa đơn điều chỉnh)",
+        // COD (2026-11-06): tài khoản nhận hoàn — chỉ khi lệnh chuyển chưa gửi (Pending / Approved / Failed), mỗi lần đổi ghi lịch sử khoản hoàn
+        ["PUT api/Order/me/{orderId:int}/refunds/{refundId:int}/recipient"] = "tài khoản nhận hoàn trước khi gửi lệnh chuyển, có lịch sử",
+        ["PUT api/admin/payment-refunds/{refundId:int}/recipient"] = "tài khoản nhận hoàn trước khi gửi lệnh chuyển, có lịch sử",
         ["PUT api/inventory/stocktakes/{id:int}/counts"] = "số đếm khi phiếu còn đang đếm (nộp rồi thì khóa)",
         ["PUT api/inventory/stocktakes/shift-products/{productId:int}"] = "cấu hình hàng đếm mỗi ca",
         ["PUT api/Checkout/{checkoutSessionId:guid}/loyalty-points"] = "chọn dùng điểm trong phiên checkout (chưa đặt đơn)",

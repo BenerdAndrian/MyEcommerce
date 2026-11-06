@@ -34,6 +34,12 @@ public class PaymentRefundController : ControllerBase
         return Ok(await _paymentRefundService.GetEventsAsync(refundId));
     }
 
+    // Admin nhập tài khoản nhận hoàn (khách báo qua điện thoại / chat) cho khoản phải chuyển khoản
+    [HttpPut("{refundId:int}/recipient")]
+    public async Task<IActionResult> SetRecipient(int refundId, [FromBody] RefundRecipientRequest request, CancellationToken cancellationToken) =>
+        Ok(await _paymentRefundService.SetRecipientByAdminAsync(refundId,
+            RefundRecipientRules.Normalize(request.BankName, request.AccountNumber, request.AccountName), cancellationToken));
+
     [HttpPost("{refundId:int}/approve")]
     public async Task<IActionResult> Approve(
         int refundId,

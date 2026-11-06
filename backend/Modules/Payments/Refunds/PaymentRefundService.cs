@@ -147,6 +147,9 @@ public interface IPaymentRefundService
     // s15v HT3: ghi tài khoản nhận hoàn của khách (đã chuẩn hóa) + một dòng lịch sử. Chỉ khi Pending / Approved / Failed (409).
     // Caller SaveChanges (chạy trong transaction của luồng gọi).
     Task SetRecipientAsync(int refundId, RefundRecipient recipient, CancellationToken cancellationToken = default);
+    // Khách / Admin nhập tài khoản nhận cho khoản phải chuyển khoản (COD…) — tự lưu
+    Task<CustomerRefundDto> SetMyRecipientAsync(int orderId, int refundId, RefundRecipient recipient, CancellationToken cancellationToken = default);
+    Task<PaymentRefundDto> SetRecipientByAdminAsync(int refundId, RefundRecipient recipient, CancellationToken cancellationToken = default);
     Task<List<PaymentRefundEventDto>> GetEventsAsync(int refundId);
 
     // Admin duyệt: CHƯA phải hoàn thành công
@@ -598,6 +601,7 @@ public class PaymentRefundService : IPaymentRefundService
         var userId = _currentUserService.UserId;
         // ⚙️ Phạm vi chủ đơn nằm trong truy vấn (không đọc đơn rồi so sánh)
         var refunds = await _refundRepository.GetAllAsync(q => q
+            .Include(x => x.Payment).ThenInclude(x => x.PaymentMethods)
             .Where(x => x.OrderId == orderId && x.Payment.Orders.UserID == userId && x.Status != PaymentRefundStatus.Cancelled)
             .OrderBy(x => x.CreatedAt));
 
@@ -610,8 +614,40 @@ public class PaymentRefundService : IPaymentRefundService
             Reason = x.Reason,
             Status = x.Status,
             CreatedAt = x.CreatedAt,
-            CompletedAt = x.CompletedAt
+            CompletedAt = x.CompletedAt,
+            NeedsBankAccount = NeedsBankAccount(x),
+            RecipientMasked = RefundRecipientRules.Masked(x.RecipientBankName, x.RecipientAccountNumber)
         }).ToList();
+    }
+
+    private bool NeedsBankAccount(PaymentRefund refund) =>
+        RefundRecipientRules.NeedsBankAccount(
+            _providers.Find(refund.Payment.PaymentMethods?.PaymentCode) != null,
+            refund.Payment.PaymentMethods != null && PaymentMethodRules.RefundsAsCashAtCounter(refund.Payment.PaymentMethods.PaymentMethodType),
+            refund.Status,
+            refund.RecipientAccountNumber != null);
+
+    // Khách nhập tài khoản nhận cho khoản hoàn của đơn mình (chỉ khoản phải chuyển khoản: COD…; khoản hoàn về cổng thì không đổi hướng được)
+    public async Task<CustomerRefundDto> SetMyRecipientAsync(int orderId, int refundId, RefundRecipient recipient, CancellationToken cancellationToken = default)
+    {
+        var userId = _currentUserService.UserId;
+        var refund = (await _refundRepository.GetAllAsync(q => q
+                .Include(x => x.Payment).ThenInclude(x => x.PaymentMethods)
+                .Where(x => x.Id == refundId && x.OrderId == orderId && x.Payment.Orders.UserID == userId && x.Status != PaymentRefundStatus.Cancelled)))
+            .SingleOrDefault() ?? throw new NotFoundException("Không tìm thấy khoản hoàn tiền.");
+        if (_providers.Find(refund.Payment.PaymentMethods?.PaymentCode) != null)
+            throw new BadRequestException("Khoản này hoàn về đúng phương thức bạn đã thanh toán, không cần tài khoản nhận.");
+        await SetRecipientAsync(refundId, recipient, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return (await GetForMyOrderAsync(orderId)).Single(x => x.RefundId == refundId);
+    }
+
+    // Admin nhập tài khoản nhận (khách báo qua điện thoại / chat)
+    public async Task<PaymentRefundDto> SetRecipientByAdminAsync(int refundId, RefundRecipient recipient, CancellationToken cancellationToken = default)
+    {
+        await SetRecipientAsync(refundId, recipient, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return await GetByIdAsync(refundId, cancellationToken);
     }
 
     public async Task<List<PaymentRefundDto>> GetAsync(PaymentRefundStatus? status, int take, int? orderId = null, int? afterSaleId = null)
@@ -1343,4 +1379,13 @@ public static class RefundRecipientRules
     // Đổi tài khoản nhận chỉ khi chưa có lệnh chuyển đang đi / đã xong (đã gửi cổng thì sửa sẽ không khớp lệnh đã gửi)
     public static bool CanChange(PaymentRefundStatus status) =>
         status is PaymentRefundStatus.Pending or PaymentRefundStatus.Approved or PaymentRefundStatus.Failed;
+
+    // 2026-11-06 (COD, design/cod.md §2.6): khoản hoàn của thanh toán không có API hoàn về giao dịch gốc (COD…) và không trả tiền mặt
+    // tại quầy → phải chuyển khoản, cần tài khoản nhận; hỏi khách khi chưa có và còn đổi được
+    public static bool NeedsBankAccount(bool hasRefundApi, bool cashAtCounter, PaymentRefundStatus status, bool hasRecipient) =>
+        !hasRefundApi && !cashAtCounter && CanChange(status) && !hasRecipient;
+
+    // Hiển thị cho khách: ngân hàng + 4 số cuối
+    public static string? Masked(string? bankName, string? accountNumber) =>
+        bankName == null || accountNumber == null ? null : $"{bankName} ****{accountNumber[^Math.Min(4, accountNumber.Length)..]}";
 }

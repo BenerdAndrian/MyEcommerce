@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/common/confirm-button";
 import { EmptyState, StatusBadge } from "@/components/common/data-display";
@@ -10,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, Skeleton } from "@/components/ui/feedback";
 import { Input, Label, Textarea } from "@/components/ui/input";
+import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
+import { recipientBlocker, type RecipientInput } from "@/features/orders/order-refunds";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import {
@@ -165,6 +168,8 @@ function RefundCard({ refund, showOrder }: { refund: AdminRefund; showOrder: boo
             Nhận hoàn: {refund.recipientBankName} · {refund.recipientAccountNumber} · {refund.recipientAccountName}
           </p>
         ) : null}
+        {/* Đổi được khi chưa gửi lệnh chuyển (Pending / Approved / Failed): khách báo tài khoản qua điện thoại / chat */}
+        {[0, 2, 5].includes(refund.status) ? <AdminRecipientEditor refund={refund} /> : null}
         {refund.providerReference ? (
           <p>
             Mã tham chiếu: <span className="font-mono">{refund.providerReference}</span>
@@ -377,6 +382,64 @@ function CompleteForm({
           Xác nhận đã hoàn
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>
+          Thôi
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+// Admin nhập / sửa tài khoản nhận hoàn (khoản phải chuyển khoản: đơn COD…). Luật kiểm chung với phía khách (recipientBlocker).
+function AdminRecipientEditor({ refund }: { refund: AdminRefund }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState<RecipientInput>({
+    bankName: refund.recipientBankName ?? "",
+    accountNumber: refund.recipientAccountNumber ?? "",
+    accountName: refund.recipientAccountName ?? "",
+  });
+  const [error, setError] = useState<string | null>(null);
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await api.PUT("/api/admin/payment-refunds/{refundId}/recipient", {
+        params: { path: { refundId: refund.id } },
+        body: input,
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      setOpen(false);
+      await queryClient.invalidateQueries();
+    },
+    onError: (e) => setError(errorMessage(e)),
+  });
+  if (!open)
+    return (
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        {refund.recipientAccountNumber ? "Sửa tài khoản nhận" : "Nhập tài khoản nhận"}
+      </Button>
+    );
+  return (
+    <form
+      className="space-y-2 rounded-lg bg-muted/50 p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const blocker = recipientBlocker(input);
+        setError(blocker);
+        if (!blocker) save.mutate();
+      }}
+    >
+      {error ? <Alert tone="danger" title={error} /> : null}
+      <div className="grid gap-2 sm:grid-cols-3">
+        <Input aria-label="Ngân hàng" placeholder="Ngân hàng" value={input.bankName} onChange={(e) => setInput({ ...input, bankName: e.target.value })} />
+        <Input aria-label="Số tài khoản" placeholder="Số tài khoản" inputMode="numeric" value={input.accountNumber} onChange={(e) => setInput({ ...input, accountNumber: e.target.value })} />
+        <Input aria-label="Tên chủ tài khoản" placeholder="Tên chủ tài khoản" value={input.accountName} onChange={(e) => setInput({ ...input, accountName: e.target.value })} />
+      </div>
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" loading={save.isPending}>
+          Lưu
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
           Thôi
         </Button>
       </div>
