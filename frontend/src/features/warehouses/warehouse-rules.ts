@@ -25,3 +25,16 @@ export function parseCoordinate(text: string, kind: "lat" | "lng"): number | nul
 
 // SĐT liên hệ của kho: cùng mẫu với CreateWarehouseDto (GHN cần để nhận hàng hoàn)
 export const WAREHOUSE_PHONE = /^\+?[0-9]{8,15}$/;
+
+// Kho giao tận nơi được không (giống backend: kho nhận đơn online + có phương thức giao đang bật; báo giá cần thêm hãng
+// vận chuyển bật + đã cấu hình). Công tắc "Nhận đơn online" của kho KHÔNG đủ: phương thức / hãng bật ở trang Cấu hình giao hàng.
+export type DeliveryReadiness = "ready" | "noMethod" | "noCarrier";
+
+export function deliveryReadiness(
+  methods: readonly { isActive: boolean }[],
+  providers: readonly { isEnabled: boolean; isProviderActive: boolean; hasAdapter: boolean; isConfigured: boolean }[],
+): DeliveryReadiness {
+  if (!methods.some((method) => method.isActive)) return "noMethod";
+  const carrier = providers.some((p) => p.isEnabled && p.isProviderActive && p.hasAdapter && p.isConfigured);
+  return carrier ? "ready" : "noCarrier";
+}

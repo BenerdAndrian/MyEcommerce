@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AdminWarehouse } from "./warehouse-api";
-import { needsLocation, parseCoordinate } from "./warehouse-rules";
+import { deliveryReadiness, needsLocation, parseCoordinate } from "./warehouse-rules";
 
 const existing: AdminWarehouse = {
   warehouseID: 1,
@@ -37,5 +37,16 @@ describe("parseCoordinate", () => {
     expect(parseCoordinate("10,7769", "lat")).toBe(10.7769);
     expect(parseCoordinate("120", "lat")).toBeNull();
     expect(parseCoordinate("", "lng")).toBeNull();
+  });
+});
+
+describe("deliveryReadiness", () => {
+  const ghn = { isEnabled: true, isProviderActive: true, hasAdapter: true, isConfigured: true };
+  it("cần phương thức giao đang bật và một hãng dùng được", () => {
+    expect(deliveryReadiness([], [ghn])).toBe("noMethod");
+    expect(deliveryReadiness([{ isActive: false }], [ghn])).toBe("noMethod");
+    expect(deliveryReadiness([{ isActive: true }], [])).toBe("noCarrier");
+    expect(deliveryReadiness([{ isActive: true }], [{ ...ghn, isConfigured: false }])).toBe("noCarrier");
+    expect(deliveryReadiness([{ isActive: true }], [ghn])).toBe("ready");
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { MapPin, Pencil, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/common/confirm-button";
 import { MapPreview } from "@/components/common/map-preview";
@@ -18,7 +19,8 @@ import {
   useWarehouseStaff,
   type AdminWarehouse,
 } from "./warehouse-api";
-import { WAREHOUSE_PHONE, needsLocation, parseCoordinate } from "./warehouse-rules";
+import { useWarehouseMethods, useWarehouseProviders } from "@/features/shipping-config/shipping-config-api";
+import { WAREHOUSE_PHONE, deliveryReadiness, needsLocation, parseCoordinate } from "./warehouse-rules";
 
 // Kho (Admin): danh sách + form thêm / sửa (địa chỉ Việt Nam, tìm toạ độ, xác nhận trên bản đồ) + nhân viên được phân công
 export function WarehouseManager() {
@@ -63,6 +65,9 @@ export function WarehouseManager() {
                       {warehouse.latitude === null ? <Badge tone="warning">Thiếu toạ độ</Badge> : null}
                     </div>
                   </div>
+                  {warehouse.acceptsOnlineOrders && warehouse.isActive ? (
+                    <DeliveryStatus warehouseId={warehouse.warehouseID} />
+                  ) : null}
                   <StaffList warehouseId={warehouse.warehouseID} staff={staff.data ?? []} />
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => setEditing(warehouse)}>
@@ -87,6 +92,30 @@ export function WarehouseManager() {
         <WarehouseForm key={editing?.warehouseID ?? "new"} warehouse={editing} onDone={() => setEditing(undefined)} />
       ) : null}
     </div>
+  );
+}
+
+// "Nhận đơn online" chỉ là công tắc của kho: giao tận nơi còn cần phương thức giao + hãng vận chuyển bật ở trang
+// Cấu hình giao hàng. Thiếu → đơn online của hàng trong kho này chỉ nhận tại cửa hàng (nếu kho thuộc cửa hàng).
+function DeliveryStatus({ warehouseId }: { warehouseId: number }) {
+  const methods = useWarehouseMethods(warehouseId);
+  const providers = useWarehouseProviders(warehouseId);
+  if (!methods.data || !providers.data) return null;
+  const readiness = deliveryReadiness(methods.data, providers.data);
+  if (readiness === "ready") return <Badge tone="success">Giao tận nơi được</Badge>;
+  return (
+    <Alert
+      tone="warning"
+      title={
+        readiness === "noMethod"
+          ? "Chưa bật phương thức giao: đơn online chỉ nhận tại cửa hàng"
+          : "Chưa bật hãng vận chuyển: chưa báo giá giao tận nơi được"
+      }
+    >
+      <Link href="/admin/shipping" className="font-semibold text-foreground underline underline-offset-4">
+        Mở cấu hình giao hàng
+      </Link>
+    </Alert>
   );
 }
 
