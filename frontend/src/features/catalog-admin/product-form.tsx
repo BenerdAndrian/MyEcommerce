@@ -15,7 +15,7 @@ import { useCategoryTemplates, useProductMutations, useWarehouses, type AdminPro
 import {
   PRODUCT_DESCRIPTION_MAX,
   PRODUCT_NAME_MAX,
-  PRODUCT_TYPE,
+  PRODUCT_TYPE_OPTION,
   SKU_MAX,
   STOCK_TRACKING_LABEL,
   acceptsInitialStock,
@@ -184,9 +184,13 @@ export function ProductForm({ product }: { product: AdminProduct | null }) {
                 }}
               />
             </div>
-            <FormField<ProductFormValues> name="productType" label="Loại">
+            <FormField<ProductFormValues>
+              name="productType"
+              label="Loại"
+              hint="Hàng bán: bán bình thường và vẫn chọn làm quà trong khuyến mãi được. Chỉ làm quà: không hiện, không bán ở cửa hàng lẫn quầy, chỉ tặng theo khuyến mãi."
+            >
               <Select>
-                {Object.entries(PRODUCT_TYPE).map(([value, { label }]) => (
+                {Object.entries(PRODUCT_TYPE_OPTION).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>

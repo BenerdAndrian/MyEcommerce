@@ -65,7 +65,7 @@ public class ProductRepository
     public async Task<PagedResult<ProductPageRow>> QueryProductPageAsync(ProductQueryDto request, bool sellableOnly)
     {
         var query = _dbSet.AsNoTracking()
-            .ApplyFilter(sellableOnly, x => x.IsActive && x.ProductType != ProductType.Ingredient)
+            .ApplyFilter(sellableOnly, x => x.IsActive && x.ProductType == ProductType.Regular) // = ProductAvailability.IsSaleType
             .ApplyFilter(!sellableOnly && request.IsActive != null, x => x.IsActive == request.IsActive)
             .ApplyFilter(!sellableOnly && request.ProductType != null, x => x.ProductType == request.ProductType)
             .ApplyFilter(request.CategoryId != null, x => x.CategoryID == request.CategoryId)

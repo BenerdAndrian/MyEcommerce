@@ -253,7 +253,7 @@ public class ProductVariantService : IProductVariantService
         // Khách / ẩn danh: sản phẩm ngừng bán hoặc nguyên liệu = không tồn tại (như GET api/Product/{id}),
         // và chỉ thấy phiên bản đang bán. Trước đây khách nhận cả phiên bản đã ngừng bán (chọn được trên trang sản phẩm).
         var sellableOnly = !_currentUserService.IsInRole("Admin");
-        if (product == null || (sellableOnly && (!product.IsActive || product.ProductType == ProductType.Ingredient)))
+        if (product == null || (sellableOnly && (!product.IsActive || !ProductAvailability.IsSaleType(product.ProductType))))
             throw new NotFoundException(
                 "Không tìm thấy Product.");
 

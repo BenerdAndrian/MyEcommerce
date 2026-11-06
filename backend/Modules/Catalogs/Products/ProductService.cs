@@ -143,8 +143,8 @@ public class ProductService : IProductService
         var sellableOnly = SellableOnly;
         var product = (await _ProductRepository.GetForListingAsync([id])).FirstOrDefault();
 
-        // Sản phẩm ngừng bán: khách nhận 404 như không tồn tại
-        if (product == null || (sellableOnly && (!product.IsActive || product.ProductType == ProductType.Ingredient)))
+        // Sản phẩm ngừng bán / chỉ làm quà / nguyên liệu: khách nhận 404 như không tồn tại
+        if (product == null || (sellableOnly && (!product.IsActive || !ProductAvailability.IsSaleType(product.ProductType))))
             throw new NotFoundException("product không có thật.");
 
         var dto = ToDto(product, sellableOnly);

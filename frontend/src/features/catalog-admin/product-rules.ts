@@ -8,8 +8,15 @@ export type ProductTypeValue = (typeof ProductType)[keyof typeof ProductType];
 
 export const PRODUCT_TYPE: StatusMap<ProductTypeValue> = {
   0: { label: "Hàng bán", tone: "neutral" },
-  1: { label: "Quà tặng", tone: "info" },
+  1: { label: "Chỉ làm quà", tone: "info" },
   2: { label: "Nguyên liệu", tone: "warning" },
+};
+
+// Nhãn trong ô chọn loại ở form: nói rõ hàng bán vẫn làm quà được, hàng "chỉ làm quà" không bán ở kênh nào
+export const PRODUCT_TYPE_OPTION: Record<ProductTypeValue, string> = {
+  0: "Hàng bán (vẫn dùng làm quà được)",
+  1: "Chỉ làm quà (không bán)",
+  2: "Nguyên liệu (không bán)",
 };
 
 export const StockTracking = { Stocked: 0, Recipe: 1, None: 2 } as const;
