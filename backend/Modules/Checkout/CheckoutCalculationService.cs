@@ -149,7 +149,8 @@ public class CheckoutCalculationService : ICheckoutCalculationService
         session.AutoPromotions = result.AutoPromotions;
         session.DiscountOnTotal =
             CheckoutPricing.RoundDiscount(evaluation.TotalDiscountAmount, session.Currency);
-        session.OrderGifted = CheckoutPricing.BuildGiftedItems(evaluation.OrderRewards);
+        // Quà cấp đơn lấy từ kết quả engine (trước đọc OrderRewards — engine không điền → quà cấp đơn không bao giờ hiện)
+        session.OrderGifted = CheckoutPricing.BuildGiftedItems(evaluation.Order?.Promotions);
         session.TotalOrderSubtotal =
             session.CheckoutItems.Sum(x => x.UnitPrice * x.Quantity);
 

@@ -13,7 +13,10 @@ public class PromotionRewardData
 
 public class Reward
 {
+    // SamePurchasedVariant: 0 / 0 (lấy theo dòng khách mua); AnyVariantOfProduct: ProductVariantId = 0
     public int ProductId{set;get;}
     public int ProductVariantId{set;get;}
+    public GiftMode Mode{set;get;}
+    public bool RepeatPerMultiple{set;get;}
     public int Quantity{set;get;}
 }

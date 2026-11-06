@@ -22,6 +22,20 @@ export type ShippingMethodOption = {
   isSelected: boolean;
 };
 
+// Quà tặng của khuyến mại (cấp dòng hoặc cấp đơn): backend chọn phiên bản theo tồn, isAvailable = false khi hết hàng (note)
+export type GiftedItem = {
+  productId: number;
+  productVariantId: number;
+  productName: string | null;
+  variantLabel: string | null;
+  primaryImageUrl: string | null;
+  quantity: number;
+  isAvailable: boolean;
+  note: string | null;
+  promotionId: number;
+  promotionName: string | null;
+};
+
 export type CheckoutItem = {
   lineId: number;
   productId: number;
@@ -35,7 +49,7 @@ export type CheckoutItem = {
   discountAmount: number | null;
   // Khuyến mại áp vào dòng (tên + số giảm) và quà kèm theo
   promotions: { promotionId: number; promotionName: string; discountAmount: number }[] | null;
-  checkoutItemGifted: { productVariantId: number; quantity: number; isAvailable: boolean }[] | null;
+  checkoutItemGifted: GiftedItem[] | null;
   optionValues: { optionName: string; optionValueName: string }[];
   // Hộp đóng gói của một đơn vị (gram, cm): giải thích khối lượng tính phí vận chuyển
   packagingSpec: { weight: number; length: number; width: number; height: number } | null;
@@ -97,6 +111,8 @@ export type CheckoutSession = {
   addOnAmount: number;
   totalPromotionAppliedOrderPrice: number;
   promotions: CheckoutPromotion[] | null;
+  // Quà cấp đơn (vd. đơn từ 300.000 ₫ tặng túi)
+  orderGifted: GiftedItem[];
   isFreeShipping: boolean;
   customerNote: string | null;
 };

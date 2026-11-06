@@ -111,7 +111,8 @@ public class PromotionService : IPromotionService
         dto.PromotionRewards);
 
     await ResolveGiftVariantsAsync(
-        dto.PromotionRewards);
+        dto.PromotionRewards,
+        dto.PromotionTargets);
 
     if (await _promotionRepository
         .PromotionCodeExistsAsync(
@@ -204,7 +205,8 @@ public class PromotionService : IPromotionService
         dto.PromotionRewards);
 
     await ResolveGiftVariantsAsync(
-        dto.PromotionRewards);
+        dto.PromotionRewards,
+        dto.PromotionTargets);
 
     if (await _promotionRepository
         .PromotionCodeExistsAsync(
@@ -627,13 +629,32 @@ private static void ValidateRule(
 
    
 
-    // Quà tặng phải là variant có thật; ProductId luôn lấy theo variant
+    // Quà tặng theo GiftMode: phiên bản cố định → variant có thật, ProductId lấy theo variant; "phiên bản nào cũng được"
+    // → sản phẩm có thật, không giữ variant; "cùng phiên bản khách mua" → không chọn hàng, cần đối tượng khuyến mãi
     private async Task ResolveGiftVariantsAsync(
-        List<CreatePromotionRewardDto> rewards)
+        List<CreatePromotionRewardDto> rewards,
+        List<CreatePromotionTargetDto>? targets)
     {
         foreach (var reward in rewards.Where(x =>
                      x.PromotionRewardTypes == PromotionRewardTypes.Gifting))
         {
+            if (reward.GiftMode == GiftMode.SamePurchasedVariant)
+            {
+                if ((targets?.Count ?? 0) == 0)
+                    throw new BadRequestException("Tặng \"cùng phiên bản khách mua\" cần chọn sản phẩm / danh mục áp dụng.");
+                reward.ProductId = null;
+                reward.ProductVariantId = null;
+                continue;
+            }
+
+            if (reward.GiftMode == GiftMode.AnyVariantOfProduct)
+            {
+                if (await _productVariantRepository.GetByProductIdAsync(reward.ProductId!.Value) is not { Count: > 0 })
+                    throw new BadRequestException($"Sản phẩm quà tặng #{reward.ProductId} không có phiên bản nào.");
+                reward.ProductVariantId = null;
+                continue;
+            }
+
             var variant =
                 await _productVariantRepository.GetByIdAsync(reward.ProductVariantId!.Value)
                 ?? throw new BadRequestException(
@@ -750,11 +771,21 @@ private static void ValidateRule(
         if (reward.PromotionRewardTypes
             == PromotionRewardTypes.Gifting)
         {
-            if (!reward.ProductVariantId.HasValue ||
-                reward.ProductVariantId <= 0)
+            if (!Enum.IsDefined(reward.GiftMode))
+                throw new BadRequestException("Kiểu quà tặng không hợp lệ.");
+
+            if (reward.GiftMode == GiftMode.FixedVariant &&
+                (!reward.ProductVariantId.HasValue || reward.ProductVariantId <= 0))
             {
                 throw new BadRequestException(
                     "Tặng quà cần chọn phiên bản quà tặng.");
+            }
+
+            if (reward.GiftMode == GiftMode.AnyVariantOfProduct &&
+                (!reward.ProductId.HasValue || reward.ProductId <= 0))
+            {
+                throw new BadRequestException(
+                    "Tặng quà \"phiên bản nào cũng được\" cần chọn sản phẩm quà tặng.");
             }
 
             if (!reward.Quantity.HasValue ||
@@ -1134,19 +1165,24 @@ private PromotionData MapToPromotionData(
                             reward.MaxDiscountAmount
                     },
 
-                // Quà tặng cũ chỉ có ProductId (không có variant) không giao được -> bỏ qua
+                // Quà: GiftRewardRules.HasGiftSource (phiên bản cố định cần variant, "phiên bản nào cũng được" cần sản phẩm,
+                // "cùng phiên bản khách mua" không cần); dữ liệu cũ chỉ có ProductId ở chế độ cố định → bỏ qua như trước
                 Gift =
-                    reward.ProductId.HasValue && reward.ProductVariantId.HasValue
+                    reward.PromotionRewardTypes == PromotionRewardTypes.Gifting &&
+                    GiftRewardRules.HasGiftSource(reward.GiftMode, reward.ProductId, reward.ProductVariantId)
                         ? new Reward
                         {
                             ProductId =
-                                reward.ProductId.Value,
+                                reward.ProductId ?? 0,
 
                             ProductVariantId =
-                                reward.ProductVariantId.Value,
+                                reward.GiftMode == GiftMode.FixedVariant ? reward.ProductVariantId!.Value : 0,
 
                             Quantity =
-                                reward.Quantity ?? 0
+                                reward.Quantity ?? 0,
+
+                            Mode = reward.GiftMode,
+                            RepeatPerMultiple = reward.GiftRepeatPerMultiple
                         }
                         : null
             })

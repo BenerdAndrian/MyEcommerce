@@ -91,6 +91,10 @@ export type RewardRow = {
   productId: number | null;
   variantId: number | null;
   quantity: string;
+  // Quà: kiểu (GIFT_MODES) + lặp theo bội số; giftLabel chỉ để hiển thị quà đã chọn
+  giftMode: GiftModeValue;
+  repeat: boolean;
+  giftLabel: string;
 };
 export type TargetRow = { kind: TargetKind; id: number | null; productId: number | null; label: string };
 
@@ -121,7 +125,22 @@ export const emptyReward = (): RewardRow => ({
   productId: null,
   variantId: null,
   quantity: "1",
+  giftMode: 0,
+  repeat: false,
+  giftLabel: "",
 });
+
+// GiftMode của backend: quà là phiên bản nào (user 2026-11-05)
+export const GIFT_MODES = [
+  { value: 0, label: "Một phiên bản cố định", hint: "Chọn đúng phiên bản làm quà." },
+  { value: 1, label: "Sản phẩm, phiên bản nào cũng được", hint: "Hệ thống tặng phiên bản còn hàng." },
+  {
+    value: 2,
+    label: "Cùng phiên bản khách mua",
+    hint: "Mua vị nào tặng vị đó; hết hàng thì tặng phiên bản khác của cùng sản phẩm, không còn thì không tặng.",
+  },
+] as const;
+export type GiftModeValue = (typeof GIFT_MODES)[number]["value"];
 
 // Giới hạn chữ = CreatePromotionDto
 export const LIMITS = { code: 100, name: 100, description: 200 } as const;
@@ -141,24 +160,34 @@ export function validatePromotionForm(form: PromotionFormValues): string[] {
   const priority = Number(form.priority);
   if (!Number.isInteger(priority) || priority < 0) errors.push("Ưu tiên là số nguyên ≥ 0.");
   const limit = toNumber(form.usageLimit);
-  if (limit !== null && (!Number.isInteger(limit) || limit < 1)) errors.push("Giới hạn lượt dùng là số nguyên ≥ 1 (để trống = không giới hạn).");
+  if (limit !== null && (!Number.isInteger(limit) || limit < 1))
+    errors.push("Giới hạn lượt dùng là số nguyên ≥ 1 (để trống = không giới hạn).");
   if (form.rewards.length === 0) errors.push("Cần ít nhất một phần thưởng.");
   form.rules.forEach((rule, i) => {
     const value = toNumber(rule.value);
     if (rule.type === RANK_RULE) {
-      if (value === null || !Number.isInteger(value) || value <= 0) errors.push(`Điều kiện ${i + 1}: chọn hạng thành viên.`);
-    } else if (value === null || Number.isNaN(value) || value < 0) errors.push(`Điều kiện ${i + 1}: giá trị phải là số ≥ 0.`);
+      if (value === null || !Number.isInteger(value) || value <= 0)
+        errors.push(`Điều kiện ${i + 1}: chọn hạng thành viên.`);
+    } else if (value === null || Number.isNaN(value) || value < 0)
+      errors.push(`Điều kiện ${i + 1}: giá trị phải là số ≥ 0.`);
   });
   form.rewards.forEach((reward, i) => {
     const needs = rewardNeeds(reward.type);
     const value = toNumber(reward.value);
-    if (needs === "amount" && (value === null || !(value > 0))) errors.push(`Phần thưởng ${i + 1}: số tiền giảm phải > 0.`);
+    if (needs === "amount" && (value === null || !(value > 0)))
+      errors.push(`Phần thưởng ${i + 1}: số tiền giảm phải > 0.`);
     if (needs === "percent" && (value === null || !(value > 0) || value > 100))
       errors.push(`Phần thưởng ${i + 1}: phần trăm phải trong (0, 100].`);
     if (needs === "gift") {
-      if (reward.variantId === null) errors.push(`Phần thưởng ${i + 1}: chọn phiên bản quà tặng.`);
+      if (reward.giftMode === 0 && reward.variantId === null)
+        errors.push(`Phần thưởng ${i + 1}: chọn phiên bản quà tặng.`);
+      if (reward.giftMode === 1 && reward.productId === null)
+        errors.push(`Phần thưởng ${i + 1}: chọn sản phẩm quà tặng.`);
+      if (reward.giftMode === 2 && form.targets.length === 0)
+        errors.push(`Phần thưởng ${i + 1}: tặng "cùng phiên bản khách mua" cần chọn sản phẩm / danh mục áp dụng.`);
       const qty = toNumber(reward.quantity);
-      if (qty === null || !Number.isInteger(qty) || qty < 1) errors.push(`Phần thưởng ${i + 1}: số lượng quà là số nguyên ≥ 1.`);
+      if (qty === null || !Number.isInteger(qty) || qty < 1)
+        errors.push(`Phần thưởng ${i + 1}: số lượng quà là số nguyên ≥ 1.`);
     }
   });
   form.targets.forEach((target, i) => {
@@ -196,9 +225,11 @@ export function toPromotionPayload(form: PromotionFormValues) {
         rewardApplicationScope: reward.scope,
         value: needs === "amount" || needs === "percent" ? Number(reward.value) : null,
         maxDiscountAmount: needs === "percent" ? toNumber(reward.maxDiscount) : null,
-        productId: needs === "gift" ? reward.productId : null,
-        productVariantId: needs === "gift" ? reward.variantId : null,
+        productId: needs === "gift" && reward.giftMode !== 2 ? reward.productId : null,
+        productVariantId: needs === "gift" && reward.giftMode === 0 ? reward.variantId : null,
         quantity: needs === "gift" ? Number(reward.quantity) : null,
+        giftMode: needs === "gift" ? reward.giftMode : 0,
+        giftRepeatPerMultiple: needs === "gift" && reward.repeat,
       };
     }),
     promotionTargets: form.targets.map((target) => ({
@@ -260,13 +291,21 @@ export type PromotionDetail = {
     productId: number | null;
     productName: string | null;
     productQuantity: number | null;
+    giftMode?: number;
+    giftRepeatPerMultiple?: boolean;
   }[];
 };
 
 // Chi tiết backend → form sửa
 export function fromPromotionDetail(detail: PromotionDetail): PromotionFormValues {
   const kind = (t: PromotionDetail["promotionTargets"][number]): TargetKind =>
-    t.productVariantId !== null ? "variant" : t.productId !== null ? "product" : t.categoryId !== null ? "category" : "tag";
+    t.productVariantId !== null
+      ? "variant"
+      : t.productId !== null
+        ? "product"
+        : t.categoryId !== null
+          ? "category"
+          : "tag";
   return {
     code: detail.promotionCode,
     name: detail.promotionName,
@@ -294,6 +333,9 @@ export function fromPromotionDetail(detail: PromotionDetail): PromotionFormValue
       productId: reward.productId,
       variantId: reward.productVariantId,
       quantity: reward.productQuantity === null ? "1" : String(reward.productQuantity),
+      giftMode: (reward.giftMode ?? 0) as GiftModeValue,
+      repeat: reward.giftRepeatPerMultiple ?? false,
+      giftLabel: reward.productName ?? "",
     })),
     targets: detail.promotionTargets.map((target) => {
       const k = kind(target);

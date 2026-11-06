@@ -16,6 +16,7 @@ import {
   CHANNELS,
   emptyReward,
   fromPromotionDetail,
+  GIFT_MODES,
   LIMITS,
   OPERATORS,
   PROMOTION_STATE,
@@ -28,7 +29,9 @@ import {
   TARGET_TYPES,
   toPromotionPayload,
   validatePromotionForm,
+  type GiftModeValue,
   type PromotionFormValues,
+  type RewardRow,
   type TargetKind,
 } from "./promotion-rules";
 import { useAdminPromotion, useAdminRanks, usePromotionMutations } from "./promotions-api";
@@ -59,7 +62,14 @@ export function PromotionEditorPage({ id }: { id: number | null }) {
   if (id !== null && detail.isPending) return <Skeleton className="h-96" />;
   if (id !== null && detail.isError) return <Alert tone="danger" title={errorMessage(detail.error)} />;
   const initial = id !== null && detail.data ? fromPromotionDetail(detail.data) : NEW_FORM;
-  return <PromotionEditor key={id ?? "new"} id={id} initial={initial} state={detail.data ? promotionState(detail.data) : null} />;
+  return (
+    <PromotionEditor
+      key={id ?? "new"}
+      id={id}
+      initial={initial}
+      state={detail.data ? promotionState(detail.data) : null}
+    />
+  );
 }
 
 function PromotionEditor({
@@ -128,16 +138,35 @@ function PromotionEditor({
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <Field label="Mã khuyến mãi" id="p-code">
-            <Input id="p-code" maxLength={LIMITS.code} value={form.code} onChange={(e) => set({ code: e.target.value })} />
+            <Input
+              id="p-code"
+              maxLength={LIMITS.code}
+              value={form.code}
+              onChange={(e) => set({ code: e.target.value })}
+            />
           </Field>
           <Field label="Tên" id="p-name">
-            <Input id="p-name" maxLength={LIMITS.name} value={form.name} onChange={(e) => set({ name: e.target.value })} />
+            <Input
+              id="p-name"
+              maxLength={LIMITS.name}
+              value={form.name}
+              onChange={(e) => set({ name: e.target.value })}
+            />
           </Field>
           <Field label="Mô tả (không bắt buộc)" id="p-desc" wide>
-            <Textarea id="p-desc" maxLength={LIMITS.description} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+            <Textarea
+              id="p-desc"
+              maxLength={LIMITS.description}
+              value={form.description}
+              onChange={(e) => set({ description: e.target.value })}
+            />
           </Field>
           <Field label="Cách áp dụng" id="p-kind">
-            <Select id="p-kind" value={String(form.userApplied)} onChange={(e) => set({ userApplied: e.target.value === "true" })}>
+            <Select
+              id="p-kind"
+              value={String(form.userApplied)}
+              onChange={(e) => set({ userApplied: e.target.value === "true" })}
+            >
               <option value="false">Tự áp dụng khi đủ điều kiện</option>
               <option value="true">Khách nhập mã (voucher / coupon)</option>
             </Select>
@@ -152,7 +181,12 @@ function PromotionEditor({
             </Select>
           </Field>
           <Field label="Bắt đầu" id="p-start">
-            <Input id="p-start" type="datetime-local" value={form.startedAt} onChange={(e) => set({ startedAt: e.target.value })} />
+            <Input
+              id="p-start"
+              type="datetime-local"
+              value={form.startedAt}
+              onChange={(e) => set({ startedAt: e.target.value })}
+            />
           </Field>
           <Field label="Kết thúc" id="p-end">
             <Input
@@ -163,22 +197,36 @@ function PromotionEditor({
               onChange={(e) => set({ endedAt: e.target.value })}
             />
             <label className="mt-1 flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={form.noEnd} onChange={(e) => set({ noEnd: e.target.checked })} /> Không giới hạn thời gian
+              <input type="checkbox" checked={form.noEnd} onChange={(e) => set({ noEnd: e.target.checked })} /> Không
+              giới hạn thời gian
             </label>
           </Field>
           <Field label="Ưu tiên (số lớn áp trước)" id="p-priority">
-            <Input id="p-priority" type="number" min={0} value={form.priority} onChange={(e) => set({ priority: e.target.value })} />
+            <Input
+              id="p-priority"
+              type="number"
+              min={0}
+              value={form.priority}
+              onChange={(e) => set({ priority: e.target.value })}
+            />
           </Field>
           <Field label="Giới hạn lượt dùng (trống = không giới hạn)" id="p-limit">
-            <Input id="p-limit" type="number" min={1} value={form.usageLimit} onChange={(e) => set({ usageLimit: e.target.value })} />
+            <Input
+              id="p-limit"
+              type="number"
+              min={1}
+              value={form.usageLimit}
+              onChange={(e) => set({ usageLimit: e.target.value })}
+            />
           </Field>
           <div className="flex flex-wrap gap-6 text-sm sm:col-span-2">
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={form.stackable} onChange={(e) => set({ stackable: e.target.checked })} /> Cộng dồn với khuyến mãi
-              khác
+              <input type="checkbox" checked={form.stackable} onChange={(e) => set({ stackable: e.target.checked })} />{" "}
+              Cộng dồn với khuyến mãi khác
             </label>
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={form.isActive} onChange={(e) => set({ isActive: e.target.checked })} /> Đang bật
+              <input type="checkbox" checked={form.isActive} onChange={(e) => set({ isActive: e.target.checked })} />{" "}
+              Đang bật
             </label>
           </div>
         </CardContent>
@@ -208,7 +256,9 @@ function PromotionEditor({
                 className="w-64"
                 value={rule.type}
                 onChange={(e) =>
-                  set({ rules: form.rules.map((r, j) => (j === i ? { ...r, type: Number(e.target.value), value: "" } : r)) })
+                  set({
+                    rules: form.rules.map((r, j) => (j === i ? { ...r, type: Number(e.target.value), value: "" } : r)),
+                  })
                 }
               >
                 {RULE_TYPES.map((t) => (
@@ -221,7 +271,9 @@ function PromotionEditor({
                 aria-label={`Phép so sánh ${i + 1}`}
                 className="w-20"
                 value={rule.operator}
-                onChange={(e) => set({ rules: form.rules.map((r, j) => (j === i ? { ...r, operator: Number(e.target.value) } : r)) })}
+                onChange={(e) =>
+                  set({ rules: form.rules.map((r, j) => (j === i ? { ...r, operator: Number(e.target.value) } : r)) })
+                }
               >
                 {OPERATORS.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -234,7 +286,9 @@ function PromotionEditor({
                   aria-label={`Hạng ${i + 1}`}
                   className="w-48"
                   value={rule.value}
-                  onChange={(e) => set({ rules: form.rules.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)) })}
+                  onChange={(e) =>
+                    set({ rules: form.rules.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)) })
+                  }
                 >
                   <option value="">— Chọn hạng —</option>
                   {(ranks.data ?? []).map((rank) => (
@@ -250,10 +304,14 @@ function PromotionEditor({
                   type="number"
                   min={0}
                   value={rule.value}
-                  onChange={(e) => set({ rules: form.rules.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)) })}
+                  onChange={(e) =>
+                    set({ rules: form.rules.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)) })
+                  }
                 />
               )}
-              <span className="text-sm text-muted-foreground">{RULE_TYPES.find((t) => t.value === rule.type)?.unit}</span>
+              <span className="text-sm text-muted-foreground">
+                {RULE_TYPES.find((t) => t.value === rule.type)?.unit}
+              </span>
               <Button
                 type="button"
                 variant="ghost"
@@ -265,7 +323,11 @@ function PromotionEditor({
               </Button>
             </div>
           ))}
-          <Button type="button" variant="outline" onClick={() => set({ rules: [...form.rules, { type: 0, operator: 1, value: "" }] })}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => set({ rules: [...form.rules, { type: 0, operator: 1, value: "" }] })}
+          >
             <Plus /> Thêm điều kiện
           </Button>
         </CardContent>
@@ -344,28 +406,7 @@ function PromotionEditor({
                     </Button>
                   ) : null}
                 </div>
-                {needs === "gift" ? (
-                  <div className="space-y-2">
-                    {reward.variantId !== null ? (
-                      <p className="text-sm">
-                        Quà: phiên bản #{reward.variantId}{" "}
-                        <Button type="button" variant="link" size="sm" onClick={() => patch({ variantId: null, productId: null })}>
-                          Đổi quà
-                        </Button>
-                      </p>
-                    ) : (
-                      <ProductPicker withVariant onPick={(p) => patch({ variantId: p.id, productId: p.productId })} />
-                    )}
-                    <Input
-                      aria-label={`Số lượng quà ${i + 1}`}
-                      className="w-32"
-                      type="number"
-                      min={1}
-                      value={reward.quantity}
-                      onChange={(e) => patch({ quantity: e.target.value })}
-                    />
-                  </div>
-                ) : null}
+                {needs === "gift" ? <GiftRewardFields index={i} reward={reward} patch={patch} /> : null}
               </div>
             );
           })}
@@ -419,7 +460,10 @@ function TargetsCard({ form, set }: { form: PromotionFormValues; set: (patch: Pa
         {form.targets.length > 0 ? (
           <ul className="flex flex-wrap gap-2">
             {form.targets.map((t, i) => (
-              <li key={`${t.kind}-${t.id}-${i}`} className="flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-sm">
+              <li
+                key={`${t.kind}-${t.id}-${i}`}
+                className="flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-sm"
+              >
                 {TARGET_TYPES.find((x) => x.value === t.kind)?.label}: {t.label}
                 <button
                   type="button"
@@ -436,7 +480,12 @@ function TargetsCard({ form, set }: { form: PromotionFormValues; set: (patch: Pa
           <p className="text-sm text-muted-foreground">Đang áp cho cả đơn.</p>
         )}
         <div className="flex flex-wrap items-start gap-2">
-          <Select aria-label="Loại đối tượng" className="w-56" value={kind} onChange={(e) => setKind(e.target.value as TargetKind)}>
+          <Select
+            aria-label="Loại đối tượng"
+            className="w-56"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as TargetKind)}
+          >
             {TARGET_TYPES.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -449,7 +498,9 @@ function TargetsCard({ form, set }: { form: PromotionFormValues; set: (patch: Pa
               kind={kind}
               onPick={(picked) => {
                 if (form.targets.some((t) => t.kind === kind && t.id === picked.id)) return;
-                set({ targets: [...form.targets, { kind, id: picked.id, productId: picked.productId, label: picked.label }] });
+                set({
+                  targets: [...form.targets, { kind, id: picked.id, productId: picked.productId, label: picked.label }],
+                });
               }}
             />
           </div>
@@ -459,7 +510,100 @@ function TargetsCard({ form, set }: { form: PromotionFormValues; set: (patch: Pa
   );
 }
 
-function Field({ label, id, wide, children }: { label: string; id: string; wide?: boolean; children: React.ReactNode }) {
+// Quà tặng: kiểu quà (phiên bản cố định / sản phẩm, phiên bản nào cũng được / cùng phiên bản khách mua), số lượng, lặp theo bội số
+function GiftRewardFields({
+  index,
+  reward,
+  patch,
+}: {
+  index: number;
+  reward: RewardRow;
+  patch: (p: Partial<RewardRow>) => void;
+}) {
+  const mode = GIFT_MODES.find((item) => item.value === reward.giftMode) ?? GIFT_MODES[0];
+  const chosen =
+    reward.giftMode === 0 ? reward.variantId !== null : reward.giftMode === 1 ? reward.productId !== null : true;
+  return (
+    <div className="space-y-3 rounded-xl bg-muted/50 p-3">
+      <div className="space-y-1.5">
+        <Label htmlFor={`gift-mode-${index}`}>Quà là</Label>
+        <Select
+          id={`gift-mode-${index}`}
+          value={reward.giftMode}
+          onChange={(e) =>
+            patch({
+              giftMode: Number(e.target.value) as GiftModeValue,
+              productId: null,
+              variantId: null,
+              giftLabel: "",
+            })
+          }
+        >
+          {GIFT_MODES.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </Select>
+        <p className="text-xs text-muted-foreground">{mode.hint}</p>
+      </div>
+      {reward.giftMode !== 2 ? (
+        chosen ? (
+          <p className="text-sm">
+            Quà: <span className="font-medium">{reward.giftLabel || `#${reward.variantId ?? reward.productId}`}</span>{" "}
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              onClick={() => patch({ variantId: null, productId: null, giftLabel: "" })}
+            >
+              Đổi quà
+            </Button>
+          </p>
+        ) : (
+          <ProductPicker
+            withVariant={reward.giftMode === 0}
+            onPick={(p) =>
+              reward.giftMode === 0
+                ? patch({ variantId: p.id, productId: p.productId, giftLabel: p.label })
+                : patch({ productId: p.id, variantId: null, giftLabel: p.label })
+            }
+          />
+        )
+      ) : null}
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex items-center gap-2">
+          <Label htmlFor={`gift-qty-${index}`}>Số lượng quà</Label>
+          <Input
+            id={`gift-qty-${index}`}
+            aria-label={`Số lượng quà ${index + 1}`}
+            className="w-24"
+            type="number"
+            min={1}
+            value={reward.quantity}
+            onChange={(e) => patch({ quantity: e.target.value })}
+          />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={reward.repeat} onChange={(e) => patch({ repeat: e.target.checked })} />
+          Lặp theo bội số điều kiện (mua 5 tặng 1 → mua 10 tặng 2)
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  id,
+  wide,
+  children,
+}: {
+  label: string;
+  id: string;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div className={wide ? "space-y-1.5 sm:col-span-2" : "space-y-1.5"}>
       <Label htmlFor={id}>{label}</Label>

@@ -55,4 +55,10 @@ public class RewardResultDto
     public string? PrimaryImageUrl{set;get;}
 
     public int Quantity { get; set; }
+
+    // Hiển thị quà (điền khi engine chọn phiên bản, GiftVariantCatalog)
+    public string? ProductName { get; set; }
+    public string? VariantLabel { get; set; }
+    // Được đổi sang phiên bản khác của cùng sản phẩm khi phiên bản ưu tiên hết hàng (GiftMode khác FixedVariant)
+    public bool AllowSubstitute { get; set; }
 }

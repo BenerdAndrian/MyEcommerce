@@ -21,6 +21,11 @@ public sealed class GiftAvailability(IStockRepository stocks) : IGiftAvailabilit
             .GroupBy(x => x.ProductVariantID)
             .ToDictionary(x => x.Key, x => x.Sum(s => Math.Max(0, s.Available)));
 
+        // Quà là hàng đang bán (mua 5 tặng 1 cùng phiên bản): phần khách mua chiếm tồn trước quà
+        foreach (var bought in session.CheckoutItems.GroupBy(x => x.ProductVariantId))
+            if (available.ContainsKey(bought.Key))
+                available[bought.Key] -= bought.Sum(x => x.Quantity);
+
         // Cùng một variant có thể là quà của nhiều promotion: trừ dần theo thứ tự hiển thị
         foreach (var gift in gifts)
         {

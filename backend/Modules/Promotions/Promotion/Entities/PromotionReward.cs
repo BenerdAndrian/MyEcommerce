@@ -20,6 +20,9 @@ namespace es
         public int? ProductVariantId{set;get;}
         public Product? Product{set;get;}
         public int? Quantity{set;get;}
+        // Quà: phiên bản nào (GiftMode) + lặp theo bội số điều kiện (mua 5 tặng 1 → mua 10 tặng 2). Mặc định = như cũ.
+        public GiftMode GiftMode{set;get;}
+        public bool GiftRepeatPerMultiple{set;get;}
 
     }
 }

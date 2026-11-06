@@ -18,4 +18,7 @@ public class PromotionRewardResponseDto
     public string? ProductName { get; set; }
 
     public int? ProductQuantity { get; set; }
+
+    public GiftMode GiftMode { get; set; }
+    public bool GiftRepeatPerMultiple { get; set; }
 }

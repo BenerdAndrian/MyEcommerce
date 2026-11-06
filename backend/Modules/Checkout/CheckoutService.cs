@@ -6,7 +6,7 @@ using InteractHub.Api.Infrastructure.Redis;
 using StackExchange.Redis;
 namespace Checkout
 {
-    public class CheckoutService : ICheckoutService
+    public partial class CheckoutService : ICheckoutService
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IRedisService _redisService;
@@ -44,6 +44,7 @@ namespace Checkout
         private readonly IModifierService _modifiers;
         private readonly IStorePickupPlanner _pickup;
         private readonly IUserRepository _users;
+        private readonly IVoucherService _vouchers;
 
         public CheckoutService(
             IUnitOfWork unitOfWork,
@@ -75,8 +76,10 @@ namespace Checkout
             IModifierService modifiers,
             IStorePickupPlanner pickup,
             IUserRepository users,
-            CounterCheckoutContext counter)
+            CounterCheckoutContext counter,
+            IVoucherService vouchers)
         {
+            _vouchers = vouchers;
             _pickup = pickup;
             _counter = counter;
             _loyalty = loyalty;
@@ -342,23 +345,9 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
                         })
                         .ToList();
 
-                var giftedItems =
-                    itemPromotion?.Promotions
-                        .SelectMany(x => x.Rewards)
-                        .Where(x => x.Gift != null)
-                        .Select(x => new GiftedItem
-                        {
-                            ProductId =
-                                x.Gift!.ProductId,
-
-                            PrimaryImageUrl =
-                                x.Gift.PrimaryImageUrl,
-
-                            Quantity =
-                                x.Gift.Quantity
-                        })
-                        .ToList()
-                    ?? [];
+                // Một chỗ dựng quà (CheckoutPricing.BuildGiftedItems); trước đây chép tay ở đây và quên ProductVariantId
+                // → quà mang variant 0, GiftAvailability coi là hết hàng và bỏ quà
+                var giftedItems = CheckoutPricing.BuildGiftedItems(itemPromotion?.Promotions);
 
                 return new CheckoutItem
                 {
@@ -778,22 +767,7 @@ private async Task<CheckoutResultDto>
                 discountAmount,
 
             CheckoutItemGifted =
-                itemPromotion?.Promotions
-                    .SelectMany(x => x.Rewards)
-                    .Where(x => x.Gift != null)
-                    .Select(x => new GiftedItem
-                    {
-                        ProductId =
-                            x.Gift!.ProductId,
-
-                        PrimaryImageUrl =
-                            x.Gift.PrimaryImageUrl,
-
-                        Quantity =
-                            x.Gift.Quantity
-                    })
-                    .ToList()
-                ?? [],
+                CheckoutPricing.BuildGiftedItems(itemPromotion?.Promotions),
 
             PackagingSpec =
                 ToPackagingSnapshot(
@@ -987,7 +961,7 @@ private async Task<CheckoutResultDto>
 
         OrderGifted =
             CheckoutPricing.BuildGiftedItems(
-                promotion.OrderRewards),
+                promotion.Order?.Promotions),
 
         TotalOrderSubtotal =
             totalOrderSubtotal,

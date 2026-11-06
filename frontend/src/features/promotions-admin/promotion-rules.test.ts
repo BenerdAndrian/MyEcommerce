@@ -34,12 +34,23 @@ describe("promotionState", () => {
   it("tắt > chưa tới > hết hạn > đang chạy", () => {
     expect(promotionState({ isActive: false, startedAt: "2026-11-01T00:00:00Z", endedAt: null }, now)).toBe("off");
     expect(promotionState({ isActive: true, startedAt: "2026-12-01T00:00:00Z", endedAt: null }, now)).toBe("scheduled");
-    expect(promotionState({ isActive: true, startedAt: "2026-10-01T00:00:00Z", endedAt: "2026-11-01T00:00:00Z" }, now)).toBe("ended");
+    expect(
+      promotionState({ isActive: true, startedAt: "2026-10-01T00:00:00Z", endedAt: "2026-11-01T00:00:00Z" }, now),
+    ).toBe("ended");
     expect(promotionState({ isActive: true, startedAt: "2026-10-01T00:00:00Z", endedAt: null }, now)).toBe("running");
   });
 });
 
 describe("validatePromotionForm", () => {
+  it("quà bất kỳ cần sản phẩm; quà cùng phiên bản cần đối tượng và không cần chọn quà", () => {
+    const gift = { ...emptyReward(), type: 2, giftMode: 1 as const };
+    expect(validatePromotionForm({ ...base, rewards: [gift] }).join(" ")).toMatch(/chọn sản phẩm quà/);
+    expect(validatePromotionForm({ ...base, rewards: [{ ...gift, productId: 2 }] })).toEqual([]);
+    expect(validatePromotionForm({ ...base, rewards: [{ ...gift, giftMode: 2 }] })).toEqual([]);
+    expect(validatePromotionForm({ ...base, targets: [], rewards: [{ ...gift, giftMode: 2 }] }).join(" ")).toMatch(
+      /cần chọn sản phẩm/,
+    );
+  });
   it("form hợp lệ không có lỗi", () => {
     expect(validatePromotionForm(base)).toEqual([]);
   });
@@ -65,6 +76,33 @@ describe("validatePromotionForm", () => {
 });
 
 describe("toPromotionPayload", () => {
+  it("đổi kiểu quà xóa các id cũ, giữ cờ lặp chỉ cho quà", () => {
+    const gift = { ...emptyReward(), type: 2, productId: 2, variantId: 7, repeat: true };
+    const rewards = toPromotionPayload({
+      ...base,
+      rewards: [gift, { ...gift, giftMode: 1 }, { ...gift, giftMode: 2 }, { ...gift, type: 1, value: "10" }],
+    }).promotionRewards;
+    expect(rewards[0]).toMatchObject({ productId: 2, productVariantId: 7, giftMode: 0, giftRepeatPerMultiple: true });
+    expect(rewards[1]).toMatchObject({
+      productId: 2,
+      productVariantId: null,
+      giftMode: 1,
+      giftRepeatPerMultiple: true,
+    });
+    expect(rewards[2]).toMatchObject({
+      productId: null,
+      productVariantId: null,
+      giftMode: 2,
+      giftRepeatPerMultiple: true,
+    });
+    expect(rewards[3]).toMatchObject({
+      productId: null,
+      productVariantId: null,
+      quantity: null,
+      giftMode: 0,
+      giftRepeatPerMultiple: false,
+    });
+  });
   it("chỉ gửi trường đúng loại thưởng / đối tượng", () => {
     const body = toPromotionPayload({
       ...base,
@@ -85,7 +123,10 @@ describe("toPromotionPayload", () => {
     ]);
     expect(body.usageLimit).toBeNull();
     expect(body.logicalOperator).toBeNull(); // 1 điều kiện
-    expect(toPromotionPayload({ ...base, logicalOperator: 1, rules: [...base.rules, { type: 2, operator: 1, value: "2" }] }).logicalOperator).toBe(1);
+    expect(
+      toPromotionPayload({ ...base, logicalOperator: 1, rules: [...base.rules, { type: 2, operator: 1, value: "2" }] })
+        .logicalOperator,
+    ).toBe(1);
     expect(body.endedAt).not.toBeNull();
     expect(toPromotionPayload({ ...base, noEnd: true }).endedAt).toBeNull();
   });
@@ -113,11 +154,31 @@ describe("fromPromotionDetail", () => {
       startedAt: "2026-11-01T00:00:00Z",
       endedAt: null,
       promotionTargets: [
-        { promotionTargetId: 1, targetType: 3, productVariantId: null, productId: null, productName: null, categoryId: 5, categoryName: "Giày", tagId: null, tagName: null },
+        {
+          promotionTargetId: 1,
+          targetType: 3,
+          productVariantId: null,
+          productId: null,
+          productName: null,
+          categoryId: 5,
+          categoryName: "Giày",
+          tagId: null,
+          tagName: null,
+        },
       ],
       promotionRules: [{ promotionRuleId: 1, promotionRuleType: 2, promotionOperator: 1, value: "2" }],
       promotionRewards: [
-        { promotionRewardId: 1, promotionRewardTypes: 0, rewardApplicationScope: 1, value: 1000, maxDiscountAmount: null, productVariantId: null, productId: null, productName: null, productQuantity: null },
+        {
+          promotionRewardId: 1,
+          promotionRewardTypes: 0,
+          rewardApplicationScope: 1,
+          value: 1000,
+          maxDiscountAmount: null,
+          productVariantId: null,
+          productId: null,
+          productName: null,
+          productQuantity: null,
+        },
       ],
     };
     const form = fromPromotionDetail(detail);
@@ -126,14 +187,42 @@ describe("fromPromotionDetail", () => {
     expect(form.rewards[0].scope).toBe(1);
     expect(form.targets[0]).toMatchObject({ kind: "category", id: 5, label: "Giày" });
     expect(form.rules[0]).toEqual({ type: 2, operator: 1, value: "2" });
+    const gifts = fromPromotionDetail({
+      ...detail,
+      promotionRewards: [
+        {
+          ...detail.promotionRewards[0],
+          promotionRewardTypes: 2,
+          productQuantity: 3,
+          giftMode: 2,
+          giftRepeatPerMultiple: true,
+        },
+      ],
+    });
+    expect(gifts.rewards[0]).toMatchObject({ quantity: "3", giftMode: 2, repeat: true });
+    expect(toPromotionPayload(gifts).promotionRewards[0]).toMatchObject({
+      quantity: 3,
+      giftMode: 2,
+      giftRepeatPerMultiple: true,
+    });
   });
 });
 
 describe("voucher / coupon", () => {
-  const form: CodeForm = { name: "V", code: "C", description: "", startedAt: "2026-11-02T00:00", endedAt: "", usageLimit: "", validDays: "" };
+  const form: CodeForm = {
+    name: "V",
+    code: "C",
+    description: "",
+    startedAt: "2026-11-02T00:00",
+    endedAt: "",
+    usageLimit: "",
+    validDays: "",
+  };
   it("khuyến mãi có hạn → mã cần ngày kết thúc không vượt khuyến mãi", () => {
     expect(codeFormErrors("coupon", form, "2026-11-30T23:59").join(" ")).toMatch(/cần ngày kết thúc/);
-    expect(codeFormErrors("coupon", { ...form, endedAt: "2026-12-05T00:00" }, "2026-11-30T23:59").join(" ")).toMatch(/không được kết thúc sau/);
+    expect(codeFormErrors("coupon", { ...form, endedAt: "2026-12-05T00:00" }, "2026-11-30T23:59").join(" ")).toMatch(
+      /không được kết thúc sau/,
+    );
     expect(codeFormErrors("voucher", { ...form, endedAt: "2026-11-20T00:00" }, "2026-11-30T23:59")).toEqual([]);
   });
   it("khuyến mãi không hạn → voucher cần số ngày hiệu lực; gửi TimeSpan, không gửi ngày kết thúc", () => {

@@ -41,6 +41,7 @@ const method = (fee: number, isSelected: boolean, kind = 0): ShippingMethodOptio
 function session(overrides: Partial<CheckoutSession>): CheckoutSession {
   return {
     checkoutSessionId: "s",
+    orderGifted: [],
     userAddress: null,
     fulfilmentMethod: 0,
     deliveryUnavailableReason: null,

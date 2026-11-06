@@ -279,18 +279,24 @@ public static class CheckoutPricing
         return defaultPayment.Id;
     }
 
+    // Quà của các khuyến mãi (cấp dòng hoặc cấp đơn) → dòng quà hiển thị ở checkout. Một chỗ cho mọi đường dựng phiên.
     public static List<GiftedItem> BuildGiftedItems(
-        IEnumerable<PromotionRewardResultDto>? rewards)
+        IEnumerable<PromotionResultDto>? promotions)
     {
-        return (rewards ?? [])
-            .Where(x => x.Gift != null)
-            .Select(x => new GiftedItem
-            {
-                ProductId = x.Gift!.ProductId,
-                ProductVariantId = x.Gift.ProductVariantId,
-                PrimaryImageUrl = x.Gift.PrimaryImageUrl,
-                Quantity = x.Gift.Quantity
-            })
+        return (promotions ?? [])
+            .SelectMany(promotion => promotion.Rewards
+                .Where(x => x.Gift is { Quantity: > 0 })
+                .Select(x => new GiftedItem
+                {
+                    ProductId = x.Gift!.ProductId,
+                    ProductVariantId = x.Gift.ProductVariantId,
+                    PrimaryImageUrl = x.Gift.PrimaryImageUrl,
+                    Quantity = x.Gift.Quantity,
+                    ProductName = x.Gift.ProductName,
+                    VariantLabel = x.Gift.VariantLabel,
+                    PromotionId = promotion.PromotionId,
+                    PromotionName = promotion.PromotionName
+                }))
             .ToList();
     }
 }

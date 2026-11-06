@@ -15,6 +15,7 @@ public class PromotionEngine : IPromotionEngine
     private readonly IPromotionCouponRepository _promotionCouponRepository;
     private readonly IUserVoucherRepository _userVoucherRepository;
     private readonly PromotionChannelContext _channel;
+    private readonly IGiftVariantCatalog _giftVariants;
 
     public PromotionEngine(
         IPromotionService promotionService,
@@ -22,8 +23,10 @@ public class PromotionEngine : IPromotionEngine
         IPromotionVoucherRepository promotionVoucherRepository,
         IPromotionCouponRepository promotionCouponRepository,
         IUserVoucherRepository userVoucherRepository,
-        PromotionChannelContext channel)
+        PromotionChannelContext channel,
+        IGiftVariantCatalog giftVariants)
     {
+        _giftVariants = giftVariants;
         _channel = channel;
         _userVoucherRepository = userVoucherRepository;
         _promotionService = promotionService;
@@ -327,6 +330,10 @@ public class PromotionEngine : IPromotionEngine
     {
         var result = new PromotionEvaluationResultDto();
 
+        // Quà cấp sản phẩm tính một lần cho cả khuyến mãi (số lượng × bội số, "cùng phiên bản" chia theo dòng mua);
+        // trước đây quà cố định lặp lại cho MỌI dòng khớp đối tượng (mua 2 vị → 2 phần quà)
+        var itemGifts = PlanItemGifts(promotions);
+
         /*
          * ============================================================
          * 1. BUILD ITEM PROMOTIONS
@@ -379,10 +386,18 @@ public class PromotionEngine : IPromotionEngine
                     promotion.Evaluation.Promotion.Rewards)
                 {
                     var rewardResult =
-                        BuildRewardResult(
-                            reward,
-                            matchedContextItem,
-                            item.Quantity);
+                        reward.RewardType == PromotionRewardTypes.Gifting && reward.Gift != null
+                            ? new PromotionRewardResultDto
+                            {
+                                PromotionRewardId = reward.Id,
+                                RewardType = reward.RewardType,
+                                Gift = itemGifts.GetValueOrDefault(
+                                    (promotion.Evaluation.Promotion.Id, reward.Id, item.ProductVariantId))
+                            }
+                            : BuildRewardResult(
+                                reward,
+                                matchedContextItem,
+                                item.Quantity);
 
                     /*
                      * Chỉ cộng monetary discount.
@@ -522,13 +537,16 @@ public class PromotionEngine : IPromotionEngine
             var rewardResults =
                 new List<PromotionRewardResultDto>();
 
+            var orderMultiple = GiftRewardRules.Multiple(RuleFacts(promotion.Evaluation.RuleResults));
+
             foreach (var reward in
                 promotion.Evaluation.Promotion.Rewards)
             {
                 var rewardResult =
                     BuildOrderRewardResult(
                         reward,
-                        orderOriginalAmount);
+                        orderOriginalAmount,
+                        orderMultiple);
 
                 /*
                  * Shipping reward không tạo discount tiền
@@ -630,12 +648,130 @@ public class PromotionEngine : IPromotionEngine
                 x.DiscountAmount)
             + result.Order.DiscountAmount;
 
+        await ResolveGiftVariantsAsync(result, items);
+
         return result;
+    }
+
+    // Quà cấp sản phẩm theo (khuyến mãi, reward, dòng mua) — GiftRewardRules: số lượng × bội số (nếu bật lặp),
+    // "cùng phiên bản khách mua" chia cho các dòng khớp theo số lượng; kiểu khác gắn vào dòng khớp đầu tiên.
+    private static Dictionary<(int PromotionId, int RewardId, int VariantId), RewardResultDto> PlanItemGifts(
+        List<AlignedPromotion> promotions)
+    {
+        var plan = new Dictionary<(int PromotionId, int RewardId, int VariantId), RewardResultDto>();
+        foreach (var promotion in promotions.Where(x => x.Items.Count > 0))
+        {
+            var lines = promotion.Items
+                .GroupBy(x => x.ProductVariantId)
+                .Select(x => (VariantId: x.Key, ProductId: x.First().ProductId, Quantity: x.Sum(i => i.Quantity)))
+                .ToList();
+            var multiple = promotion.Evaluation.TargetResults
+                .Where(x => x.IsSatisFied)
+                .Select(x => GiftRewardRules.Multiple(RuleFacts(x.RuleResults)))
+                .DefaultIfEmpty(GiftRewardRules.Multiple(RuleFacts(promotion.Evaluation.RuleResults)))
+                .Max();
+            var promotionId = promotion.Evaluation.Promotion.Id;
+
+            foreach (var reward in promotion.Evaluation.Promotion.Rewards
+                         .Where(x => x.RewardType == PromotionRewardTypes.Gifting && x.Gift != null))
+            {
+                var gift = reward.Gift!;
+                var total = GiftRewardRules.TotalQuantity(gift, multiple);
+                if (total <= 0)
+                    continue;
+
+                if (gift.Mode == GiftMode.SamePurchasedVariant)
+                {
+                    foreach (var (variantId, quantity) in GiftRewardRules.Distribute(
+                                 total, lines.Select(x => (x.VariantId, x.Quantity)).ToList()))
+                        plan[(promotionId, reward.Id, variantId)] = new RewardResultDto
+                        {
+                            ProductId = lines.First(x => x.VariantId == variantId).ProductId,
+                            ProductVariantId = variantId,
+                            Quantity = quantity,
+                            AllowSubstitute = true
+                        };
+                    continue;
+                }
+
+                plan[(promotionId, reward.Id, lines[0].VariantId)] = new RewardResultDto
+                {
+                    ProductId = gift.ProductId,
+                    ProductVariantId = gift.ProductVariantId,
+                    Quantity = total,
+                    AllowSubstitute = gift.Mode == GiftMode.AnyVariantOfProduct
+                };
+            }
+        }
+        return plan;
+    }
+
+    private static IEnumerable<(PromotionRuleType Type, PromotionOperator Operator, decimal Threshold, decimal? Actual)> RuleFacts(
+        IEnumerable<PromotionRuleEvaluationResult>? results) =>
+        (results ?? [])
+            .Where(x => x.Rule != null && x.IsSatisfied)
+            .Select(x => (
+                x.Rule!.RuleType,
+                x.Rule.Operator,
+                decimal.TryParse(x.Rule.Value, System.Globalization.NumberStyles.Number,
+                    System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : 0m,
+                x.ActualValue));
+
+    // Chọn phiên bản quà thật theo tồn bán được (GiftRewardRules.ChooseVariant) + điền tên / ảnh. Tồn dành cho quà = tồn bán được
+    // trừ hàng khách đang mua cùng phiên bản và quà đã chọn trước (quà là hàng bán: mua 10 tặng 2 cần 12 cái). Không chọn được:
+    // giữ phiên bản ưu tiên (checkout báo "quà đã hết hàng", đặt đơn bỏ quà); không bao giờ tặng phiên bản ngoài sản phẩm.
+    private async Task ResolveGiftVariantsAsync(PromotionEvaluationResultDto result, List<PromotionEvaluateItem> items)
+    {
+        var gifts = result.Items.SelectMany(x => x.Promotions)
+            .Concat(result.Order?.Promotions ?? [])
+            .SelectMany(x => x.Rewards)
+            .Select(x => x.Gift)
+            .OfType<RewardResultDto>()
+            .Where(x => x.Quantity > 0)
+            .ToList();
+        if (gifts.Count == 0)
+            return;
+
+        var options = await _giftVariants.ForAsync(
+            gifts.Where(x => x.AllowSubstitute).Select(x => x.ProductId).ToList(),
+            gifts.Where(x => x.ProductVariantId > 0).Select(x => x.ProductVariantId).ToList());
+        var byVariant = options.ToDictionary(x => x.ProductVariantId);
+        var left = options.ToDictionary(
+            x => x.ProductVariantId,
+            x => x.Free - items.Where(i => i.ProductVariantId == x.ProductVariantId).Sum(i => i.Quantity));
+
+        foreach (var gift in gifts)
+        {
+            var candidates = options
+                .Where(x => gift.AllowSubstitute ? x.ProductId == gift.ProductId : x.ProductVariantId == gift.ProductVariantId)
+                .ToDictionary(x => x.ProductVariantId, x => left.GetValueOrDefault(x.ProductVariantId));
+            var chosen = GiftRewardRules.ChooseVariant(
+                gift.ProductVariantId > 0 ? gift.ProductVariantId : null, gift.AllowSubstitute, candidates, gift.Quantity);
+
+            if (chosen is int variantId)
+            {
+                gift.ProductVariantId = variantId;
+                left[variantId] -= gift.Quantity;
+            }
+            else if (gift.ProductVariantId <= 0)
+            {
+                gift.ProductVariantId = candidates.Keys.OrderBy(x => x).FirstOrDefault();
+            }
+
+            if (byVariant.TryGetValue(gift.ProductVariantId, out var option))
+            {
+                gift.ProductId = option.ProductId;
+                gift.ProductName = option.ProductName;
+                gift.VariantLabel = option.VariantLabel;
+                gift.PrimaryImageUrl = option.ImageUrl;
+            }
+        }
     }
 
     private PromotionRewardResultDto BuildOrderRewardResult(
         PromotionRewardData reward,
-        decimal orderOriginalAmount)
+        decimal orderOriginalAmount,
+        int multiple)
     {
         var result = new PromotionRewardResultDto
         {
@@ -661,12 +797,15 @@ public class PromotionEngine : IPromotionEngine
             PromotionRewardTypes.Gifting &&
             reward.Gift != null)
         {
-            result.Gift = new RewardResultDto
-            {
-                ProductId = reward.Gift.ProductId,
-                ProductVariantId = reward.Gift.ProductVariantId,
-                Quantity = reward.Gift.Quantity
-            };
+            // Quà cấp đơn: "cùng phiên bản khách mua" không có dòng nguồn → không tặng
+            if (reward.Gift.Mode != GiftMode.SamePurchasedVariant)
+                result.Gift = new RewardResultDto
+                {
+                    ProductId = reward.Gift.ProductId,
+                    ProductVariantId = reward.Gift.ProductVariantId,
+                    Quantity = GiftRewardRules.TotalQuantity(reward.Gift, multiple),
+                    AllowSubstitute = reward.Gift.Mode == GiftMode.AnyVariantOfProduct
+                };
         }
 
         return result;

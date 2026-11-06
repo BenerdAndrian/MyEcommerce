@@ -67,7 +67,7 @@ public static class CheckoutLineRules
             {
                 list[i].DiscountAmount = shares[i];
                 list[i].Promotions = itemPromotion?.Promotions ?? [];
-                list[i].CheckoutItemGifted = i == 0 ? CheckoutPricing.BuildGiftedItems(itemPromotion?.Promotions.SelectMany(x => x.Rewards)) : [];
+                list[i].CheckoutItemGifted = i == 0 ? CheckoutPricing.BuildGiftedItems(itemPromotion?.Promotions) : [];
                 list[i].PromotionTotalUnitPrice = list[i].UnitPrice * list[i].Quantity - shares[i];
             }
         }
