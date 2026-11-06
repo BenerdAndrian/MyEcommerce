@@ -43,6 +43,7 @@ namespace Checkout
         private readonly ICartCheckoutLines _cartLines;
         private readonly IModifierService _modifiers;
         private readonly IStorePickupPlanner _pickup;
+        private readonly IVariantPurchaseAvailability _purchaseAvailability;
         private readonly IUserRepository _users;
         private readonly IVoucherService _vouchers;
 
@@ -77,9 +78,11 @@ namespace Checkout
             IStorePickupPlanner pickup,
             IUserRepository users,
             CounterCheckoutContext counter,
-            IVoucherService vouchers)
+            IVoucherService vouchers,
+            IVariantPurchaseAvailability purchaseAvailability)
         {
             _vouchers = vouchers;
+            _purchaseAvailability = purchaseAvailability;
             _pickup = pickup;
             _counter = counter;
             _loyalty = loyalty;
@@ -1063,6 +1066,9 @@ private async Task<CheckoutResultDto>
     }
     catch (BadRequestException delivery)
     {
+        // User 2026-11-06: không bao giờ chỉ-nhận — hàng không đủ ở kho giao hàng thì không mở nhận tại cửa hàng thay thế.
+        // Còn hàng giao được nhưng giao lỗi vì địa chỉ / tuyến (chưa có địa chỉ, ngoài vùng hỏa tốc…) → vẫn mở nhận tại cửa hàng.
+        await _purchaseAvailability.EnsureDeliverableAsync(CheckoutLineRules.Needed(itemDtos));
         var stores = await _pickup.EligibleStoresAsync(itemDtos);
         if (stores.Count == 0)
             throw;
@@ -1446,6 +1452,8 @@ private decimal CalculateSelectedShippingFee(
         if (request.Method == FulfilmentMethod.StorePickup)
         {
             var storeId = request.StoreId ?? throw new BadRequestException("Chọn cửa hàng nhận hàng.");
+            await _purchaseAvailability.EnsureDeliverableAsync(
+                CheckoutLineRules.Needed(CheckoutLineRules.ByVariant(session.CheckoutItems)));
             var name = (request.ContactName ?? session.UserAddress?.ReceiverName)?.Trim();
             if (string.IsNullOrEmpty(name) || name.Length > 100)
                 throw new BadRequestException("Nhập tên người nhận (tối đa 100 ký tự).");

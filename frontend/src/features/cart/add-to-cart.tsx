@@ -31,7 +31,7 @@ const ADDED_NOTICE_MS = 4000;
 // - Khách hàng đã đăng nhập: POST /api/Cart/items; "Mua ngay" tạo phiên thanh toán riêng cho đúng biến thể này
 //   (POST /api/Checkout/{variantId}, không đụng tới giỏ) NGAY TẠI TRANG SẢN PHẨM: lỗi (hết hàng, thiếu cấu hình…) hiện
 //   ở đây, thành công mới sang /checkout?session=…. Chưa có địa chỉ → sang /checkout?buyNow=… để thêm địa chỉ trước.
-// - Phiên bản hết hàng: khóa cả hai nút; chỉ còn ở cửa hàng: báo trước là chỉ nhận tại cửa hàng.
+// - Phiên bản hết hàng (kể cả chỉ còn ở cửa hàng — không bán online): khóa cả hai nút; còn ở cửa hàng: báo có thể nhận tại cửa hàng.
 // - "Trong giỏ đã có N" đọc từ giỏ hiện tại (không giữ trạng thái cũ) → xóa khỏi giỏ thì dòng này cũng mất.
 export function AddToCart({
   product,
@@ -158,10 +158,8 @@ export function AddToCart({
       </div>
       {stockState === "outOfStock" ? (
         <p className="text-sm text-muted-foreground">Phiên bản này tạm hết hàng, vui lòng chọn phiên bản khác.</p>
-      ) : stockState === "pickupOnly" ? (
-        <Alert tone="warning" title="Phiên bản này hiện chỉ nhận tại cửa hàng">
-          Hàng chỉ còn ở cửa hàng nên chưa giao tận nơi được; khi đặt, bạn chọn cửa hàng để đến nhận.
-        </Alert>
+      ) : stockState === "deliveryOrPickup" ? (
+        <p className="text-sm text-muted-foreground">Giao tận nơi, hoặc chọn nhận tại cửa hàng khi thanh toán.</p>
       ) : null}
       {staffOnly ? (
         <p className="text-xs text-muted-foreground">Tài khoản nhân viên không mua hàng trên cửa hàng.</p>

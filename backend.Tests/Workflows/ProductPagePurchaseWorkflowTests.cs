@@ -6,8 +6,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace backend.Tests.Workflows;
 
 // 2026-11-05 (góp ý của user trên trang sản phẩm "Mì SiuKay"):
-// - từng phiên bản báo còn hàng / chỉ nhận tại cửa hàng / hết hàng ngay trên trang sản phẩm (không đợi tới trang thanh toán);
-// - hàng chỉ còn ở kho cửa hàng chưa bật vận chuyển → checkout chuyển sang nhận tại cửa hàng với lý do rõ ràng;
+// - từng phiên bản báo còn hàng / hết hàng ngay trên trang sản phẩm (không đợi tới trang thanh toán);
+// - user 2026-11-06: bán online không bao giờ chỉ có nhận tại cửa hàng — hàng chỉ còn ở kho cửa hàng (không giao được) là hết hàng
+//   online; nhận tại cửa hàng là lựa chọn thêm khi hàng giao được, theo công tắc Pickup.OnlineEnabled;
 // - thông số đóng gói cấp sản phẩm (không có spec riêng của phiên bản) dùng được khi giao hàng;
 // - "Đặt chính" ảnh sản phẩm qua API thật; mã vạch có sẵn nhập ngay khi tạo sản phẩm.
 public class ProductPagePurchaseWorkflowTests
@@ -47,7 +48,7 @@ public class ProductPagePurchaseWorkflowTests
         await using var app = await StoreOnlyStockAsync();
 
         var variants = (await app.RunAsync(sp => Variants(sp).GetByProductIdAsync(ProductId))).ToDictionary(x => x.ProductVariantID);
-        Assert.Equal((true, false, true), (variants[PickupOnlyVariant].OnStock, variants[PickupOnlyVariant].DeliveryAvailable, variants[PickupOnlyVariant].PickupAvailable));
+        Assert.Equal((false, false, true), (variants[PickupOnlyVariant].OnStock, variants[PickupOnlyVariant].DeliveryAvailable, variants[PickupOnlyVariant].PickupAvailable));
         Assert.Equal((true, true, false), (variants[DeliveryVariant].OnStock, variants[DeliveryVariant].DeliveryAvailable, variants[DeliveryVariant].PickupAvailable));
 
         // Hàng đã giữ hết = không còn bán được
@@ -63,16 +64,46 @@ public class ProductPagePurchaseWorkflowTests
     }
 
     [Fact]
-    public async Task Stock_only_at_a_store_without_carriers_opens_pickup_with_a_clear_reason()
+    public async Task Stock_only_at_a_store_is_out_of_stock_online_never_pickup_only()
     {
         await using var app = await StoreOnlyStockAsync();
 
-        var checkout = await app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(PickupOnlyVariant, new CheckoutItemDto { Quantity = 1 }));
+        var error = await Assert.ThrowsAsync<BadRequestException>(() =>
+            app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(PickupOnlyVariant, new CheckoutItemDto { Quantity = 1 })));
+        Assert.Equal(VariantPurchaseAvailability.OnlineOutOfStockMessage, error.Message);
+    }
 
-        Assert.Equal(FulfilmentMethod.StorePickup, checkout.FulfilmentMethod);
-        Assert.Equal("CH-01", checkout.PickupStore!.Code);
-        Assert.Equal(WarehouseAllocationService.StockOnlyAtNonShippingWarehouseMessage, checkout.DeliveryUnavailableReason);
-        Assert.Empty(app.Carrier.RateRequests);
+    [Fact]
+    public async Task Pickup_is_an_extra_option_for_deliverable_goods_and_follows_the_shop_switch()
+    {
+        await using var app = await StoreOnlyStockAsync();
+        // Phiên bản 2: 30 cái ở kho giao hàng 1 + 5 cái ở cửa hàng
+        await using (var db = app.CreateDbContext())
+        {
+            db.Add(new es.Stock { ProductVariantID = DeliveryVariant, WarehouseID = PickupWarehouse, OnHand = 5, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        var variant = (await app.RunAsync(sp => Variants(sp).GetByProductIdAsync(ProductId))).Single(x => x.ProductVariantID == DeliveryVariant);
+        Assert.Equal((true, true, true), (variant.OnStock, variant.DeliveryAvailable, variant.PickupAvailable));
+
+        var checkout = await app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(DeliveryVariant, new CheckoutItemDto { Quantity = 2 }));
+        Assert.Equal(FulfilmentMethod.Delivery, checkout.FulfilmentMethod);
+        var store = Assert.Single(await app.RunAsync(sp => Checkout(sp).GetPickupStoresAsync(checkout.CheckoutSessionId)));
+        var pickup = await app.RunAsync(sp => Checkout(sp).ChangeFulfilmentAsync(checkout.CheckoutSessionId,
+            new ChangeCheckoutFulfilmentRequest { Method = FulfilmentMethod.StorePickup, StoreId = store.StoreId, ContactName = "Khách", ContactPhone = "0901234567" }));
+        Assert.Equal(FulfilmentMethod.StorePickup, pickup.FulfilmentMethod);
+
+        // Shop tắt công tắc → chỉ giao tận nơi: không còn cửa hàng để chọn, trang sản phẩm không báo nhận tại cửa hàng
+        app.ActAs(AdminId, "Admin");
+        await app.RunAsync(sp => sp.GetRequiredService<IBusinessSettingsService>().UpdateAsync(BusinessSettingKeys.PickupOnlineEnabled, 0, "chỉ giao"));
+        app.ActAs(CustomerId, "Customer");
+        var again = await app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(DeliveryVariant, new CheckoutItemDto { Quantity = 1 }));
+        Assert.Empty(await app.RunAsync(sp => Checkout(sp).GetPickupStoresAsync(again.CheckoutSessionId)));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Checkout(sp).ChangeFulfilmentAsync(again.CheckoutSessionId,
+            new ChangeCheckoutFulfilmentRequest { Method = FulfilmentMethod.StorePickup, StoreId = store.StoreId, ContactName = "Khách", ContactPhone = "0901234567" })));
+        variant = (await app.RunAsync(sp => Variants(sp).GetByProductIdAsync(ProductId))).Single(x => x.ProductVariantID == DeliveryVariant);
+        Assert.Equal((true, false), (variant.OnStock, variant.PickupAvailable));
     }
 
     [Fact]
@@ -144,7 +175,7 @@ public class ProductPagePurchaseWorkflowTests
     }
 
     [Fact]
-    public void Purchase_rule_needs_free_stock_in_a_delivery_or_pickup_warehouse()
+    public void Purchase_rule_needs_free_stock_in_a_delivery_warehouse()
     {
         var result = VariantPurchaseRules.Resolve(
             [1, 2, 3, 4],
@@ -154,7 +185,20 @@ public class ProductPagePurchaseWorkflowTests
 
         Assert.Equal(new VariantPurchaseOptions(true, false), result[1]);
         Assert.Equal(new VariantPurchaseOptions(false, true), result[2]);
+        Assert.False(result[2].OnStock);   // chỉ còn ở cửa hàng = hết hàng online
         Assert.False(result[3].OnStock);   // còn dòng tồn nhưng 0 cái
         Assert.False(result[4].OnStock);   // kho không giao, không phải cửa hàng
+    }
+
+    [Fact]
+    public void Online_order_needs_the_full_quantity_in_delivery_warehouses_summed_across_them()
+    {
+        var stocks = new[] { (1, 10, 3), (1, 11, 2), (1, 20, 50), (2, 10, 1) };
+        var delivery = new HashSet<int> { 10, 11 };
+
+        Assert.Null(VariantPurchaseRules.FirstUndeliverable(new Dictionary<int, int> { [1] = 5, [2] = 1 }, stocks, delivery));
+        // 6 > 3 + 2 ở kho giao hàng; 50 cái ở cửa hàng không tính
+        Assert.Equal(1, VariantPurchaseRules.FirstUndeliverable(new Dictionary<int, int> { [1] = 6 }, stocks, delivery));
+        Assert.Equal(3, VariantPurchaseRules.FirstUndeliverable(new Dictionary<int, int> { [3] = 1 }, stocks, delivery));
     }
 }

@@ -71,12 +71,15 @@ export function selectValue(
   return best ? selectionOf(best, options) : next;
 }
 
-// Trạng thái mua của phiên bản đang chọn: giao tận nơi được / chỉ nhận tại cửa hàng / hết hàng
-export type VariantStockState = "delivery" | "pickupOnly" | "outOfStock";
+// Trạng thái mua của phiên bản đang chọn. Bán online luôn giao tận nơi được (backend: hàng chỉ còn ở cửa hàng = hết hàng online);
+// "deliveryOrPickup" = giao được và có thể chọn thêm nhận tại cửa hàng (shop bật).
+export type VariantStockState = "delivery" | "deliveryOrPickup" | "outOfStock";
 
-export function variantStockState(variant: Pick<ProductVariant, "onStock" | "deliveryAvailable">): VariantStockState {
-  if (!variant.onStock) return "outOfStock";
-  return variant.deliveryAvailable ? "delivery" : "pickupOnly";
+export function variantStockState(
+  variant: Pick<ProductVariant, "onStock" | "deliveryAvailable" | "pickupAvailable">,
+): VariantStockState {
+  if (!variant.onStock || !variant.deliveryAvailable) return "outOfStock";
+  return variant.pickupAvailable ? "deliveryOrPickup" : "delivery";
 }
 
 // Ảnh của phiên bản trong bộ ảnh (ảnh riêng đầu tiên); phiên bản không có ảnh riêng → null (giữ ảnh đang xem)

@@ -100,10 +100,11 @@ describe("variantLabel", () => {
 });
 
 describe("variantStockState", () => {
-  it("hết hàng / chỉ nhận tại cửa hàng / giao được", () => {
-    expect(variantStockState({ onStock: false, deliveryAvailable: false })).toBe("outOfStock");
-    expect(variantStockState({ onStock: true, deliveryAvailable: false })).toBe("pickupOnly");
-    expect(variantStockState({ onStock: true, deliveryAvailable: true })).toBe("delivery");
+  it("hết hàng / giao được / giao được + nhận tại cửa hàng; không bao giờ chỉ nhận", () => {
+    expect(variantStockState({ onStock: false, deliveryAvailable: false, pickupAvailable: true })).toBe("outOfStock");
+    expect(variantStockState({ onStock: true, deliveryAvailable: false, pickupAvailable: true })).toBe("outOfStock");
+    expect(variantStockState({ onStock: true, deliveryAvailable: true, pickupAvailable: false })).toBe("delivery");
+    expect(variantStockState({ onStock: true, deliveryAvailable: true, pickupAvailable: true })).toBe("deliveryOrPickup");
   });
 });
 

@@ -17,6 +17,10 @@ public static class CheckoutLineRules
             })
             .ToList();
 
+    // Số lượng cần theo variant (kiểm hàng giao được: VariantPurchaseRules.FirstUndeliverable)
+    public static Dictionary<int, int> Needed(IEnumerable<OrderItemDto> items) =>
+        items.GroupBy(x => x.ProductVariantId).ToDictionary(x => x.Key, x => x.Sum(i => i.Quantity));
+
     public static List<OrderItemCommand> ByVariantCommands(IEnumerable<CheckoutItem> lines) =>
         ByVariant(lines).Select(x => new OrderItemCommand { ProductVariantId = x.ProductVariantId, Quantity = x.Quantity, PackagingAddOnIds = x.PackagingAddOnIds })
             .ToList();
