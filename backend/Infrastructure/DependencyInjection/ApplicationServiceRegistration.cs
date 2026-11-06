@@ -340,6 +340,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IPromotionEngine, PromotionEngine>();
         // Quà tặng: phiên bản làm quà + tồn bán được + tên / ảnh (engine chọn phiên bản quà)
         services.AddScoped<IGiftVariantCatalog, GiftVariantCatalog>();
+        // Ưu đãi đang chạy theo sản phẩm (nhãn trên thẻ sản phẩm, điều kiện trên trang sản phẩm)
+        services.AddScoped<IProductOfferService, ProductOfferService>();
         services.AddScoped<PromotionChannelContext>();
         services.AddScoped<IOrderPromotionRecorder, OrderPromotionRecorder>();
         services.AddScoped<IVoucherRepository, VoucherRepository>();

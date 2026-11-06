@@ -1,6 +1,7 @@
 "use client";
 
 import { PurchasePanel } from "@/features/catalog/purchase-panel";
+import { ProductOffers, ProductOffersProvider } from "@/features/catalog/product-offers";
 import type { ProductOption, ProductSummary, ProductVariant } from "@/features/catalog/types";
 import { WishlistButton } from "@/features/wishlist/wishlist-button";
 import { AddToCart } from "./add-to-cart";
@@ -13,19 +14,30 @@ export function ProductPurchase(props: {
   options: ProductOption[];
 }) {
   return (
-    <PurchasePanel {...props}>
-      {(variant) => (
-        <div className="space-y-3">
-          <AddToCart
-            product={props.product}
-            variant={variant}
-            optionLabels={variant ? optionLabels(props.options, variant) : []}
-            disabled={!props.product.onStock}
-          />
-          <WishlistButton product={props.product} className="[&_button]:w-full" />
-        </div>
-      )}
-    </PurchasePanel>
+    <ProductOffersProvider productIds={[props.product.productID]}>
+      <PurchasePanel {...props}>
+        {(variant) => (
+          <div className="space-y-3">
+            <AddToCart
+              product={props.product}
+              variant={variant}
+              optionLabels={variant ? optionLabels(props.options, variant) : []}
+              // Khóa theo tồn của đúng phiên bản đang chọn (chưa chọn được phiên bản → theo cả sản phẩm)
+              disabled={variant ? !variant.onStock : !props.product.onStock}
+            >
+              {(quantity) => (
+                <ProductOffers
+                  productId={props.product.productID}
+                  variantId={variant?.productVariantID ?? null}
+                  quantity={quantity}
+                />
+              )}
+            </AddToCart>
+            <WishlistButton product={props.product} className="[&_button]:w-full" />
+          </div>
+        )}
+      </PurchasePanel>
+    </ProductOffersProvider>
   );
 }
 

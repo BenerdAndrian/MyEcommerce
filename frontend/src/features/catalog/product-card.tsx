@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/feedback";
 import { formatMoney } from "@/lib/format";
 import { ProductImage } from "./product-image";
+import { ProductOfferBadges, ProductOffersProvider } from "./product-offers";
 import type { ProductSummary } from "./types";
 
 // Thẻ sản phẩm trong lưới: ảnh vuông bo góc, nhãn trạng thái, tên, giá (một giá hoặc khoảng giá theo biến thể).
@@ -33,6 +34,7 @@ export function ProductCard({ product, priority }: { product: ProductSummary; pr
         <p className="text-sm font-bold tabular-nums">
           {hasRange ? `Từ ${formatMoney(product.minPrice)}` : formatMoney(product.minPrice)}
         </p>
+        <ProductOfferBadges productId={product.productID} />
       </div>
     </article>
   );
@@ -40,10 +42,12 @@ export function ProductCard({ product, priority }: { product: ProductSummary; pr
 
 export function ProductGrid({ products, priorityCount = 0 }: { products: ProductSummary[]; priorityCount?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
-      {products.map((product, index) => (
-        <ProductCard key={product.productID} product={product} priority={index < priorityCount} />
-      ))}
-    </div>
+    <ProductOffersProvider productIds={products.map((product) => product.productID)}>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+        {products.map((product, index) => (
+          <ProductCard key={product.productID} product={product} priority={index < priorityCount} />
+        ))}
+      </div>
+    </ProductOffersProvider>
   );
 }
