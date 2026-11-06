@@ -73,8 +73,12 @@ export type CheckoutPaymentMethod = {
   name: string;
   code: string;
   isOnline: boolean;
+  // Thanh toán khi nhận hàng
+  isCod?: boolean;
   isAvailable: boolean;
   isDefault: boolean;
+  // Vì sao không dùng được (COD: vượt hạn mức, kiện đi hãng không thu hộ, đã bị tắt vì không nhận hàng…)
+  unavailableReason?: string | null;
 };
 
 export type CheckoutPromotion = {

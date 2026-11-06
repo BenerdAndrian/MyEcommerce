@@ -152,6 +152,10 @@ public static class BusinessSettingKeys
     // User 2026-11-06: bán online có 2 chế độ — 0 = chỉ giao tận nơi, 1 = giao tận nơi + cho chọn nhận tại cửa hàng.
     // Không bao giờ chỉ có nhận tại cửa hàng (hàng chỉ còn ở kho cửa hàng = hết hàng online, VariantPurchaseRules).
     public const string PickupOnlineEnabled = "Pickup.OnlineEnabled";
+    // COD (design/cod.md, user 2026-11-06): tổng đơn tối đa được COD (0 = không giới hạn); bom hàng N đơn trong M ngày → tắt COD của khách
+    public const string CodMaxOrderAmount = "Payments.CodMaxOrderAmount";
+    public const string CodRefusalLimit = "Payments.CodRefusalLimit";
+    public const string CodRefusalWindowDays = "Payments.CodRefusalWindowDays";
     // s15v HH2: phiếu báo khi có hàng — chờ tối đa bao nhiêu ngày; hàng đang chuyển chưa có ngày → gợi ý hẹn sau bao nhiêu ngày
     public const string PosBackInStockWaitDays = "Pos.BackInStockWaitDays";
     // VX8: báo cáo ngoại lệ theo nhân viên — cờ khi tỷ lệ một loại > N% tỷ lệ chung cửa hàng và đủ số lần tối thiểu
@@ -284,6 +288,12 @@ public static class BusinessSettingKeys
                 "Phiếu hẹn nhận hàng đổi: giữ hàng chờ khách tới tối đa bao nhiêu ngày sau khi báo có hàng"),
             new BusinessSettingDefinition(PickupOnlineEnabled, 1, 0, 1, "flag",
                 "Đơn online cho chọn thêm nhận tại cửa hàng (1 = giao tận nơi + nhận tại cửa hàng, 0 = chỉ giao tận nơi). Hàng chỉ còn ở cửa hàng không bán online"),
+            new BusinessSettingDefinition(CodMaxOrderAmount, 5_000_000, 0, 2_000_000_000, "currency",
+                "Thanh toán khi nhận hàng (COD): tổng đơn tối đa được chọn COD; lớn hơn phải trả trước (0 = không giới hạn)"),
+            new BusinessSettingDefinition(CodRefusalLimit, 2, 0, 100, "count",
+                "COD: khách có từng ấy đơn COD bị hoàn vì không nhận hàng (trong số ngày bên dưới) thì chỉ được trả trước (0 = không chặn)"),
+            new BusinessSettingDefinition(CodRefusalWindowDays, 180, 1, 3650, "days",
+                "COD: đếm số đơn bị hoàn vì khách không nhận trong bao nhiêu ngày gần nhất"),
             new BusinessSettingDefinition(PickupHoldDays, 3, 1, 30, "days",
                 "Đơn online nhận tại cửa hàng ĐÃ TRẢ TRƯỚC: giữ hàng tối đa bao nhiêu ngày sau khi sẵn sàng; quá hạn → hủy đơn, hoàn đủ"),
             new BusinessSettingDefinition(PickupUnpaidHoldDays, 1, 1, 30, "days",

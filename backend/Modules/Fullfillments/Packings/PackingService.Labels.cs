@@ -270,6 +270,17 @@ public partial class PackingService
                 shipment.OrderWarehouse.WarehouseId,
                 providerCode);
 
+        // COD: chốt số tiền thu của từng kiện ở lần mua đầu (mua lại sau void dùng lại); đơn COD chỉ mua vận đơn hãng có thu hộ
+        if (shipment.AftersaleId == null && parcels.Any(x => x.CodAmount == null)
+            && await _codAmounts.ForOrderOfShipmentAsync(shipment.Id, cancellationToken) is { } codByParcel)
+        {
+            foreach (var parcel in parcels.Where(x => x.CodAmount == null))
+                parcel.CodAmount = codByParcel.GetValueOrDefault(parcel.Id);
+        }
+        if (parcels.Any(x => x.CodAmount > 0m) && !_codPolicy.SupportsProvider(providerCode))
+            throw new BadRequestException(
+                "Đơn thanh toán khi nhận hàng: chọn giá của hãng vận chuyển có thu hộ (hãng này không thu tiền hộ).");
+
         var preCreated =
             provider.RequiresPreCreatedShipments &&
             string.Equals(cache.ActualRates!.ExternalProviderCode ?? LegacyProviderCode, providerCode, StringComparison.OrdinalIgnoreCase);
@@ -649,7 +660,7 @@ public partial class PackingService
 
     // Dữ liệu tạo đơn cho provider không tạo shipment lúc báo giá (GHN): người nhận từ snapshot
     // địa chỉ của order, người gửi = kho, kiện + hàng (tên, số lượng, giá thực trả/đơn vị).
-    // COD = 0: thu hộ chưa được bật (Payments:Cod) và chưa có đối soát tiền COD.
+    // COD: số tiền thu hộ = Parcel.CodAmount từng kiện (chốt trước khi gọi hàm này); shipment after-sale không thu hộ.
     private async Task<LabelShipmentDetails> BuildLabelDetailsAsync(
         OrderWarehouseShipment shipment,
         List<Parcel> parcels)
@@ -728,7 +739,8 @@ public partial class PackingService
                 ContactName = order.ReceiverName,
                 ContactPhone = order.ReceiverPhone
             },
-            CodAmount = 0m,
+            // Số tiền hãng thu hộ đã chốt cho từng kiện (CodAmounts); không phải COD = 0
+            CodAmount = parcels.Sum(x => x.CodAmount ?? 0m),
             Parcels = parcels
                 .Select(parcel => new LabelParcelDetails
                 {
@@ -739,6 +751,7 @@ public partial class PackingService
                     Height = parcel.ParcelHeight,
                     // Bảo hiểm theo lựa chọn của khách, cùng giá trị đã dùng để báo giá (0 = không bảo hiểm)
                     DeclaredValue = order.ShippingInsuranceSelected ? InsuredParcelValue(shipment, parcel) : 0m,
+                    CodAmount = parcel.CodAmount ?? 0m,
                     Items = parcel.ParcelItems
                         .Where(x => x.Quantity > 0)
                         .Select(x => new LabelItemDetails

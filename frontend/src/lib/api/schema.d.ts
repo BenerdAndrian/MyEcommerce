@@ -4818,6 +4818,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/cod/customers/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CodCustomerStatusDto"];
+                        "application/json": components["schemas"]["CodCustomerStatusDto"];
+                        "text/json": components["schemas"]["CodCustomerStatusDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/cod/customers/{userId}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CodResetRequest"];
+                    "text/json": components["schemas"]["CodResetRequest"];
+                    "application/*+json": components["schemas"]["CodResetRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CodCustomerStatusDto"];
+                        "application/json": components["schemas"]["CodCustomerStatusDto"];
+                        "text/json": components["schemas"]["CodCustomerStatusDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/comments": {
         parameters: {
             query?: never;
@@ -27207,6 +27291,18 @@ export interface components {
             /** Format: double */
             countedCash?: number;
             note?: string | null;
+        };
+        CodCustomerStatusDto: {
+            /** Format: int32 */
+            userId?: number;
+            /** Format: int32 */
+            refusals?: number;
+            /** Format: int32 */
+            refusalLimit?: number;
+            blocked?: boolean;
+        };
+        CodResetRequest: {
+            reason?: string | null;
         };
         CommentDetailsResponseDto: {
             /** Format: int32 */

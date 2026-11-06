@@ -34,6 +34,7 @@ namespace Checkout
         private readonly IMapper _mapper;
         private readonly string _orderCurrency;
         private readonly ICodAvailabilityPolicy _codAvailabilityPolicy;
+        private readonly ICodEligibility _codEligibility;
         private readonly IGiftAvailability _giftAvailability;
 
         private readonly ICouponCodeResolver _couponCodes;
@@ -68,6 +69,7 @@ namespace Checkout
             IMapper mapper,
             IOptions<StoreCurrencyOptions> storeCurrencyOptions,
             ICodAvailabilityPolicy codAvailabilityPolicy,
+            ICodEligibility codEligibility,
             IGiftAvailability giftAvailability,
             ICouponCodeResolver couponCodes,
             ILoyaltyService loyalty,
@@ -93,6 +95,7 @@ namespace Checkout
             _couponCodes = couponCodes;
             _giftAvailability = giftAvailability;
             _codAvailabilityPolicy = codAvailabilityPolicy;
+            _codEligibility = codEligibility;
             _orderCurrency = CurrencyPrecision.Normalize(storeCurrencyOptions.Value.BaseCurrency);
             _unitOfWork = unitOfWork;
             _redisService = redisService;
@@ -508,6 +511,7 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
             userId,
             session.CheckoutSessionId);
 
+    await ReconcileCodAsync(session);
     await _giftAvailability.MarkAsync(session);
     await _redisService.SetAsync(
         checkoutKey,
@@ -521,11 +525,13 @@ private async Task<CheckoutResultDto> BuildCheckoutAsync(
     if (core.PickupStore != null)
         return await OpenAtPickupAsync(session, core);
 
-    return BuildCheckoutResult(
+    var result = BuildCheckoutResult(
         session,
         userAddress,
         core,
         promotion);
+    ApplyCodToResult(result, session);
+    return result;
 }
         // s15v F&B 1b+: chưa có địa chỉ → null (phiên có thể mở ở chế độ nhận tại cửa hàng; giao tận nơi báo lỗi như trước)
         private async Task<UserAddress?> GetCheckoutAddressAsync()
@@ -820,6 +826,7 @@ private async Task<CheckoutResultDto>
             userId,
             session.CheckoutSessionId);
 
+    await ReconcileCodAsync(session);
     await _giftAvailability.MarkAsync(session);
     await _redisService.SetAsync(
         checkoutKey,
@@ -833,11 +840,13 @@ private async Task<CheckoutResultDto>
     if (core.PickupStore != null)
         return await OpenAtPickupAsync(session, core);
 
-    return BuildCheckoutResult(
+    var result = BuildCheckoutResult(
         session,
         userAddress,
         core,
         promotion);
+    ApplyCodToResult(result, session);
+    return result;
 }
 
     private CheckoutSession BuildCheckoutSession(
@@ -1151,6 +1160,8 @@ private async Task<CheckoutCoreResult> PaymentCoreAsync(List<ItemShippingOptionD
                     x.PaymentMethodType ==
                     PaymentMethodType.Online,
 
+                IsCod = x.PaymentMethodType == PaymentMethodType.Cod,
+
                 IsAvailable =
                     x.isActive &&
                     (x.PaymentMethodType != PaymentMethodType.Cod ||
@@ -1399,9 +1410,9 @@ private decimal CalculateSelectedShippingFee(
                 "Phương thức thanh toán hiện không khả dụng.");
         }
 
-        _codAvailabilityPolicy.EnsureAllowed(
-            paymentMethod,
-            session.UserAddress?.Country?.CountryCode);
+        if (paymentMethod.PaymentMethodType == PaymentMethodType.Cod
+            && await CodDecisionAsync(session) is { Available: false } cod)
+            throw new BadRequestException(cod.Reason!);
 
         ApplyPaymentMethod(session, paymentMethod);
 
@@ -1621,8 +1632,51 @@ private decimal CalculateSelectedShippingFee(
         return session;
     }
 
+    // COD theo đơn (design/cod.md): thị trường, hãng của mọi kiện đang chọn, hạn mức, khách bom hàng. Nhận tại cửa hàng không có COD.
+    private Task<CodDecision> CodDecisionAsync(CheckoutSession session) =>
+        session.FulfilmentMethod != FulfilmentMethod.Delivery
+            ? Task.FromResult(CodDecision.No(CodEligibilityRules.MarketMessage))
+            : _codEligibility.CheckAsync(
+                session.UserId,
+                session.UserAddress?.Country?.CountryCode,
+                CodEligibilityRules.SelectedProviders(session.Shipments),
+                session.TotalPromotionAppliedOrderPrice);
+
+    // Sau mỗi lần tính lại phiên: ghi lý do không cho COD; phiên đang chọn COD mà không còn hợp lệ (vượt hạn mức, đổi hãng…)
+    // → chuyển về phương thức online mặc định để khách không đặt được đơn COD sai luật.
+    private async Task ReconcileCodAsync(CheckoutSession session)
+    {
+        var cod = await CodDecisionAsync(session);
+        session.CodUnavailableReason = cod.Reason;
+        if (cod.Available)
+            return;
+        var methods = await _paymentMethodRepository.GetAllAsync();
+        if (methods.FirstOrDefault(x => x.Id == session.PaymentMethodId)?.PaymentMethodType != PaymentMethodType.Cod)
+            return;
+        var online = methods.FirstOrDefault(x =>
+            x.isActive && x.PaymentMethodType == PaymentMethodType.Online && PaymentMethodRules.IsForCheckout(x, session.FulfilmentMethod));
+        if (online != null)
+            ApplyPaymentMethod(session, online);
+    }
+
+    // Phương thức COD trong kết quả: dùng được hay không + lý do; đánh dấu phương thức đang chọn
+    private static void ApplyCodToResult(CheckoutResultDto result, CheckoutSession session)
+    {
+        result.PaymentMethodId = session.PaymentMethodId;
+        foreach (var method in result.PaymentMethods)
+        {
+            method.IsDefault = method.PaymentMethodId == session.PaymentMethodId;
+            if (method.IsCod)
+            {
+                method.IsAvailable = method.IsAvailable && session.CodUnavailableReason == null;
+                method.UnavailableReason = session.CodUnavailableReason;
+            }
+        }
+    }
+
     private async Task<CheckoutResultDto> SaveAndBuildResultAsync(CheckoutSession session)
     {
+        await ReconcileCodAsync(session);
         await _giftAvailability.MarkAsync(session);
         await _redisService.SetAsync(
             RedisKeys.CheckoutSession(session.UserId, session.CheckoutSessionId),
@@ -1669,9 +1723,11 @@ private decimal CalculateSelectedShippingFee(
                     Name = x.PaymentName,
                     Code = x.PaymentCode,
                     IsOnline = x.PaymentMethodType == PaymentMethodType.Online,
+                    IsCod = x.PaymentMethodType == PaymentMethodType.Cod,
                     IsAvailable = x.isActive &&
                         (x.PaymentMethodType != PaymentMethodType.Cod ||
-                         _codAvailabilityPolicy.IsAvailable(session.UserAddress?.Country?.CountryCode)),
+                         (_codAvailabilityPolicy.IsAvailable(session.UserAddress?.Country?.CountryCode) && session.CodUnavailableReason == null)),
+                    UnavailableReason = x.PaymentMethodType == PaymentMethodType.Cod ? session.CodUnavailableReason : null,
                     IsDefault = x.Id == session.PaymentMethodId
                 })
                 .ToList(),

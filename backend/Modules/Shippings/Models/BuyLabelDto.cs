@@ -38,7 +38,7 @@ public class LabelShipmentDetails
 {
     public Address FromAddress { get; set; } = null!;
     public Address ToAddress { get; set; } = null!;
-    // Tiền thu hộ (COD) theo tiền tệ order; 0 = không thu hộ
+    // Tổng tiền thu hộ (COD) các kiện, tiền tệ order; 0 = không thu hộ. Hãng tạo một đơn / kiện đọc LabelParcelDetails.CodAmount
     public decimal CodAmount { get; set; }
     public List<LabelParcelDetails> Parcels { get; set; } = [];
 }
@@ -53,6 +53,8 @@ public class LabelParcelDetails
     public decimal Height { get; set; }
     // Giá trị hàng trong kiện (khai báo bảo hiểm), tiền tệ order
     public decimal DeclaredValue { get; set; }
+    // Tiền hãng thu hộ ở kiện này (COD), tiền tệ order; 0 = không thu hộ
+    public decimal CodAmount { get; set; }
     public List<LabelItemDetails> Items { get; set; } = [];
 }
 

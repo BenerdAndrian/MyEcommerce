@@ -241,11 +241,19 @@ function CheckoutForm({ session }: { session: CheckoutSession }) {
                     !method.isAvailable && "cursor-not-allowed opacity-50",
                   )}
                 >
-                  <span className="font-semibold">{method.name}</span>
+                  <span className="space-y-1">
+                    <span className="block font-semibold">{method.name}</span>
+                    {/* COD: vì sao không dùng được (vượt hạn mức, kiện đi hãng không thu hộ…) */}
+                    {!method.isAvailable && method.unavailableReason ? (
+                      <span className="block text-xs font-normal text-muted-foreground">{method.unavailableReason}</span>
+                    ) : null}
+                  </span>
                   {!method.isAvailable ? (
-                    <Badge>Chưa hỗ trợ</Badge>
+                    <Badge>{method.unavailableReason ? "Không dùng được" : "Chưa hỗ trợ"}</Badge>
                   ) : method.isOnline ? (
                     <Badge tone="info">Trực tuyến</Badge>
+                  ) : method.isCod ? (
+                    <Badge tone="neutral">Trả khi nhận hàng</Badge>
                   ) : null}
                 </button>
               );

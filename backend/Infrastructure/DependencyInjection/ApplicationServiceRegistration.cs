@@ -387,6 +387,10 @@ public static class ApplicationServiceRegistration
         // COD theo thị trường + provider vận chuyển (section "Payments:Cod")
         services.Configure<CodOptions>(configuration.GetSection(CodOptions.SectionName));
         services.AddScoped<ICodAvailabilityPolicy, CodAvailabilityPolicy>();
+        // COD theo đơn: hãng từng kiện + hạn mức + khách bom hàng; số tiền thu theo kiện (design/cod.md)
+        services.AddScoped<ICodEligibility, CodEligibility>();
+        services.AddScoped<ICodRefusals, CodRefusals>();
+        services.AddScoped<ICodAmounts, CodAmounts>();
 
         // Currency: tiền tệ order (section "Store") + tỷ giá admin nhập (section "ExchangeRates")
         services.AddSingleton(TimeProvider.System);

@@ -37,6 +37,7 @@ public partial class OrderService : IOrderService
     private readonly IUserAddressRepository _userAddressRepository;
     private readonly IPaymentTransactionRepository _paymentTransactionRepository;
     private readonly ICodAvailabilityPolicy _codAvailabilityPolicy;
+    private readonly ICodEligibility _codEligibility;
     private readonly IStockRepository _stockRepository;
     private readonly IProvinceRepository _provinceRepository;
     private readonly IWardRepository _wardRepository;
@@ -80,6 +81,7 @@ public partial class OrderService : IOrderService
         IUserAddressRepository userAddressRepository,
         IPaymentTransactionRepository paymentTransactionRepository,
         ICodAvailabilityPolicy codAvailabilityPolicy,
+        ICodEligibility codEligibility,
         IStockRepository stockRepository,
         IProvinceRepository provinceRepository,
         IWardRepository wardRepository,
@@ -125,6 +127,7 @@ public partial class OrderService : IOrderService
         _userAddressRepository = userAddressRepository;
         _paymentTransactionRepository = paymentTransactionRepository;
         _codAvailabilityPolicy = codAvailabilityPolicy;
+        _codEligibility = codEligibility;
         _stockRepository = stockRepository;
         _provinceRepository = provinceRepository;
         _wardRepository = wardRepository;
@@ -274,10 +277,17 @@ public partial class OrderService : IOrderService
             // Không tin lựa chọn trong session: phương thức phải hợp cách nhận hàng; COD phải còn hỗ trợ cho địa chỉ giao
             if (!PaymentMethodRules.IsForCheckout(paymentMethod, session.FulfilmentMethod))
                 throw new BadRequestException("Phương thức thanh toán không dùng được với cách nhận hàng đã chọn. " + CheckoutChangedMessage);
-            if (session.FulfilmentMethod == FulfilmentMethod.Delivery)
-                _codAvailabilityPolicy.EnsureAllowed(
-                    paymentMethod,
-                    session.UserAddress!.Country?.CountryCode);
+            // COD (design/cod.md): kiểm lại đủ điều kiện lúc đặt — thị trường, hãng của mọi kiện, hạn mức, khách bom hàng
+            if (session.FulfilmentMethod == FulfilmentMethod.Delivery && paymentMethod.PaymentMethodType == PaymentMethodType.Cod)
+            {
+                var cod = await _codEligibility.CheckAsync(
+                    userId,
+                    session.UserAddress!.Country?.CountryCode,
+                    CodEligibilityRules.SelectedProviders(session.Shipments),
+                    session.TotalPromotionAppliedOrderPrice);
+                if (!cod.Available)
+                    throw new BadRequestException(cod.Reason + " " + CheckoutChangedMessage);
+            }
         }
 
         var shippingMethods = await _shipmentMethodRepository.GetAllAsync();
@@ -1738,7 +1748,9 @@ public partial class OrderService : IOrderService
             await _paymentMethodRepository.GetByIdAsync(payment.PaymentMethodId)
             ?? throw new NotFoundException("Không tìm thấy phương thức thanh toán của đơn hàng.");
 
-        _codAvailabilityPolicy.EnsureAllowed(paymentMethod, address.Country?.CountryCode);
+        // Đơn COD đổi địa chỉ: địa chỉ mới phải còn thuộc thị trường có COD
+        if (paymentMethod.PaymentMethodType == PaymentMethodType.Cod && !_codAvailabilityPolicy.IsAvailable(address.Country?.CountryCode))
+            throw new BadRequestException(CodEligibilityRules.MarketMessage);
 
         var lines = order.OrderItems
             .Where(x => !x.IsFreeLine)

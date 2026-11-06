@@ -190,7 +190,8 @@ public class GhnProvider : IShippingProvider, ICarrierFailedDeliveryActions
                 ServiceTypeFor(parcel.Weight),
                 parcel.DeclaredValue,
                 clientOrderCode: parcelRequest.ExternalShipmentId,
-                items: parcel.Items);
+                items: parcel.Items,
+                codAmount: parcel.CodAmount);
 
             GhnOrderData data;
 
@@ -349,7 +350,8 @@ public class GhnProvider : IShippingProvider, ICarrierFailedDeliveryActions
         int serviceTypeId,
         decimal declaredValue,
         string? clientOrderCode,
-        IReadOnlyCollection<LabelItemDetails>? items)
+        IReadOnlyCollection<LabelItemDetails>? items,
+        decimal codAmount = 0m)
     {
         if (string.IsNullOrWhiteSpace(to.ContactName) || string.IsNullOrWhiteSpace(to.ContactPhone))
             throw new InvalidOperationException("GHN cần tên và số điện thoại người nhận.");
@@ -374,7 +376,8 @@ public class GhnProvider : IShippingProvider, ICarrierFailedDeliveryActions
             ["height"] = Ceil(height),
             ["service_type_id"] = serviceTypeId,
             ["insurance_value"] = (long)Math.Min(MaxInsuranceValue, Math.Max(0m, Math.Round(declaredValue, 0))),
-            ["cod_amount"] = 0
+            // Tiền GHN thu hộ của kiện này (VND nguyên); 0 = không thu hộ (design/cod.md)
+            ["cod_amount"] = (long)Math.Max(0m, Math.Round(codAmount, 0))
         };
 
         // Luôn gửi địa chỉ kho thật: bỏ trống thì GHN lấy địa chỉ đăng ký của shop (sai điểm lấy hàng khi có

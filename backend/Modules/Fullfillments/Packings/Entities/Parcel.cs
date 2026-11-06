@@ -24,6 +24,9 @@ public class Parcel : Entity
 
     public bool IsManuallyAdjusted { get; set; }
     public ParcelStatus Status{set;get;}
+    // COD (design/cod.md): số tiền hãng thu hộ ở kiện này (mỗi kiện = một đơn của hãng), chốt ở lần mua vận đơn đầu
+    // (mua lại sau void dùng lại số này); null = không thu hộ / chưa chốt
+    public decimal? CodAmount { get; set; }
     public ICollection<ParcelItem> ParcelItems { get; set; }
         = new List<ParcelItem>();
 }

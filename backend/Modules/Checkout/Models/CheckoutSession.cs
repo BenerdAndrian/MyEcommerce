@@ -24,6 +24,8 @@ public class CheckoutSession
   public string? PickupContactPhone { get; set; }
   // s15v F&B 1b+: phiên tự mở ở nhận tại cửa hàng vì giao tận nơi không được (lý do cho khách); về giao tận nơi thành công → null
   public string? DeliveryUnavailableReason { get; set; }
+  // COD (design/cod.md): vì sao phiên này không được chọn COD (null = được); tính lại mỗi lần lưu phiên
+  public string? CodUnavailableReason { get; set; }
   public UserLocationSnapshot UserLocationSnapshot { set; get; } = null!;
 
   public List<CheckoutItem> CheckoutItems { get; set; } = [];

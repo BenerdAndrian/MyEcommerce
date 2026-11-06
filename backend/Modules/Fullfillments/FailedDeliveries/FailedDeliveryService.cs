@@ -31,7 +31,8 @@ public sealed class FailedDeliveryService(
     IWarehouseScope warehouseScope,
     ICurrentUserService currentUser,
     IUnitOfWork unitOfWork,
-    TimeProvider time) : IFailedDeliveryService
+    TimeProvider time,
+    ICodRefusals codRefusals) : IFailedDeliveryService
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -180,6 +181,10 @@ public sealed class FailedDeliveryService(
             // Đơn hoàn hết (không còn kiện đã giao) → trả lượt khuyến mại như hủy sau thanh toán; điểm đã dùng trả qua sự kiện Returned
             if (order.OrderFulfillmentStatus == OrderFulfillmentStatus.Returned && await promotionUsage.HasReservationsAsync(orderId))
                 await promotionUsage.ReleaseAllAsync(orderId, "Giao thất bại, hàng hoàn về shop");
+
+            // COD: khách không nhận hàng → một lần "bom hàng" (đủ CodRefusalLimit thì khách chỉ trả trước được; design/cod.md)
+            if (dto.Fault == FailedDeliveryFault.Customer && order.UserID is int customerId)
+                await codRefusals.RecordIfCodAsync(orderId, customerId, currentUser.UserId, cancellationToken);
 
             Record(orderId, null, FailedDeliveryActionType.Resolved, dto.Note?.Trim(),
                 new { dto.Fault, refund.Product, refund.Shipping, returnFee = fee });

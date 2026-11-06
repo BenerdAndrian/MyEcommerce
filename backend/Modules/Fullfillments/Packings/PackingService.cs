@@ -43,6 +43,9 @@ public partial class PackingService : IPackingService
     private readonly IVariantLookupService _variantLookup;
     // 2026-11-01: kiểm nghiệp vụ trước khi mua nhãn shipment after-sale (module after-sales cắm vào)
     private readonly IEnumerable<IAfterSaleLabelPurchaseGuard> _labelGuards;
+    // COD (design/cod.md): số tiền thu hộ của kiện + hãng nào thu hộ được
+    private readonly ICodAmounts _codAmounts;
+    private readonly ICodAvailabilityPolicy _codPolicy;
 
     public PackingService(
         IPackingRepository packingRepository,
@@ -66,9 +69,13 @@ public partial class PackingService : IPackingService
         IBusinessSettingsService businessSettings,
         IVariantLookupService variantLookup,
         IStorePickupLifecycle storePickupLifecycle,
-        IEnumerable<IAfterSaleLabelPurchaseGuard> labelGuards)
+        IEnumerable<IAfterSaleLabelPurchaseGuard> labelGuards,
+        ICodAmounts codAmounts,
+        ICodAvailabilityPolicy codPolicy)
     {
         _labelGuards = labelGuards;
+        _codAmounts = codAmounts;
+        _codPolicy = codPolicy;
         _storePickupLifecycle = storePickupLifecycle;
         _variantLookup = variantLookup;
         _businessSettings = businessSettings;
