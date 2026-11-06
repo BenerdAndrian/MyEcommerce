@@ -4902,6 +4902,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/cod/parcels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    state?: components["schemas"]["CodParcelState"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CodParcelDto"][];
+                        "application/json": components["schemas"]["CodParcelDto"][];
+                        "text/json": components["schemas"]["CodParcelDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/cod/parcels/{parcelId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    parcelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CodManualConfirmRequest"];
+                    "text/json": components["schemas"]["CodManualConfirmRequest"];
+                    "application/*+json": components["schemas"]["CodManualConfirmRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CodParcelDto"];
+                        "application/json": components["schemas"]["CodParcelDto"];
+                        "text/json": components["schemas"]["CodParcelDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/comments": {
         parameters: {
             query?: never;
@@ -27301,6 +27385,34 @@ export interface components {
             refusalLimit?: number;
             blocked?: boolean;
         };
+        CodManualConfirmRequest: {
+            /** Format: double */
+            amount?: number;
+            reference?: string | null;
+            reason?: string | null;
+        };
+        CodParcelDto: {
+            /** Format: int32 */
+            parcelId?: number;
+            /** Format: int32 */
+            orderId?: number;
+            trackingNumber?: string | null;
+            providerCode?: string | null;
+            /** Format: double */
+            codAmount?: number;
+            /** Format: date-time */
+            collectedAt?: string | null;
+            /** Format: date-time */
+            transferredAt?: string | null;
+            /** Format: double */
+            transferredAmount?: number | null;
+            reviewReason?: string | null;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        CodParcelState: 0 | 1 | 2;
         CodResetRequest: {
             reason?: string | null;
         };

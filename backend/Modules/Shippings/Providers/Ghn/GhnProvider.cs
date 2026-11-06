@@ -666,6 +666,12 @@ public class GhnOrderDetail
     [JsonPropertyName("status")] public string? Status { get; set; }
     [JsonPropertyName("shop_id")] public long ShopId { get; set; }
     [JsonPropertyName("updated_date")] public DateTime? UpdatedDate { get; set; }
+    // Thu hộ (COD): số tiền, đã thu / đã chuyển về shop + ngày (null hoặc 0001-01-01 = chưa)
+    [JsonPropertyName("cod_amount")] public decimal CodAmount { get; set; }
+    [JsonPropertyName("is_cod_collected")] public bool IsCodCollected { get; set; }
+    [JsonPropertyName("cod_collect_date")] public DateTime? CodCollectDate { get; set; }
+    [JsonPropertyName("is_cod_transferred")] public bool IsCodTransferred { get; set; }
+    [JsonPropertyName("cod_transfer_date")] public DateTime? CodTransferDate { get; set; }
 }
 
 public class GhnCancelResult

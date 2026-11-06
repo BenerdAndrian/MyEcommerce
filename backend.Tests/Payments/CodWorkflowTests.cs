@@ -14,9 +14,10 @@ public class CodWorkflowTests
     private const int VnPayMethodId = 2;
 
     // Hãng giả của harness có mã "EasyPost" → cấu hình nó là hãng thu hộ
-    private static async Task<AppHarness> CodAppAsync()
+    internal static async Task<AppHarness> CodAppAsync(Action<IServiceCollection>? services = null)
     {
-        var app = new AppHarness(new Dictionary<string, string?> { ["Payments:Cod:ShippingProviders:0"] = "EasyPost" });
+        var config = new Dictionary<string, string?> { ["Payments:Cod:ShippingProviders:0"] = "EasyPost" };
+        var app = services == null ? new AppHarness(config) : AppHarness.WithServices(config, services);
         await using (var db = app.CreateDbContext())
             await TestFixtures.AddShippingConfigAsync(db);
         // Hàng mẫu đắt hơn hạn mức mặc định 5 triệu: bỏ hạn mức (test hạn mức đặt lại riêng)
@@ -32,6 +33,25 @@ public class CodWorkflowTests
         app.ActAs(1, "Admin");
         await app.RunAsync(sp => sp.GetRequiredService<IBusinessSettingsService>().UpdateAsync(key, value, "test COD"));
         app.ActAs(CustomerId, "Customer");
+    }
+
+    // Đơn COD (giỏ seed: variant 1 + 2), admin xác nhận, đóng gói, mua vận đơn → (đơn, shipment, mã vận đơn)
+    internal static async Task<(int OrderId, int ShipmentId, string TrackingNumber)> LabelledCodOrderAsync(AppHarness app)
+    {
+        await app.RunAsync(sp => sp.GetRequiredService<ICartService>().SelectCartItemsAsync([1, 2], []));
+        var checkout = await app.RunAsync(sp => Checkout(sp).CheckoutMyCartAsync());
+        Assert.Equal(CodMethodId, checkout.PaymentMethodId);
+        var placed = await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().PlaceOrderAsync(checkout.CheckoutSessionId.ToString()));
+        await app.ActAsAdminOperatorAsync(1);
+        await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().ConfirmOrderAsync(placed.OrderId));
+        var shipmentId = (await app.RunAsync(sp => Packing(sp).GetShipmentsAsync(placed.OrderId, 1, default))).Single().ShipmentId;
+        await app.RunAsync(sp => Packing(sp).ConfirmPackingShipmentAsync(shipmentId, default));
+        var rates = await app.RunAsync(sp => Packing(sp).GetRatesAsync(shipmentId, default));
+        await app.RunAsync(sp => Packing(sp).BuyLabelAsync(shipmentId, rates.AvailableRates!.Rates.OrderBy(x => x.Rate).First().RateId, default));
+        await using var db = app.CreateDbContext();
+        var tracking = await db.Set<OrderWarehouseShipmentParcelProvider>().AsNoTracking()
+            .Where(x => x.Parcel.OrderWarehouseShipmentId == shipmentId).Select(x => x.TrackingNumber!).FirstAsync();
+        return (placed.OrderId, shipmentId, tracking);
     }
 
     [Fact]

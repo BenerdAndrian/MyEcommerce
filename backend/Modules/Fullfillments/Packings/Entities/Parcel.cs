@@ -27,6 +27,17 @@ public class Parcel : Entity
     // COD (design/cod.md): số tiền hãng thu hộ ở kiện này (mỗi kiện = một đơn của hãng), chốt ở lần mua vận đơn đầu
     // (mua lại sau void dùng lại số này); null = không thu hộ / chưa chốt
     public decimal? CodAmount { get; set; }
+    // Đối soát tiền thu hộ (CodReconcile): hãng đã thu / đã chuyển về (số tiền) / cần kiểm tra (lệch tiền) / lần hỏi kế tiếp;
+    // Admin xác nhận tay → ai + lý do
+    public DateTime? CodCollectedAt { get; set; }
+    public DateTime? CodTransferredAt { get; set; }
+    public decimal? CodTransferredAmount { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(300)]
+    public string? CodReviewReason { get; set; }
+    public DateTime? CodNextCheckAt { get; set; }
+    public int? CodConfirmedByUserId { get; set; }
+    [System.ComponentModel.DataAnnotations.MaxLength(500)]
+    public string? CodConfirmNote { get; set; }
     public ICollection<ParcelItem> ParcelItems { get; set; }
         = new List<ParcelItem>();
 }

@@ -52,6 +52,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/invoices", label: "Hóa đơn điện tử", icon: FileText, roles: ["Admin", "Accountant"] },
   { href: "/admin/invoices/issuer", label: "Hồ sơ người bán", icon: BadgeCheck, roles: ["Admin", "Accountant"] },
   { href: "/admin/payments", label: "Đối soát thanh toán", icon: CreditCard, roles: ["Admin"] },
+  { href: "/admin/payments/cod", label: "Thu hộ (COD)", icon: CreditCard, roles: ["Admin"] },
   { href: "/admin/fulfillment", label: "Đóng gói", icon: PackageCheck, roles: ["Admin", "Warehouse"] },
   { href: "/admin/warehouses", label: "Kho", icon: Warehouse, roles: ["Admin"] },
   { href: "/admin/inventory", label: "Tồn kho", icon: Boxes, roles: ["Admin", "Warehouse"] },

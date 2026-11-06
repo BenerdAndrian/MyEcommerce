@@ -505,6 +505,11 @@ public static class ApplicationServiceRegistration
         services.AddScoped<ICarrierTrackingSource, GhnTrackingSource>();
         services.AddScoped<ITrackingReconcileService, TrackingReconcileService>();
         if (workersEnabled) services.AddHostedService<TrackingReconcileWorker>();
+        // COD: đối soát tiền hãng thu hộ chuyển về (chỉ đọc ở hãng; Payments:Cod:Reconcile)
+        services.Configure<CodReconcileOptions>(configuration.GetSection(CodReconcileOptions.SectionName));
+        services.AddScoped<ICarrierCodSource, GhnCodSource>();
+        services.AddScoped<ICodReconcileService, CodReconcileService>();
+        if (workersEnabled) services.AddHostedService<CodReconcileWorker>();
         // Label quá hạn mà hãng chưa lấy hàng → báo kho + Admin (BusinessSettings Shipping.PickupDelayAlertHours, 0 = tắt)
         services.AddScoped<IShipmentPickupDelayService, ShipmentPickupDelayService>();
         if (workersEnabled) services.AddHostedService<ShipmentPickupDelayWorker>();
