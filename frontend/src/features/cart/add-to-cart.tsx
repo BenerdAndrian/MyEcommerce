@@ -9,9 +9,12 @@ import { QuantityStepper } from "@/components/common/quantity-stepper";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { useRequireLogin } from "@/features/auth/login-required";
+import { useAddresses } from "@/features/account/address-api";
 import { useSession } from "@/features/auth/session-context";
 import type { ProductSummary, ProductVariant } from "@/features/catalog/types";
+import { variantStockState } from "@/features/catalog/variant-selection";
 import { buyNowHref } from "@/features/checkout/buy-now";
+import { checkoutKey, createBuyNowCheckout } from "@/features/checkout/checkout-api";
 import { bumpUnseen } from "@/features/layout/unseen-badges";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
@@ -26,18 +29,22 @@ const ADDED_NOTICE_MS = 4000;
 // - Khách chưa đăng nhập: thêm vào giỏ lưu trên trình duyệt (GuestSync chuyển vào tài khoản sau khi đăng nhập);
 //   "Mua ngay" hiện hộp thoại cần đăng nhập.
 // - Khách hàng đã đăng nhập: POST /api/Cart/items; "Mua ngay" tạo phiên thanh toán riêng cho đúng biến thể này
-//   (trang /checkout?buyNow=… gọi POST /api/Checkout/{variantId}), không đụng tới giỏ.
+//   (POST /api/Checkout/{variantId}, không đụng tới giỏ) NGAY TẠI TRANG SẢN PHẨM: lỗi (hết hàng, thiếu cấu hình…) hiện
+//   ở đây, thành công mới sang /checkout?session=…. Chưa có địa chỉ → sang /checkout?buyNow=… để thêm địa chỉ trước.
+// - Phiên bản hết hàng: khóa cả hai nút; chỉ còn ở cửa hàng: báo trước là chỉ nhận tại cửa hàng.
 // - "Trong giỏ đã có N" đọc từ giỏ hiện tại (không giữ trạng thái cũ) → xóa khỏi giỏ thì dòng này cũng mất.
 export function AddToCart({
   product,
   variant,
   optionLabels,
   disabled,
+  children,
 }: {
   product: ProductSummary;
   variant: ProductVariant | null;
   optionLabels: string[];
   disabled?: boolean;
+  children?: (quantity: number) => React.ReactNode;
 }) {
   const { user } = useSession();
   const requireLogin = useRequireLogin();
@@ -49,6 +56,7 @@ export function AddToCart({
   const isCustomer = user !== null && hasRole(user.roles, "Customer");
   const staffOnly = user !== null && !isCustomer;
   const cart = useCart(isCustomer);
+  const addresses = useAddresses(isCustomer);
   const guestItems = guestCart.use();
   const variantId = variant?.productVariantID ?? null;
   const inCart =
@@ -80,11 +88,36 @@ export function AddToCart({
     },
   });
 
+  const buyNow = useMutation({
+    mutationFn: () => createBuyNowCheckout({ productVariantId: variantId!, quantity }),
+    onSuccess: (created) => {
+      queryClient.setQueryData(checkoutKey(created.checkoutSessionId), created);
+      router.push(`/checkout?session=${created.checkoutSessionId}`);
+    },
+  });
+
   const canBuy = variant !== null && !disabled && !staffOnly;
+  const stockState = variant ? variantStockState(variant) : null;
+
+  function startBuyNow() {
+    if (user === null) {
+      requireLogin("Đăng nhập để mua ngay sản phẩm này.");
+      return;
+    }
+    if (variantId === null) return;
+    add.reset();
+    // Chưa có địa chỉ (hoặc chưa tải xong): trang thanh toán cho thêm địa chỉ rồi mới tạo phiên
+    if ((addresses.data?.length ?? 0) === 0) {
+      router.push(buyNowHref({ productVariantId: variantId, quantity }));
+      return;
+    }
+    buyNow.mutate();
+  }
 
   function addToCart() {
     if (!variant) return;
     add.reset();
+    buyNow.reset();
     if (user === null) {
       guestCart.set((items) =>
         addGuestItem(items, {
@@ -114,25 +147,22 @@ export function AddToCart({
           </Link>
         ) : null}
       </div>
+      {children?.(quantity)}
       <div className="grid gap-2 sm:grid-cols-2">
         <Button size="lg" variant="outline" disabled={!canBuy} loading={add.isPending} onClick={addToCart}>
           <ShoppingBag /> {disabled ? "Tạm hết hàng" : "Thêm vào giỏ"}
         </Button>
-        <Button
-          size="lg"
-          disabled={!canBuy}
-          onClick={() => {
-            if (user === null) {
-              requireLogin("Đăng nhập để mua ngay sản phẩm này.");
-              return;
-            }
-            // Trang thanh toán tạo phiên mua ngay (kèm bước thêm địa chỉ nếu chưa có)
-            if (variantId !== null) router.push(buyNowHref({ productVariantId: variantId, quantity }));
-          }}
-        >
+        <Button size="lg" disabled={!canBuy} loading={buyNow.isPending} onClick={startBuyNow}>
           <Zap /> Mua ngay
         </Button>
       </div>
+      {stockState === "outOfStock" ? (
+        <p className="text-sm text-muted-foreground">Phiên bản này tạm hết hàng, vui lòng chọn phiên bản khác.</p>
+      ) : stockState === "pickupOnly" ? (
+        <Alert tone="warning" title="Phiên bản này hiện chỉ nhận tại cửa hàng">
+          Hàng chỉ còn ở cửa hàng nên chưa giao tận nơi được; khi đặt, bạn chọn cửa hàng để đến nhận.
+        </Alert>
+      ) : null}
       {staffOnly ? (
         <p className="text-xs text-muted-foreground">Tài khoản nhân viên không mua hàng trên cửa hàng.</p>
       ) : null}
@@ -144,6 +174,7 @@ export function AddToCart({
         </Alert>
       ) : null}
       {add.isError ? <Alert tone="danger" title={errorMessage(add.error)} /> : null}
+      {buyNow.isError ? <Alert tone="danger" title={errorMessage(buyNow.error)} /> : null}
     </div>
   );
 }

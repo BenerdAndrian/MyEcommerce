@@ -3,11 +3,22 @@
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { ProductImage } from "./product-image";
+import { useSelectedVariant } from "./selected-variant";
 import type { ProductImage as ProductImageData } from "./types";
+import { imageIndexForVariant } from "./variant-selection";
 
-// Bộ ảnh trang chi tiết: ảnh lớn + dải ảnh nhỏ (dọc trên màn rộng, ngang trên điện thoại)
+// Bộ ảnh trang chi tiết: ảnh lớn + dải ảnh nhỏ (dọc trên màn rộng, ngang trên điện thoại).
+// Khách chọn phiên bản có ảnh riêng → nhảy sang ảnh đó; phiên bản chỉ có ảnh chung → giữ ảnh đang xem.
 export function ProductGallery({ images, name }: { images: ProductImageData[]; name: string }) {
-  const [active, setActive] = useState(0);
+  const variantId = useSelectedVariant()?.variantId ?? null;
+  const [active, setActive] = useState(() => imageIndexForVariant(images, variantId) ?? 0);
+  // Đổi phiên bản → chỉnh ảnh ngay trong lần vẽ (mẫu "state theo prop" của React, không cần effect)
+  const [shownFor, setShownFor] = useState(variantId);
+  if (shownFor !== variantId) {
+    setShownFor(variantId);
+    const index = imageIndexForVariant(images, variantId);
+    if (index !== null) setActive(index);
+  }
   const current = images[active];
 
   return (

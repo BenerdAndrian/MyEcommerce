@@ -42,6 +42,10 @@ public class ProductVariantProfile : Profile
             opt => opt.MapFrom(src => src.ProductVariantValues.Select(x =>
                x.OptionValueID
                 ).ToList())
-        );
+        )
+        // Còn hàng theo phiên bản: ProductVariantService gán từ IVariantPurchaseAvailability (không có trên entity)
+        .ForMember(x => x.OnStock, opt => opt.Ignore())
+        .ForMember(x => x.DeliveryAvailable, opt => opt.Ignore())
+        .ForMember(x => x.PickupAvailable, opt => opt.Ignore());
     }
 }

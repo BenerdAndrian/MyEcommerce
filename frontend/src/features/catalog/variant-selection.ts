@@ -71,6 +71,24 @@ export function selectValue(
   return best ? selectionOf(best, options) : next;
 }
 
+// Trạng thái mua của phiên bản đang chọn: giao tận nơi được / chỉ nhận tại cửa hàng / hết hàng
+export type VariantStockState = "delivery" | "pickupOnly" | "outOfStock";
+
+export function variantStockState(variant: Pick<ProductVariant, "onStock" | "deliveryAvailable">): VariantStockState {
+  if (!variant.onStock) return "outOfStock";
+  return variant.deliveryAvailable ? "delivery" : "pickupOnly";
+}
+
+// Ảnh của phiên bản trong bộ ảnh (ảnh riêng đầu tiên); phiên bản không có ảnh riêng → null (giữ ảnh đang xem)
+export function imageIndexForVariant(
+  images: { productVariantId: number | null }[],
+  variantId: number | null,
+): number | null {
+  if (variantId === null) return null;
+  const index = images.findIndex((image) => image.productVariantId === variantId);
+  return index >= 0 ? index : null;
+}
+
 // Tên phiên bản để hiển thị: giá trị tùy chọn theo thứ tự nhóm (vd. "Xanh · 256GB"); không có tùy chọn → SKU
 export function variantLabel(variant: ProductVariant, options: ProductOption[]): string {
   const values = [...options]

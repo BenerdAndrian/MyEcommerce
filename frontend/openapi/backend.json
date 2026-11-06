@@ -4244,6 +4244,29 @@
         }
       }
     },
+    "/api/Checkout/{checkoutSessionId}/voucher-options": {
+      "get": {
+        "tags": [
+          "Checkout"
+        ],
+        "parameters": [
+          {
+            "name": "checkoutSessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/Checkout/{checkoutSessionId}/loyalty-points": {
       "get": {
         "tags": [
@@ -8116,6 +8139,38 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Inventory/{id}/movements": {
+      "get": {
+        "tags": [
+          "Inventory"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "take",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
             }
           }
         ],
@@ -15352,6 +15407,57 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/promotions/product-offers": {
+      "get": {
+        "tags": [
+          "ProductOffer"
+        ],
+        "parameters": [
+          {
+            "name": "productIds",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductOfferDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductOfferDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductOfferDto"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -26857,6 +26963,12 @@
             "type": "string",
             "nullable": true
           },
+          "barcode": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "nullable": true
+          },
           "initialStocks": {
             "type": "array",
             "items": {
@@ -27119,6 +27231,12 @@
             "type": "integer",
             "format": "int32",
             "nullable": true
+          },
+          "giftMode": {
+            "$ref": "#/components/schemas/GiftMode"
+          },
+          "giftRepeatPerMultiple": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -27914,6 +28032,15 @@
         },
         "additionalProperties": false
       },
+      "GiftMode": {
+        "enum": [
+          0,
+          1,
+          2
+        ],
+        "type": "integer",
+        "format": "int32"
+      },
       "GoodsReceiptLineInputDto": {
         "type": "object",
         "properties": {
@@ -28487,6 +28614,107 @@
             "minLength": 0,
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "OfferConditionDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/PromotionRuleType"
+          },
+          "operator": {
+            "$ref": "#/components/schemas/PromotionOperator"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OfferDto": {
+        "type": "object",
+        "properties": {
+          "promotionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "nullable": true
+          },
+          "logic": {
+            "$ref": "#/components/schemas/RuleLogicalOperator"
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferConditionDto"
+            },
+            "nullable": true
+          },
+          "rewards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferRewardDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "OfferRewardDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/PromotionRewardTypes"
+          },
+          "applicationScope": {
+            "$ref": "#/components/schemas/RewardApplicationScope"
+          },
+          "value": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "maxDiscount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "giftName": {
+            "type": "string",
+            "nullable": true
+          },
+          "giftQuantity": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "giftMode": {
+            "$ref": "#/components/schemas/GiftMode"
+          },
+          "giftRepeatPerMultiple": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -30047,6 +30275,23 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProductAddOnChoiceUpsertDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProductOfferDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferDto"
             },
             "nullable": true
           }
@@ -32979,6 +33224,9 @@
     },
     {
       "name": "ProductImage"
+    },
+    {
+      "name": "ProductOffer"
     },
     {
       "name": "ProductOption"

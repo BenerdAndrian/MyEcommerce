@@ -45,6 +45,13 @@ public class PackagingSpecRepository
         IReadOnlyCollection<int>? addOnIds = null,
         int lineQuantity = 0)
     {
+        // Sản phẩm của variant lấy từ DB, không tin caller: phân bổ kho giao hàng gửi ProductId = 0 → trước đây spec cấp
+        // sản phẩm không bao giờ khớp ("chưa được cấu hình thông số đóng gói" dù sản phẩm đã có spec chung)
+        productId = await _storeDbContext.Set<ProductVariants>()
+            .Where(x => x.Id == productVariantId)
+            .Select(x => (int?)x.ProductID)
+            .FirstOrDefaultAsync() ?? productId;
+
         var normal = await GetNormalUnitSpecAsync(productVariantId, productId);
 
         var (scopeIds, scopeQuantity) = _packagingScope.For(productVariantId);

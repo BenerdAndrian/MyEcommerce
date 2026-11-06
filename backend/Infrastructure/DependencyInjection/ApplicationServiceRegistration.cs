@@ -482,6 +482,8 @@ public static class ApplicationServiceRegistration
         // s15v CC1d: hủy đơn nhận tại cửa hàng chưa giao (hết hạn / cửa hàng hủy) + hoàn tiền (module Stores gọi)
         services.AddScoped<IStorePickupCancellation, StorePickupCancellation>();
         services.AddScoped<IWarehouseAllocationService, WarehouseAllocationService>();
+        // Trang sản phẩm: từng phiên bản giao được / chỉ nhận tại cửa hàng / hết hàng
+        services.AddScoped<IVariantPurchaseAvailability, VariantPurchaseAvailability>();
         services.AddScoped<IWarehouseShippingMethodRepository, WarehouseShippingMethodRepository>();
         services.AddScoped<IShippingSystemConfigRepository, ShippingSystemConfigRepository>();
         services.AddScoped<IShippingMethodService, ShippingMethodService>();

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ProductOption, ProductVariant } from "./types";
-import { initialSelection, isValueAvailable, resolveVariant, selectValue, variantLabel } from "./variant-selection";
+import {
+  imageIndexForVariant,
+  initialSelection,
+  isValueAvailable,
+  resolveVariant,
+  selectValue,
+  variantLabel,
+  variantStockState,
+} from "./variant-selection";
 
 // Giống dữ liệu backend: iPhone có Màu (1 Đen, 2 Xanh) × Dung lượng (3 128GB, 4 256GB), chỉ 2 tổ hợp được bán
 const options: ProductOption[] = [
@@ -30,6 +38,9 @@ const variant = (id: number, values: number[], price: number): ProductVariant =>
   price,
   soldQuantity: 0,
   optionValues: values,
+  onStock: true,
+  deliveryAvailable: true,
+  pickupAvailable: false,
 });
 const variants = [variant(1, [1, 3], 18_990_000), variant(2, [2, 4], 20_990_000)];
 
@@ -64,11 +75,49 @@ describe("variant selection", () => {
 describe("variantLabel", () => {
   it("giá trị tùy chọn theo thứ tự nhóm, không có thì SKU", () => {
     const options = [
-      { productOptionID: 2, name: "Dung lượng", sortOrder: 2, values: [{ optionValueID: 20, value: "256GB", sortOrder: 1 }] },
+      {
+        productOptionID: 2,
+        name: "Dung lượng",
+        sortOrder: 2,
+        values: [{ optionValueID: 20, value: "256GB", sortOrder: 1 }],
+      },
       { productOptionID: 1, name: "Màu", sortOrder: 1, values: [{ optionValueID: 10, value: "Xanh", sortOrder: 1 }] },
     ];
-    const variant = { productVariantID: 1, productID: 1, sku: "SKU-1", price: 1, soldQuantity: 0, optionValues: [20, 10] };
+    const variant = {
+      productVariantID: 1,
+      productID: 1,
+      sku: "SKU-1",
+      price: 1,
+      soldQuantity: 0,
+      optionValues: [20, 10],
+      onStock: true,
+      deliveryAvailable: true,
+      pickupAvailable: false,
+    };
     expect(variantLabel(variant, options)).toBe("Xanh · 256GB");
     expect(variantLabel({ ...variant, optionValues: [] }, options)).toBe("SKU-1");
+  });
+});
+
+describe("variantStockState", () => {
+  it("hết hàng / chỉ nhận tại cửa hàng / giao được", () => {
+    expect(variantStockState({ onStock: false, deliveryAvailable: false })).toBe("outOfStock");
+    expect(variantStockState({ onStock: true, deliveryAvailable: false })).toBe("pickupOnly");
+    expect(variantStockState({ onStock: true, deliveryAvailable: true })).toBe("delivery");
+  });
+});
+
+describe("imageIndexForVariant", () => {
+  const images = [
+    { productVariantId: null },
+    { productVariantId: 7 },
+    { productVariantId: 9 },
+    { productVariantId: 7 },
+  ];
+  it("ảnh riêng đầu tiên của phiên bản; không có ảnh riêng hoặc chưa chọn → null (giữ ảnh đang xem)", () => {
+    expect(imageIndexForVariant(images, 7)).toBe(1);
+    expect(imageIndexForVariant(images, 9)).toBe(2);
+    expect(imageIndexForVariant(images, 8)).toBeNull();
+    expect(imageIndexForVariant(images, null)).toBeNull();
   });
 });

@@ -34,7 +34,8 @@ public class ProductImageController : ControllerBase
     [HttpPatch("{productID}/{productImageID}/primary")]
     public async Task<IActionResult> ChangePrimaryImg(int productID, int productImageID)
     {
-        await _imageService.ChangePrimaryImageAsync(productID, productImageID);
+        // Tham số đặt tên: hàm nhận (ảnh, sản phẩm); trước đây truyền ngược → "Không tìm thấy ảnh sản phẩm"
+        await _imageService.ChangePrimaryImageAsync(productImageId: productImageID, productId: productID);
         return NoContent();
     }
     [Authorize(Roles = "Admin")]

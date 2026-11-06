@@ -17,4 +17,10 @@ public class GetProductVariantResponseDto
     public bool IsActive { get; set; }
 
     public List<int> OptionValues { get; set; } = new();
+
+    // Mua online được theo cách nào (VariantPurchaseAvailability): còn hàng ở kho giao hàng / ở cửa hàng nhận đơn.
+    // OnStock = một trong hai; trang sản phẩm khóa nút mua khi false (trước đây chỉ biết khi vào trang thanh toán)
+    public bool OnStock { get; set; }
+    public bool DeliveryAvailable { get; set; }
+    public bool PickupAvailable { get; set; }
 }

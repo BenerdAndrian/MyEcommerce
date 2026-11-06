@@ -4468,6 +4468,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/Checkout/{checkoutSessionId}/voucher-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    checkoutSessionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/Checkout/{checkoutSessionId}/loyalty-points": {
         parameters: {
             query?: never;
@@ -8474,6 +8509,43 @@ export interface paths {
         get: {
             parameters: {
                 query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/Inventory/{id}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    take?: number;
+                };
                 header?: never;
                 path: {
                     id: number;
@@ -16110,6 +16182,45 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/promotions/product-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    productIds?: number[];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProductOfferDto"][];
+                        "application/json": components["schemas"]["ProductOfferDto"][];
+                        "text/json": components["schemas"]["ProductOfferDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -27177,6 +27288,7 @@ export interface components {
             /** Format: double */
             price?: number | null;
             sku?: string | null;
+            barcode?: string | null;
             initialStocks?: components["schemas"]["InitialStockDto"][] | null;
             options?: components["schemas"]["CreateProductOptionDto"][] | null;
             attributes?: components["schemas"]["CreateProductAttributeDto"][] | null;
@@ -27244,6 +27356,8 @@ export interface components {
             productId?: number | null;
             /** Format: int32 */
             quantity?: number | null;
+            giftMode?: components["schemas"]["GiftMode"];
+            giftRepeatPerMultiple?: boolean;
         };
         CreatePromotionRuleDto: {
             promotionRuleType?: components["schemas"]["PromotionRuleType"];
@@ -27494,6 +27608,11 @@ export interface components {
             initialStocks?: components["schemas"]["InitialStockDto"][] | null;
             attributes?: components["schemas"]["CreateProductAttributeDto"][] | null;
         };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        GiftMode: 0 | 1 | 2;
         GoodsReceiptLineInputDto: {
             /** Format: int32 */
             purchaseOrderLineId?: number;
@@ -27678,6 +27797,37 @@ export interface components {
             tableId?: number;
             overrideReservationHold?: boolean;
             reservationOverrideReason?: string | null;
+        };
+        OfferConditionDto: {
+            type?: components["schemas"]["PromotionRuleType"];
+            operator?: components["schemas"]["PromotionOperator"];
+            /** Format: double */
+            value?: number;
+        };
+        OfferDto: {
+            /** Format: int32 */
+            promotionId?: number;
+            name?: string | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            scope?: string | null;
+            variantIds?: number[] | null;
+            logic?: components["schemas"]["RuleLogicalOperator"];
+            conditions?: components["schemas"]["OfferConditionDto"][] | null;
+            rewards?: components["schemas"]["OfferRewardDto"][] | null;
+        };
+        OfferRewardDto: {
+            type?: components["schemas"]["PromotionRewardTypes"];
+            applicationScope?: components["schemas"]["RewardApplicationScope"];
+            /** Format: double */
+            value?: number | null;
+            /** Format: double */
+            maxDiscount?: number | null;
+            giftName?: string | null;
+            /** Format: int32 */
+            giftQuantity?: number | null;
+            giftMode?: components["schemas"]["GiftMode"];
+            giftRepeatPerMultiple?: boolean;
         };
         OpenDineInSessionDto: {
             /** Format: int32 */
@@ -28183,6 +28333,11 @@ export interface components {
             /** Format: int32 */
             sortOrder?: number | null;
             choices?: components["schemas"]["ProductAddOnChoiceUpsertDto"][] | null;
+        };
+        ProductOfferDto: {
+            /** Format: int32 */
+            productId?: number;
+            offers?: components["schemas"]["OfferDto"][] | null;
         };
         /**
          * Format: int32

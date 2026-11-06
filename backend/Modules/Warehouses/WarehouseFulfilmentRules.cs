@@ -12,4 +12,9 @@ public static class WarehouseFulfilmentRules
     private static readonly Func<Warehouse, bool> Compiled = AcceptsOnlineOrders.Compile();
 
     public static bool CanFulfilOnlineOrders(Warehouse warehouse) => Compiled(warehouse);
+
+    // Giao tận nơi từ kho: nhận đơn online VÀ có ít nhất một phương thức vận chuyển dùng được
+    // (kho cửa hàng chỉ bán tại quầy / nhận tại chỗ không vào phương án giao hàng). Một luật cho phân bổ kho và trang sản phẩm.
+    public static bool CanShipOnlineOrders(Warehouse warehouse, IReadOnlySet<int> warehousesWithShippingMethods) =>
+        CanFulfilOnlineOrders(warehouse) && warehousesWithShippingMethods.Contains(warehouse.Id);
 }

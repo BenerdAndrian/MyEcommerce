@@ -34,7 +34,7 @@ public class WarehouseAllocationService
         // hàng của sản phẩm kho đó có tồn, dù kho khác dư hàng. Kho bị loại không có trong dictionary → bỏ qua tồn của nó.
         var shippable = await _warehouseShippingMethods.GetWarehouseIdsWithEligibleMethodsAsync(ids);
         return warehouses
-            .Where(x => WarehouseFulfilmentRules.CanFulfilOnlineOrders(x) && shippable.Contains(x.Id))
+            .Where(x => WarehouseFulfilmentRules.CanShipOnlineOrders(x, shippable))
             .ToDictionary(
             x => x.Id,
             x => _mapper.Map<WarehouseResponseDto>(x));
@@ -53,13 +53,16 @@ public class WarehouseAllocationService
         if (fullStockPlans.Any())
             return fullStockPlans;
 
-        var partialStockWarehouses =
+        var (partialStockWarehouses, stockOutsideShippingWarehouses) =
             await FindWarehouseWithPartialStockAsync(items, stockCredit);
 
         if (!partialStockWarehouses.Any())
         {
-            throw new BadRequestException(
-                "Hiện số lượng hàng trong kho chưa thể đáp ứng với order của bạn.");
+            // Còn hàng nhưng chỉ ở kho không giao tận nơi (vd. kho cửa hàng chưa bật vận chuyển): nói rõ lý do,
+            // checkout dùng câu này làm lý do khi chuyển sang nhận tại cửa hàng
+            throw new BadRequestException(stockOutsideShippingWarehouses
+                ? StockOnlyAtNonShippingWarehouseMessage
+                : "Hiện số lượng hàng trong kho chưa thể đáp ứng với order của bạn.");
         }
 
         var fulfillmentPlans =
@@ -159,7 +162,10 @@ public class WarehouseAllocationService
         return result;
     }
 
-    private async Task<List<FullFillWarehouse>>
+    public const string StockOnlyAtNonShippingWarehouseMessage =
+        "Sản phẩm hiện chỉ còn hàng ở kho chưa hỗ trợ giao tận nơi (cửa hàng), nên tạm thời chỉ nhận tại cửa hàng được.";
+
+    private async Task<(List<FullFillWarehouse> Warehouses, bool StockOutsideShippingWarehouses)>
         FindWarehouseWithPartialStockAsync(
             List<OrderItemDto> items,
             StockCredit stockCredit)
@@ -178,6 +184,8 @@ public class WarehouseAllocationService
 
         var warehouses =
             await LoadWarehousesAsync(stocks.Select(x => x.WarehouseID));
+        var stockOutsideShippingWarehouses = stocks.Any(x =>
+            stockCredit.AvailableFor(x) > 0 && !warehouses.ContainsKey(x.WarehouseID));
 
         foreach (var warehouseStock
             in stocks.GroupBy(x => x.WarehouseID))
@@ -222,6 +230,6 @@ public class WarehouseAllocationService
                 });
         }
 
-        return result;
+        return (result, stockOutsideShippingWarehouses);
     }
 }

@@ -20,6 +20,7 @@ public class ProductVariantService : IProductVariantService
     private readonly IVariantBarcodeService _barcodes;
     private readonly ICurrentUserService _currentUserService;
     private readonly IOptionTemplateService _templates;
+    private readonly IVariantPurchaseAvailability _purchaseAvailability;
 
     public ProductVariantService(
         IInventoryService inventoryService,
@@ -34,9 +35,11 @@ public class ProductVariantService : IProductVariantService
         IMapper mapper,
         IVariantBarcodeService barcodes,
         ICurrentUserService currentUserService,
-        IOptionTemplateService templates)
+        IOptionTemplateService templates,
+        IVariantPurchaseAvailability purchaseAvailability)
     {
         _templates = templates;
+        _purchaseAvailability = purchaseAvailability;
         _barcodes = barcodes;
         _currentUserService = currentUserService;
         _specifications = specifications;
@@ -256,10 +259,16 @@ public class ProductVariantService : IProductVariantService
 
         var variants = (await _productVariantRepository
             .GetByProductIdAsync(productId))
-            .Where(variant => !sellableOnly || variant.IsActive);
+            .Where(variant => !sellableOnly || variant.IsActive)
+            .ToList();
+
+        // Còn hàng theo từng phiên bản (giao tận nơi / nhận tại cửa hàng) — cùng luật tồn + kho với checkout
+        var purchase = await _purchaseAvailability.ForVariantsAsync(variants.Select(x => x.Id).ToList());
 
         return variants.Select(variant =>
-            new GetProductVariantResponseDto
+        {
+            var options = purchase.GetValueOrDefault(variant.Id) ?? VariantPurchaseOptions.None;
+            return new GetProductVariantResponseDto
             {
                 ProductVariantID = variant.Id,
                 ProductID = variant.ProductID,
@@ -271,8 +280,13 @@ public class ProductVariantService : IProductVariantService
 
                 OptionValues = variant.ProductVariantValues
                     .Select(x => x.OptionValue.Id)
-                    .ToList()
-            })
+                    .ToList(),
+
+                OnStock = options.OnStock,
+                DeliveryAvailable = options.Delivery,
+                PickupAvailable = options.Pickup
+            };
+        })
             .ToList();
     }
 

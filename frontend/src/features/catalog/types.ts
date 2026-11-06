@@ -46,6 +46,10 @@ export type ProductVariant = {
   price: number;
   soldQuantity: number;
   optionValues: number[];
+  // Mua online được theo cách nào (backend VariantPurchaseAvailability): còn hàng ở kho giao hàng / ở cửa hàng nhận đơn
+  onStock: boolean;
+  deliveryAvailable: boolean;
+  pickupAvailable: boolean;
 };
 
 export type ProductOption = {

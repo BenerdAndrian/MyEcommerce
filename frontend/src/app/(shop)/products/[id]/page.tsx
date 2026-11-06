@@ -7,6 +7,8 @@ import { Badge, Skeleton } from "@/components/ui/feedback";
 import { getCategories, getProductDetail, getProducts } from "@/features/catalog/catalog-api";
 import { ProductGrid } from "@/features/catalog/product-card";
 import { ProductGallery } from "@/features/catalog/product-gallery";
+import { SelectedVariantProvider } from "@/features/catalog/selected-variant";
+import { initialSelection, resolveVariant } from "@/features/catalog/variant-selection";
 import { ProductPurchase } from "@/features/cart/product-purchase";
 import type { Category } from "@/features/catalog/types";
 import { SectionHeading } from "@/features/home/section-heading";
@@ -53,6 +55,10 @@ async function ProductDetail({ params }: { params: Params }) {
     getProducts({ categoryId: product.categoryID, sort: "bestSelling", pageSize: RELATED_COUNT + 1 }).catch(() => null),
   ]);
   const category = categories.find((item) => item.categoryID === product.categoryID);
+  // Phiên bản chọn sẵn (cùng luật với PurchasePanel) → bộ ảnh mở đúng ảnh của phiên bản đó ngay từ đầu
+  const initialVariantId =
+    resolveVariant(variants, options, initialSelection(variants, options, product.defaultVariantId))
+      ?.productVariantID ?? null;
   const relatedItems = (related?.items ?? [])
     .filter((item) => item.productID !== product.productID)
     .slice(0, RELATED_COUNT);
@@ -92,31 +98,35 @@ async function ProductDetail({ params }: { params: Params }) {
           ) : null}
         </nav>
 
-        <div className="grid gap-10 lg:grid-cols-2">
-          <ProductGallery images={gallery} name={product.productName} />
+        <SelectedVariantProvider initialVariantId={initialVariantId}>
+          <div className="grid gap-10 lg:grid-cols-2">
+            <ProductGallery images={gallery} name={product.productName} />
 
-          <div className="space-y-6 lg:pt-4">
-            <div className="space-y-3">
-              {category ? <p className="eyebrow">{category.categoryName}</p> : null}
-              <h1 className="display text-4xl md:text-5xl">{product.productName}</h1>
-              <div className="flex flex-wrap gap-2">
-                {product.onStock ? <Badge tone="success">Còn hàng</Badge> : <Badge tone="ink">Tạm hết hàng</Badge>}
-                {product.soldQuantity > 0 ? (
-                  <Badge tone="accent">Đã bán {product.soldQuantity.toLocaleString("vi-VN")}</Badge>
-                ) : null}
+            <div className="space-y-6 lg:pt-4">
+              <div className="space-y-3">
+                {category ? <p className="eyebrow">{category.categoryName}</p> : null}
+                <h1 className="display text-4xl md:text-5xl">{product.productName}</h1>
+                <div className="flex flex-wrap gap-2">
+                  {product.onStock ? <Badge tone="success">Còn hàng</Badge> : <Badge tone="ink">Tạm hết hàng</Badge>}
+                  {product.soldQuantity > 0 ? (
+                    <Badge tone="accent">Đã bán {product.soldQuantity.toLocaleString("vi-VN")}</Badge>
+                  ) : null}
+                </div>
               </div>
+
+              <ProductPurchase product={product} variants={variants} options={options} />
+
+              {product.description ? (
+                <div className="space-y-2 border-t border-border pt-6">
+                  <p className="eyebrow">Mô tả</p>
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/80">
+                    {product.description}
+                  </p>
+                </div>
+              ) : null}
             </div>
-
-            <ProductPurchase product={product} variants={variants} options={options} />
-
-            {product.description ? (
-              <div className="space-y-2 border-t border-border pt-6">
-                <p className="eyebrow">Mô tả</p>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/80">{product.description}</p>
-              </div>
-            ) : null}
           </div>
-        </div>
+        </SelectedVariantProvider>
       </div>
 
       <ProductReviews productId={product.productID} />

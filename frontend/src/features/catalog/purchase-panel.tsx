@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
+import { useSelectedVariant } from "./selected-variant";
 import type { ProductOption, ProductSummary, ProductVariant } from "./types";
 import { initialSelection, isValueAvailable, resolveVariant, selectValue, type Selection } from "./variant-selection";
 
@@ -23,6 +24,7 @@ export function PurchasePanel({
     initialSelection(variants, options, product.defaultVariantId),
   );
   const variant = resolveVariant(variants, options, selection);
+  const shared = useSelectedVariant();
   const hasRange = product.maxPrice > product.minPrice;
 
   return (
@@ -58,11 +60,18 @@ export function PurchasePanel({
                     key={value.optionValueID}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() =>
-                      setSelection((current) =>
-                        selectValue(variants, options, current, option.productOptionID, value.optionValueID),
-                      )
-                    }
+                    onClick={() => {
+                      const next = selectValue(
+                        variants,
+                        options,
+                        selection,
+                        option.productOptionID,
+                        value.optionValueID,
+                      );
+                      setSelection(next);
+                      // Bộ ảnh đổi theo phiên bản vừa chọn (SelectedVariantProvider của trang sản phẩm)
+                      shared?.setVariantId(resolveVariant(variants, options, next)?.productVariantID ?? null);
+                    }}
                     className={cn(
                       "min-w-12 rounded-xl border px-4 py-2 text-sm font-medium transition-colors",
                       selected ? "border-ink bg-ink text-ink-foreground" : "border-border bg-card hover:border-ink",
