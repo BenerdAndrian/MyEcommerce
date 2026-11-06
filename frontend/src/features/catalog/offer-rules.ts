@@ -6,7 +6,7 @@ type Condition = components["schemas"]["OfferConditionDto"];
 type Reward = components["schemas"]["OfferRewardDto"];
 
 // Chỉ diễn giải ưu đãi công khai. Không tính giá, số quà hay khả năng cộng dồn thay cho checkout.
-export function visibleOffers(offers: ProductOffer[], variantId?: number | null, now = Date.now()): ProductOffer[] {
+export function visibleOffers(offers: ProductOffer[], variantId: number | null | undefined, now: number): ProductOffer[] {
   return offers.filter((offer) => {
     if (offer.endsAt && !(new Date(offer.endsAt).getTime() >= now)) return false;
     return (

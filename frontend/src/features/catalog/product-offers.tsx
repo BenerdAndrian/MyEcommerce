@@ -15,7 +15,8 @@ import {
   type ProductOffer,
 } from "./offer-rules";
 
-const OffersContext = createContext<Map<number, ProductOffer[]>>(new Map());
+const emptyOffers = { offers: new Map<number, ProductOffer[]>(), checkedAt: 0 };
+const OffersContext = createContext(emptyOffers);
 const MAX_PRODUCTS = 60; // Giới hạn API product-offers, không phải cấu hình nghiệp vụ.
 
 // Một lần đọc cho cả lưới, không gọi riêng theo từng thẻ. Lỗi ưu đãi không chặn xem/mua sản phẩm.
@@ -38,11 +39,14 @@ export function ProductOffersProvider({ productIds, children }: { productIds: nu
     },
     refetchInterval: 60_000,
   });
-  return <OffersContext value={query.data ?? new Map()}>{children}</OffersContext>;
+  // Thời điểm nhận dữ liệu do Query quản lý; không đọc đồng hồ trong render/prerender.
+  const snapshot = query.data && !query.isError ? { offers: query.data, checkedAt: query.dataUpdatedAt } : emptyOffers;
+  return <OffersContext value={snapshot}>{children}</OffersContext>;
 }
 
 export function ProductOfferBadges({ productId }: { productId: number }) {
-  const offers = visibleOffers(useContext(OffersContext).get(productId) ?? []);
+  const snapshot = useContext(OffersContext);
+  const offers = visibleOffers(snapshot.offers.get(productId) ?? [], undefined, snapshot.checkedAt);
   const labels = offerBadges(offers);
   if (!labels.length) return null;
   return (
@@ -66,7 +70,8 @@ export function ProductOffers({
   variantId: number | null;
   quantity: number;
 }) {
-  const offers = visibleOffers(useContext(OffersContext).get(productId) ?? [], variantId);
+  const snapshot = useContext(OffersContext);
+  const offers = visibleOffers(snapshot.offers.get(productId) ?? [], variantId, snapshot.checkedAt);
   if (!offers.length) return null;
   return (
     <section className="space-y-3 rounded-2xl border border-border bg-accent/10 p-4" aria-label="Ưu đãi sản phẩm">
