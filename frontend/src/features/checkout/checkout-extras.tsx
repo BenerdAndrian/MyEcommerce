@@ -5,70 +5,96 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Skeleton } from "@/components/ui/feedback";
 import { Input } from "@/components/ui/input";
-import { useMyVouchers } from "@/features/vouchers/voucher-wallet";
-import { formatMoney, formatNumber } from "@/lib/format";
-import { useCheckoutLoyalty } from "./checkout-api";
+import { cn } from "@/lib/cn";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { useCheckoutLoyalty, useVoucherOptions } from "./checkout-api";
 
 // Các lựa chọn phụ ở trang thanh toán: voucher trong ví, dùng điểm thưởng, bảo hiểm vận chuyển.
 // Mọi số tiền vẫn do backend tính lại và trả về phiên mới.
 
-// Voucher dùng được trong ví: bấm để áp dụng / bỏ (backend kiểm điều kiện của chương trình)
+// Ví voucher của khách (voucher được phát cho khách, không gõ mã; coupon gõ mã ở ô riêng). Backend tính sẵn cho phiên này:
+// đang dùng / dùng được + tiết kiệm bao nhiêu / chưa dùng được + lý do, và gợi ý voucher lợi nhất. Bấm để dùng / bỏ.
+const VOUCHERS_COLLAPSED = 3;
+
 export function VoucherPicker({
+  sessionId,
   busy,
   onApply,
   onRemove,
 }: {
+  sessionId: string;
   busy: boolean;
   onApply: (voucherId: number) => Promise<unknown>;
   onRemove: (voucherId: number) => void;
 }) {
-  const vouchers = useMyVouchers();
-  // Phiên không trả id voucher đã áp → nhớ trong trang để gỡ ra được
-  const [applied, setApplied] = useState<number[]>([]);
-  const usable = vouchers.data?.filter((v) => v.isUsable) ?? [];
+  const options = useVoucherOptions(sessionId);
+  const [expanded, setExpanded] = useState(false);
 
-  if (vouchers.isPending) return <Skeleton className="h-12" />;
-  if (usable.length === 0) return null;
+  if (options.isPending) return <Skeleton className="h-16" />;
+  const list = options.data ?? [];
+  if (list.length === 0) return null;
+  const shown = expanded ? list : list.slice(0, VOUCHERS_COLLAPSED);
 
   return (
     <div className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-wider">Voucher của bạn</p>
-      <ul className="flex flex-wrap gap-2">
-        {usable.map((v) => {
-          const isApplied = applied.includes(v.voucherId);
-          return (
-            <li key={v.userVoucherId}>
-              <button
-                type="button"
-                disabled={busy}
-                aria-pressed={isApplied}
-                onClick={async () => {
-                  if (isApplied) {
-                    setApplied((list) => list.filter((id) => id !== v.voucherId));
-                    onRemove(v.voucherId);
-                    return;
-                  }
-                  try {
-                    await onApply(v.voucherId);
-                    setApplied((list) => [...list, v.voucherId]);
-                  } catch {
-                    // lỗi (không đủ điều kiện…) hiện ở đầu trang
-                  }
-                }}
-                className={
-                  isApplied
-                    ? "flex items-center gap-2 rounded-full border border-ink bg-accent px-3 py-1.5 text-sm"
-                    : "flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm hover:bg-muted"
-                }
-              >
-                <Ticket className="size-4" />
-                {v.voucherName}
-                {isApplied ? <span aria-hidden>×</span> : null}
-              </button>
-            </li>
-          );
-        })}
+      <ul className="space-y-2">
+        {shown.map((v) => (
+          <li key={v.userVoucherId}>
+            <div
+              className={cn(
+                "flex items-center gap-3 rounded-2xl border-2 p-3",
+                v.isApplied
+                  ? "border-ink bg-accent/15"
+                  : v.isBest
+                    ? "border-success/60 bg-success/5"
+                    : "border-border",
+                !v.canApply && "opacity-60",
+              )}
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted">
+                <Ticket className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1 space-y-0.5 text-sm">
+                <p className="flex flex-wrap items-center gap-2 font-semibold">
+                  {v.voucherName}
+                  {v.isBest ? <Badge tone="success">Gợi ý tốt nhất</Badge> : null}
+                  {v.isApplied ? <Badge tone="ink">Đang dùng</Badge> : null}
+                </p>
+                {v.canApply && !v.isApplied && v.estimatedSaving > 0 ? (
+                  <p className="text-xs font-semibold text-success">Tiết kiệm {formatMoney(v.estimatedSaving)}</p>
+                ) : null}
+                {!v.canApply && v.reason ? <p className="text-xs text-muted-foreground">{v.reason}</p> : null}
+                {v.description && v.canApply ? (
+                  <p className="line-clamp-1 text-xs text-muted-foreground">{v.description}</p>
+                ) : null}
+                {v.expiresAt ? (
+                  <p className="text-xs text-muted-foreground">HSD {formatDate(v.expiresAt)}</p>
+                ) : null}
+              </div>
+              {v.isApplied ? (
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => onRemove(v.voucherId)}>
+                  Bỏ
+                </Button>
+              ) : (
+                <Button
+                  variant={v.isBest ? "primary" : "outline"}
+                  size="sm"
+                  disabled={busy || !v.canApply}
+                  onClick={() => onApply(v.voucherId).catch(() => {})}
+                >
+                  Dùng
+                </Button>
+              )}
+            </div>
+          </li>
+        ))}
       </ul>
+      {list.length > VOUCHERS_COLLAPSED ? (
+        <Button variant="link" size="sm" onClick={() => setExpanded((current) => !current)}>
+          {expanded ? "Thu gọn" : `Xem thêm ${list.length - VOUCHERS_COLLAPSED} voucher`}
+        </Button>
+      ) : null}
     </div>
   );
 }

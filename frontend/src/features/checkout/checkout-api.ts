@@ -109,7 +109,11 @@ export function useCheckoutChange(sessionId: string) {
     onSuccess: (session, change) => {
       queryClient.setQueryData(checkoutKey(sessionId), session);
       // Lựa chọn dùng điểm phụ thuộc tổng tiền → đọc lại sau mỗi thay đổi
-      if (change.kind !== "note") queryClient.invalidateQueries({ queryKey: [...checkoutKey(sessionId), "loyalty"] });
+      if (change.kind !== "note") {
+        queryClient.invalidateQueries({ queryKey: [...checkoutKey(sessionId), "loyalty"] });
+        // Tiết kiệm của từng voucher / voucher đang áp đổi theo phiên
+        queryClient.invalidateQueries({ queryKey: [...checkoutKey(sessionId), "vouchers"] });
+      }
     },
   });
 }
@@ -120,5 +124,31 @@ export function useCheckoutLoyalty(sessionId: string) {
     queryFn: async () =>
       (await api.GET("/api/Checkout/{checkoutSessionId}/loyalty-points", { params: { path: { checkoutSessionId: sessionId } } }))
         .data as unknown as CheckoutLoyaltyOptions,
+  });
+}
+
+// GET /api/Checkout/{id}/voucher-options: voucher trong ví cho phiên này — đang áp / áp được + tiết kiệm / lý do, gợi ý tốt nhất
+export type CheckoutVoucherOption = {
+  voucherId: number;
+  userVoucherId: number;
+  voucherName: string;
+  description: string | null;
+  expiresAt: string | null;
+  isApplied: boolean;
+  canApply: boolean;
+  reason: string | null;
+  estimatedSaving: number;
+  isBest: boolean;
+};
+
+export function useVoucherOptions(sessionId: string) {
+  return useQuery({
+    queryKey: [...checkoutKey(sessionId), "vouchers"],
+    queryFn: async () =>
+      ((
+        await api.GET("/api/Checkout/{checkoutSessionId}/voucher-options", {
+          params: { path: { checkoutSessionId: sessionId } },
+        })
+      ).data ?? []) as unknown as CheckoutVoucherOption[],
   });
 }

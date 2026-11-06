@@ -80,6 +80,11 @@ namespace es.Controllers
             Ok(await _CheckoutService.SetLineAddOnsAsync(checkoutSessionId, lineId, selections));
 
         // s15q: điểm thưởng — xem lựa chọn / dùng N điểm (0 = bỏ dùng)
+        // Voucher trong ví của khách cho phiên này (chọn từ ví, không gõ mã): áp được / tiết kiệm / lý do + gợi ý tốt nhất
+        [HttpGet("{checkoutSessionId:guid}/voucher-options")]
+        public async Task<IActionResult> GetVoucherOptionsAsync(Guid checkoutSessionId) =>
+            Ok(await _CheckoutService.GetVoucherOptionsAsync(checkoutSessionId));
+
         [HttpGet("{checkoutSessionId:guid}/loyalty-points")]
         public async Task<IActionResult> GetLoyaltyOptionsAsync(Guid checkoutSessionId) =>
             Ok(await _CheckoutService.GetLoyaltyOptionsAsync(checkoutSessionId));

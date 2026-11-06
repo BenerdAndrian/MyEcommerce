@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Truck, Warehouse } from "lucide-react";
+import { Gift, Truck, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -24,6 +24,7 @@ import {
 } from "./checkout-api";
 import { parseBuyNow } from "./buy-now";
 import { InsuranceToggle, LoyaltyBox, VoucherPicker } from "./checkout-extras";
+import { GiftList } from "./gift-list";
 import { OrderSummary } from "./order-summary";
 import { PlaceOrderButton } from "./place-order-button";
 import { SHIPPING_METHOD_LABELS, type CheckoutItem, type CheckoutSession } from "./types";
@@ -155,6 +156,7 @@ function CheckoutForm({ session }: { session: CheckoutSession }) {
                       ) : null}
                     </div>
                   </div>
+                  <GiftList gifts={item.checkoutItemGifted ?? []} compact />
                   {shipping && shipping.shippingMethods.length > 0 ? (
                     <div
                       className="flex flex-wrap gap-2"
@@ -203,6 +205,14 @@ function CheckoutForm({ session }: { session: CheckoutSession }) {
               );
             })}
           </ul>
+          {(session.orderGifted ?? []).length > 0 ? (
+            <div className="space-y-2 rounded-2xl border border-border bg-card p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <Gift className="size-4 text-success" /> Quà tặng cho đơn hàng
+              </p>
+              <GiftList gifts={session.orderGifted} />
+            </div>
+          ) : null}
           <InsuranceToggle
             selected={session.shippingInsuranceSelected}
             insuredValue={session.insuredValue}
@@ -245,6 +255,7 @@ function CheckoutForm({ session }: { session: CheckoutSession }) {
 
         <Section step={4} title="Ưu đãi và ghi chú">
           <VoucherPicker
+            sessionId={session.checkoutSessionId}
             busy={busy}
             onApply={(voucherId) => change.mutateAsync({ kind: "applyVoucher", voucherId })}
             onRemove={(voucherId) => change.mutate({ kind: "removeVoucher", voucherId })}
@@ -287,7 +298,6 @@ function LineDetails({
   shipping: CheckoutSession["shipments"][number] | undefined;
 }) {
   const spec = item.packagingSpec;
-  const gifts = (item.checkoutItemGifted ?? []).filter((gift) => gift.isAvailable);
   const shipments = shipping?.shipments ?? [];
   const origins = shipments.map(
     (shipment) => `${shipment.warehouseName}${shipments.length > 1 ? ` (${shipment.quantity})` : ""}`,
@@ -305,7 +315,6 @@ function LineDetails({
           {promotion.promotionName}
         </li>
       ))}
-      {gifts.length > 0 ? <li>Kèm {gifts.reduce((sum, gift) => sum + gift.quantity, 0)} quà tặng</li> : null}
       {origins.length > 0 ? (
         <li className="flex items-start gap-1">
           <Warehouse className="mt-0.5 size-3 shrink-0" />
