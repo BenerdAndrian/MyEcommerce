@@ -58,8 +58,9 @@ export function useAttributeMutations() {
   return {
     save: useMutation({
       mutationFn: async ({ id, input }: { id: number | null; input: Omit<Attribute, "attributeId"> }) => {
-        if (id === null) await api.POST("/api/attributes", { body: input });
-        else await api.PUT("/api/attributes/{id}", { params: { path: { id } }, body: input });
+        // Tạo mới trả về thông số vừa tạo (form sản phẩm thêm luôn vào danh sách)
+        if (id === null) return (await api.POST("/api/attributes", { body: input })).data as unknown as Attribute;
+        await api.PUT("/api/attributes/{id}", { params: { path: { id } }, body: input });
       },
       onSuccess: refresh,
     }),

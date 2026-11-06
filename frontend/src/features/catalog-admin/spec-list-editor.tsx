@@ -14,6 +14,7 @@ import {
   type AttributeInput,
   type CategoryAttribute,
 } from "./product-rules";
+import { QuickCreateAttribute } from "./quick-create";
 import type { Attribute } from "./spec-api";
 
 // Một dòng thông số đang lưu (cấp sản phẩm hoặc cấp phiên bản, đã quy về cùng dạng)
@@ -88,8 +89,14 @@ export function SpecListEditor({
   const [adding, setAdding] = useState("");
   const [newValue, setNewValue] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Thông số vừa tạo nhanh: có ngay trong ô chọn (trước khi thư viện tải lại)
+  const [created, setCreated] = useState<Attribute[]>([]);
 
-  const available = addableAttributes(library, specs, suggested);
+  const merged = [
+    ...library,
+    ...created.filter((item) => !library.some((other) => other.attributeId === item.attributeId)),
+  ];
+  const available = addableAttributes(merged, specs, suggested);
   const addingAttribute = available.find((item) => item.attributeId === Number(adding));
 
   const save = async (spec: SpecItem) => {
@@ -201,6 +208,14 @@ export function SpecListEditor({
           </Button>
         </form>
       ) : null}
+      {/* Thông số chưa có trong thư viện: tạo ngay, chọn sẵn để nhập giá trị (không phải sang trang Thông số) */}
+      <QuickCreateAttribute
+        onCreated={(attribute) => {
+          setCreated((current) => [...current, attribute]);
+          setAdding(String(attribute.attributeId));
+          setNewValue("");
+        }}
+      />
     </div>
   );
 }

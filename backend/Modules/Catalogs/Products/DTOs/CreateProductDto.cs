@@ -32,6 +32,10 @@ public class CreateProductDto
         [StringLength(100, ErrorMessage = "SKU không được vượt quá 100 ký tự.")]
         public string? Sku{set;get;}
 
+        // Mã vạch có sẵn trên bao bì (quét hoặc nhập) cho variant mặc định; bỏ trống → hệ thống gán EAN-13 nội bộ
+        [StringLength(BarcodeRules.MaxLength)]
+        public string? Barcode{set;get;}
+
         public List<InitialStockDto> InitialStocks{set;get;} = new();
 
         // O2: tạo luôn option (cần HasOptions = true; thường từ mẫu của danh mục) và thông số cấp sản phẩm trong 1 request

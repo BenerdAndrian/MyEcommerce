@@ -66,9 +66,10 @@ public class ProductService : IProductService
         // Sản phẩm không tùy chọn bán qua 1 variant mặc định → cần giá ngay; có tùy chọn thì giá/tồn nhập theo từng variant
         if (createProductDto.HasOptions)
         {
-            if (createProductDto.Price != null || !string.IsNullOrWhiteSpace(createProductDto.Sku) || createProductDto.InitialStocks.Count > 0
+            if (createProductDto.Price != null || !string.IsNullOrWhiteSpace(createProductDto.Sku)
+                || !string.IsNullOrWhiteSpace(createProductDto.Barcode) || createProductDto.InitialStocks.Count > 0
                 || (createProductDto.VariantAttributes?.Count ?? 0) > 0)
-                throw new BadRequestException("Sản phẩm có tùy chọn: giá, SKU, tồn kho và thông số phiên bản nhập theo từng biến thể.");
+                throw new BadRequestException("Sản phẩm có tùy chọn: giá, SKU, mã vạch, tồn kho và thông số phiên bản nhập theo từng biến thể.");
         }
         else if (createProductDto.Price == null)
         {
@@ -115,6 +116,7 @@ public class ProductService : IProductService
                 var variant = await _productVariantService.CreateAsync(product.Id, new CreateProductVariantDto
                 {
                     SKU = createProductDto.Sku,
+                    Barcode = createProductDto.Barcode,
                     Price = createProductDto.Price!.Value,
                     OptionValueIDs = [],
                     InitialStocks = createProductDto.InitialStocks,

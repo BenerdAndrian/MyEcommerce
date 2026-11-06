@@ -12,7 +12,6 @@ import { errorMessage } from "@/lib/api/errors";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { useProductOptions, useProductVariants, useVariantAction, type VariantAction } from "./variant-api";
 import {
-  BARCODE_MAX,
   MAX_COMBINATIONS,
   OPTION_NAME_MAX,
   OPTION_VALUE_MAX,
@@ -23,6 +22,7 @@ import {
   type AdminOption,
   type AdminVariant,
 } from "./variant-rules";
+import { BarcodeField } from "./barcode-field";
 import { CategoryAttributeFields } from "./category-attribute-fields";
 import { useCategoryTemplates } from "./product-admin-api";
 import { SKU_MAX, attributesOfLevel, toAttributeInputs, type CategoryAttribute } from "./product-rules";
@@ -563,13 +563,13 @@ function VariantEditForm({
           <Label htmlFor="variant-sku">SKU</Label>
           <Input id="variant-sku" maxLength={SKU_MAX} value={sku} onChange={(e) => setSku(e.target.value)} />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="variant-barcode">Mã vạch (bỏ trống = không có)</Label>
-          <Input
+        <div className="space-y-1.5 md:col-span-3">
+          <Label htmlFor="variant-barcode">Mã vạch</Label>
+          <BarcodeField
             id="variant-barcode"
-            maxLength={BARCODE_MAX}
             value={barcode}
-            onChange={(e) => setBarcode(e.target.value)}
+            onChange={setBarcode}
+            emptyHint="Bỏ trống = phiên bản không có mã."
           />
         </div>
         <div className="space-y-1.5">

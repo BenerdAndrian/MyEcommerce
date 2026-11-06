@@ -8,6 +8,7 @@ import {
   toAttributeValue,
   toCreatePayload,
   toUpdatePayload,
+  withExtraAttributes,
   type ProductFormValues,
 } from "./product-rules";
 
@@ -23,6 +24,7 @@ const base: ProductFormValues = {
   hasOptions: false,
   price: "150000",
   sku: "",
+  barcode: "",
   stocks: [
     { warehouseId: 1, quantity: "10" },
     { warehouseId: 2, quantity: "" },
@@ -63,6 +65,51 @@ describe("payloads", () => {
 
   it("update payload never carries creation-only fields", () => {
     expect(Object.keys(toUpdatePayload(base))).not.toContain("price");
+    expect(Object.keys(toUpdatePayload(base))).not.toContain("barcode");
+  });
+
+  it("sends the printed barcode for the default variant only", () => {
+    expect(toCreatePayload({ ...base, barcode: " 8934563138165 " }).barcode).toBe("8934563138165");
+    expect(toCreatePayload(base).barcode).toBeNull();
+    expect(toCreatePayload({ ...base, hasOptions: true, barcode: "8934563138165" }).barcode).toBeNull();
+  });
+});
+
+describe("withExtraAttributes", () => {
+  const template = [
+    {
+      attributeId: 1,
+      name: "Pin",
+      unit: "mAh",
+      dataType: 1 as const,
+      level: 0 as const,
+      isRequired: true,
+      sortOrder: 4,
+    },
+    {
+      attributeId: 2,
+      name: "Màu",
+      unit: null,
+      dataType: 0 as const,
+      level: 1 as const,
+      isRequired: false,
+      sortOrder: 1,
+    },
+  ];
+  it("adds optional extras after the template of that level, without duplicates", () => {
+    const extras = [
+      { attributeId: 1, name: "Pin", unit: "mAh", dataType: 1 as const },
+      { attributeId: 9, name: "Hương vị", unit: null, dataType: 0 as const },
+    ];
+    const product = withExtraAttributes(template, extras, 0);
+    expect(product.map((item) => item.attributeId)).toEqual([1, 9]);
+    expect(product[1]).toMatchObject({ level: 0, isRequired: false, sortOrder: 5 });
+    expect(withExtraAttributes(template, extras, 1).map((item) => item.attributeId)).toEqual([2, 1, 9]);
+    // Giá trị của thông số thêm đi qua cùng toAttributeInputs; bỏ trống thì không gửi, không báo lỗi
+    expect(toAttributeInputs(product, { 1: "5000", 9: "" })).toEqual({
+      inputs: [{ attributeId: 1, valueDecimal: 5000 }],
+      errors: {},
+    });
   });
 });
 
@@ -121,7 +168,10 @@ describe("thông số theo cấp (user 2026-11-05: bắt buộc ở cả cấp p
 
   it("cấp phiên bản: thiếu ô bắt buộc báo lỗi, ô tùy chọn trống bỏ qua", () => {
     expect(toAttributeInputs(list, {}, 1).errors).toEqual({ 2: "Thông số bắt buộc của danh mục." });
-    expect(toAttributeInputs(list, { 2: "0.3" }, 1)).toEqual({ inputs: [{ attributeId: 2, valueDecimal: 0.3 }], errors: {} });
+    expect(toAttributeInputs(list, { 2: "0.3" }, 1)).toEqual({
+      inputs: [{ attributeId: 2, valueDecimal: 0.3 }],
+      errors: {},
+    });
     // Mặc định vẫn là cấp sản phẩm
     expect(toAttributeInputs(list, { 2: "0.3" }).errors).toEqual({ 1: "Thông số bắt buộc của danh mục." });
   });

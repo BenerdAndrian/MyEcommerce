@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { StatusMap } from "@/components/common/data-display";
+import { BARCODE_MAX } from "./variant-rules";
 
 // Enum của backend (số) + nhãn hiển thị, một chỗ cho mọi màn sản phẩm quản trị
 export const ProductType = { Regular: 0, Gift: 1, Ingredient: 2 } as const;
@@ -41,6 +42,8 @@ export const productFormSchema = z
     hasOptions: z.boolean(),
     price: z.string(),
     sku: z.string().trim().max(SKU_MAX, `SKU tối đa ${SKU_MAX} ký tự.`),
+    // Mã vạch in sẵn trên bao bì (quét / nhập); bỏ trống → hệ thống gán mã nội bộ. Backend kiểm định dạng + số kiểm tra
+    barcode: z.string().trim().max(BARCODE_MAX, `Mã vạch tối đa ${BARCODE_MAX} ký tự.`),
     stocks: z.array(z.object({ warehouseId: z.number(), quantity: z.string() })),
   })
   .superRefine((values, ctx) => {
@@ -78,6 +81,7 @@ export function toCreatePayload(values: ProductFormValues) {
     hasOptions: values.hasOptions,
     price: values.hasOptions ? null : Number(values.price),
     sku: values.hasOptions ? null : values.sku || null,
+    barcode: values.hasOptions ? null : values.barcode.trim() || null,
     initialStocks: acceptsInitialStock(values)
       ? values.stocks
           .filter((stock) => Number(stock.quantity) > 0)
@@ -193,6 +197,26 @@ export function attributeRawValue(value: {
 }
 
 // Thông số thư viện còn thêm được (chưa có trong danh sách), thông số gợi ý của danh mục đứng đầu
+// Thông số thêm ngoài mẫu của danh mục (chọn từ thư viện / vừa tạo nhanh trên form tạo sản phẩm): không bắt buộc,
+// xếp sau thông số của mẫu, bỏ trùng với mẫu → dùng chung toAttributeInputs với thông số của mẫu
+export function withExtraAttributes(
+  template: readonly CategoryAttribute[],
+  extras: readonly {
+    attributeId: number;
+    name: string;
+    unit: string | null;
+    dataType: CategoryAttribute["dataType"];
+  }[],
+  level: 0 | 1,
+): CategoryAttribute[] {
+  const own = attributesOfLevel(template, level);
+  const last = own.reduce((max, item) => Math.max(max, item.sortOrder), 0);
+  const added = extras
+    .filter((extra) => !own.some((item) => item.attributeId === extra.attributeId))
+    .map((extra, index) => ({ ...extra, level, isRequired: false, sortOrder: last + 1 + index }));
+  return [...own, ...added];
+}
+
 export function addableAttributes<T extends { attributeId: number }>(
   library: readonly T[],
   present: readonly { attributeId: number }[],

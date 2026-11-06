@@ -7,7 +7,12 @@ import { api } from "@/lib/api/client";
 // API quản trị danh mục / thương hiệu / tag (Admin). Đọc qua BFF có token Admin nên thấy cả bản ghi đang tắt.
 // Storefront đọc công khai có cache phía server (catalog-api.ts) → thay đổi hiện ở cửa hàng sau khi cache hết hạn.
 
-export type AdminCategory = { categoryID: number; categoryName: string; categoryDescription: string; imageUrl: string | null };
+export type AdminCategory = {
+  categoryID: number;
+  categoryName: string;
+  categoryDescription: string;
+  imageUrl: string | null;
+};
 
 export type AdminBrand = {
   id: number;
@@ -53,9 +58,10 @@ export function useCategoryMutations() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: KEYS.categories });
   return {
     save: useMutation({
+      // Tạo mới trả về danh mục vừa tạo (form tạo sản phẩm chọn luôn); sửa trả về undefined
       mutationFn: async ({ id, input }: { id: number | null; input: CategoryInput }) => {
-        if (id === null) await api.POST("/api/Category", { body: input });
-        else await api.PUT("/api/Category/{id}", { params: { path: { id } }, body: input });
+        if (id === null) return (await api.POST("/api/Category", { body: input })).data as unknown as AdminCategory;
+        await api.PUT("/api/Category/{id}", { params: { path: { id } }, body: input });
       },
       onSuccess: refresh,
     }),
@@ -95,8 +101,8 @@ export function useBrandMutations() {
           logoUrl: blankToNull(input.logoUrl),
           websiteUrl: blankToNull(input.websiteUrl),
         };
-        if (id === null) await api.POST("/api/brands", { body });
-        else await api.PUT("/api/brands/{id}", { params: { path: { id } }, body });
+        if (id === null) return (await api.POST("/api/brands", { body })).data as unknown as AdminBrand;
+        await api.PUT("/api/brands/{id}", { params: { path: { id } }, body });
       },
       onSuccess: refresh,
     }),
