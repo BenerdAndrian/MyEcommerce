@@ -39,6 +39,15 @@ public class InventoryController : ControllerBase
         return Ok(inventory);
     }
 
+    // Lịch sử nhập / xuất / giữ / trả của một dòng tồn (trang chi tiết tồn kho)
+    // GET /api/inventory/12/movements?take=50
+    [Authorize(Roles = "Admin,Warehouse")]
+    [HttpGet("{id:int}/movements")]
+    public async Task<IActionResult> GetMovements(int id, [FromQuery] int take = 50)
+    {
+        return Ok(await _inventoryService.GetMovementsAsync(id, take));
+    }
+
     // Lấy tất cả Stock của một ProductVariant
     // GET /api/inventory/variants/5
     [Authorize(Roles = "Admin,Warehouse")]

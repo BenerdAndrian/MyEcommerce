@@ -11,6 +11,8 @@ export type StockRow = {
   productVariantName: string; // SKU
   productId: number;
   productName: string;
+  // Tên phiên bản theo giá trị tùy chọn ("Hải sản · Cấp 1"); null = sản phẩm một phiên bản
+  variantLabel: string | null;
   warehouseID: number;
   warehouseName: string;
   onHand: number;
@@ -119,5 +121,50 @@ export function useStockAction(warehouseId: number) {
         });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: stockKey(warehouseId) }),
+  });
+}
+
+// ---- Trang chi tiết một dòng tồn: dòng tồn + các kho khác của cùng phiên bản + lịch sử nhập / xuất
+export type StockMovement = {
+  id: number;
+  type: number;
+  quantity: number;
+  reason: string | null;
+  orderId: number | null;
+  sourceType: number;
+  unitCost: number | null;
+  stockTransferId: number | null;
+  stocktakeId: number | null;
+  stockWriteOffId: number | null;
+  createdAt: string;
+};
+
+export function useStock(stockId: number) {
+  return useQuery({
+    queryKey: ["admin-stock", "row", stockId],
+    queryFn: async () =>
+      (await api.GET("/api/Inventory/{id}", { params: { path: { id: stockId } } })).data as unknown as StockRow,
+  });
+}
+
+export function useVariantStocks(variantId: number | null) {
+  return useQuery({
+    queryKey: ["admin-stock", "variant", variantId ?? 0],
+    enabled: variantId !== null,
+    queryFn: async () =>
+      ((await api.GET("/api/Inventory/variants/{variantId}", { params: { path: { variantId: variantId! } } })).data ??
+        []) as unknown as StockRow[],
+  });
+}
+
+export function useStockMovements(stockId: number, take: number) {
+  return useQuery({
+    queryKey: ["admin-stock", "movements", stockId, take],
+    queryFn: async () =>
+      ((
+        await api.GET("/api/Inventory/{id}/movements", {
+          params: { path: { id: stockId }, query: { take } },
+        })
+      ).data ?? []) as unknown as StockMovement[],
   });
 }

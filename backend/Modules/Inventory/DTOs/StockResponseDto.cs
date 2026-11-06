@@ -7,6 +7,8 @@ public class StockResponseDto
     // Tên sản phẩm (rỗng khi truy vấn không nạp sản phẩm)
     public int ProductId { get; set; }
     public string ProductName { get; set; } = "";
+    // Tên phiên bản theo giá trị tùy chọn, vd. "Hải sản · Cấp 1" (VariantLabelRules); null = sản phẩm một phiên bản
+    public string? VariantLabel { get; set; }
     public int WarehouseID{set;get;}
     public string WarehouseName{set;get;} = null!;
     public int OnHand{set;get;}

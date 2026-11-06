@@ -95,7 +95,7 @@ public class InventoryService : IInventoryService
 
     public async Task<StockResponseDto> GetByIdAsync(int stockId)
     {
-        var stock = await _StockRepository.GetByIdAsync(stockId);
+        var stock = await _StockRepository.GetForViewByIdAsync(stockId);
         if (stock == null) throw new NotFoundException("không tìm thấy stock.");
         await _warehouseScope.EnsureAsync(stock.WarehouseID, WarehouseAccess.View);
         return (await WithExpiryAsync([_mapper.Map<StockResponseDto>(stock)])).Single();
@@ -104,12 +104,30 @@ public class InventoryService : IInventoryService
     public async Task<List<StockResponseDto>> GetByProductVariantIdAsync(
         int productVariantId)
     {
-        var stock = await _StockRepository.GetStockByProductVariantIdAsync(productVariantId);
-        if (stock == null) throw new NotFoundException("product này ko tồn tại");
+        var stock = await _StockRepository.GetForViewByVariantAsync(productVariantId);
         var viewable = await _warehouseScope.ViewableWarehouseIdsAsync();
         if (viewable != null)
             stock = stock.Where(x => viewable.Contains(x.WarehouseID)).ToList();
         return await WithExpiryAsync(_mapper.Map<List<StockResponseDto>>(stock));
+    }
+
+    // Lịch sử nhập / xuất / giữ / trả của một dòng tồn, mới nhất trước (trang chi tiết tồn kho); cùng quyền xem với dòng tồn
+    public async Task<List<StockMovementDto>> GetMovementsAsync(int stockId, int take)
+    {
+        var stock = await _StockRepository.GetByIdAsync(stockId) ?? throw new NotFoundException("không tìm thấy stock.");
+        await _warehouseScope.EnsureAsync(stock.WarehouseID, WarehouseAccess.View);
+        take = Math.Clamp(take, 1, StockMovementDto.MaxTake);
+        return await _db.Set<InventoryTransaction>().AsNoTracking()
+            .Where(x => x.StockID == stockId)
+            .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+            .Take(take)
+            .Select(x => new StockMovementDto
+            {
+                Id = x.Id, Type = x.Type, Quantity = x.Quantity, Reason = x.Reason, OrderId = x.OrderID,
+                SourceType = x.SourceType, UnitCost = x.UnitCost, StockTransferId = x.StockTransferId,
+                StocktakeId = x.StocktakeId, StockWriteOffId = x.StockWriteOffId, CreatedAt = x.CreatedAt
+            })
+            .ToListAsync();
     }
 
     public async Task<List<StockResponseDto>> GetByWarehouseIdAsync(int warehouseId)

@@ -49,7 +49,10 @@ export function InventoryView() {
   const text = filter.trim().toLowerCase();
   const rows = (stock.data ?? []).filter(
     (row) =>
-      !text || row.productVariantName.toLowerCase().includes(text) || row.productName.toLowerCase().includes(text),
+      !text ||
+      row.productVariantName.toLowerCase().includes(text) ||
+      row.productName.toLowerCase().includes(text) ||
+      (row.variantLabel ?? "").toLowerCase().includes(text),
   );
 
   const allColumns: Column<StockRow>[] = [
@@ -58,9 +61,11 @@ export function InventoryView() {
       header: "Hàng",
       cell: (row) => (
         <div className="min-w-48">
-          <Link href={`/admin/products/${row.productId}`} className="font-medium hover:underline">
+          {/* Mở chi tiết tồn của đúng phiên bản trong kho này (lịch sử nhập / xuất), không phải trang sản phẩm */}
+          <Link href={`/admin/inventory/${row.stockID}`} className="font-medium hover:underline">
             {row.productName || "—"}
           </Link>
+          {row.variantLabel ? <p className="text-sm">{row.variantLabel}</p> : null}
           <p className="font-mono text-xs text-muted-foreground">{row.productVariantName}</p>
         </div>
       ),
@@ -316,7 +321,9 @@ function AdjustForm({ warehouseId, row, onDone }: { warehouseId: number; row: St
   return (
     <Card className="xl:sticky xl:top-6">
       <CardHeader>
-        <CardTitle>Điều chỉnh {row.productVariantName}</CardTitle>
+        <CardTitle>
+          Điều chỉnh {row.variantLabel ? `${row.productName} — ${row.variantLabel}` : row.productVariantName}
+        </CardTitle>
         <CardDescription>
           Số dương = thêm, số âm = bớt (hỏng, mất, kiểm kê lệch). Không được thấp hơn số đang giữ cho đơn (
           {formatNumber(row.reservedQuantity)}).

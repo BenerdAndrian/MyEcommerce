@@ -10,6 +10,9 @@ public interface IInventoryService
     Task<int> GetTotalAvailableQuantityFromAllWarehousesAsync(int productVariantId);
     Task<StockResponseDto> GetByIdAsync(int stockId);
 
+    // Lịch sử nhập / xuất của một dòng tồn, mới nhất trước (tối đa StockMovementDto.MaxTake)
+    Task<List<StockMovementDto>> GetMovementsAsync(int stockId, int take);
+
     Task<List<StockResponseDto>> GetByProductVariantIdAsync(
         int productVariantId);
 

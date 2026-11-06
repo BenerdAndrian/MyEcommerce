@@ -35,27 +35,39 @@ public class StockRepository
          stock?.ReservedQuantity += reservedQuantity;
     }
 
-    // Màn tồn kho theo kho: chỉ đọc, kèm phiên bản + sản phẩm + kho để hiện SKU / tên (trước không nạp → SKU, tên kho rỗng)
+    // Màn tồn kho (chỉ đọc): kèm sản phẩm, giá trị tùy chọn của phiên bản (tên phiên bản, VariantLabelRules) và kho
+    private IQueryable<Stock> ViewQuery() =>
+        _dbSet.AsNoTracking()
+            .Include(x => x.ProductVariants).ThenInclude(x => x.Product)
+            .Include(x => x.ProductVariants).ThenInclude(x => x.ProductVariantValues)
+                .ThenInclude(x => x.OptionValue).ThenInclude(x => x.ProductOptions)
+            .Include(x => x.Warehouse)
+            .AsSplitQuery();
+
+    // Màn tồn kho theo kho (trước không nạp → SKU, tên kho rỗng)
     public async Task<List<Stock>?> GetProductVariantsByWarehouseAsync(int warehouseId)
     {
-        return await _dbSet.AsNoTracking()
+        return await ViewQuery()
             .Where(x => x.WarehouseID == warehouseId)
-            .Include(x => x.ProductVariants).ThenInclude(x => x.Product)
-            .Include(x => x.Warehouse)
             .OrderBy(x => x.ProductVariants.SKU)
             .ToListAsync();
     }
-    // Màn tồn kho: mọi dòng tồn (warehouseIds null = mọi kho, Admin) kèm tên hàng + tên kho; lọc kho ngay trong truy vấn
+    // Màn tồn kho: mọi dòng tồn (warehouseIds null = mọi kho, Admin); lọc kho ngay trong truy vấn
     public async Task<List<Stock>> GetForViewAsync(IReadOnlyCollection<int>? warehouseIds)
     {
-        var q = _dbSet.AsNoTracking();
+        var q = ViewQuery();
         if (warehouseIds != null) q = q.Where(x => warehouseIds.Contains(x.WarehouseID));
         return await q
-            .Include(x => x.ProductVariants).ThenInclude(x => x.Product)
-            .Include(x => x.Warehouse)
             .OrderBy(x => x.WarehouseID).ThenBy(x => x.ProductVariants.SKU)
             .ToListAsync();
     }
+
+    // Trang chi tiết một dòng tồn + các kho khác của cùng phiên bản
+    public Task<Stock?> GetForViewByIdAsync(int stockId) =>
+        ViewQuery().FirstOrDefaultAsync(x => x.Id == stockId);
+
+    public Task<List<Stock>> GetForViewByVariantAsync(int productVariantId) =>
+        ViewQuery().Where(x => x.ProductVariantID == productVariantId).OrderBy(x => x.WarehouseID).ToListAsync();
     public async Task<List<Stock>> GetAllProductVariantStocks(List<int> ids)
     {
        // Chỉ đọc (lập phương án phân bổ / quà): không track, để lần giữ/trả tồn sau đó đọc giá trị mới từ DB
