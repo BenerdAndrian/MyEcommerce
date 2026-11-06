@@ -83,6 +83,13 @@ function session(overrides: Partial<CheckoutSession>): CheckoutSession {
 }
 
 describe("buildCheckoutBreakdown", () => {
+  it("hiện phí COD riêng nhưng không cộng lần hai vào tổng backend đã tính", () => {
+    const b = buildCheckoutBreakdown(session({ codFeeAmount: 15_000, totalPromotionAppliedOrderPrice: 7_655_300 }));
+    expect(b.codFee).toBe(15_000);
+    expect(b.total).toBe(7_655_300);
+    expect(b.savings).toBe(230_000);
+  });
+
   it("phí ship tách theo sản phẩm + kho gửi khi tổng khớp backend; tiết kiệm gộp mọi khoản giảm", () => {
     const b = buildCheckoutBreakdown(session({}));
     expect(b.itemCount).toBe(4);
@@ -91,6 +98,7 @@ describe("buildCheckoutBreakdown", () => {
       { label: "Ốp lưng", detail: "Tiết kiệm · từ Kho Hồ Chí Minh", fee: 20_000 },
     ]);
     expect(b.savings).toBe(230_000);
+    expect(b.codFee).toBe(0); // không chọn COD → không có phí thu hộ
     expect(b.total).toBe(7_640_300);
     expect(b.promotionNames).toEqual(["Giảm 200k"]);
   });

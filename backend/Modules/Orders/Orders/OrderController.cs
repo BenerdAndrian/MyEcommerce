@@ -85,6 +85,7 @@ public class OrderController : ControllerBase
     // Chi tiết 1 đơn của khách (item + ảnh, thanh toán, shipment + mã vận đơn)
     [Authorize(Roles = "Customer")]
     [HttpGet("me/{orderId:int}")]
+    [ProducesResponseType(typeof(OrderDetailDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyOrderDetailAsync(int orderId)
     {
         return Ok(await _OrderService.GetMyOrderDetailAsync(orderId));
@@ -102,6 +103,7 @@ public class OrderController : ControllerBase
     // Admin xem chi tiết một đơn bất kỳ (trước chỉ có danh sách + đơn theo user; chi tiết chỉ khách xem được)
     [Authorize(Roles = "Admin")]
     [HttpGet("/api/admin/orders/{orderId:int}")]
+    [ProducesResponseType(typeof(OrderDetailDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetOrderDetailAsync(int orderId) => Ok(await _OrderService.GetOrderDetailAsync(orderId));
 
     [Authorize(Roles = "Admin")]

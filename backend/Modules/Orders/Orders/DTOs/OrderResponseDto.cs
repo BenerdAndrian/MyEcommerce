@@ -21,6 +21,8 @@ public class OrderResponseDto
     // s15q: điểm thưởng đã dùng và số tiền được giảm (đã trừ trong TotalAmount)
     public int LoyaltyPointsUsed { get; set; }
     public decimal LoyaltyDiscountAmount { get; set; }
+    // COD: phí thu hộ khách trả (đã cộng trong TotalAmount)
+    public decimal CodFeeAmount { get; set; }
     // s15r: tổng add-on (đã cộng trong TotalAmount)
     public decimal AddOnAmount { get; set; }
 

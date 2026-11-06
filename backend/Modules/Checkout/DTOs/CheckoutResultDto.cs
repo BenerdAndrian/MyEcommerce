@@ -57,6 +57,9 @@ public class CheckoutResultDto
 
     // s15r: tổng add-on (đã cộng trong TotalPromotionAppliedOrderPrice)
     public decimal AddOnAmount { get; set; }
+
+    // COD: phí thu hộ khách trả (đã cộng trong TotalPromotionAppliedOrderPrice); 0 = không chọn COD / shop chịu
+    public decimal CodFeeAmount { get; set; }
 }
 
 public class CheckoutItem

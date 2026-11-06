@@ -3933,7 +3933,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResultDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10497,7 +10514,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetailDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetailDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetailDto"
+                }
+              }
+            }
           }
         }
       }
@@ -10562,7 +10596,24 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetailDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetailDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetailDto"
+                }
+              }
+            }
           }
         }
       }
@@ -25968,6 +26019,52 @@
         },
         "additionalProperties": false
       },
+      "AddressSnapshot": {
+        "type": "object",
+        "properties": {
+          "addressDetail": {
+            "type": "string",
+            "nullable": true
+          },
+          "stateProvince": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "provinceId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "wardId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "countryId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "AdjustInventoryDto": {
         "type": "object",
         "properties": {
@@ -26698,6 +26795,190 @@
         },
         "additionalProperties": false
       },
+      "CheckoutItem": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cartItemId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "modifierOptionIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "nullable": true
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tagId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "optionValues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionValueDto"
+            },
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "primaryProductImage": {
+            "type": "string",
+            "nullable": true
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "subTotal": {
+            "type": "number",
+            "format": "double",
+            "readOnly": true
+          },
+          "isRequiredSeparateParcel": {
+            "type": "boolean"
+          },
+          "promotions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromotionResultDto"
+            },
+            "nullable": true
+          },
+          "discountAmount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "packagingSpec": {
+            "$ref": "#/components/schemas/PackagingSnapshot"
+          },
+          "promotionTotalUnitPrice": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "checkoutItemGifted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftedItem"
+            },
+            "nullable": true
+          },
+          "customerNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "addOns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutItemAddOn"
+            },
+            "nullable": true
+          },
+          "addOnAmount": {
+            "type": "number",
+            "format": "double",
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CheckoutItemAddOn": {
+        "type": "object",
+        "properties": {
+          "addOnId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "choiceId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "choiceLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "pricingBasis": {
+            "$ref": "#/components/schemas/AddOnPricingBasis"
+          },
+          "chargeQuantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "isRefundable": {
+            "type": "boolean"
+          },
+          "isPersonalised": {
+            "type": "boolean"
+          },
+          "materialVariantId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "materialQuantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "packagingEffect": {
+            "$ref": "#/components/schemas/AddOnPackagingEffect"
+          }
+        },
+        "additionalProperties": false
+      },
       "CheckoutItemDto": {
         "type": "object",
         "properties": {
@@ -26746,6 +27027,309 @@
             "items": {
               "type": "integer",
               "format": "int32"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CheckoutLoyaltyOptionsDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "spendablePoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pointValue": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxRedeemPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxUsablePoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "applyOrder": {
+            "type": "string",
+            "nullable": true
+          },
+          "pointsUsed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "discountAmount": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CheckoutPaymentMethodDto": {
+        "type": "object",
+        "properties": {
+          "paymentMethodId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "isOnline": {
+            "type": "boolean"
+          },
+          "isCod": {
+            "type": "boolean"
+          },
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "unavailableReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CheckoutPromotionCache": {
+        "type": "object",
+        "properties": {
+          "promotionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "promotionCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "promotionName": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usageLimit": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "usedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isStackable": {
+            "type": "boolean"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromotionRuleSnapshotCache"
+            },
+            "nullable": true
+          },
+          "rewards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromotionRewardSnapshotCache"
+            },
+            "nullable": true
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromotionTargetSnapshotCache"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CheckoutResultDto": {
+        "type": "object",
+        "properties": {
+          "checkoutSessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userAddress": {
+            "$ref": "#/components/schemas/UserAddressResponseDto"
+          },
+          "fulfilmentMethod": {
+            "$ref": "#/components/schemas/FulfilmentMethod"
+          },
+          "pickupStore": {
+            "$ref": "#/components/schemas/PickupStoreSnapshot"
+          },
+          "pickupContactName": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickupContactPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveryUnavailableReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkoutItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutItem"
+            },
+            "nullable": true
+          },
+          "shipments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutShipmentCache"
+            },
+            "nullable": true
+          },
+          "paymentMethodId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "paymentMethodName": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalShippingFee": {
+            "type": "number",
+            "format": "double"
+          },
+          "shippingInsuranceSelected": {
+            "type": "boolean"
+          },
+          "insuredValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "discountShippingFee": {
+            "type": "number",
+            "format": "double"
+          },
+          "discountOnTotal": {
+            "type": "number",
+            "format": "double"
+          },
+          "promotions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutPromotionCache"
+            },
+            "nullable": true
+          },
+          "isFreeShipping": {
+            "type": "boolean"
+          },
+          "orderGifted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GiftedItem"
+            },
+            "nullable": true
+          },
+          "paymentMethods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutPaymentMethodDto"
+            },
+            "nullable": true
+          },
+          "totalOrderSubtotal": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalPromotionAppliedOrderPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "loyaltyPointsUsed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "loyaltyDiscountAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "loyalty": {
+            "$ref": "#/components/schemas/CheckoutLoyaltyOptionsDto"
+          },
+          "customerNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "addOnAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "codFeeAmount": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CheckoutShipmentCache": {
+        "type": "object",
+        "properties": {
+          "productVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isSplitShipment": {
+            "type": "boolean"
+          },
+          "shipments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemShipmentDto"
+            },
+            "nullable": true
+          },
+          "shippingMethods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemShippingMethodDto"
             },
             "nullable": true
           }
@@ -28635,6 +29219,51 @@
         "type": "integer",
         "format": "int32"
       },
+      "GiftedItem": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "primaryImageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productName": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "promotionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "promotionName": {
+            "type": "string",
+            "nullable": true
+          },
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "GoodsReceiptLineInputDto": {
         "type": "object",
         "properties": {
@@ -28930,6 +29559,79 @@
         ],
         "type": "integer",
         "format": "int32"
+      },
+      "ItemShipmentDto": {
+        "type": "object",
+        "properties": {
+          "fulfillmentShipmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "warehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warehouseName": {
+            "type": "string",
+            "nullable": true
+          },
+          "warehouseAddress": {
+            "$ref": "#/components/schemas/AddressSnapshot"
+          },
+          "shipmentNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shippingResponse": {
+            "$ref": "#/components/schemas/ShippingRateResponse"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ItemShippingMethodDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "$ref": "#/components/schemas/ShippingMethodType"
+          },
+          "totalShippingFee": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalPromotionAppliedShippingFee": {
+            "type": "number",
+            "format": "double"
+          },
+          "orderShippingDiscount": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "maxDeliveryDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "deliveryDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "deliveryDateGuaranteed": {
+            "type": "boolean"
+          },
+          "isSelected": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "KitchenItemStatus": {
         "enum": [
@@ -29398,6 +30100,182 @@
         },
         "additionalProperties": false
       },
+      "OptionValueDto": {
+        "type": "object",
+        "properties": {
+          "optionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "optionValueID": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "optionName": {
+            "type": "string",
+            "nullable": true
+          },
+          "optionValueName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "OptionValueResponseDto": {
+        "type": "object",
+        "properties": {
+          "optionValueID": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productOptionID": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productOptionName": {
+            "type": "string",
+            "nullable": true
+          },
+          "value": {
+            "type": "string",
+            "nullable": true
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrderDetailDto": {
+        "type": "object",
+        "properties": {
+          "orderID": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "orderFulfillmentStatus": {
+            "$ref": "#/components/schemas/OrderFulfillmentStatus"
+          },
+          "paymentState": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "salesChannel": {
+            "$ref": "#/components/schemas/SalesChannel"
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "warehouseName": {
+            "type": "string",
+            "nullable": true
+          },
+          "subTotal": {
+            "type": "number",
+            "format": "double"
+          },
+          "shippingFee": {
+            "type": "number",
+            "format": "double"
+          },
+          "shippingInsuranceSelected": {
+            "type": "boolean"
+          },
+          "discountAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "loyaltyPointsUsed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "loyaltyDiscountAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "codFeeAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "addOnAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "receiverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "receiverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "shippingAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemResponseDto"
+            },
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paymentExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "customerReceivedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/OrderPaymentSummaryDto"
+          },
+          "shipments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderShipmentSummaryDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "OrderFulfillmentStatus": {
         "enum": [
           0,
@@ -29421,6 +30299,46 @@
         "type": "integer",
         "format": "int32"
       },
+      "OrderItemAddOnResponseDto": {
+        "type": "object",
+        "properties": {
+          "addOnId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "choiceLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "chargeQuantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "isRefundable": {
+            "type": "boolean"
+          },
+          "isPersonalised": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "OrderItemNoteRequest": {
         "type": "object",
         "properties": {
@@ -29434,6 +30352,203 @@
           }
         },
         "additionalProperties": false
+      },
+      "OrderItemReceiptStatus": {
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "type": "integer",
+        "format": "int32"
+      },
+      "OrderItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "orderItemID": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productVariantID": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "optionValues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionValueResponseDto"
+            },
+            "nullable": true
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "isGift": {
+            "type": "boolean"
+          },
+          "customerNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "addOns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemAddOnResponseDto"
+            },
+            "nullable": true
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "isAddOnMaterial": {
+            "type": "boolean"
+          },
+          "addOnParentOrderItemId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "receiptStatus": {
+            "$ref": "#/components/schemas/OrderItemReceiptStatus"
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "afterSalesDeadline": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "returnedQuantity": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrderPaymentSummaryDto": {
+        "type": "object",
+        "properties": {
+          "paymentMethodCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "paymentMethodName": {
+            "type": "string",
+            "nullable": true
+          },
+          "isOnline": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrderShipmentSummaryDto": {
+        "type": "object",
+        "properties": {
+          "shipmentId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warehouseName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderWarehouseShipmentStatus"
+          },
+          "shippingMethodName": {
+            "type": "string",
+            "nullable": true
+          },
+          "carrier": {
+            "type": "string",
+            "nullable": true
+          },
+          "trackingCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "labelPurchasedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "parcelCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OrderWarehouseShipmentStatus": {
+        "enum": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "type": "integer",
+        "format": "int32"
       },
       "OrderWarehouseStatus": {
         "enum": [
@@ -29477,6 +30592,32 @@
             "format": "double"
           },
           "oversizedMaxDimensionSum": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PackagingSnapshot": {
+        "type": "object",
+        "properties": {
+          "packagingSpecId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weight": {
+            "type": "number",
+            "format": "double"
+          },
+          "length": {
+            "type": "number",
+            "format": "double"
+          },
+          "width": {
+            "type": "number",
+            "format": "double"
+          },
+          "height": {
             "type": "number",
             "format": "double"
           }
@@ -29750,6 +30891,82 @@
         "properties": {
           "phone": {
             "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PickupStoreSnapshot": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "openingHours": {
+            "type": "string",
+            "nullable": true
+          },
+          "warehouseId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "countryId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "countryName": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressDetail": {
+            "type": "string",
+            "nullable": true
+          },
+          "provinceName": {
+            "type": "string",
+            "nullable": true
+          },
+          "wardName": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "stateProvince": {
+            "type": "string",
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
             "nullable": true
           }
         },
@@ -31014,6 +32231,84 @@
         "type": "integer",
         "format": "int32"
       },
+      "PromotionResultDto": {
+        "type": "object",
+        "properties": {
+          "promotionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "promotionName": {
+            "type": "string",
+            "nullable": true
+          },
+          "discountAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "rewards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromotionRewardResultDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromotionRewardResultDto": {
+        "type": "object",
+        "properties": {
+          "promotionRewardId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rewardType": {
+            "$ref": "#/components/schemas/PromotionRewardTypes"
+          },
+          "discountAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "shippingPromotion": {
+            "$ref": "#/components/schemas/ShippingPromotion"
+          },
+          "gift": {
+            "$ref": "#/components/schemas/RewardResultDto"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromotionRewardSnapshotCache": {
+        "type": "object",
+        "properties": {
+          "rewardId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PromotionRewardTypes"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxDiscountAmount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RewardApplicationScope"
+          },
+          "giftProductVariantId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "PromotionRewardTypes": {
         "enum": [
           0,
@@ -31026,12 +32321,81 @@
         "type": "integer",
         "format": "int32"
       },
+      "PromotionRuleSnapshotCache": {
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PromotionRuleType"
+          },
+          "operator": {
+            "type": "string",
+            "nullable": true
+          },
+          "value": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "stringValue": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "PromotionRuleType": {
         "enum": [
           0,
           1,
           2,
           3
+        ],
+        "type": "integer",
+        "format": "int32"
+      },
+      "PromotionTargetSnapshotCache": {
+        "type": "object",
+        "properties": {
+          "targetId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PromotionTargetType"
+          },
+          "productId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "productVariantId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "tagId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromotionTargetType": {
+        "enum": [
+          1,
+          2,
+          3,
+          4
         ],
         "type": "integer",
         "format": "int32"
@@ -31908,6 +33272,39 @@
         "type": "integer",
         "format": "int32"
       },
+      "RewardResultDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "primaryImageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productName": {
+            "type": "string",
+            "nullable": true
+          },
+          "variantLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "allowSubstitute": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "RuleLogicalOperator": {
         "enum": [
           0,
@@ -32188,6 +33585,149 @@
         ],
         "type": "integer",
         "format": "int32"
+      },
+      "ShippingPromotion": {
+        "type": "object",
+        "properties": {
+          "isFreeShipping": {
+            "type": "boolean"
+          },
+          "shippingFee": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "discountOnShippingFee": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "maxDiscountShippingFee": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "calculatedShippingFee": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ShippingRateResponse": {
+        "type": "object",
+        "properties": {
+          "externalOrderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "externalProviderCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "shipments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShippingRateShipmentResult"
+            },
+            "nullable": true
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShippingRateResultClassified"
+            },
+            "nullable": true
+          },
+          "addressRejected": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ShippingRateResultClassified": {
+        "type": "object",
+        "properties": {
+          "rateId": {
+            "type": "string",
+            "nullable": true
+          },
+          "providerCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "method": {
+            "$ref": "#/components/schemas/ShippingMethodType"
+          },
+          "service": {
+            "type": "string",
+            "nullable": true
+          },
+          "carrier": {
+            "type": "string",
+            "nullable": true
+          },
+          "rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveryDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "deliveryDateGuaranteed": {
+            "type": "boolean"
+          },
+          "originalRate": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "originalCurrency": {
+            "type": "string",
+            "nullable": true
+          },
+          "exchangeRate": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "exchangeRateSource": {
+            "type": "string",
+            "nullable": true
+          },
+          "exchangeRateEffectiveAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "exchangeRateId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ShippingRateShipmentResult": {
+        "type": "object",
+        "properties": {
+          "parcelId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shipmentId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "SplitParcelItemRequest": {
         "type": "object",
@@ -33625,6 +35165,69 @@
             "type": "string",
             "format": "binary",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "UserAddressResponseDto": {
+        "type": "object",
+        "properties": {
+          "receiverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "receiverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressID": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "countryName": {
+            "type": "string",
+            "nullable": true
+          },
+          "countryId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "provinceId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "wardId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "stateProvince": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "firstUnitName": {
+            "type": "string",
+            "nullable": true
+          },
+          "secondUnitName": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressDetail": {
+            "type": "string",
+            "nullable": true
+          },
+          "postalCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "isDefault": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

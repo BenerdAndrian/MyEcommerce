@@ -17,6 +17,8 @@ export type CheckoutBreakdown = {
   promotionNames: string[];
   loyaltyDiscount: number;
   loyaltyPoints: number;
+  // Phí thu hộ (COD) khách trả, đã nằm trong total
+  codFee: number;
   savings: number;
   total: number;
 };
@@ -72,6 +74,8 @@ export function buildCheckoutBreakdown(session: CheckoutSession): CheckoutBreakd
     loyaltyDiscount: session.loyaltyDiscountAmount,
     loyaltyPoints: session.loyaltyPointsUsed,
     savings: session.discountShippingFee + session.discountOnTotal + session.loyaltyDiscountAmount,
+    // Phí thu hộ khách trả khi chọn thanh toán khi nhận hàng (đã nằm trong tổng)
+    codFee: session.codFeeAmount ?? 0,
     total: session.totalPromotionAppliedOrderPrice,
   };
 }

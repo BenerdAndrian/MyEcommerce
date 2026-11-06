@@ -227,6 +227,9 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
             {data.loyaltyDiscountAmount > 0 ? (
               <Money label="Điểm thưởng" value={-data.loyaltyDiscountAmount} currency={data.currency} />
             ) : null}
+            {(data.codFeeAmount ?? 0) > 0 ? (
+              <Money label="Phí thu hộ" value={data.codFeeAmount!} currency={data.currency} />
+            ) : null}
             <div className="flex items-baseline justify-between border-t border-ink-foreground/15 pt-3">
               <span>Tổng</span>
               <span className="display text-2xl tabular-nums">{formatMoney(data.totalAmount, data.currency)}</span>

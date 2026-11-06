@@ -1,6 +1,6 @@
 import type { UserAddress } from "@/features/account/types";
 
-// Phiên checkout + kết quả đặt đơn đúng như backend trả (endpoint trả IActionResult nên OpenAPI chưa có kiểu).
+// Kiểu dùng tại giao diện checkout; GET phiên có hợp đồng CheckoutResultDto trong OpenAPI.
 
 // Kiểu giao hàng (ShippingMethodType của backend)
 export const SHIPPING_METHOD_LABELS: Record<number, string> = {
@@ -109,6 +109,8 @@ export type CheckoutSession = {
   discountShippingFee: number;
   discountOnTotal: number;
   loyaltyDiscountAmount: number;
+  // Phí thu hộ (COD) khách trả, đã cộng trong tổng; 0 = không chọn COD / shop chịu
+  codFeeAmount?: number;
   loyaltyPointsUsed: number;
   shippingInsuranceSelected: boolean;
   insuredValue: number;

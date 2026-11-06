@@ -55,6 +55,12 @@ export function OrderSummary({ session, action }: { session: CheckoutSession; ac
         </Group>
       ) : null}
 
+      {b.codFee > 0 ? (
+        <Group title="Thanh toán khi nhận hàng">
+          <Row label="Phí thu hộ" value={formatMoney(b.codFee)} />
+        </Group>
+      ) : null}
+
       <div className="space-y-1 border-t border-ink-foreground/15 pt-4">
         <div className="flex items-baseline justify-between gap-4">
           <span className="text-sm">Tổng thanh toán</span>

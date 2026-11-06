@@ -149,6 +149,24 @@ public static class OrderItemPricing
                 lines[key].ServiceChargeAmount = share;
     }
 
+    // COD (design/cod.md §5): phí thu hộ khách trả chia cho các dòng có tiền theo tiền hàng sau giảm + add-on (như phụ phí tại quầy);
+    // quà / vật tư = 0. Mỗi kiện thu cả phần phí của dòng trong kiện (CodAmounts); không thuộc tiền hoàn khi trả hàng.
+    public static void ApplyCodFee(IEnumerable<OrderItem> items, decimal fee, string currency)
+    {
+        var all = items.ToList();
+        foreach (var item in all)
+            item.CodFeeAmount = 0m;
+        var lines = all.Where(x => !x.IsFreeLine).OrderBy(x => x.ProductVariantID).ToList();
+        if (fee <= 0m || lines.Count == 0)
+            return;
+        var weights = lines.Select((x, i) => (Key: i, Weight: Math.Max(0m, x.UnitPrice * x.Quantity - x.ProductDiscountAmount) + x.AddOns.Sum(a => a.Amount)))
+            .ToList();
+        if (weights.All(x => x.Weight == 0m))
+            weights = weights.Select(x => (x.Key, Weight: 1m)).ToList();
+        foreach (var (key, share) in MoneyAllocator.Allocate(fee, weights, currency))
+            lines[key].CodFeeAmount = share;
+    }
+
     // s15r: tiền khách thực trả cho một add-on
     public static decimal PaidAddOnAmount(OrderItemAddOn addOn) =>
         Math.Max(0m, addOn.Amount - addOn.LoyaltyDiscountAmount);

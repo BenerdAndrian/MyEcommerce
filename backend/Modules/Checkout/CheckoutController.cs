@@ -43,6 +43,7 @@ namespace es.Controllers
         // =========================================================
 
         [HttpGet("{checkoutSessionId:guid}")]
+        [ProducesResponseType(typeof(CheckoutResultDto), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetCheckoutAsync(Guid checkoutSessionId)
         {
             return Ok(await _CheckoutService.GetCheckoutAsync(checkoutSessionId));

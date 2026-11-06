@@ -4206,7 +4206,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -11151,7 +11155,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderDetailDto"];
+                        "application/json": components["schemas"]["OrderDetailDto"];
+                        "text/json": components["schemas"]["OrderDetailDto"];
+                    };
                 };
             };
         };
@@ -11227,7 +11235,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderDetailDto"];
+                        "application/json": components["schemas"]["OrderDetailDto"];
+                        "text/json": components["schemas"]["OrderDetailDto"];
+                    };
                 };
             };
         };
@@ -27168,6 +27180,22 @@ export interface components {
             /** Format: int32 */
             productId?: number;
         };
+        AddressSnapshot: {
+            addressDetail?: string | null;
+            stateProvince?: string | null;
+            city?: string | null;
+            postalCode?: string | null;
+            /** Format: int32 */
+            provinceId?: number | null;
+            /** Format: int32 */
+            wardId?: number | null;
+            /** Format: int32 */
+            countryId?: number;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
+        };
         AdjustInventoryDto: {
             /** Format: int32 */
             productVariantID?: number;
@@ -27417,6 +27445,67 @@ export interface components {
             /** Format: int32 */
             userId?: number | null;
         };
+        CheckoutItem: {
+            /** Format: int32 */
+            lineId?: number;
+            /** Format: int32 */
+            cartItemId?: number | null;
+            modifierOptionIds?: number[] | null;
+            modifiers?: string[] | null;
+            /** Format: int32 */
+            categoryId?: number;
+            /** Format: int32 */
+            productId?: number;
+            /** Format: int32 */
+            productVariantId?: number;
+            /** Format: int32 */
+            tagId?: number;
+            productName?: string | null;
+            sku?: string | null;
+            optionValues?: components["schemas"]["OptionValueDto"][] | null;
+            /** Format: int32 */
+            quantity?: number;
+            primaryProductImage?: string | null;
+            /** Format: double */
+            unitPrice?: number;
+            /** Format: double */
+            readonly subTotal?: number;
+            isRequiredSeparateParcel?: boolean;
+            promotions?: components["schemas"]["PromotionResultDto"][] | null;
+            /** Format: double */
+            discountAmount?: number | null;
+            packagingSpec?: components["schemas"]["PackagingSnapshot"];
+            /** Format: double */
+            promotionTotalUnitPrice?: number | null;
+            checkoutItemGifted?: components["schemas"]["GiftedItem"][] | null;
+            customerNote?: string | null;
+            addOns?: components["schemas"]["CheckoutItemAddOn"][] | null;
+            /** Format: double */
+            readonly addOnAmount?: number;
+        };
+        CheckoutItemAddOn: {
+            /** Format: int32 */
+            addOnId?: number;
+            /** Format: int32 */
+            choiceId?: number | null;
+            name?: string | null;
+            choiceLabel?: string | null;
+            text?: string | null;
+            /** Format: double */
+            unitPrice?: number;
+            pricingBasis?: components["schemas"]["AddOnPricingBasis"];
+            /** Format: int32 */
+            chargeQuantity?: number;
+            /** Format: double */
+            amount?: number;
+            isRefundable?: boolean;
+            isPersonalised?: boolean;
+            /** Format: int32 */
+            materialVariantId?: number | null;
+            /** Format: int32 */
+            materialQuantity?: number;
+            packagingEffect?: components["schemas"]["AddOnPackagingEffect"];
+        };
         CheckoutItemDto: {
             /** Format: int32 */
             quantity?: number;
@@ -27430,6 +27519,108 @@ export interface components {
             quantity?: number;
             addOns?: components["schemas"]["AddOnSelectionInput"][] | null;
             modifierOptionIds?: number[] | null;
+        };
+        CheckoutLoyaltyOptionsDto: {
+            enabled?: boolean;
+            /** Format: int32 */
+            spendablePoints?: number;
+            /** Format: int32 */
+            pointValue?: number;
+            /** Format: int32 */
+            maxRedeemPercent?: number;
+            /** Format: int32 */
+            minPoints?: number;
+            /** Format: int32 */
+            maxUsablePoints?: number;
+            applyOrder?: string | null;
+            /** Format: int32 */
+            pointsUsed?: number;
+            /** Format: double */
+            discountAmount?: number;
+        };
+        CheckoutPaymentMethodDto: {
+            /** Format: int32 */
+            paymentMethodId?: number;
+            name?: string | null;
+            code?: string | null;
+            isOnline?: boolean;
+            isCod?: boolean;
+            isAvailable?: boolean;
+            isDefault?: boolean;
+            unavailableReason?: string | null;
+        };
+        CheckoutPromotionCache: {
+            /** Format: int32 */
+            promotionId?: number;
+            promotionCode?: string | null;
+            promotionName?: string | null;
+            description?: string | null;
+            isActive?: boolean;
+            /** Format: date-time */
+            startDate?: string;
+            /** Format: date-time */
+            endDate?: string;
+            /** Format: int32 */
+            usageLimit?: number | null;
+            /** Format: int32 */
+            usedCount?: number;
+            /** Format: int32 */
+            priority?: number;
+            isStackable?: boolean;
+            rules?: components["schemas"]["PromotionRuleSnapshotCache"][] | null;
+            rewards?: components["schemas"]["PromotionRewardSnapshotCache"][] | null;
+            targets?: components["schemas"]["PromotionTargetSnapshotCache"][] | null;
+        };
+        CheckoutResultDto: {
+            /** Format: uuid */
+            checkoutSessionId?: string;
+            userAddress?: components["schemas"]["UserAddressResponseDto"];
+            fulfilmentMethod?: components["schemas"]["FulfilmentMethod"];
+            pickupStore?: components["schemas"]["PickupStoreSnapshot"];
+            pickupContactName?: string | null;
+            pickupContactPhone?: string | null;
+            deliveryUnavailableReason?: string | null;
+            checkoutItems?: components["schemas"]["CheckoutItem"][] | null;
+            shipments?: components["schemas"]["CheckoutShipmentCache"][] | null;
+            /** Format: int32 */
+            paymentMethodId?: number;
+            paymentMethodName?: string | null;
+            /** Format: double */
+            totalShippingFee?: number;
+            shippingInsuranceSelected?: boolean;
+            /** Format: double */
+            insuredValue?: number;
+            /** Format: double */
+            discountShippingFee?: number;
+            /** Format: double */
+            discountOnTotal?: number;
+            promotions?: components["schemas"]["CheckoutPromotionCache"][] | null;
+            isFreeShipping?: boolean;
+            orderGifted?: components["schemas"]["GiftedItem"][] | null;
+            paymentMethods?: components["schemas"]["CheckoutPaymentMethodDto"][] | null;
+            /** Format: double */
+            totalOrderSubtotal?: number;
+            /** Format: double */
+            totalPromotionAppliedOrderPrice?: number;
+            /** Format: int32 */
+            loyaltyPointsUsed?: number;
+            /** Format: double */
+            loyaltyDiscountAmount?: number;
+            loyalty?: components["schemas"]["CheckoutLoyaltyOptionsDto"];
+            customerNote?: string | null;
+            /** Format: double */
+            addOnAmount?: number;
+            /** Format: double */
+            codFeeAmount?: number;
+        };
+        CheckoutShipmentCache: {
+            /** Format: int32 */
+            productVariantId?: number;
+            /** Format: int32 */
+            quantity?: number;
+            isSplitShipment?: boolean;
+            shipments?: components["schemas"]["ItemShipmentDto"][] | null;
+            shippingMethods?: components["schemas"]["ItemShippingMethodDto"][] | null;
         };
         ClaimableVoucherDto: {
             /** Format: int32 */
@@ -28020,6 +28211,22 @@ export interface components {
          * @enum {integer}
          */
         GiftMode: 0 | 1 | 2;
+        GiftedItem: {
+            /** Format: int32 */
+            productId?: number;
+            /** Format: int32 */
+            productVariantId?: number;
+            primaryImageUrl?: string | null;
+            /** Format: int32 */
+            quantity?: number;
+            productName?: string | null;
+            variantLabel?: string | null;
+            /** Format: int32 */
+            promotionId?: number;
+            promotionName?: string | null;
+            isAvailable?: boolean;
+            note?: string | null;
+        };
         GoodsReceiptLineInputDto: {
             /** Format: int32 */
             purchaseOrderLineId?: number;
@@ -28116,6 +28323,35 @@ export interface components {
          * @enum {integer}
          */
         IssueTiming: 0 | 1 | 2 | 3;
+        ItemShipmentDto: {
+            /** Format: uuid */
+            fulfillmentShipmentId?: string;
+            /** Format: int32 */
+            warehouseId?: number;
+            warehouseName?: string | null;
+            warehouseAddress?: components["schemas"]["AddressSnapshot"];
+            /** Format: int32 */
+            shipmentNumber?: number;
+            /** Format: int32 */
+            quantity?: number;
+            shippingResponse?: components["schemas"]["ShippingRateResponse"];
+        };
+        ItemShippingMethodDto: {
+            method?: components["schemas"]["ShippingMethodType"];
+            /** Format: double */
+            totalShippingFee?: number;
+            /** Format: double */
+            totalPromotionAppliedShippingFee?: number;
+            /** Format: double */
+            orderShippingDiscount?: number;
+            currency?: string | null;
+            /** Format: int32 */
+            maxDeliveryDays?: number | null;
+            /** Format: date-time */
+            deliveryDate?: string | null;
+            deliveryDateGuaranteed?: boolean;
+            isSelected?: boolean;
+        };
         /**
          * Format: int32
          * @enum {integer}
@@ -28260,16 +28496,163 @@ export interface components {
             /** Format: int32 */
             sortOrder?: number | null;
         };
+        OptionValueDto: {
+            /** Format: int32 */
+            optionId?: number;
+            /** Format: int32 */
+            optionValueID?: number;
+            optionName?: string | null;
+            optionValueName?: string | null;
+        };
+        OptionValueResponseDto: {
+            /** Format: int32 */
+            optionValueID?: number;
+            /** Format: int32 */
+            productOptionID?: number;
+            productOptionName?: string | null;
+            value?: string | null;
+            /** Format: int32 */
+            sortOrder?: number;
+        };
+        OrderDetailDto: {
+            /** Format: int32 */
+            orderID?: number;
+            orderFulfillmentStatus?: components["schemas"]["OrderFulfillmentStatus"];
+            paymentState?: components["schemas"]["PaymentStatus"];
+            salesChannel?: components["schemas"]["SalesChannel"];
+            /** Format: int32 */
+            storeId?: number | null;
+            warehouseName?: string | null;
+            /** Format: double */
+            subTotal?: number;
+            /** Format: double */
+            shippingFee?: number;
+            shippingInsuranceSelected?: boolean;
+            /** Format: double */
+            discountAmount?: number;
+            /** Format: double */
+            totalAmount?: number;
+            /** Format: int32 */
+            loyaltyPointsUsed?: number;
+            /** Format: double */
+            loyaltyDiscountAmount?: number;
+            /** Format: double */
+            codFeeAmount?: number;
+            /** Format: double */
+            addOnAmount?: number;
+            receiverName?: string | null;
+            receiverPhone?: string | null;
+            shippingAddress?: string | null;
+            customerNote?: string | null;
+            orderItems?: components["schemas"]["OrderItemResponseDto"][] | null;
+            currency?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            paymentExpiresAt?: string | null;
+            /** Format: date-time */
+            deliveredAt?: string | null;
+            /** Format: date-time */
+            customerReceivedAt?: string | null;
+            /** Format: date-time */
+            completedAt?: string | null;
+            /** Format: int32 */
+            userId?: number;
+            payment?: components["schemas"]["OrderPaymentSummaryDto"];
+            shipments?: components["schemas"]["OrderShipmentSummaryDto"][] | null;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         OrderFulfillmentStatus: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+        OrderItemAddOnResponseDto: {
+            /** Format: int32 */
+            addOnId?: number;
+            name?: string | null;
+            choiceLabel?: string | null;
+            text?: string | null;
+            /** Format: double */
+            unitPrice?: number;
+            /** Format: int32 */
+            chargeQuantity?: number;
+            /** Format: double */
+            amount?: number;
+            isRefundable?: boolean;
+            isPersonalised?: boolean;
+        };
         OrderItemNoteRequest: {
             /** Format: int32 */
             orderItemId?: number;
             note?: string | null;
         };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        OrderItemReceiptStatus: 0 | 1 | 2 | 3 | 4;
+        OrderItemResponseDto: {
+            /** Format: int32 */
+            orderItemID?: number;
+            /** Format: int32 */
+            productVariantID?: number;
+            /** Format: int32 */
+            productId?: number;
+            productName?: string | null;
+            sku?: string | null;
+            /** Format: int32 */
+            quantity?: number;
+            /** Format: double */
+            unitPrice?: number;
+            /** Format: double */
+            totalPrice?: number;
+            optionValues?: components["schemas"]["OptionValueResponseDto"][] | null;
+            imageUrl?: string | null;
+            isGift?: boolean;
+            customerNote?: string | null;
+            addOns?: components["schemas"]["OrderItemAddOnResponseDto"][] | null;
+            modifiers?: string[] | null;
+            isAddOnMaterial?: boolean;
+            /** Format: int32 */
+            addOnParentOrderItemId?: number | null;
+            receiptStatus?: components["schemas"]["OrderItemReceiptStatus"];
+            /** Format: date-time */
+            deliveredAt?: string | null;
+            /** Format: date-time */
+            afterSalesDeadline?: string | null;
+            /** Format: int32 */
+            returnedQuantity?: number;
+        };
+        OrderPaymentSummaryDto: {
+            paymentMethodCode?: string | null;
+            paymentMethodName?: string | null;
+            isOnline?: boolean;
+            status?: components["schemas"]["PaymentStatus"];
+            /** Format: double */
+            amount?: number;
+            /** Format: date-time */
+            paidAt?: string | null;
+        };
+        OrderShipmentSummaryDto: {
+            /** Format: int32 */
+            shipmentId?: number;
+            /** Format: int32 */
+            warehouseId?: number;
+            warehouseName?: string | null;
+            status?: components["schemas"]["OrderWarehouseShipmentStatus"];
+            shippingMethodName?: string | null;
+            carrier?: string | null;
+            trackingCode?: string | null;
+            /** Format: date-time */
+            labelPurchasedAt?: string | null;
+            /** Format: int32 */
+            parcelCount?: number;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        OrderWarehouseShipmentStatus: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
         /**
          * Format: int32
          * @enum {integer}
@@ -28286,6 +28669,18 @@ export interface components {
             oversizedMaxHeight?: number;
             /** Format: double */
             oversizedMaxDimensionSum?: number;
+        };
+        PackagingSnapshot: {
+            /** Format: int32 */
+            packagingSpecId?: number;
+            /** Format: double */
+            weight?: number;
+            /** Format: double */
+            length?: number;
+            /** Format: double */
+            width?: number;
+            /** Format: double */
+            height?: number;
         };
         ParcelLimitsDto: {
             /** Format: double */
@@ -28370,6 +28765,30 @@ export interface components {
         };
         PhoneOtpRequestDto: {
             phone?: string | null;
+        };
+        PickupStoreSnapshot: {
+            /** Format: int32 */
+            storeId?: number;
+            code?: string | null;
+            name?: string | null;
+            address?: string | null;
+            phone?: string | null;
+            openingHours?: string | null;
+            /** Format: int32 */
+            warehouseId?: number;
+            /** Format: int32 */
+            countryId?: number;
+            countryName?: string | null;
+            addressDetail?: string | null;
+            provinceName?: string | null;
+            wardName?: string | null;
+            city?: string | null;
+            stateProvince?: string | null;
+            postalCode?: string | null;
+            /** Format: double */
+            latitude?: number | null;
+            /** Format: double */
+            longitude?: number | null;
         };
         PlaceOrderRequestDto: {
             checkoutSessionId?: string | null;
@@ -28791,16 +29210,72 @@ export interface components {
          * @enum {integer}
          */
         PromotionOperator: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+        PromotionResultDto: {
+            /** Format: int32 */
+            promotionId?: number;
+            promotionName?: string | null;
+            /** Format: double */
+            discountAmount?: number;
+            rewards?: components["schemas"]["PromotionRewardResultDto"][] | null;
+        };
+        PromotionRewardResultDto: {
+            /** Format: int32 */
+            promotionRewardId?: number;
+            rewardType?: components["schemas"]["PromotionRewardTypes"];
+            /** Format: double */
+            discountAmount?: number;
+            shippingPromotion?: components["schemas"]["ShippingPromotion"];
+            gift?: components["schemas"]["RewardResultDto"];
+        };
+        PromotionRewardSnapshotCache: {
+            /** Format: int32 */
+            rewardId?: number;
+            type?: components["schemas"]["PromotionRewardTypes"];
+            /** Format: double */
+            value?: number;
+            /** Format: double */
+            maxDiscountAmount?: number | null;
+            scope?: components["schemas"]["RewardApplicationScope"];
+            /** Format: int32 */
+            giftProductVariantId?: number | null;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         PromotionRewardTypes: 0 | 1 | 2 | 3 | 4 | 5;
+        PromotionRuleSnapshotCache: {
+            /** Format: int32 */
+            ruleId?: number;
+            type?: components["schemas"]["PromotionRuleType"];
+            operator?: string | null;
+            /** Format: double */
+            value?: number | null;
+            stringValue?: string | null;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         PromotionRuleType: 0 | 1 | 2 | 3;
+        PromotionTargetSnapshotCache: {
+            /** Format: int32 */
+            targetId?: number;
+            type?: components["schemas"]["PromotionTargetType"];
+            /** Format: int32 */
+            productId?: number | null;
+            /** Format: int32 */
+            productVariantId?: number | null;
+            /** Format: int32 */
+            categoryId?: number | null;
+            /** Format: int32 */
+            tagId?: number | null;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        PromotionTargetType: 1 | 2 | 3 | 4;
         PurchaseDocumentInfoDto: {
             /** Format: int32 */
             partnerId?: number | null;
@@ -29081,6 +29556,18 @@ export interface components {
          * @enum {integer}
          */
         RewardApplicationScope: 0 | 1;
+        RewardResultDto: {
+            /** Format: int32 */
+            productId?: number;
+            /** Format: int32 */
+            productVariantId?: number;
+            primaryImageUrl?: string | null;
+            /** Format: int32 */
+            quantity?: number;
+            productName?: string | null;
+            variantLabel?: string | null;
+            allowSubstitute?: boolean;
+        };
         /**
          * Format: int32
          * @enum {integer}
@@ -29167,6 +29654,52 @@ export interface components {
          * @enum {integer}
          */
         ShippingMethodType: 0 | 1 | 2 | 3 | 4 | 5;
+        ShippingPromotion: {
+            isFreeShipping?: boolean;
+            /** Format: double */
+            shippingFee?: number | null;
+            /** Format: double */
+            discountOnShippingFee?: number | null;
+            /** Format: double */
+            maxDiscountShippingFee?: number | null;
+            /** Format: double */
+            calculatedShippingFee?: number | null;
+        };
+        ShippingRateResponse: {
+            externalOrderId?: string | null;
+            externalProviderCode?: string | null;
+            shipments?: components["schemas"]["ShippingRateShipmentResult"][] | null;
+            rates?: components["schemas"]["ShippingRateResultClassified"][] | null;
+            addressRejected?: boolean;
+        };
+        ShippingRateResultClassified: {
+            rateId?: string | null;
+            providerCode?: string | null;
+            method?: components["schemas"]["ShippingMethodType"];
+            service?: string | null;
+            carrier?: string | null;
+            /** Format: double */
+            rate?: number;
+            currency?: string | null;
+            /** Format: int32 */
+            deliveryDays?: number | null;
+            deliveryDateGuaranteed?: boolean;
+            /** Format: double */
+            originalRate?: number | null;
+            originalCurrency?: string | null;
+            /** Format: double */
+            exchangeRate?: number | null;
+            exchangeRateSource?: string | null;
+            /** Format: date-time */
+            exchangeRateEffectiveAt?: string | null;
+            /** Format: int32 */
+            exchangeRateId?: number | null;
+        };
+        ShippingRateShipmentResult: {
+            /** Format: int32 */
+            parcelId?: number;
+            shipmentId?: string | null;
+        };
         SplitParcelItemRequest: {
             /** Format: int32 */
             productVariantId?: number;
@@ -29622,6 +30155,26 @@ export interface components {
             productVariantId?: number | null;
             /** Format: binary */
             image?: string | null;
+        };
+        UserAddressResponseDto: {
+            receiverName?: string | null;
+            receiverPhone?: string | null;
+            /** Format: int32 */
+            addressID?: number;
+            countryName?: string | null;
+            /** Format: int32 */
+            countryId?: number;
+            /** Format: int32 */
+            provinceId?: number | null;
+            /** Format: int32 */
+            wardId?: number | null;
+            stateProvince?: string | null;
+            city?: string | null;
+            firstUnitName?: string | null;
+            secondUnitName?: string | null;
+            addressDetail?: string | null;
+            postalCode?: string | null;
+            isDefault?: boolean;
         };
         /**
          * Format: int32

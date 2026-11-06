@@ -68,6 +68,7 @@ const UNITS: Record<string, string> = {
   minutes: "phút",
   months: "tháng",
   percent: "%",
+  permille: "‰",
   currency: "₫",
   points: "điểm",
   portions: "phần",

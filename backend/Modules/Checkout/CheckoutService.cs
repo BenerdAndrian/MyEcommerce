@@ -1634,35 +1634,47 @@ private decimal CalculateSelectedShippingFee(
 
     // COD theo đơn (design/cod.md): thị trường, hãng của mọi kiện đang chọn, hạn mức, khách bom hàng. Nhận tại cửa hàng không có COD.
     private Task<CodDecision> CodDecisionAsync(CheckoutSession session) =>
+        CodDecisionAsync(session, session.TotalPromotionAppliedOrderPrice - session.CodFeeAmount);
+
+    private Task<CodDecision> CodDecisionAsync(CheckoutSession session, decimal baseTotal) =>
         session.FulfilmentMethod != FulfilmentMethod.Delivery
             ? Task.FromResult(CodDecision.No(CodEligibilityRules.MarketMessage))
             : _codEligibility.CheckAsync(
                 session.UserId,
                 session.UserAddress?.Country?.CountryCode,
                 CodEligibilityRules.SelectedProviders(session.Shipments),
-                session.TotalPromotionAppliedOrderPrice);
+                baseTotal);
 
     // Sau mỗi lần tính lại phiên: ghi lý do không cho COD; phiên đang chọn COD mà không còn hợp lệ (vượt hạn mức, đổi hãng…)
     // → chuyển về phương thức online mặc định để khách không đặt được đơn COD sai luật.
+    // Phí thu hộ (khách trả, shop đặt): tổng = tổng trước phí + phí; tính lại theo phương thức đang chọn.
     private async Task ReconcileCodAsync(CheckoutSession session)
     {
-        var cod = await CodDecisionAsync(session);
+        var baseTotal = session.TotalPromotionAppliedOrderPrice - session.CodFeeAmount;
+        var cod = await CodDecisionAsync(session, baseTotal);
         session.CodUnavailableReason = cod.Reason;
-        if (cod.Available)
-            return;
         var methods = await _paymentMethodRepository.GetAllAsync();
-        if (methods.FirstOrDefault(x => x.Id == session.PaymentMethodId)?.PaymentMethodType != PaymentMethodType.Cod)
-            return;
-        var online = methods.FirstOrDefault(x =>
-            x.isActive && x.PaymentMethodType == PaymentMethodType.Online && PaymentMethodRules.IsForCheckout(x, session.FulfilmentMethod));
-        if (online != null)
-            ApplyPaymentMethod(session, online);
+        var codSelected = methods.FirstOrDefault(x => x.Id == session.PaymentMethodId)?.PaymentMethodType == PaymentMethodType.Cod;
+        if (codSelected && !cod.Available)
+        {
+            var online = methods.FirstOrDefault(x =>
+                x.isActive && x.PaymentMethodType == PaymentMethodType.Online && PaymentMethodRules.IsForCheckout(x, session.FulfilmentMethod));
+            if (online != null)
+            {
+                ApplyPaymentMethod(session, online);
+                codSelected = false;
+            }
+        }
+        session.CodFeeAmount = codSelected && cod.Available ? await _codEligibility.FeeAsync(baseTotal, session.Currency) : 0m;
+        session.TotalPromotionAppliedOrderPrice = baseTotal + session.CodFeeAmount;
     }
 
     // Phương thức COD trong kết quả: dùng được hay không + lý do; đánh dấu phương thức đang chọn
     private static void ApplyCodToResult(CheckoutResultDto result, CheckoutSession session)
     {
         result.PaymentMethodId = session.PaymentMethodId;
+        result.CodFeeAmount = session.CodFeeAmount;
+        result.TotalPromotionAppliedOrderPrice = session.TotalPromotionAppliedOrderPrice;
         foreach (var method in result.PaymentMethods)
         {
             method.IsDefault = method.PaymentMethodId == session.PaymentMethodId;
@@ -1737,7 +1749,8 @@ private decimal CalculateSelectedShippingFee(
             LoyaltyDiscountAmount = session.LoyaltyDiscountAmount,
             Loyalty = await BuildLoyaltyOptionsAsync(session),
             CustomerNote = session.CustomerNote,
-            AddOnAmount = session.AddOnAmount
+            AddOnAmount = session.AddOnAmount,
+            CodFeeAmount = session.CodFeeAmount
         };
     }
 

@@ -1,0 +1,80 @@
+using backend.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace backend.Tests.Payments;
+
+// COD: mặc định shop chịu phí thu hộ; shop đặt được phí khách trả = cố định + ‰ tổng đơn. Phí chỉ khi chọn COD,
+// cộng vào tổng, chia vào dòng (hãng thu đủ theo kiện), có dòng riêng trên hóa đơn, không hoàn khi trả hàng.
+public class CodFeeTests
+{
+    private const int CodMethodId = 1;
+    private const int VnPayMethodId = 2;
+
+    private static ICheckoutService Checkout(IServiceProvider sp) => sp.GetRequiredService<ICheckoutService>();
+
+    private static async Task SetAsync(AppHarness app, string key, int value)
+    {
+        app.ActAs(1, "Admin");
+        await app.RunAsync(sp => sp.GetRequiredService<IBusinessSettingsService>().UpdateAsync(key, value, "test phí COD"));
+        app.ActAs(3, "Customer");
+    }
+
+    [Fact]
+    public void Fee_is_fixed_plus_per_mille_of_the_total()
+    {
+        Assert.Equal(0m, CodFeeRules.Fee(1_000_000m, 0, 0, "VND"));
+        Assert.Equal(10_000m + 5_000m, CodFeeRules.Fee(1_000_000m, 10_000, 5, "VND"));   // 5‰ = 0,5%
+        Assert.Equal(1_667m, CodFeeRules.Fee(333_333m, 0, 5, "VND"));
+    }
+
+    [Fact]
+    public async Task Shop_pays_by_default_and_a_configured_fee_follows_the_payment_choice_into_the_order()
+    {
+        await using var app = await CodWorkflowTests.CodAppAsync();
+
+        // Mặc định: COD không phí
+        var noFee = await app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(1, new CheckoutItemDto { Quantity = 1 }));
+        Assert.Equal((CodMethodId, 0m), (noFee.PaymentMethodId, noFee.CodFeeAmount));
+
+        await SetAsync(app, BusinessSettingKeys.CodFeeFixed, 10_000);
+        await SetAsync(app, BusinessSettingKeys.CodFeePerMille, 5);
+        var checkout = await app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(1, new CheckoutItemDto { Quantity = 1 }));
+        var baseTotal = checkout.TotalPromotionAppliedOrderPrice - checkout.CodFeeAmount;
+        Assert.Equal(CodFeeRules.Fee(baseTotal, 10_000, 5, "VND"), checkout.CodFeeAmount);
+        Assert.True(checkout.CodFeeAmount > 10_000m);
+
+        // Đổi sang VNPay → mất phí; đổi lại COD → có lại đúng số
+        var online = await app.RunAsync(sp => Checkout(sp).ChangePaymentMethodAsync(checkout.CheckoutSessionId, VnPayMethodId));
+        Assert.Equal((0m, baseTotal), (online.CodFeeAmount, online.TotalPromotionAppliedOrderPrice));
+        var back = await app.RunAsync(sp => Checkout(sp).ChangePaymentMethodAsync(checkout.CheckoutSessionId, CodMethodId));
+        Assert.Equal(checkout.TotalPromotionAppliedOrderPrice, back.TotalPromotionAppliedOrderPrice);
+
+        // Tính lại phiên (bật bảo hiểm → tính lại phí ship, khuyến mãi, tổng) giữ đúng tổng = trước phí + phí mới
+        var more = await app.RunAsync(sp => Checkout(sp).ChangeShippingInsuranceAsync(checkout.CheckoutSessionId, true));
+        Assert.Equal(CodFeeRules.Fee(more.TotalPromotionAppliedOrderPrice - more.CodFeeAmount, 10_000, 5, "VND"), more.CodFeeAmount);
+
+        var placed = await app.RunAsync(sp => sp.GetRequiredService<IOrderService>().PlaceOrderAsync(checkout.CheckoutSessionId.ToString()));
+        await using var db = app.CreateDbContext();
+        var order = await db.Set<es.Order>().AsNoTracking().Include(x => x.OrderItems).ThenInclude(x => x.AddOns).SingleAsync(x => x.Id == placed.OrderId);
+        Assert.Equal((more.CodFeeAmount, more.TotalPromotionAppliedOrderPrice), (order.CodFeeAmount, order.TotalAmount));
+        Assert.Equal(order.CodFeeAmount, order.OrderItems.Sum(x => x.CodFeeAmount));
+        // Dòng hóa đơn "Phí thu hộ" và tổng hóa đơn = tổng đơn
+        var lines = SalesInvoiceRules.Lines(order.OrderItems, _ => new TaxRate(10m, false, "STD"), new TaxRate(10m, false, "STD"), 0);
+        Assert.Equal(order.CodFeeAmount, lines.Single(x => x.Name == SalesInvoiceRules.CodFeeLineName).Amount);
+        Assert.Equal(order.TotalAmount, lines.Sum(x => x.Amount));
+    }
+
+    [Fact]
+    public async Task Carrier_collects_the_fee_with_the_parcels()
+    {
+        await using var app = await CodWorkflowTests.CodAppAsync();
+        await SetAsync(app, BusinessSettingKeys.CodFeeFixed, 15_000);
+        var (orderId, _, _) = await CodWorkflowTests.LabelledCodOrderAsync(app);
+
+        await using var db = app.CreateDbContext();
+        var order = await db.Set<es.Order>().AsNoTracking().SingleAsync(x => x.Id == orderId);
+        Assert.Equal(15_000m, order.CodFeeAmount);
+        Assert.Equal(order.TotalAmount, (await db.Set<Parcel>().Where(x => x.CodAmount > 0).ToListAsync()).Sum(x => x.CodAmount!.Value));
+    }
+}

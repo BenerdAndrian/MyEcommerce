@@ -20,6 +20,8 @@ public static class SalesInvoiceRules
     public const string ShippingLineName = "Phí giao hàng";
     public const string HolidaySurchargeLineName = "Phụ phí ngày lễ";
     public const string ServiceChargeLineName = "Phí phục vụ thêm";
+    // COD: phí thu hộ khách trả (design/cod.md §5)
+    public const string CodFeeLineName = "Phí thu hộ";
 
     // Giá bán đã gồm VAT (giá niêm yết): trước thuế = tổng / (1 + thuế suất), thuế = tổng − trước thuế (cộng lại đúng tổng)
     public static SalesInvoiceAmounts SplitVat(decimal total, decimal vatRatePercent, int decimals)
@@ -55,6 +57,9 @@ public static class SalesInvoiceRules
         var service = list.Sum(x => x.ServiceChargeAmount);
         if (service > 0)
             lines.Add(Line(ServiceChargeLineName, null, 1, service, false, fallback, decimals));
+        var codFee = list.Sum(x => x.CodFeeAmount);
+        if (codFee > 0)
+            lines.Add(Line(CodFeeLineName, null, 1, codFee, false, fallback, decimals));
         return lines;
     }
 

@@ -54,10 +54,17 @@ public static class CodEligibilityRules
     }
 }
 
+public static class CodFeeRules
+{
+    // Phí thu hộ khách trả (design/cod.md §5, user 2026-11-06: shop tự đặt) = cố định + tổng đơn trước phí × ‰ (làm tròn theo tiền tệ)
+    public static decimal Fee(decimal baseTotal, int fixedAmount, int perMille, string currency) =>
+        Math.Max(0, fixedAmount) + (perMille <= 0 ? 0m : CurrencyPrecision.Round(Math.Max(0m, baseTotal) * perMille / 1000m, currency));
+}
+
 public static class CodAmountRules
 {
     // Mỗi kiện (một đơn của hãng) thu = phần tiền khách thực trả (hàng + add-on + phí ship, đã trừ khuyến mãi / điểm) của các đơn vị
-    // hàng trong kiện. Một dòng nằm ở nhiều kiện → chia lũy kế theo thứ tự kiện (OrderItemPricing.ShareForUnits): tổng các kiện = đúng
+    // hàng trong kiện (kể cả phần phí thu hộ của dòng). Một dòng nằm ở nhiều kiện → chia lũy kế theo thứ tự kiện (OrderItemPricing.ShareForUnits): tổng các kiện = đúng
     // tiền của dòng. items: (OrderItemId, Quantity, Total khách trả của dòng); lines: (ParcelId, OrderItemId, Quantity) của mọi kiện giao hàng.
     public static Dictionary<int, decimal> PerParcel(
         IReadOnlyCollection<(int OrderItemId, int Quantity, decimal Total)> items,

@@ -5,7 +5,7 @@ import { api } from "@/lib/api/client";
 import { TRACKING_REFRESH_MS, trackingIsLive, type OrderStatusValue } from "./order-status";
 import type { PaymentStatusValue } from "./payment-status";
 
-// Đơn hàng của khách đang đăng nhập. Các endpoint này trả IActionResult nên OpenAPI chưa có kiểu → khai báo ở đây.
+// Kiểu dùng tại giao diện đơn hàng; GET chi tiết có hợp đồng OrderDetailDto trong OpenAPI.
 
 export type OrderItem = {
   orderItemID: number;
@@ -29,6 +29,8 @@ export type OrderSummary = {
   shippingFee: number;
   discountAmount: number;
   loyaltyDiscountAmount: number;
+  // Phí thu hộ (COD) khách trả, đã cộng trong totalAmount
+  codFeeAmount?: number;
   addOnAmount: number;
   totalAmount: number;
   currency: string;

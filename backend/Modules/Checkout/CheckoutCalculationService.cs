@@ -291,7 +291,9 @@ public class CheckoutCalculationService : ICheckoutCalculationService
                 session.LoyaltyDiscountAmount,
                 session.TotalShippingFee,
                 session.DiscountShippingFee,
-                session.Currency);
+                session.Currency)
+            // COD: phí thu hộ hiện có của phiên; CheckoutService.ReconcileCodAsync tính lại sau mỗi lần tính phiên
+            + session.CodFeeAmount;
     }
 
     private static List<OrderItemDto> ToOrderItems(

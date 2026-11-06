@@ -26,6 +26,8 @@ public class CheckoutSession
   public string? DeliveryUnavailableReason { get; set; }
   // COD (design/cod.md): vì sao phiên này không được chọn COD (null = được); tính lại mỗi lần lưu phiên
   public string? CodUnavailableReason { get; set; }
+  // COD: phí thu hộ khách trả (0 khi không chọn COD / shop chịu). Luôn: TotalPromotionAppliedOrderPrice = tổng trước phí + CodFeeAmount
+  public decimal CodFeeAmount { get; set; }
   public UserLocationSnapshot UserLocationSnapshot { set; get; } = null!;
 
   public List<CheckoutItem> CheckoutItems { get; set; } = [];

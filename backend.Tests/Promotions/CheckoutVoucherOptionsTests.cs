@@ -68,6 +68,35 @@ public class CheckoutVoucherOptionsTests
     }
 
     [Fact]
+    public async Task Wallet_savings_include_the_cod_fee_reduction_without_changing_the_session_or_requoting()
+    {
+        await using var app = await backend.Tests.Payments.CodWorkflowTests.CodAppAsync();
+        app.ActAs(1, "Admin");
+        await app.RunAsync(sp => sp.GetRequiredService<IBusinessSettingsService>()
+            .UpdateAsync(BusinessSettingKeys.CodFeeFixed, 5_000, "test phí thu hộ cố định"));
+        await app.RunAsync(sp => sp.GetRequiredService<IBusinessSettingsService>()
+            .UpdateAsync(BusinessSettingKeys.CodFeePerMille, 5, "test phí thu hộ theo tổng"));
+        var voucherId = await IssueVoucherAsync(app, "CODFEE", 10_000, 1);
+        var service = (IServiceProvider sp) => sp.GetRequiredService<ICheckoutService>();
+        var checkout = await app.RunAsync(sp => service(sp).CheckoutItemAsync(1, new CheckoutItemDto { Quantity = 1 }));
+        Assert.True(checkout.CodFeeAmount > 5_000m);
+        var quoteCount = app.Carrier.RateRequests.Count;
+
+        var option = Assert.Single(await app.RunAsync(sp => service(sp).GetVoucherOptionsAsync(checkout.CheckoutSessionId)));
+        Assert.Equal(10_050m, option.EstimatedSaving); // giảm 10.000 tiền hàng + 50 phí thu hộ (5‰)
+        Assert.True(option.CanApply && option.IsBest);
+        var unchanged = await app.RunAsync(sp => service(sp).GetCheckoutAsync(checkout.CheckoutSessionId));
+        Assert.Equal((checkout.TotalPromotionAppliedOrderPrice, checkout.CodFeeAmount),
+            (unchanged.TotalPromotionAppliedOrderPrice, unchanged.CodFeeAmount));
+        Assert.Equal(quoteCount, app.Carrier.RateRequests.Count);
+
+        var applied = await app.RunAsync(sp => service(sp).ApplyPromotionAsync(checkout.CheckoutSessionId,
+            new PromotionImplementation { VoucherId = voucherId }));
+        Assert.Equal(option.EstimatedSaving, checkout.TotalPromotionAppliedOrderPrice - applied.TotalPromotionAppliedOrderPrice);
+        Assert.Equal(checkout.CodFeeAmount - 50m, applied.CodFeeAmount);
+    }
+
+    [Fact]
     public void Best_voucher_is_the_largest_saving_and_none_when_one_is_already_applied()
     {
         var options = new List<CheckoutVoucherOptionDto>

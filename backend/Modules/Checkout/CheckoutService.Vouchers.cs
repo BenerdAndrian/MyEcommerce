@@ -114,8 +114,10 @@ namespace Checkout
 
                 var copy = JsonSerializer.Deserialize<CheckoutSession>(JsonSerializer.Serialize(session))!;
                 copy.UserAppliedImplementations.Add(implementation);
-                var simulated = await _checkoutCalculationService.ApplyVoucherCalculationAsync(copy);
-                var saving = Math.Max(0m, currentTotal - simulated.TotalPromotionAppliedOrderPrice);
+                await _checkoutCalculationService.ApplyVoucherCalculationAsync(copy);
+                // Cùng bước chốt phí/phương thức như khi áp thật; tỷ lệ phí COD thay đổi theo tiền sau voucher.
+                await ReconcileCodAsync(copy);
+                var saving = Math.Max(0m, currentTotal - copy.TotalPromotionAppliedOrderPrice);
                 return saving > 0 ? (saving, null) : (0m, VoucherSuggestionRules.NoExtraSavingReason);
             }
             catch (BadRequestException e)

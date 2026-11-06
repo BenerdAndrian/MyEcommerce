@@ -156,6 +156,9 @@ public static class BusinessSettingKeys
     public const string CodMaxOrderAmount = "Payments.CodMaxOrderAmount";
     public const string CodRefusalLimit = "Payments.CodRefusalLimit";
     public const string CodRefusalWindowDays = "Payments.CodRefusalWindowDays";
+    // COD: phí thu hộ khách trả = cố định + ‰ tổng đơn (0 + 0 = shop chịu)
+    public const string CodFeeFixed = "Payments.CodFeeFixed";
+    public const string CodFeePerMille = "Payments.CodFeePerMille";
     // s15v HH2: phiếu báo khi có hàng — chờ tối đa bao nhiêu ngày; hàng đang chuyển chưa có ngày → gợi ý hẹn sau bao nhiêu ngày
     public const string PosBackInStockWaitDays = "Pos.BackInStockWaitDays";
     // VX8: báo cáo ngoại lệ theo nhân viên — cờ khi tỷ lệ một loại > N% tỷ lệ chung cửa hàng và đủ số lần tối thiểu
@@ -292,6 +295,10 @@ public static class BusinessSettingKeys
                 "Thanh toán khi nhận hàng (COD): tổng đơn tối đa được chọn COD; lớn hơn phải trả trước (0 = không giới hạn)"),
             new BusinessSettingDefinition(CodRefusalLimit, 2, 0, 100, "count",
                 "COD: khách có từng ấy đơn COD bị hoàn vì không nhận hàng (trong số ngày bên dưới) thì chỉ được trả trước (0 = không chặn)"),
+            new BusinessSettingDefinition(CodFeeFixed, 0, 0, 1_000_000, "currency",
+                "COD: phí thu hộ khách trả, phần cố định mỗi đơn (0 cùng phần ‰ bằng 0 = shop chịu phí thu hộ)"),
+            new BusinessSettingDefinition(CodFeePerMille, 0, 0, 100, "permille",
+                "COD: phí thu hộ khách trả, phần theo ‰ tổng đơn (5 = 0,5%); không hoàn khi trả hàng"),
             new BusinessSettingDefinition(CodRefusalWindowDays, 180, 1, 3650, "days",
                 "COD: đếm số đơn bị hoàn vì khách không nhận trong bao nhiêu ngày gần nhất"),
             new BusinessSettingDefinition(PickupHoldDays, 3, 1, 30, "days",

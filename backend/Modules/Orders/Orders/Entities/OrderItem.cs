@@ -34,6 +34,8 @@ namespace es
         // hủy dòng chỉ hoàn phần phụ phí ngày lễ
         public decimal ServiceChargeAmount{set;get;}
         public decimal HolidaySurchargeAmount{set;get;}
+        // COD: phần phí thu hộ của dòng (OrderItemPricing.ApplyCodFee); hãng thu cùng tiền dòng, không hoàn khi trả hàng
+        public decimal CodFeeAmount{set;get;}
         public decimal ShippingDiscountAmount{set;get;}
         public decimal OrderShippingDiscountAmount{set;get;}
 

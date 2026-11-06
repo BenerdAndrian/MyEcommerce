@@ -249,6 +249,7 @@ public partial class OrderService : IOrderService
         var loyaltyDiscount = await ValidateLoyaltyRedemptionAsync(
             session, CheckoutPricing.GoodsAmount(subtotal, discountOnTotal, addOnAmount));
 
+        // Tổng trước phí thu hộ (cơ sở của hạn mức COD và của phí thu hộ)
         var total =
             CheckoutPricing.CalculateOrderTotal(
                 subtotal,
@@ -258,8 +259,6 @@ public partial class OrderService : IOrderService
                 shippingFee,
                 shippingDiscount,
                 _orderCurrency);
-
-        EnsureSameAmount(total, session.TotalPromotionAppliedOrderPrice);
 
         // 4. Thanh toán
         var paymentMethod =
@@ -284,11 +283,20 @@ public partial class OrderService : IOrderService
                     userId,
                     session.UserAddress!.Country?.CountryCode,
                     CodEligibilityRules.SelectedProviders(session.Shipments),
-                    session.TotalPromotionAppliedOrderPrice);
+                    total);
                 if (!cod.Available)
                     throw new BadRequestException(cod.Reason + " " + CheckoutChangedMessage);
             }
         }
+
+        // COD: phí thu hộ khách trả (shop đặt, mặc định 0) cộng vào tổng — cùng công thức với checkout (CodFeeRules)
+        var codFee = _counter.PaymentMethodId == null && session.FulfilmentMethod == FulfilmentMethod.Delivery
+                     && paymentMethod.PaymentMethodType == PaymentMethodType.Cod
+            ? await _codEligibility.FeeAsync(total, _orderCurrency)
+            : 0m;
+        total += codFee;
+
+        EnsureSameAmount(total, session.TotalPromotionAppliedOrderPrice);
 
         var shippingMethods = await _shipmentMethodRepository.GetAllAsync();
 
@@ -338,6 +346,10 @@ public partial class OrderService : IOrderService
                     addOnsByLine,
                     materials,
                     lineChoices);
+
+            // COD: phí thu hộ lên đơn + chia cho các dòng (để GHN thu đủ theo kiện, hóa đơn có dòng riêng; không hoàn khi trả hàng)
+            order.CodFeeAmount = codFee;
+            OrderItemPricing.ApplyCodFee(order.OrderItems, codFee, order.Currency);
 
             // s15v F&B 1b: món làm khi gọi chụp định lượng hiện tại lên dòng (giữ / xuất / hủy theo đúng lượng này); 1d: ± tùy chọn
             await ApplyRecipesAsync(order, variants.Values, lineChoices);
@@ -1876,6 +1888,7 @@ public partial class OrderService : IOrderService
             var productDiscount =
                 CheckoutPricing.RoundDiscount(evaluation.TotalDiscountAmount, order.Currency);
 
+            // Phí thu hộ đã chốt lúc đặt giữ nguyên khi đổi địa chỉ
             var total =
                 CheckoutPricing.CalculateOrderTotal(
                     order.SubTotal,
@@ -1884,7 +1897,7 @@ public partial class OrderService : IOrderService
                     order.LoyaltyDiscountAmount,
                     shippingFee,
                     shippingDiscount,
-                    order.Currency);
+                    order.Currency) + order.CodFeeAmount;
 
             if (isPaid && total != order.TotalAmount)
             {
