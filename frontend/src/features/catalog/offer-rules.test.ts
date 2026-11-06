@@ -63,6 +63,7 @@ describe("ưu đãi sản phẩm", () => {
     );
     expect(offerReward({ type: 2, giftQuantity: 2, giftMode: 2 })).toBe("Tặng 2 × phiên bản đang mua");
     expect(offerReward({ type: 5, value: 50 }, true)).toBe("Giảm phí ship");
-    expect(offerBadges([gift, gift, { rewards: [{ type: 1, value: 10 }] }])).toEqual(["Quà tặng", "−10%"]);
+    expect(offerBadges([gift, gift, { rewards: [{ type: 1, value: 10 }] }])).toEqual(["−10%"]);
+    expect(offerBadges([gift])).toEqual([]);
   });
 });

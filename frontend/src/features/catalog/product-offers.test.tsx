@@ -32,6 +32,7 @@ describe("ưu đãi trên giao diện", () => {
     const result = render(view(7125, 9));
     expect(await screen.findByText(/Chọn thêm 1 sản phẩm/)).toBeInTheDocument();
     expect(screen.getByText("Tặng 1 × Móc khóa")).toBeInTheDocument();
+    expect(screen.queryByText("Quà tặng")).not.toBeInTheDocument(); // thẻ sản phẩm không gắn nhãn quà tặng
     expect(api.GET).toHaveBeenCalledTimes(1);
     expect(api.GET).toHaveBeenCalledWith(
       "/api/promotions/product-offers",

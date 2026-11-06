@@ -62,9 +62,15 @@ export function offerReward(reward: Reward, compact = false): string {
   }
 }
 
+// Nhãn ưu đãi trên thẻ sản phẩm. Ưu đãi tặng quà không gắn nhãn (user 2026-11-06: hàng bày bán không mang nhãn
+// "Quà tặng", dễ hiểu nhầm là hàng tặng); quà vẫn được giải thích ở trang sản phẩm và tính ở checkout.
 export function offerBadges(offers: ProductOffer[]): string[] {
   return [
-    ...new Set(offers.flatMap((offer) => (offer.rewards ?? []).map((reward) => offerReward(reward, true)))),
+    ...new Set(
+      offers.flatMap((offer) =>
+        (offer.rewards ?? []).filter((reward) => reward.type !== 2).map((reward) => offerReward(reward, true)),
+      ),
+    ),
   ].slice(0, 2);
 }
 
