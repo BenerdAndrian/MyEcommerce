@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Crosshair, MapPin } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { FormField } from "@/components/common/form-field";
@@ -12,7 +12,14 @@ import { Alert } from "@/components/ui/feedback";
 import { Input, Select } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
 import { applyServerErrors } from "@/lib/forms";
-import { previewAddress, useCreateAddress, useProvinces, useWards, type AddressPreview } from "./address-api";
+import {
+  previewAddress,
+  useCreateAddress,
+  useProvinces,
+  useUpdateAddress,
+  useWards,
+  type AddressPreview,
+} from "./address-api";
 import type { UserAddress } from "./types";
 
 const schema = z.object({
@@ -31,24 +38,43 @@ type AddressValues = z.output<typeof schema>;
 
 type Location = { latitude: number; longitude: number; source: "suggested" | "device" };
 
-// Thêm địa chỉ giao hàng (Việt Nam): nhập → xem vị trí gợi ý trên bản đồ → xác nhận (hoặc dùng vị trí thiết bị) → lưu.
-// Backend bắt buộc có previewToken + toạ độ đã xác nhận để đơn vị vận chuyển tính phí đúng.
-export function AddressForm({ onSaved, onCancel }: { onSaved: (address: UserAddress) => void; onCancel?: () => void }) {
+// Thêm / sửa địa chỉ giao hàng (Việt Nam): nhập → xem vị trí gợi ý trên bản đồ → xác nhận (hoặc dùng vị trí thiết bị) → lưu.
+// Backend bắt buộc có previewToken + toạ độ đã xác nhận để đơn vị vận chuyển tính phí đúng. Khi sửa mà chỉ đổi
+// người nhận / SĐT / mặc định thì lưu thẳng (giữ vị trí cũ); đổi tỉnh / phường / số nhà thì phải xác nhận lại vị trí.
+export function AddressForm({
+  address,
+  onSaved,
+  onCancel,
+}: {
+  address?: UserAddress;
+  onSaved: (address: UserAddress) => void;
+  onCancel?: () => void;
+}) {
   const form = useForm<AddressInput, unknown, AddressValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      receiverName: "",
-      receiverPhone: "",
-      provinceId: "",
-      wardId: "",
-      addressDetail: "",
-      isDefault: true,
+      receiverName: address?.receiverName ?? "",
+      receiverPhone: address?.receiverPhone ?? "",
+      provinceId: address?.provinceId ? String(address.provinceId) : "",
+      wardId: address?.wardId ? String(address.wardId) : "",
+      addressDetail: address?.addressDetail ?? "",
+      isDefault: address?.isDefault ?? true,
     },
   });
   const provinceValue = Number(useWatch({ control: form.control, name: "provinceId" })) || null;
   const provinces = useProvinces();
   const wards = useWards(provinceValue);
+  // Ô chọn không điều khiển: danh sách tỉnh / phường tải sau giá trị sẵn có (khi sửa) → gán lại để ô hiện đúng lựa chọn
+  useEffect(() => {
+    if (provinces.data) form.setValue("provinceId", form.getValues("provinceId"));
+  }, [provinces.data, form]);
+  useEffect(() => {
+    if (wards.data) form.setValue("wardId", form.getValues("wardId"));
+  }, [wards.data, form]);
   const createAddress = useCreateAddress();
+  const updateAddress = useUpdateAddress();
+  // Sửa địa chỉ: chỉ cần vị trí mới khi đổi ô địa chỉ (hoặc backend báo địa chỉ cũ chưa có vị trí)
+  const [needsLocation, setNeedsLocation] = useState(!address);
   const [preview, setPreview] = useState<AddressPreview | null>(null);
   const [location, setLocation] = useState<Location | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -58,6 +84,7 @@ export function AddressForm({ onSaved, onCancel }: { onSaved: (address: UserAddr
   const resetLocation = () => {
     setPreview(null);
     setLocation(null);
+    setNeedsLocation(true);
   };
 
   const findLocation = form.handleSubmit(async (values) => {
@@ -99,26 +126,34 @@ export function AddressForm({ onSaved, onCancel }: { onSaved: (address: UserAddr
   };
 
   const save = form.handleSubmit(async (values) => {
-    if (!preview || !location) return;
+    if (needsLocation && (!preview || !location)) return;
     setFormError(null);
+    const located = {
+      previewToken: preview?.previewToken ?? null,
+      latitude: location?.latitude ?? null,
+      longitude: location?.longitude ?? null,
+    };
     try {
-      const saved = await createAddress.mutateAsync({
-        ...values,
-        previewToken: preview.previewToken,
-        latitude: location.latitude,
-        longitude: location.longitude,
-      });
+      const saved = address
+        ? await updateAddress.mutateAsync({ addressId: address.addressID, input: { ...values, ...located } })
+        : await createAddress.mutateAsync({
+            ...values,
+            previewToken: preview!.previewToken,
+            latitude: location!.latitude,
+            longitude: location!.longitude,
+          });
       onSaved(saved);
     } catch (error) {
-      // Token xem trước hết hạn (10 phút) / đã dùng → xem lại vị trí
+      // Token xem trước hết hạn (10 phút) / đã dùng, hoặc địa chỉ cũ chưa có vị trí → xem lại vị trí
       resetLocation();
       if (!applyServerErrors(error, form.setError)) setFormError(errorMessage(error));
     }
   });
+  const ready = !needsLocation || (preview !== null && location !== null);
 
   return (
     <FormProvider {...form}>
-      <form onSubmit={preview && location ? save : findLocation} className="space-y-4" noValidate>
+      <form onSubmit={ready ? save : findLocation} className="space-y-4" noValidate>
         {formError ? <Alert tone="danger" title={formError} /> : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField<AddressInput> name="receiverName" label="Người nhận" required>
@@ -179,8 +214,13 @@ export function AddressForm({ onSaved, onCancel }: { onSaved: (address: UserAddr
               <Crosshair /> Dùng vị trí hiện tại
             </Button>
           ) : null}
-          <Button type="submit" loading={form.formState.isSubmitting || createAddress.isPending}>
-            {preview && location ? (
+          <Button
+            type="submit"
+            loading={form.formState.isSubmitting || createAddress.isPending || updateAddress.isPending}
+          >
+            {!needsLocation ? (
+              "Lưu thay đổi"
+            ) : preview && location ? (
               "Xác nhận vị trí và lưu địa chỉ"
             ) : (
               <>

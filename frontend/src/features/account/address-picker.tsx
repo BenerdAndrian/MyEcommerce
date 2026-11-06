@@ -1,16 +1,16 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Skeleton } from "@/components/ui/feedback";
 import { cn } from "@/lib/cn";
-import { formatAddress, useAddresses } from "./address-api";
+import { formatAddress, useAddresses, VIETNAM_COUNTRY_ID } from "./address-api";
 import { AddressForm } from "./address-form";
 import type { UserAddress } from "./types";
 
-// Chọn địa chỉ giao hàng từ sổ địa chỉ, hoặc thêm địa chỉ mới (địa chỉ mới lưu xong được chọn luôn).
-// Chưa có địa chỉ nào → mở sẵn form thêm.
+// Chọn địa chỉ giao hàng từ sổ địa chỉ, thêm địa chỉ mới (lưu xong được chọn luôn) hoặc sửa một địa chỉ ngay tại chỗ
+// (sửa địa chỉ đang chọn → chọn lại để tính lại phí giao). Chưa có địa chỉ nào → mở sẵn form thêm.
 export function AddressPicker({
   selectedId,
   onSelect,
@@ -22,6 +22,7 @@ export function AddressPicker({
 }) {
   const addresses = useAddresses();
   const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   if (addresses.isPending) return <Skeleton className="h-24" />;
   const list = addresses.data ?? [];
@@ -33,8 +34,22 @@ export function AddressPicker({
         <ul className="space-y-2" role="radiogroup" aria-label="Địa chỉ giao hàng">
           {list.map((address) => {
             const selected = address.addressID === selectedId;
+            if (address.addressID === editingId)
+              return (
+                <li key={address.addressID} className="rounded-2xl border border-border bg-card p-5">
+                  <p className="mb-4 font-semibold">Sửa địa chỉ giao hàng</p>
+                  <AddressForm
+                    address={address}
+                    onSaved={(saved) => {
+                      setEditingId(null);
+                      if (saved.addressID === selectedId) onSelect(saved);
+                    }}
+                    onCancel={() => setEditingId(null)}
+                  />
+                </li>
+              );
             return (
-              <li key={address.addressID}>
+              <li key={address.addressID} className="relative">
                 <button
                   type="button"
                   role="radio"
@@ -42,7 +57,7 @@ export function AddressPicker({
                   disabled={disabled}
                   onClick={() => onSelect(address)}
                   className={cn(
-                    "flex w-full items-start gap-3 rounded-2xl border-2 p-4 text-left transition-colors",
+                    "flex w-full items-start gap-3 rounded-2xl border-2 p-4 pr-20 text-left transition-colors",
                     selected ? "border-ink bg-accent/15" : "border-border bg-card hover:border-foreground/40",
                   )}
                 >
@@ -61,6 +76,22 @@ export function AddressPicker({
                     <span className="block text-sm text-muted-foreground">{formatAddress(address)}</span>
                   </span>
                 </button>
+                {address.countryId === VIETNAM_COUNTRY_ID ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="absolute right-2 top-2"
+                    disabled={disabled}
+                    onClick={() => {
+                      setAdding(false);
+                      setEditingId(address.addressID);
+                    }}
+                    aria-label={`Sửa địa chỉ ${address.receiverName}`}
+                  >
+                    <Pencil /> Sửa
+                  </Button>
+                ) : null}
               </li>
             );
           })}

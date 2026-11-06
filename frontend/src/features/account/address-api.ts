@@ -93,6 +93,34 @@ export function useCreateAddress() {
   });
 }
 
+// Sửa địa chỉ: chỉ đổi người nhận / SĐT / mặc định thì không cần vị trí; đổi địa chỉ thì phải gửi previewToken + toạ độ đã xác nhận.
+// Backend trả bool → đọc lại sổ địa chỉ để có bản mới nhất.
+export type AddressUpdate = Omit<NewAddress, "previewToken" | "latitude" | "longitude"> & {
+  previewToken: string | null;
+  latitude: number | null;
+  longitude: number | null;
+};
+
+export function useUpdateAddress() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ addressId, input }: { addressId: number; input: AddressUpdate }) => {
+      await api.PUT("/api/UserAddress/{addressId}", {
+        params: { path: { addressId } },
+        body: { countryId: VIETNAM_COUNTRY_ID, ...input },
+      });
+      const list = await queryClient.fetchQuery({
+        queryKey: ADDRESSES_QUERY_KEY,
+        staleTime: 0,
+        queryFn: async () => ((await api.GET("/api/UserAddress")).data ?? []) as unknown as UserAddress[],
+      });
+      const saved = list.find((x) => x.addressID === addressId);
+      if (!saved) throw new Error("Không tìm thấy địa chỉ vừa sửa.");
+      return saved;
+    },
+  });
+}
+
 export function useSetDefaultAddress() {
   const queryClient = useQueryClient();
   return useMutation({
