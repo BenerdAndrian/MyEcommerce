@@ -78,6 +78,7 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `components/common/demo-banner.tsx` — dải "Bản demo — không bán hàng thật" khi `NEXT_PUBLIC_DEMO_MODE=true`.
 
 ### Catalog (storefront)
+- `visibleOffers(offers, variantId, now)` nhận mốc thời gian từ `ProductOffersProvider` (`query.dataUpdatedAt`); không đọc `Date.now()` khi render để trang có thể prerender. Snapshot ưu đãi bị ẩn nếu API đọc lại lỗi.
 - 🆕 `features/catalog/offer-rules.ts` — kiểu `ProductOffer` từ OpenAPI; `visibleOffers` lọc hết hạn / phiên bản; `offerCondition` / `offerConditions` / `offerReward` / `offerBadges` → nhãn đúng phạm vi, trần giảm, AND/OR; `offerQuantityHint(offer, quantity)` → mốc số lượng còn thiếu cho đúng một điều kiện số lượng. Không tự tính số quà, cộng dồn hay giá thanh toán.
 - 🆕 `features/catalog/product-offers.tsx` — `ProductOffersProvider(productIds)` đọc ưu đãi công khai theo lô tối đa 60 id, cache TanStack Query và đọc lại mỗi phút; `ProductOfferBadges(productId)` hiện trên thẻ, `ProductOffers(productId, variantId, quantity)` hiện điều kiện / quà và số lượng còn thiếu. Lỗi API ưu đãi không chặn xem sản phẩm. `ProductGrid` bọc provider cho cả lưới; `ProductPurchase` bọc trang mua, dùng slot `AddToCart.children(quantity)` để theo số lượng đang chọn.
 - `features/catalog/types.ts` — kiểu dữ liệu catalog đúng như backend trả (endpoint trả `IActionResult` nên OpenAPI chưa có kiểu); `PRODUCT_SORTS` = cách sắp xếp backend hỗ trợ (newest / sold / price / name).
