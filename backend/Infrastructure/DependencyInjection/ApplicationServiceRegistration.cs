@@ -342,6 +342,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IGiftVariantCatalog, GiftVariantCatalog>();
         // Ưu đãi đang chạy theo sản phẩm (nhãn trên thẻ sản phẩm, điều kiện trên trang sản phẩm)
         services.AddScoped<IProductOfferService, ProductOfferService>();
+        // Voucher khách tự lưu (trang ưu đãi), mỗi người một lần, không vượt số lượt lưu
+        services.AddScoped<IVoucherClaimService, VoucherClaimService>();
         services.AddScoped<PromotionChannelContext>();
         services.AddScoped<IOrderPromotionRecorder, OrderPromotionRecorder>();
         services.AddScoped<IVoucherRepository, VoucherRepository>();

@@ -10,7 +10,16 @@ export type CodeForm = {
   endedAt: string;
   usageLimit: string;
   validDays: string;
+  // Voucher: khách tự lưu ở trang ưu đãi + số lượt lưu tối đa (trống = không giới hạn)
+  claimable: boolean;
+  claimLimit: string;
 };
+
+// Dòng tóm tắt tự lưu của voucher ở màn quản trị
+export function claimSummary(v: { isClaimable: boolean; claimLimit: number; claimedCount: number }): string {
+  if (!v.isClaimable) return v.claimedCount > 0 ? `Đã tắt tự lưu · ${v.claimedCount} khách đã lưu` : "Chỉ cấp tay";
+  return v.claimLimit > 0 ? `Khách tự lưu ${v.claimedCount}/${v.claimLimit}` : `Khách tự lưu ${v.claimedCount} (không giới hạn)`;
+}
 
 // promotionEnd: datetime-local của khuyến mãi, null = không giới hạn
 export function codeFormErrors(kind: "voucher" | "coupon", form: CodeForm, promotionEnd: string | null): string[] {
@@ -31,6 +40,10 @@ export function codeFormErrors(kind: "voucher" | "coupon", form: CodeForm, promo
   if (form.usageLimit.trim() !== "") {
     const limit = Number(form.usageLimit);
     if (!Number.isInteger(limit) || limit < 1) errors.push("Giới hạn là số nguyên ≥ 1 (để trống = không giới hạn).");
+  }
+  if (kind === "voucher" && form.claimable && form.claimLimit.trim() !== "") {
+    const limit = Number(form.claimLimit);
+    if (!Number.isInteger(limit) || limit < 1) errors.push("Số lượt lưu là số nguyên ≥ 1 (để trống = không giới hạn).");
   }
   return errors;
 }

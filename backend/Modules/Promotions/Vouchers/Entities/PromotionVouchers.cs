@@ -20,6 +20,11 @@ namespace es
         public int UsedCount{set;get;}
         public int ReserveQuantity{set;get;}
         public int UsageLimit{set;get;}
+        // Khách tự lưu (VoucherClaims): bật = hiện ở trang ưu đãi cho khách bấm "Lưu"; ClaimLimit = số lượt lưu tối đa (0 = không giới hạn),
+        // ClaimedCount = đã lưu (chỉ tăng bằng UPDATE có điều kiện)
+        public bool IsClaimable{set;get;}
+        public int ClaimLimit{set;get;}
+        public int ClaimedCount{set;get;}
         public ICollection<UserVoucher> UserVouchers { get; set; } = new List<UserVoucher>();
     }
 }

@@ -37,6 +37,10 @@ export type Voucher = {
   isActive: boolean;
   usedCount: number;
   assignedCount: number;
+  // Khách tự lưu: bật / số lượt lưu tối đa (0 = không giới hạn) / đã lưu
+  isClaimable: boolean;
+  claimLimit: number;
+  claimedCount: number;
 };
 
 export type VoucherHolder = {
@@ -193,6 +197,9 @@ export type VoucherInput = {
   validTimeDays: string | null;
   isActive: boolean;
   usageLimit: number;
+  // Khách tự lưu ở trang ưu đãi; số lượt lưu tối đa, 0 = không giới hạn
+  isClaimable: boolean;
+  claimLimit: number;
 };
 
 export function useVoucherMutations() {

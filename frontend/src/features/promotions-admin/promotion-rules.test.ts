@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeDates, codeFormErrors, toTimeSpanDays, type CodeForm } from "./code-rules";
+import { claimSummary, codeDates, codeFormErrors, toTimeSpanDays, type CodeForm } from "./code-rules";
 import {
   emptyReward,
   fromPromotionDetail,
@@ -217,7 +217,22 @@ describe("voucher / coupon", () => {
     endedAt: "",
     usageLimit: "",
     validDays: "",
+    claimable: false,
+    claimLimit: "",
   };
+  it("voucher khách tự lưu: số lượt lưu ≥ 1 hoặc trống; tóm tắt cho màn quản trị", () => {
+    const ok = { ...form, endedAt: "2026-11-20T00:00" };
+    expect(codeFormErrors("voucher", { ...ok, claimable: true, claimLimit: "1000" }, "2026-11-30T23:59")).toEqual([]);
+    expect(codeFormErrors("voucher", { ...ok, claimable: true, claimLimit: "" }, "2026-11-30T23:59")).toEqual([]);
+    expect(codeFormErrors("voucher", { ...ok, claimable: true, claimLimit: "0" }, "2026-11-30T23:59").join(" ")).toMatch(
+      /Số lượt lưu/,
+    );
+    // Tắt tự lưu thì bỏ qua ô số lượt
+    expect(codeFormErrors("voucher", { ...ok, claimable: false, claimLimit: "abc" }, "2026-11-30T23:59")).toEqual([]);
+    expect(claimSummary({ isClaimable: true, claimLimit: 1000, claimedCount: 12 })).toBe("Khách tự lưu 12/1000");
+    expect(claimSummary({ isClaimable: true, claimLimit: 0, claimedCount: 3 })).toMatch(/không giới hạn/);
+    expect(claimSummary({ isClaimable: false, claimLimit: 0, claimedCount: 0 })).toBe("Chỉ cấp tay");
+  });
   it("khuyến mãi có hạn → mã cần ngày kết thúc không vượt khuyến mãi", () => {
     expect(codeFormErrors("coupon", form, "2026-11-30T23:59").join(" ")).toMatch(/cần ngày kết thúc/);
     expect(codeFormErrors("coupon", { ...form, endedAt: "2026-12-05T00:00" }, "2026-11-30T23:59").join(" ")).toMatch(

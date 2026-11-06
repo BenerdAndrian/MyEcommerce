@@ -25369,6 +25369,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vouchers/claimable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClaimableVoucherDto"][];
+                        "application/json": components["schemas"]["ClaimableVoucherDto"][];
+                        "text/json": components["schemas"]["ClaimableVoucherDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vouchers/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ClaimableVoucherDto"];
+                        "application/json": components["schemas"]["ClaimableVoucherDto"];
+                        "text/json": components["schemas"]["ClaimableVoucherDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/Warehouse": {
         parameters: {
             query?: never;
@@ -27100,6 +27176,22 @@ export interface components {
             addOns?: components["schemas"]["AddOnSelectionInput"][] | null;
             modifierOptionIds?: number[] | null;
         };
+        ClaimableVoucherDto: {
+            /** Format: int32 */
+            voucherId?: number;
+            voucherName?: string | null;
+            description?: string | null;
+            promotionName?: string | null;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string | null;
+            /** Format: date-span */
+            validTimeDays?: string | null;
+            /** Format: int32 */
+            remaining?: number | null;
+            isClaimed?: boolean;
+        };
         ClosePaymentNotPaidDto: {
             reason?: string | null;
         };
@@ -27457,6 +27549,9 @@ export interface components {
             isActive?: boolean;
             /** Format: int32 */
             usageLimit?: number;
+            isClaimable?: boolean;
+            /** Format: int32 */
+            claimLimit?: number;
         };
         CreateWarehouseDto: {
             warehouseName: string;
@@ -29173,6 +29268,9 @@ export interface components {
             /** Format: date-span */
             validTimeDays?: string | null;
             isActive?: boolean;
+            isClaimable?: boolean;
+            /** Format: int32 */
+            claimLimit?: number;
         };
         UpdateWarehouseDto: {
             warehouseName: string;

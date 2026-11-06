@@ -8,7 +8,7 @@ import { Alert, Badge, Skeleton } from "@/components/ui/feedback";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
 import { formatDateTime } from "@/lib/format";
-import { codeDates, codeFormErrors, type CodeForm } from "./code-rules";
+import { claimSummary, codeDates, codeFormErrors, type CodeForm } from "./code-rules";
 import { toLocalInput } from "./promotion-rules";
 import {
   useCouponMutations,
@@ -62,7 +62,23 @@ export function PromotionCodes({ promotionId, promotionEnd }: { promotionId: num
 }
 
 function VoucherRow({ voucher }: { voucher: Voucher }) {
-  const { remove, assign, unassign } = useVoucherMutations();
+  const { remove, assign, unassign, update } = useVoucherMutations();
+  // Bật / tắt cho khách tự lưu, giữ nguyên các trường khác (PATCH cần đủ trường)
+  const toggleClaim = () =>
+    update.mutateAsync({
+      id: voucher.promotionVoucherId,
+      body: {
+        voucherName: voucher.voucherName,
+        voucherCode: voucher.voucherCode,
+        description: voucher.description,
+        startedAt: voucher.startedAt,
+        endedAt: voucher.endedAt,
+        validTimeDays: voucher.validTimeDays,
+        isActive: voucher.isActive,
+        isClaimable: !voucher.isClaimable,
+        claimLimit: voucher.claimLimit,
+      },
+    });
   const [open, setOpen] = useState(false);
   const holders = useVoucherHolders(voucher.promotionVoucherId, open);
   const [userId, setUserId] = useState("");
@@ -88,11 +104,15 @@ function VoucherRow({ voucher }: { voucher: Voucher }) {
             Đã cấp {voucher.assignedCount} · đã dùng {voucher.usedCount} · {formatDateTime(voucher.startedAt)} →{" "}
             {voucher.endedAt ? formatDateTime(voucher.endedAt) : "không hạn"}
           </p>
+          <p className="text-xs">{claimSummary(voucher)}</p>
         </div>
         <Badge tone={voucher.isActive ? "success" : "neutral"}>{voucher.isActive ? "Đang bật" : "Đã tắt"}</Badge>
       </div>
       {error ? <Alert tone="danger" title={error} /> : null}
       <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" loading={update.isPending} onClick={() => run(toggleClaim)}>
+          {voucher.isClaimable ? "Tắt khách tự lưu" : "Cho khách tự lưu"}
+        </Button>
         <Button variant="outline" size="sm" onClick={() => setOpen((v) => !v)}>
           {open ? "Ẩn người được cấp" : "Người được cấp"}
         </Button>
@@ -201,7 +221,17 @@ function CouponRow({ coupon }: { coupon: Coupon }) {
   );
 }
 
-const EMPTY: CodeForm = { name: "", code: "", description: "", startedAt: "", endedAt: "", usageLimit: "", validDays: "" };
+const EMPTY: CodeForm = {
+  name: "",
+  code: "",
+  description: "",
+  startedAt: "",
+  endedAt: "",
+  usageLimit: "",
+  validDays: "",
+  claimable: false,
+  claimLimit: "",
+};
 
 function CodeCreateForm({
   kind,
@@ -249,6 +279,8 @@ function CodeCreateForm({
               validTimeDays,
               isActive: true,
               usageLimit: form.usageLimit ? Number(form.usageLimit) : 0,
+              isClaimable: form.claimable,
+              claimLimit: form.claimable && form.claimLimit ? Number(form.claimLimit) : 0,
             });
           } else {
             await coupons.create.mutateAsync({
@@ -303,6 +335,19 @@ function CodeCreateForm({
           </Labeled>
         ) : null}
       </div>
+      {kind === "voucher" ? (
+        <div className="space-y-2 rounded-lg border border-border p-3">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" checked={form.claimable} onChange={(e) => set({ claimable: e.target.checked })} />
+            Cho khách tự lưu ở trang ưu đãi (không cần cấp từng người)
+          </label>
+          {form.claimable ? (
+            <Labeled id={`${kind}-claim`} label="Số lượt lưu tối đa, mỗi khách 1 lần (trống = không giới hạn)">
+              <Input id={`${kind}-claim`} type="number" min={1} value={form.claimLimit} onChange={(e) => set({ claimLimit: e.target.value })} />
+            </Labeled>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex gap-2">
         <Button type="submit" loading={pending}>
           Tạo

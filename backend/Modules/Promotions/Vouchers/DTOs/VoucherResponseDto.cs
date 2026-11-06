@@ -23,4 +23,11 @@ public class VoucherResponseDto
     public int UsedCount { get; set; }
 
     public int AssignedCount { get; set; }
+
+    public int UsageLimit { get; set; }
+
+    // Khách tự lưu: bật / số lượt lưu tối đa (0 = không giới hạn) / đã lưu
+    public bool IsClaimable { get; set; }
+    public int ClaimLimit { get; set; }
+    public int ClaimedCount { get; set; }
 }

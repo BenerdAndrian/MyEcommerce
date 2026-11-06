@@ -265,6 +265,8 @@ public class VoucherService : IVoucherService
             voucher.IsActive =
                 dto.IsActive;
 
+            ApplyClaimSettings(voucher, dto);
+
             await _unitOfWork
                 .SaveChangesAsync();
 
@@ -297,6 +299,8 @@ public class VoucherService : IVoucherService
 
         voucher.IsActive =
             dto.IsActive;
+
+        ApplyClaimSettings(voucher, dto);
 
         await _unitOfWork
             .SaveChangesAsync();
@@ -410,42 +414,9 @@ public class VoucherService : IVoucherService
                 "User này đã được cấp voucher này.");
         }
 
-        DateTime? expiredAt = null;
-
-        if (voucher.EndedAt.HasValue)
-        {
-            expiredAt =
-                voucher.EndedAt.Value;
-        }
-        else if (voucher.ValidTimeDays.HasValue)
-        {
-            expiredAt =
-                now.Add(voucher.ValidTimeDays.Value);
-        }
-
-        var userVoucher =
-            new UserVoucher
-            {
-                PromotionVoucherId =
-                    voucher.Id,
-
-                UserId =
-                    userId,
-
-                IssuedAt =
-                    now,
-
-                ExpiredAt =
-                    expiredAt,
-
-                ValidationTimeDays =
-                    voucher.ValidTimeDays,
-
-                IsUsed = false
-            };
-
+        // Một chỗ dựng dòng ví (cùng với khách tự lưu): VoucherClaimRules.Issue
         await _userVoucherRepository
-            .AddAsync(userVoucher);
+            .AddAsync(VoucherClaimRules.Issue(voucher, userId, now));
 
         await _unitOfWork
             .SaveChangesAsync();
@@ -591,6 +562,12 @@ public class VoucherService : IVoucherService
                 "Số lượt dùng tối đa không được âm.");
         }
 
+        if (dto.ClaimLimit < 0)
+        {
+            throw new BadRequestException(
+                "Số lượt lưu tối đa không được âm.");
+        }
+
         if (string.IsNullOrWhiteSpace(
                 dto.VoucherName))
         {
@@ -615,6 +592,16 @@ public class VoucherService : IVoucherService
             dto.StartedAt,
             dto.EndedAt,
             dto.ValidTimeDays);
+    }
+
+    // Khách tự lưu: số lượt lưu tối đa không nhỏ hơn số khách đã lưu
+    private static void ApplyClaimSettings(PromotionVoucher voucher, UpdateVoucherDto dto)
+    {
+        if (dto.ClaimLimit < 0 || (dto.ClaimLimit > 0 && dto.ClaimLimit < voucher.ClaimedCount))
+            throw new BadRequestException(
+                $"Số lượt lưu tối đa không được nhỏ hơn số khách đã lưu ({voucher.ClaimedCount}).");
+        voucher.IsClaimable = dto.IsClaimable;
+        voucher.ClaimLimit = dto.ClaimLimit;
     }
 
     private static void ValidateUpdateVoucher(

@@ -32,4 +32,10 @@ public class CreateVoucherDto
     // Tổng số lượt dùng tối đa của voucher; 0 = không giới hạn
     [Range(0, int.MaxValue)]
     public int UsageLimit { get; set; }
+
+    // Khách tự lưu voucher ở trang ưu đãi (mỗi người một lần); ClaimLimit = số lượt lưu tối đa, 0 = không giới hạn
+    public bool IsClaimable { get; set; }
+
+    [Range(0, int.MaxValue)]
+    public int ClaimLimit { get; set; }
 }

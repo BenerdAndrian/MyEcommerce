@@ -23692,6 +23692,84 @@
         }
       }
     },
+    "/api/vouchers/claimable": {
+      "get": {
+        "tags": [
+          "VoucherClaim"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimableVoucherDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimableVoucherDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClaimableVoucherDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/vouchers/{id}/claim": {
+      "post": {
+        "tags": [
+          "VoucherClaim"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimableVoucherDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimableVoucherDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimableVoucherDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Warehouse": {
       "get": {
         "tags": [
@@ -26359,6 +26437,50 @@
         },
         "additionalProperties": false
       },
+      "ClaimableVoucherDto": {
+        "type": "object",
+        "properties": {
+          "voucherId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "voucherName": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "promotionName": {
+            "type": "string",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "validTimeDays": {
+            "type": "string",
+            "format": "date-span",
+            "nullable": true
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "isClaimed": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "ClosePaymentNotPaidDto": {
         "type": "object",
         "properties": {
@@ -27569,6 +27691,15 @@
             "type": "boolean"
           },
           "usageLimit": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          },
+          "isClaimable": {
+            "type": "boolean"
+          },
+          "claimLimit": {
             "maximum": 2147483647,
             "minimum": 0,
             "type": "integer",
@@ -32883,6 +33014,15 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "isClaimable": {
+            "type": "boolean"
+          },
+          "claimLimit": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -33359,6 +33499,9 @@
     },
     {
       "name": "Voucher"
+    },
+    {
+      "name": "VoucherClaim"
     },
     {
       "name": "Warehouse"

@@ -11,6 +11,7 @@ import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
+import { ClaimableVouchers } from "./claimable-vouchers";
 
 // Ví voucher của khách (GET /api/vouchers/me): mã, hạn, dùng được không + lý do (VoucherUsabilityRules của backend).
 // Dùng: chép mã rồi nhập ở bước thanh toán.
@@ -57,8 +58,10 @@ export function VoucherWallet() {
       <header className="space-y-2">
         <p className="eyebrow">Tài khoản</p>
         <h1 className="display text-4xl">Ví voucher</h1>
-        <p className="text-sm text-muted-foreground">Chép mã và nhập ở bước thanh toán.</p>
+        <p className="text-sm text-muted-foreground">Voucher trong ví được gợi ý ở bước thanh toán; bạn chỉ cần chọn.</p>
       </header>
+
+      <ClaimableVouchers title="Lưu thêm voucher đang phát" />
 
       <div className="flex gap-2" role="tablist">
         {[

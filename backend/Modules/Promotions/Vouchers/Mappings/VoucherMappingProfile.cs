@@ -35,6 +35,10 @@ public class VoucherMappingProfile : Profile
                 opt => opt.Ignore())
 
             .ForMember(
+                dest => dest.ClaimedCount,
+                opt => opt.Ignore())
+
+            .ForMember(
                 dest => dest.UpdatedAt,
                 opt => opt.Ignore());
 

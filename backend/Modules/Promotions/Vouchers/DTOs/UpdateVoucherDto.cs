@@ -21,4 +21,10 @@ public class UpdateVoucherDto
     public TimeSpan? ValidTimeDays { get; set; }
 
     public bool IsActive { get; set; }
+
+    // Khách tự lưu ở trang ưu đãi; ClaimLimit = số lượt lưu tối đa (0 = không giới hạn, không nhỏ hơn số đã lưu)
+    public bool IsClaimable { get; set; }
+
+    [Range(0, int.MaxValue)]
+    public int ClaimLimit { get; set; }
 }
