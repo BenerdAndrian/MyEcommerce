@@ -348,12 +348,15 @@ public partial class PackingService : IPackingService
 
     // Tính spec parcel từ PackagingSpec đơn vị của từng variant (cùng công thức
     // ParcelSpecificationCalculator dùng lúc checkout), đánh dấu oversized theo
-    // ParcelSystemConfig. Thiếu spec -> MissingPackagingSpec, giữ spec cũ.
+    // ParcelSystemConfig. Một số hàng thiếu spec (vd. quà tặng chưa khai quy cách — lúc đặt đơn quà được gắn vào kiện
+    // sau khi đã tính spec) → spec tính từ phần hàng có spec + MissingPackagingSpec nêu tên hàng thiếu (kho cân/đo lại);
+    // không hàng nào có spec → MissingPackagingSpec, giữ spec cũ.
     private async Task RecalculateParcelSpecAsync(
         Parcel parcel,
         ParcelSystemConfig? config)
     {
         var items = new List<ProductVariantInOrder>();
+        var missing = new List<string>();
 
         foreach (var parcelItem in parcel.ParcelItems)
         {
@@ -376,6 +379,13 @@ public partial class PackingService : IPackingService
                         productId,
                         orderItem?.AddOns.Select(x => x.AddOnId).ToList() ?? [],
                         orderItem?.Quantity ?? parcelItem.Quantity);
+
+            if (spec == null)
+            {
+                var variant = parcelItem.ProductVariant ?? orderItem?.ProductVariants;
+                missing.Add(variant?.Product?.ProductName ?? variant?.SKU ?? $"#{parcelItem.ProductVariantId}");
+                continue;
+            }
 
             items.Add(new ProductVariantInOrder
             {
@@ -409,6 +419,13 @@ public partial class PackingService : IPackingService
 
         parcel.IsOverSized = IsParcelOverSized(parcel, config);
 
+        if (missing.Count > 0)
+        {
+            parcel.ParcelEstimationStatus = ParcelEstimateStatus.MissingPackagingSpec;
+            parcel.Message = PartialSpecMessage(missing);
+            return;
+        }
+
         parcel.ParcelEstimationStatus =
             parcel.IsOverSized
                 ? ParcelEstimateStatus.Oversized
@@ -419,6 +436,9 @@ public partial class PackingService : IPackingService
                 ? OversizedMessage
                 : null;
     }
+
+    private static string PartialSpecMessage(IEnumerable<string> missing) =>
+        $"Chưa có quy cách đóng gói của: {string.Join(", ", missing.Distinct())}. Kích thước chỉ tính phần hàng còn lại, cần cân / đo lại kiện.";
 
     // Cùng quy tắc ParcelSplitter: vượt bất kỳ giới hạn nào là oversized
     private static bool IsParcelOverSized(

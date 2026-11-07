@@ -26638,7 +26638,33 @@ export interface paths {
             };
         };
         post?: never;
-        delete?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: number;
+                    warehouseId: number;
+                    shipmentId: number;
+                    parcelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ParcelDto"];
+                        "application/json": components["schemas"]["ParcelDto"];
+                        "text/json": components["schemas"]["ParcelDto"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -28682,6 +28708,37 @@ export interface components {
             /** Format: double */
             height?: number;
         };
+        ParcelDto: {
+            /** Format: int32 */
+            parcelId?: number;
+            /** Format: int32 */
+            parcelNumber?: number;
+            calculatedSpec?: components["schemas"]["ParcelSpecDto"];
+            finalSpec?: components["schemas"]["ParcelSpecDto"];
+            isManuallyAdjusted?: boolean;
+            isOversized?: boolean;
+            /** Format: double */
+            currentShippingRate?: number | null;
+            currency?: string | null;
+            /** Format: int32 */
+            totalItemQuantity?: number;
+            scanComplete?: boolean;
+            warnings?: components["schemas"]["ParcelWarningDto"][] | null;
+            items?: components["schemas"]["ParcelItemDto"][] | null;
+        };
+        ParcelItemDto: {
+            /** Format: int32 */
+            orderItemId?: number;
+            /** Format: int32 */
+            productVariantId?: number;
+            /** Format: int32 */
+            quantity?: number;
+            /** Format: int32 */
+            scannedQuantity?: number;
+            barcode?: string | null;
+            sku?: string | null;
+            productName?: string | null;
+        };
         ParcelLimitsDto: {
             /** Format: double */
             maxParcelWeight?: number;
@@ -28693,6 +28750,23 @@ export interface components {
             maxParcelHeight?: number;
             /** Format: double */
             maxParcelDimensionSum?: number;
+        };
+        ParcelSpecDto: {
+            /** Format: double */
+            totalWeight?: number;
+            /** Format: double */
+            height?: number;
+            /** Format: double */
+            width?: number;
+            /** Format: double */
+            length?: number;
+            /** Format: double */
+            declaredValue?: number | null;
+        };
+        ParcelWarningDto: {
+            code?: string | null;
+            message?: string | null;
+            severity?: string | null;
         };
         PartnerPaymentInputDto: {
             kind?: components["schemas"]["PartnerPaymentKind"];

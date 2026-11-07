@@ -438,6 +438,21 @@ public class WarehousePackingController : ControllerBase
         return Ok(result);
     }
 
+    // Dùng quy cách mặc định: bỏ kích thước kho đã nhập tay, tính lại từ PackagingSpec của hàng trong kiện
+    [HttpDelete("shipments/{shipmentId:int}/parcels/{parcelId:int}/spec")]
+    [ProducesResponseType<ParcelDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ResetParcelSpec(
+        int orderId,
+        int warehouseId,
+        int shipmentId,
+        int parcelId,
+        CancellationToken cancellationToken)
+    {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
+        return Ok(await _packingService.ResetParcelSpecAsync(shipmentId, parcelId, cancellationToken));
+    }
 
     // =========================================================
     // SHIPPING RATE + LABEL

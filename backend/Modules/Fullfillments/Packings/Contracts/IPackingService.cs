@@ -109,6 +109,12 @@ public interface IPackingService
         UpdateParcelSpecRequest request,
         CancellationToken cancellationToken);
 
+    // Bỏ kích thước nhập tay → quy cách mặc định tính từ PackagingSpec
+    Task<ParcelDto> ResetParcelSpecAsync(
+        int shipmentId,
+        int parcelId,
+        CancellationToken cancellationToken);
+
 
     // =========================================================
     // SHIPPING RATE + LABEL

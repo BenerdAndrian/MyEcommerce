@@ -25393,6 +25393,71 @@
             "description": "OK"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "WarehousePacking"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "parcelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelDto"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments/{shipmentId}/rates": {
@@ -30624,6 +30689,96 @@
         },
         "additionalProperties": false
       },
+      "ParcelDto": {
+        "type": "object",
+        "properties": {
+          "parcelId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "parcelNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "calculatedSpec": {
+            "$ref": "#/components/schemas/ParcelSpecDto"
+          },
+          "finalSpec": {
+            "$ref": "#/components/schemas/ParcelSpecDto"
+          },
+          "isManuallyAdjusted": {
+            "type": "boolean"
+          },
+          "isOversized": {
+            "type": "boolean"
+          },
+          "currentShippingRate": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalItemQuantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scanComplete": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParcelWarningDto"
+            },
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParcelItemDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ParcelItemDto": {
+        "type": "object",
+        "properties": {
+          "orderItemId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productVariantId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scannedQuantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "barcode": {
+            "type": "string",
+            "nullable": true
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "productName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ParcelLimitsDto": {
         "type": "object",
         "properties": {
@@ -30646,6 +30801,51 @@
           "maxParcelDimensionSum": {
             "type": "number",
             "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ParcelSpecDto": {
+        "type": "object",
+        "properties": {
+          "totalWeight": {
+            "type": "number",
+            "format": "double"
+          },
+          "height": {
+            "type": "number",
+            "format": "double"
+          },
+          "width": {
+            "type": "number",
+            "format": "double"
+          },
+          "length": {
+            "type": "number",
+            "format": "double"
+          },
+          "declaredValue": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ParcelWarningDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "severity": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

@@ -151,6 +151,50 @@ public class PackingEditWorkflowTests
         Assert.Equal(0, empty.ParcelCount);
     }
 
+    // 2026-11-07: "dùng quy cách mặc định" bỏ kích thước nhập tay; hàng thiếu quy cách (vd. quà tặng chưa khai) không làm
+    // kiện tạo lại mất kích thước của phần hàng còn lại (trước đây cả kiện về 0 vì Calculate trả null)
+    [Fact]
+    public async Task Reset_spec_restores_the_default_and_items_without_spec_do_not_zero_a_recreated_parcel()
+    {
+        var (app, orderId, shipmentId, parcel) = await OneParcelAsync();
+        await using var _d = app;
+        var original = parcel.FinalSpec;
+        Assert.True(original.TotalWeight > 0);
+
+        await Run(app, p => p.UpdateParcelSpecAsync(shipmentId, parcel.ParcelId,
+            new UpdateParcelSpecRequest { ActualLength = 30, ActualWidth = 20, ActualHeight = 10, ActualWeight = 4321 }, default));
+        var reset = await Run(app, p => p.ResetParcelSpecAsync(shipmentId, parcel.ParcelId, default));
+        Assert.False(reset.IsManuallyAdjusted);
+        Assert.Equal(original.TotalWeight, reset.FinalSpec.TotalWeight);
+        Assert.Equal(original.Length, reset.FinalSpec.Length);
+        Assert.Equal(original.Height, reset.FinalSpec.Height);
+        await Assert.ThrowsAsync<NotFoundException>(() => Run(app, p => p.ResetParcelSpecAsync(shipmentId, 999999, default)));
+
+        // Một hàng mất quy cách → xóa kiện, tạo lại: vẫn có kích thước của hàng kia + cảnh báo nêu hàng thiếu
+        var variants = parcel.Items.Select(x => x.ProductVariantId).Distinct().ToList();
+        Assert.True(variants.Count >= 2, "đơn test cần 2 hàng khác nhau");
+        var withoutSpec = variants[1];
+        await using (var db = app.CreateDbContext())
+        {
+            foreach (var spec in db.Set<PackagingSpec>().Where(x => x.ProductVariantId == withoutSpec))
+                spec.IsActive = false;
+            await db.SaveChangesAsync();
+        }
+
+        Assert.True(await Run(app, p => p.DeleteParcelAsync(shipmentId, parcel.ParcelId, default)));
+        var remaining = (await DetailAsync(app, orderId)).RemainingItems;
+        var created = await Run(app, p => p.CreateParcelAsync(shipmentId, new CreateParcelRequest
+        {
+            CreateParcelItems = remaining.Select(x => new CreateParcelItem
+                { OrderItemId = x.OrderItemId, ProductVariantId = x.ProductVariantId, Quantity = x.Quantity }).ToList()
+        }, default));
+        Assert.True(created.FinalSpec.TotalWeight > 0);
+        Assert.True(created.FinalSpec.TotalWeight < original.TotalWeight);
+        var warning = Assert.Single(created.Warnings);
+        Assert.Equal(nameof(ParcelEstimateStatus.MissingPackagingSpec), warning.Code);
+        Assert.Contains("Chưa có quy cách đóng gói", warning.Message);
+    }
+
     [Fact]
     public async Task Actual_spec_marks_manual_and_oversized_and_confirmed_shipments_are_locked()
     {

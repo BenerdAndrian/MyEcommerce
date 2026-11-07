@@ -332,6 +332,18 @@ function ParcelCard({
   const [length, setLength] = useState(String(spec.length));
   const [width, setWidth] = useState(String(spec.width));
   const [height, setHeight] = useState(String(spec.height));
+  // Mở form với kích thước hiện tại của kiện (có thể vừa đổi sau "dùng quy cách mặc định")
+  const openSpecEditor = () => {
+    setWeight(String(spec.totalWeight));
+    setLength(String(spec.length));
+    setWidth(String(spec.width));
+    setHeight(String(spec.height));
+    setEditingSpec(true);
+  };
+  const resetSpec = async () => {
+    const ok = await run({ kind: "resetSpec", shipmentId, parcelId: parcel.parcelId }, "Đã dùng quy cách đóng gói mặc định.");
+    if (ok !== false) setEditingSpec(false);
+  };
 
   return (
     <div className="space-y-3 rounded-xl border border-border p-3">
@@ -489,9 +501,12 @@ function ParcelCard({
                   </div>
                 ))}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button type="submit" size="sm" disabled={pending}>
                   Lưu
+                </Button>
+                <Button type="button" variant="outline" size="sm" disabled={pending} onClick={resetSpec}>
+                  Dùng quy cách mặc định
                 </Button>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setEditingSpec(false)}>
                   Hủy
@@ -500,9 +515,14 @@ function ParcelCard({
             </form>
           ) : (
             <div className="flex flex-wrap gap-1">
-              <Button variant="ghost" size="sm" onClick={() => setEditingSpec(true)}>
+              <Button variant="ghost" size="sm" onClick={openSpecEditor}>
                 Sửa kích thước thật
               </Button>
+              {parcel.isManuallyAdjusted || parcel.warnings.length > 0 ? (
+                <Button variant="ghost" size="sm" disabled={pending} onClick={resetSpec}>
+                  Dùng quy cách mặc định
+                </Button>
+              ) : null}
               <Button
                 variant="ghost"
                 size="sm"

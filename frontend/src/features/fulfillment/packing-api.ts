@@ -257,6 +257,8 @@ export type PackingAction =
       width: number;
       height: number;
     }
+  // Dùng quy cách mặc định: bỏ kích thước nhập tay, backend tính lại từ quy cách đóng gói của hàng trong kiện
+  | { kind: "resetSpec"; shipmentId: number; parcelId: number }
   | { kind: "confirm"; shipmentId: number }
   | { kind: "rates"; shipmentId: number }
   | { kind: "selectRate"; shipmentId: number; rateId: string }
@@ -328,6 +330,11 @@ export function usePackingAction(orderId: number, warehouseId: number) {
               actualWidth: action.width,
               actualHeight: action.height,
             },
+          });
+          return;
+        case "resetSpec":
+          await api.DELETE(`${prefix}/{shipmentId}/parcels/{parcelId}/spec`, {
+            params: { path: { ...base, shipmentId: action.shipmentId, parcelId: action.parcelId } },
           });
           return;
         case "confirm":

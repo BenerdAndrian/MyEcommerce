@@ -417,6 +417,32 @@ public partial class PackingService
         return MapParcel(shipment, parcel);
     }
 
+    // Bỏ kích thước kho nhập tay, dùng lại quy cách mặc định (tính từ PackagingSpec như lúc đặt đơn / tạo kiện)
+    public async Task<ParcelDto> ResetParcelSpecAsync(
+        int shipmentId,
+        int parcelId,
+        CancellationToken cancellationToken)
+    {
+        var shipment =
+            await GetShipmentForPackingAsync(
+                shipmentId,
+                cancellationToken);
+
+        EnsurePackingEditable(shipment);
+
+        var parcel = GetParcelOrThrow(shipment, parcelId);
+
+        await RecalculateParcelSpecAsync(
+            parcel,
+            await _parcelSystemConfigRepository.GetCurrentAsync());
+
+        shipment.UpdatedAt = DateTime.UtcNow;
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return MapParcel(shipment, parcel);
+    }
+
     // =========================================================
     // HELPERS
     // =========================================================
