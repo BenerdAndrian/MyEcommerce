@@ -110,6 +110,24 @@ public sealed class CodRefusals(StoreDbContext db, IBusinessSettingsService sett
     }
 }
 
+// Tiền hãng đã thu của khách cho một đơn COD: kiện giao hàng có thu hộ đã giao (hoặc đã chuyển tiền về). 0 = không phải COD /
+// chưa giao kiện nào. Dùng làm gốc hoàn tiền khi hãng chưa chuyển tiền về (RefundablePaymentRules, design/cod.md §6).
+public interface ICodCollections
+{
+    Task<decimal> CollectedByCarrierAsync(int orderId, CancellationToken ct = default);
+}
+
+public sealed class CodCollections(StoreDbContext db) : ICodCollections
+{
+    public async Task<decimal> CollectedByCarrierAsync(int orderId, CancellationToken ct = default) =>
+        await db.Set<Parcel>().AsNoTracking()
+            .Where(p => p.OrderWarehouseShipment.OrderWarehouse.OrderId == orderId
+                        && p.OrderWarehouseShipment.AftersaleId == null
+                        && p.CodAmount > 0m
+                        && (p.Status == ParcelStatus.Delivered || p.CodTransferredAt != null))
+            .SumAsync(p => p.CodAmount ?? 0m, ct);
+}
+
 public sealed class CodAmounts(StoreDbContext db) : ICodAmounts
 {
     public async Task<IReadOnlyDictionary<int, decimal>?> ForOrderOfShipmentAsync(int shipmentId, CancellationToken ct = default)

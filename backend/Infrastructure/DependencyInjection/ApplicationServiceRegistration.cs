@@ -391,6 +391,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<ICodEligibility, CodEligibility>();
         services.AddScoped<ICodRefusals, CodRefusals>();
         services.AddScoped<ICodAmounts, CodAmounts>();
+        services.AddScoped<ICodCollections, CodCollections>();
 
         // Currency: tiền tệ order (section "Store") + tỷ giá admin nhập (section "ExchangeRates")
         services.AddSingleton(TimeProvider.System);

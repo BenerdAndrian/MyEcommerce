@@ -193,6 +193,18 @@ public class PaymentRefundService : IPaymentRefundService
     private readonly IDomainEventOutbox _domainEvents;
     private readonly PayoutProviderSelector? _payouts;
 
+    // COD: tiền hãng đã thu của khách (gốc hoàn khi hãng chưa chuyển về); null trong test dựng tay = không có COD
+    private readonly ICodCollections? _codCollections;
+
+    // Gốc hoàn của một khoản thanh toán đơn (RefundablePaymentRules); null = chưa thu tiền của khách
+    private async Task<decimal?> RefundBaseAsync(Payment payment)
+    {
+        var collected = payment.PaymentStatus == PaymentStatus.Pending && _codCollections != null
+            ? await _codCollections.CollectedByCarrierAsync(payment.OrderId)
+            : 0m;
+        return RefundablePaymentRules.Base(payment.PaymentStatus, payment.Amount, collected);
+    }
+
     public PaymentRefundService(
         IBaseRepository<PaymentRefund> refundRepository,
         IBaseRepository<PaymentRefundEvent> eventRepository,
@@ -207,8 +219,10 @@ public class PaymentRefundService : IPaymentRefundService
         IOptions<UnpaidOrderOptions> reconcileOptions,
         ILogger<PaymentRefundService> logger,
         IDomainEventOutbox domainEvents,
-        PayoutProviderSelector? payouts = null)
+        PayoutProviderSelector? payouts = null,
+        ICodCollections? codCollections = null)
     {
+        _codCollections = codCollections;
         _domainEvents = domainEvents;
         _payouts = payouts;
         _refundRepository = refundRepository;
@@ -337,11 +351,8 @@ public class PaymentRefundService : IPaymentRefundService
 
         var payment = await _paymentRepository.GetPaymentByOrderId(orderId);
 
-        if (payment == null ||
-            payment.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.PartiallyRefunded))
-        {
+        if (payment == null || await RefundBaseAsync(payment) is not { } refundBase)
             return null;
-        }
 
         var order = await _orderRepository.GetByIdAsync(orderId)
             ?? throw new NotFoundException("Không tìm thấy đơn hàng.");
@@ -352,7 +363,7 @@ public class PaymentRefundService : IPaymentRefundService
                 x.Status != PaymentRefundStatus.Cancelled)))
             .Sum(x => x.Amount);
 
-        var refundable = Math.Min(amount, Math.Max(0m, payment.Amount - alreadyCommitted));
+        var refundable = Math.Min(amount, Math.Max(0m, refundBase - alreadyCommitted));
 
         if (refundable <= 0m)
             return null;
@@ -386,7 +397,7 @@ public class PaymentRefundService : IPaymentRefundService
             return null;
 
         var payment = await _paymentRepository.GetPaymentByOrderId(orderItem.OrderID);
-        if (payment == null || payment.PaymentStatus is not (PaymentStatus.Paid or PaymentStatus.PartiallyRefunded))
+        if (payment == null || await RefundBaseAsync(payment) is not { } refundBase)
             throw new BadRequestException("Đơn hàng chưa được thanh toán nên không có tiền add-on để hoàn.");
 
         var order = await _orderRepository.GetByIdAsync(orderItem.OrderID)
@@ -397,7 +408,7 @@ public class PaymentRefundService : IPaymentRefundService
                 x.PaymentTransactionId == null &&
                 x.Status != PaymentRefundStatus.Cancelled)))
             .Sum(x => x.Amount);
-        var available = Math.Max(0m, payment.Amount - alreadyCommitted);
+        var available = Math.Max(0m, refundBase - alreadyCommitted);
         var refundable = Math.Min(amount, available);
         if (refundable <= 0m)
             return null;
@@ -451,13 +462,20 @@ public class PaymentRefundService : IPaymentRefundService
         if (orderItem.IsFreeLine || quantity <= 0)
             return [];
 
-        // Chưa thu tiền (COD chưa đối soát, online chưa trả) thì không có gì để hoàn bằng tiền
+        // Chưa thu tiền của khách (online chưa trả, COD chưa giao) thì không có gì để hoàn bằng tiền; COD đã giao mà hãng chưa
+        // chuyển về vẫn hoàn được, tối đa phần hãng đã thu (RefundablePaymentRules)
         // Tracking: khoản hoàn gắn vào entity payment (không gắn bản detached → EF thêm lại phương thức thanh toán)
-        var payments = await _paymentRepository.GetAllAsync(q => q
+        var candidates = await _paymentRepository.GetAllAsync(q => q
             .AsTracking()
             .Include(x => x.PaymentMethods)
             .Where(x => x.OrderId == orderItem.OrderID && x.AfterSaleId == null &&
-                (x.PaymentStatus == PaymentStatus.Paid || x.PaymentStatus == PaymentStatus.PartiallyRefunded)));
+                (x.PaymentStatus == PaymentStatus.Paid || x.PaymentStatus == PaymentStatus.PartiallyRefunded ||
+                 x.PaymentStatus == PaymentStatus.Pending)));
+        var bases = new Dictionary<int, decimal>();
+        foreach (var candidate in candidates)
+            if (await RefundBaseAsync(candidate) is { } refundBase)
+                bases[candidate.Id] = refundBase;
+        var payments = candidates.Where(x => bases.ContainsKey(x.Id)).ToList();
         if (payments.Count == 0)
             return [];
 
@@ -499,7 +517,7 @@ public class PaymentRefundService : IPaymentRefundService
             .ToDictionary(x => x.Key, x => x.Sum(r => r.Amount));
         var parts = payments.Select(x => new RefundAllocationRules.Part(
             x.Id, x.PaymentMethods != null && PaymentMethodRules.RefundsAsCashAtCounter(x.PaymentMethods.PaymentMethodType),
-            Math.Max(0m, x.Amount - committed.GetValueOrDefault(x.Id)))).ToList();
+            Math.Max(0m, bases[x.Id] - committed.GetValueOrDefault(x.Id)))).ToList();
 
         var wanted = product + shipping;
         var allocation = RefundAllocationRules.Allocate(wanted, parts, offset);

@@ -235,14 +235,18 @@ public sealed class CodReconcileService(
                 .Where(x => x.OrderWarehouseShipment.OrderWarehouse.OrderId == orderId && x.OrderWarehouseShipment.AftersaleId == null)
                 .Select(x => new { x.CodAmount, x.CodTransferredAt })
                 .ToListAsync(ct);
-            if (payment.PaymentStatus == PaymentStatus.Pending
+            // Chưa ghi nhận tiền về (PaidAt) chứ không phải "còn Pending": khách trả hàng trước khi hãng chuyển tiền thì khoản hoàn
+            // có thể đã xong (payment PartiallyRefunded / Refunded) — vẫn ghi tiền về, giữ trạng thái hoàn đã có (design/cod.md §6)
+            if (payment.PaidAt == null
                 && CodReconcileRules.FullyTransferred(parcels.Select(x => (x.CodAmount, x.CodTransferredAt)).ToList()))
             {
-                payment.PaymentStatus = PaymentStatus.Paid;
+                var order = await db.Set<Order>().SingleAsync(x => x.Id == orderId, ct);
+                if (payment.PaymentStatus == PaymentStatus.Pending)
+                    payment.PaymentStatus = PaymentStatus.Paid;
+                if (order.PaymentStatus == PaymentStatus.Pending)
+                    order.PaymentStatus = PaymentStatus.Paid;
                 payment.PaidAt = at;
                 payment.ProviderTransactionId = reference;
-                var order = await db.Set<Order>().SingleAsync(x => x.Id == orderId, ct);
-                order.PaymentStatus = PaymentStatus.Paid;
                 order.UpdatedAt = Now;
             }
 

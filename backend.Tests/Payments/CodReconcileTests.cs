@@ -9,7 +9,7 @@ namespace backend.Tests.Payments;
 public class CodReconcileTests
 {
     // Nguồn COD giả cho hãng giả "EasyPost" của harness: mọi mã vận đơn trả cùng một trạng thái (đổi được giữa các bước)
-    private sealed class FakeCodSource : ICarrierCodSource
+    internal sealed class FakeCodSource : ICarrierCodSource
     {
         public CarrierCodStatus? Status { get; set; }
         public string ProviderCode => "EasyPost";
@@ -18,7 +18,7 @@ public class CodReconcileTests
 
     private static ICodReconcileService Reconcile(IServiceProvider sp) => sp.GetRequiredService<ICodReconcileService>();
 
-    private static async Task<(AppHarness App, FakeCodSource Source, int OrderId, decimal Total, List<int> Parcels)> DeliveredCodOrderAsync()
+    internal static async Task<(AppHarness App, FakeCodSource Source, int OrderId, decimal Total, List<int> Parcels)> DeliveredCodOrderAsync()
     {
         var source = new FakeCodSource();
         var app = await CodWorkflowTests.CodAppAsync(s => s.AddScoped<ICarrierCodSource>(_ => source));
