@@ -83,9 +83,21 @@ public class SalesInvoiceAdjustmentTests
             Assert.Equal(-invoice.TaxAmount, pending.TaxAmount);
         }
 
+        // Khách xem hóa đơn của đơn mình: bản điều chỉnh chưa phát hành thì chưa hiện (2026-11-07)
+        const int customerId = 3;
+        await using (var db = app.CreateDbContext())
+        {
+            (await db.Set<es.Order>().SingleAsync(x => x.Id == orderId)).UserID = customerId;
+            await db.SaveChangesAsync();
+        }
+        app.ActAs(customerId, "Customer");
+        Assert.Empty((await app.RunAsync(sp => sp.GetRequiredService<ISalesInvoiceService>().GetForMyOrderAsync(orderId))).Adjustments);
+
         Assert.Equal(1, await app.RunAsync(sp => Adjustments(sp).ProcessDueAsync()));
         var issued = await AdjustmentAsync(app, invoiceId);
         Assert.Equal(SalesInvoiceAdjustmentStatus.Issued, issued.Status);
+        var shown = Assert.Single((await app.RunAsync(sp => sp.GetRequiredService<ISalesInvoiceService>().GetForMyOrderAsync(orderId))).Adjustments);
+        Assert.Equal((SalesInvoiceAdjustmentKind.Adjustment, issued.InvoiceNo, issued.TotalAmount), (shown.Kind, shown.InvoiceNo, shown.TotalAmount));
         var request = Assert.Single(Fake(app).Adjustments);
         Assert.Equal((issued.Reference, SalesInvoiceAdjustmentKind.Adjustment), (request.Reference, request.Kind));
         Assert.False(string.IsNullOrEmpty(request.OriginalInvoiceNo));

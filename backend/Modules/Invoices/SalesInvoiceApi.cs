@@ -59,6 +59,19 @@ public class CustomerInvoiceDto
     public DateTime? IssuedAt { get; set; }
     public decimal TotalAmount { get; set; }
     public string Currency { get; set; } = "";
+    // Hóa đơn điều chỉnh (hoàn tiền / trả hàng) và thay thế đã phát hành cho hóa đơn này — khách xem được số mới
+    public List<CustomerInvoiceAdjustmentDto> Adjustments { get; set; } = [];
+}
+
+public class CustomerInvoiceAdjustmentDto
+{
+    public SalesInvoiceAdjustmentKind Kind { get; set; }
+    public string InvoiceNo { get; set; } = "";
+    public string? Series { get; set; }
+    public string? LookupCode { get; set; }
+    public DateTime? IssuedAt { get; set; }
+    // Âm = điều chỉnh giảm
+    public decimal TotalAmount { get; set; }
 }
 
 public class CancelSalesInvoiceDto

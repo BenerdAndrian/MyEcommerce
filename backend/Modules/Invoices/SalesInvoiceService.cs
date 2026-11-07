@@ -200,11 +200,23 @@ public class SalesInvoiceService(
                         db.Set<es.Order>().Any(o => o.Id == orderId && o.UserID == currentUser.UserId))
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("Đơn hàng chưa có hóa đơn điện tử.");
+        // Chỉ bản đã có số (phát hành qua nhà cung cấp hoặc kế toán làm tay); bản chờ / lỗi chưa phải hóa đơn
+        var adjustments = await db.Set<SalesInvoiceAdjustment>().AsNoTracking()
+            .Where(x => x.SalesInvoiceId == invoice.Id && x.InvoiceNo != null &&
+                        (x.Status == SalesInvoiceAdjustmentStatus.Issued || x.Status == SalesInvoiceAdjustmentStatus.ManualDone))
+            .OrderBy(x => x.IssuedAt).ThenBy(x => x.Id)
+            .Select(x => new CustomerInvoiceAdjustmentDto
+            {
+                Kind = x.Kind, InvoiceNo = x.InvoiceNo!, Series = x.Series, LookupCode = x.LookupCode,
+                IssuedAt = x.IssuedAt, TotalAmount = x.TotalAmount
+            })
+            .ToListAsync(cancellationToken);
         return new CustomerInvoiceDto
         {
             OrderId = orderId, BuyerType = invoice.BuyerType, BuyerName = invoice.BuyerName, BuyerTaxCode = invoice.BuyerTaxCode,
             InvoiceNo = invoice.InvoiceNo!, Series = invoice.Series, LookupCode = invoice.LookupCode,
-            IssuedAt = invoice.IssuedAt, TotalAmount = invoice.TotalAmount, Currency = invoice.Currency
+            IssuedAt = invoice.IssuedAt, TotalAmount = invoice.TotalAmount, Currency = invoice.Currency,
+            Adjustments = adjustments
         };
     }
 

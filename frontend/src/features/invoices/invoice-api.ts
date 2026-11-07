@@ -31,6 +31,20 @@ export type IssuedInvoice = {
   issuedAt: string | null;
   totalAmount: number;
   currency: string;
+  // Hóa đơn điều chỉnh (hoàn tiền / trả hàng) và thay thế đã phát hành
+  adjustments?: InvoiceAdjustment[];
+};
+
+export const InvoiceAdjustmentKind = { Adjustment: 0, Replacement: 1 } as const;
+
+export type InvoiceAdjustment = {
+  kind: (typeof InvoiceAdjustmentKind)[keyof typeof InvoiceAdjustmentKind];
+  invoiceNo: string;
+  series: string | null;
+  lookupCode: string | null;
+  issuedAt: string | null;
+  // Âm = điều chỉnh giảm
+  totalAmount: number;
 };
 
 // 204 (chưa khai) → null
