@@ -11,7 +11,7 @@ import { useSession } from "@/features/auth/session-context";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { hasRole } from "@/lib/auth/roles";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatUserName } from "@/lib/format";
 import {
   FAILED_ACTION_LABEL,
   FailedAction,
@@ -134,7 +134,8 @@ export function FailedDeliveryPanel({ orderId, warehouseId }: { orderId: number;
               {data.data.actions.map((a, i) => (
                 <li key={`${a.at}-${i}`}>
                   <span className="font-medium">{FAILED_ACTION_LABEL[a.action] ?? a.action}</span>
-                  {a.shipmentId ? ` · lô #${a.shipmentId}` : ""} · {formatDateTime(a.at)} · người dùng #{a.userId}
+                  {a.shipmentId ? ` · lô #${a.shipmentId}` : ""} · {formatDateTime(a.at)} ·{" "}
+                  {formatUserName(a.userName, a.userId)}
                   {a.reason ? <span className="block text-muted-foreground">{a.reason}</span> : null}
                 </li>
               ))}

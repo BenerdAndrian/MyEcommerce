@@ -9,6 +9,8 @@ import { api } from "@/lib/api/client";
 export type ChatGrant = {
   id: number;
   userId: number | null;
+  // Tên đăng nhập (null = quyền cấp theo vai trò / người dùng không còn)
+  userName: string | null;
   roleName: string | null;
   storeId: number | null;
   grantedByUserId: number;

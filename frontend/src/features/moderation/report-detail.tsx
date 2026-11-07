@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/input";
 import { useReport, useReportAction, type Report } from "@/features/reports/reports-api";
 import { REPORT_STATUS, REPORT_TARGETS, acceptanceEffect, canResolveReport } from "@/features/reports/report-rules";
 import { errorMessage } from "@/lib/api/errors";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatUserName } from "@/lib/format";
 import { CommentPreview } from "./comment-moderation";
 
 export function ReportDetail({ id }: { id: number }) {
@@ -65,7 +65,9 @@ export function ReportResolution({ report }: { report: Report }) {
       <div className="space-y-2 rounded-xl bg-muted p-4">
         <p>
           Đã xử lý {formatDateTime(report.resolvedAt)}
-          {report.resolvedByUserId ? ` · Nhân viên #${report.resolvedByUserId}` : ""}
+          {report.resolvedByUserId
+            ? ` · Nhân viên ${formatUserName(report.resolvedByUserName, report.resolvedByUserId)}`
+            : ""}
         </p>
         <p className="whitespace-pre-wrap break-words">{report.resolutionNote || "Không có ghi chú xử lý."}</p>
       </div>

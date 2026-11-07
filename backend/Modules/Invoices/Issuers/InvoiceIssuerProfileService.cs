@@ -27,8 +27,11 @@ public class InvoiceIssuerRevisionDto
     public List<string> Problems { get; set; } = [];
     public InvoiceIssuerRevisionStatus Status { get; set; }
     public int ProposedByUserId { get; set; }
+    // Tên đăng nhập kèm id (null = người dùng không còn → màn hình hiện #id)
+    public string? ProposedByUserName { get; set; }
     public DateTime ProposedAt { get; set; }
     public int? DecidedByUserId { get; set; }
+    public string? DecidedByUserName { get; set; }
     public DateTime? DecidedAt { get; set; }
     public string? DecisionNote { get; set; }
 }
@@ -40,7 +43,9 @@ public class InvoiceIssuerProfileDto : InvoiceIssuerProfileUpsertDto
     // E6c: thời điểm / người (kế toán) duyệt hồ sơ đang dùng
     public DateTime? RegimeConfirmedAt { get; set; }
     public int? RegimeConfirmedByUserId { get; set; }
+    public string? RegimeConfirmedByUserName { get; set; }
     public int? UpdatedByUserId { get; set; }
+    public string? UpdatedByUserName { get; set; }
     public string RegimeRuleVersion { get; set; } = "";
     // Kết quả bảng luật hiện hành cho diện này (để màn hình chỉ cho chọn phương án hợp lệ)
     public InvoiceKind? RequiredKind { get; set; }
@@ -77,7 +82,7 @@ public interface IInvoiceIssuerProfileService
     Task<ResolvedIssuer> ResolveAsync(int? storeId, CancellationToken ct = default);
 }
 
-public class InvoiceIssuerProfileService(StoreDbContext db, ICurrentUserService currentUser, TimeProvider timeProvider) : IInvoiceIssuerProfileService
+public class InvoiceIssuerProfileService(StoreDbContext db, ICurrentUserService currentUser, TimeProvider timeProvider, IUserNameLookup userNames) : IInvoiceIssuerProfileService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -190,9 +195,13 @@ public class InvoiceIssuerProfileService(StoreDbContext db, ICurrentUserService 
         return await ToDtoAsync(profile, null, ct);
     }
 
-    public async Task<List<InvoiceIssuerRevisionDto>> GetRevisionsAsync(int profileId, CancellationToken ct = default) =>
-        (await db.Set<InvoiceIssuerProfileRevision>().AsNoTracking().Where(x => x.ProfileId == profileId)
-            .OrderByDescending(x => x.ProposedAt).Take(100).ToListAsync(ct)).Select(ToRevisionDto).ToList();
+    public async Task<List<InvoiceIssuerRevisionDto>> GetRevisionsAsync(int profileId, CancellationToken ct = default)
+    {
+        var revisions = await db.Set<InvoiceIssuerProfileRevision>().AsNoTracking().Where(x => x.ProfileId == profileId)
+            .OrderByDescending(x => x.ProposedAt).Take(100).ToListAsync(ct);
+        var names = await userNames.GetNamesAsync(revisions.SelectMany(x => new[] { (int?)x.ProposedByUserId, x.DecidedByUserId }), ct);
+        return revisions.Select(x => ToRevisionDto(x, names)).ToList();
+    }
 
     public async Task<ResolvedIssuer> ResolveAsync(int? storeId, CancellationToken ct = default)
     {
@@ -308,11 +317,12 @@ public class InvoiceIssuerProfileService(StoreDbContext db, ICurrentUserService 
 
     private static string? Join(List<string> problems) => problems.Count == 0 ? null : string.Join("\n", problems);
 
-    private static InvoiceIssuerRevisionDto ToRevisionDto(InvoiceIssuerProfileRevision x) => new()
+    private static InvoiceIssuerRevisionDto ToRevisionDto(InvoiceIssuerProfileRevision x, IReadOnlyDictionary<int, string> names) => new()
     {
         RevisionId = x.Id, Proposed = JsonSerializer.Deserialize<InvoiceIssuerProfileUpsertDto>(x.ProposedJson, Json)!,
-        Problems = x.Problems?.Split('\n').ToList() ?? [], Status = x.Status, ProposedByUserId = x.ProposedByUserId, ProposedAt = x.ProposedAt,
-        DecidedByUserId = x.DecidedByUserId, DecidedAt = x.DecidedAt, DecisionNote = x.DecisionNote
+        Problems = x.Problems?.Split('\n').ToList() ?? [], Status = x.Status, ProposedByUserId = x.ProposedByUserId,
+        ProposedByUserName = names.NameOf(x.ProposedByUserId), ProposedAt = x.ProposedAt,
+        DecidedByUserId = x.DecidedByUserId, DecidedByUserName = names.NameOf(x.DecidedByUserId), DecidedAt = x.DecidedAt, DecisionNote = x.DecisionNote
     };
 
     private async Task<InvoiceIssuerProfileDto> ToDtoAsync(InvoiceIssuerProfile x, InvoiceIssuerProfile? shop, CancellationToken ct)
@@ -323,6 +333,7 @@ public class InvoiceIssuerProfileService(StoreDbContext db, ICurrentUserService 
             new InvoiceRegime(x.EntityType, x.SellsDirectlyToConsumers, x.AnnualRevenueAtLeastOneBillion, x.TaxMethod), x.StoreId != null, Now);
         var pending = await db.Set<InvoiceIssuerProfileRevision>().AsNoTracking()
             .SingleOrDefaultAsync(r => r.ProfileId == x.Id && r.Status == InvoiceIssuerRevisionStatus.Pending, ct);
+        var names = await userNames.GetNamesAsync([x.RegimeConfirmedByUserId, x.UpdatedByUserId, pending?.ProposedByUserId, pending?.DecidedByUserId], ct);
         return new InvoiceIssuerProfileDto
         {
             ProfileId = x.Id,
@@ -341,14 +352,16 @@ public class InvoiceIssuerProfileService(StoreDbContext db, ICurrentUserService 
             TaxMethod = x.TaxMethod,
             RegimeConfirmedAt = x.RegimeConfirmedAt,
             RegimeConfirmedByUserId = x.RegimeConfirmedByUserId,
+            RegimeConfirmedByUserName = names.NameOf(x.RegimeConfirmedByUserId),
             UpdatedByUserId = x.UpdatedByUserId,
+            UpdatedByUserName = names.NameOf(x.UpdatedByUserId),
             RegimeRuleVersion = x.RegimeRuleVersion,
             RequiredKind = decision.RequiredKind,
             AllowedTimings = decision.AllowedTimings.OrderBy(t => t).ToList(),
             RegimeBasis = decision.Basis,
             Problems = ProblemsFor(x.StoreId, Snapshot(x), shop, Now),
             HasTaxAuthorityAcceptance = await HasAcceptanceAsync(x.Id, shop?.Id, ct),
-            PendingRevision = pending == null ? null : ToRevisionDto(pending)
+            PendingRevision = pending == null ? null : ToRevisionDto(pending, names)
         };
     }
 }

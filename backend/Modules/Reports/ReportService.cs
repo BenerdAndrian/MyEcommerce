@@ -15,6 +15,7 @@ public class ReportService : IReportService
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
+    private readonly IUserNameLookup _userNames;
 
     public ReportService(
         IReportRepository reportRepository,
@@ -25,8 +26,10 @@ public class ReportService : IReportService
         IDomainEventOutbox domainEvents,
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IUserNameLookup userNames)
     {
+        _userNames = userNames;
         _reportRepository = reportRepository;
         _userRepository = userRepository;
         _userReportRepository = userReportRepository;
@@ -56,12 +59,28 @@ public class ReportService : IReportService
         _targetHandlers.FirstOrDefault(x => x.Type == type)
         ?? throw new BadRequestException("Loại đối tượng báo cáo không được hỗ trợ.");
 
-    public Task<PagedResult<ReportResponseDto>> QueryReportAsync(QueryReportDto query) =>
-        _reportRepository.QueryAsync(Normalize(query));
+    public async Task<PagedResult<ReportResponseDto>> QueryReportAsync(QueryReportDto query)
+    {
+        var page = await _reportRepository.QueryAsync(Normalize(query));
+        await FillResolverNamesAsync(page.Items);
+        return page;
+    }
 
-    public async Task<ReportResponseDto> GetByIdAsync(int reportId) =>
-        await _reportRepository.GetReportDetailAsync(reportId)
-        ?? throw new NotFoundException("Không tìm thấy report.");
+    public async Task<ReportResponseDto> GetByIdAsync(int reportId)
+    {
+        var report = await _reportRepository.GetReportDetailAsync(reportId)
+            ?? throw new NotFoundException("Không tìm thấy report.");
+        await FillResolverNamesAsync([report]);
+        return report;
+    }
+
+    // Màn hình admin: tên nhân viên xử lý thay vì "#id" (một truy vấn cho cả trang). Khách (GetMyReports) không nhận tên nhân viên.
+    private async Task FillResolverNamesAsync(IReadOnlyCollection<ReportResponseDto> reports)
+    {
+        var names = await _userNames.GetNamesAsync(reports.Select(x => x.ResolvedByUserId));
+        foreach (var report in reports)
+            report.ResolvedByUserName = names.NameOf(report.ResolvedByUserId);
+    }
 
     public Task<PagedResult<ReportResponseDto>> GetMyReportsAsync(QueryReportDto query) =>
         _reportRepository.QueryAsync(Normalize(query), _currentUserService.UserId);
@@ -72,6 +91,7 @@ public class ReportService : IReportService
             ?? throw new NotFoundException("khong tim thay user");
 
         var reports = await _reportRepository.QueryAsync(new QueryReportDto { PageSize = 100 }, userId);
+        await FillResolverNamesAsync(reports.Items);
 
         return new UserReportResponseDto
         {

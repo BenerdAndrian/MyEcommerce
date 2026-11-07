@@ -60,6 +60,7 @@ export type FailedDelivery = {
     shipmentId: number | null;
     reason: string | null;
     userId: number;
+    userName: string | null;
     at: string;
     detail: string | null;
   }[];

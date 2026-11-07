@@ -20,6 +20,20 @@ public sealed class BusinessSettingDto
     public int? UpdatedByUserId { get; set; }
 }
 
+// Một dòng lịch sử thay đổi cho màn hình admin: dữ liệu BusinessSettingChange + tên người đổi
+public sealed class BusinessSettingChangeDto
+{
+    public int Id { get; set; }
+    public string Key { get; set; } = null!;
+    public string? OldValue { get; set; }
+    public string NewValue { get; set; } = null!;
+    public DateTime ChangedAt { get; set; }
+    public int? ChangedByUserId { get; set; }
+    // null = không có / người dùng không còn → màn hình hiện #id
+    public string? ChangedByUserName { get; set; }
+    public string? Reason { get; set; }
+}
+
 public sealed class UpdateBusinessSettingDto
 {
     [Required]
@@ -35,7 +49,7 @@ public interface IBusinessSettingsService
     // Giá trị hiện hành (mặc định nếu chưa có dòng). Đọc DB mỗi lần: nhiều instance không bị lệch cache.
     Task<int> GetIntAsync(string key, CancellationToken cancellationToken = default);
     Task<List<BusinessSettingDto>> GetAllAsync(CancellationToken cancellationToken = default);
-    Task<List<BusinessSettingChange>> GetHistoryAsync(string key, CancellationToken cancellationToken = default);
+    Task<List<BusinessSettingChangeDto>> GetHistoryAsync(string key, CancellationToken cancellationToken = default);
     Task<BusinessSettingDto> UpdateAsync(string key, int value, string reason, CancellationToken cancellationToken = default);
 }
 
@@ -44,9 +58,11 @@ public class BusinessSettingsService : IBusinessSettingsService
     private readonly StoreDbContext _db;
     private readonly ICurrentUserService _currentUser;
     private readonly TimeProvider _timeProvider;
+    private readonly IUserNameLookup _userNames;
 
-    public BusinessSettingsService(StoreDbContext db, ICurrentUserService currentUser, TimeProvider timeProvider)
+    public BusinessSettingsService(StoreDbContext db, ICurrentUserService currentUser, TimeProvider timeProvider, IUserNameLookup userNames)
     {
+        _userNames = userNames;
         _db = db;
         _currentUser = currentUser;
         _timeProvider = timeProvider;
@@ -85,17 +101,23 @@ public class BusinessSettingsService : IBusinessSettingsService
         return result;
     }
 
-    public async Task<List<BusinessSettingChange>> GetHistoryAsync(string key, CancellationToken cancellationToken = default)
+    public async Task<List<BusinessSettingChangeDto>> GetHistoryAsync(string key, CancellationToken cancellationToken = default)
     {
         GetDefinition(key);
 
-        return await _db.Set<BusinessSettingChange>()
+        var changes = await _db.Set<BusinessSettingChange>()
             .AsNoTracking()
             .Where(x => x.Key == key)
             .OrderByDescending(x => x.ChangedAt)
             .ThenByDescending(x => x.Id)
             .Take(100)
             .ToListAsync(cancellationToken);
+        var names = await _userNames.GetNamesAsync(changes.Select(x => x.ChangedByUserId), cancellationToken);
+        return changes.Select(x => new BusinessSettingChangeDto
+        {
+            Id = x.Id, Key = x.Key, OldValue = x.OldValue, NewValue = x.NewValue, ChangedAt = x.ChangedAt,
+            ChangedByUserId = x.ChangedByUserId, ChangedByUserName = names.NameOf(x.ChangedByUserId), Reason = x.Reason
+        }).ToList();
     }
 
     public async Task<BusinessSettingDto> UpdateAsync(string key, int value, string reason, CancellationToken cancellationToken = default)

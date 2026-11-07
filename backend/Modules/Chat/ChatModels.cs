@@ -201,6 +201,8 @@ public record ChatConversationDto(int Id, int? CustomerUserId, int? StoreId, int
 public class ChatTransferDto { public int? StoreId { get; set; } public int? UserId { get; set; } }
 public class ChatReadDto { public int MessageId { get; set; } }
 public class ChatBlockDto { public bool Blocked { get; set; } [StringLength(500)] public string? Reason { get; set; } }
+// Một dòng danh sách quyền xem chat: quyền cấp cho một người kèm tên đăng nhập (null = cấp theo vai trò / người dùng không còn)
+public sealed record ChatGrantRowDto(int Id, int? UserId, string? UserName, string? RoleName, int? StoreId, int GrantedByUserId, DateTime CreatedAt);
 public class ChatGrantDto { public int? UserId { get; set; } [StringLength(100)] public string? RoleName { get; set; } public int? StoreId { get; set; } }
 public class ChatScheduleDto
 {

@@ -8,7 +8,7 @@ import { Alert } from "@/components/ui/feedback";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatUserName } from "@/lib/format";
 import { parseRateForm, type ExchangeRate } from "./exchange-rate-rules";
 
 // Tỷ giá (Admin): lịch sử theo cặp tiền + thêm tỷ giá mới (không sửa / xóa: tỷ giá đã dùng được chụp lại trên phí ship
@@ -65,7 +65,7 @@ export function ExchangeRates() {
       cell: (r) => (
         <span className="text-xs text-muted-foreground">
           {r.note ?? "—"}
-          {r.createdByUserId ? ` · người tạo #${r.createdByUserId}` : ""}
+          {r.createdByUserId ? ` · người tạo ${formatUserName(r.createdByUserName, r.createdByUserId)}` : ""}
         </span>
       ),
     },

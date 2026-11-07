@@ -9,6 +9,8 @@ public class ReportResponseDto
     public List<ReporterDto> Reporters { set; get; } = [];
     public DateTime? ResolvedAt { set; get; }
     public int? ResolvedByUserId { set; get; }
+    // Tên đăng nhập nhân viên xử lý (chỉ điền cho màn hình admin; null = người dùng không còn → hiện #id)
+    public string? ResolvedByUserName { set; get; }
     public string? ResolutionNote { set; get; }
 }
 

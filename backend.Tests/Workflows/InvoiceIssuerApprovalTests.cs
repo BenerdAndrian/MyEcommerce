@@ -60,13 +60,17 @@ public class InvoiceIssuerApprovalTests
             await db.Set<InvoiceIssuerProfile>().Where(x => x.Id == shop.ProfileId).ExecuteUpdateAsync(s => s.SetProperty(x => x.UpdatedByUserId, AdminId));
         var approved = await app.RunAsync(sp => Profiles(sp).ApproveAsync(shop.ProfileId, new InvoiceIssuerDecisionDto { Note = "Đã đối chiếu 01/TB-ĐKĐT" }));
         Assert.Equal(accountant, approved.RegimeConfirmedByUserId);
+        // Màn hình hiện tên người duyệt / người khai thay vì #id
+        var (adminName, accountantName) = (await TestFixtures.UserNameAsync(app, AdminId), await TestFixtures.UserNameAsync(app, accountant));
+        Assert.Equal((accountantName, adminName), (approved.RegimeConfirmedByUserName, approved.UpdatedByUserName));
         await Assert.ThrowsAsync<ConflictException>(() => app.RunAsync(sp => Profiles(sp).ApproveAsync(shop.ProfileId, new InvoiceIssuerDecisionDto())));
 
         // Đã duyệt: Admin sửa → bản đề xuất, bản đang dùng giữ nguyên; kế toán từ chối cần lý do; đề xuất lại rồi duyệt → áp dụng
         app.ActAs(AdminId, "Admin");
         var changed = Shop();
         changed.SellerAddress = "Hồ Chí Minh";
-        Assert.Equal("Hà Nội", (await app.RunAsync(sp => Profiles(sp).UpsertAsync(null, changed))).SellerAddress);
+        var proposed = await app.RunAsync(sp => Profiles(sp).UpsertAsync(null, changed));
+        Assert.Equal(("Hà Nội", adminName), (proposed.SellerAddress, proposed.PendingRevision!.ProposedByUserName));
         app.ActAs(accountant, "Customer", "Accountant");
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Profiles(sp).RejectRevisionAsync(shop.ProfileId, new InvoiceIssuerDecisionDto())));
         var rejected = await app.RunAsync(sp => Profiles(sp).RejectRevisionAsync(shop.ProfileId, new InvoiceIssuerDecisionDto { Note = "Sai địa chỉ ĐKKD" }));
@@ -79,6 +83,7 @@ public class InvoiceIssuerApprovalTests
         Assert.Equal(("Hà Nội, Việt Nam", (InvoiceIssuerRevisionDto?)null), (applied.SellerAddress, applied.PendingRevision));
         var history = await app.RunAsync(sp => Profiles(sp).GetRevisionsAsync(shop.ProfileId));
         Assert.Equal([InvoiceIssuerRevisionStatus.Approved, InvoiceIssuerRevisionStatus.Rejected], history.Select(x => x.Status));
+        Assert.All(history, x => Assert.Equal((adminName, accountantName), (x.ProposedByUserName, x.DecidedByUserName)));
         // Chứng từ của hồ sơ đã duyệt không gỡ được
         int documentId;
         await using (var db = app.CreateDbContext())

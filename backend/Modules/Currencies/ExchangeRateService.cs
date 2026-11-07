@@ -6,13 +6,16 @@ public class ExchangeRateService : IExchangeRateService
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
+    private readonly IUserNameLookup _userNames;
 
     public ExchangeRateService(
         IExchangeRateRepository exchangeRateRepository,
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IUserNameLookup userNames)
     {
+        _userNames = userNames;
         _exchangeRateRepository = exchangeRateRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
@@ -59,7 +62,8 @@ public class ExchangeRateService : IExchangeRateService
         await _exchangeRateRepository.AddAsync(entity);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ToDto(entity);
+        var names = await _userNames.GetNamesAsync([entity.CreatedByUserId], cancellationToken);
+        return ToDto(entity, names);
     }
 
     public async Task<List<ExchangeRateDto>> GetHistoryAsync(
@@ -74,10 +78,11 @@ public class ExchangeRateService : IExchangeRateService
             Math.Clamp(take, 1, MaxHistory),
             cancellationToken);
 
-        return rates.Select(ToDto).ToList();
+        var names = await _userNames.GetNamesAsync(rates.Select(x => x.CreatedByUserId), cancellationToken);
+        return rates.Select(x => ToDto(x, names)).ToList();
     }
 
-    private static ExchangeRateDto ToDto(ExchangeRate x)
+    private static ExchangeRateDto ToDto(ExchangeRate x, IReadOnlyDictionary<int, string> names)
     {
         return new ExchangeRateDto
         {
@@ -89,6 +94,7 @@ public class ExchangeRateService : IExchangeRateService
             EffectiveAt = x.EffectiveAt,
             CreatedAt = x.CreatedAt,
             CreatedByUserId = x.CreatedByUserId,
+            CreatedByUserName = names.NameOf(x.CreatedByUserId),
             Note = x.Note
         };
     }

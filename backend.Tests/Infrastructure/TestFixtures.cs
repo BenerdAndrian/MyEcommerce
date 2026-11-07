@@ -22,6 +22,13 @@ public static class TestFixtures
 {
     public const decimal TestUsdToVndRate = 25_000m;
 
+    // Tên đăng nhập của người dùng đã seed (để kiểm DTO trả tên thay vì chỉ #id)
+    public static async Task<string> UserNameAsync(AppHarness app, int userId)
+    {
+        await using var db = app.CreateDbContext();
+        return db.Users.Where(x => x.Id == userId).Select(x => x.UserName).Single();
+    }
+
     public static async Task AddShippingConfigAsync(StoreDbContext db, ShippingFixture parts = ShippingFixture.All, DateTime? now = null)
     {
         var at = now ?? DateTime.UtcNow;

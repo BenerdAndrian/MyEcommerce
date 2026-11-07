@@ -21,6 +21,7 @@ export type BusinessSettingChange = {
   newValue: string;
   changedAt: string;
   changedByUserId: number | null;
+  changedByUserName: string | null;
   reason: string | null;
 };
 

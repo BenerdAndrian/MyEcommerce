@@ -7,7 +7,7 @@ import { Alert, Badge, Skeleton } from "@/components/ui/feedback";
 import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatUserName } from "@/lib/format";
 import { useBusinessSettings, useSettingHistory, useUpdateSetting } from "./settings-api";
 import {
   formatSettingValue,
@@ -227,7 +227,7 @@ function SettingHistory({ setting }: { setting: BusinessSetting }) {
             {formatSettingValue(setting, change.oldValue)} → {formatSettingValue(setting, change.newValue)}
           </span>{" "}
           · {formatDateTime(change.changedAt)}
-          {change.changedByUserId ? ` · người dùng #${change.changedByUserId}` : ""}
+          {change.changedByUserId ? ` · ${formatUserName(change.changedByUserName, change.changedByUserId)}` : ""}
           {change.reason ? <span className="block text-muted-foreground">{change.reason}</span> : null}
         </li>
       ))}

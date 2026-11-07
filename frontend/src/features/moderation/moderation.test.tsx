@@ -23,6 +23,7 @@ const report: Report = {
   reporters: [],
   resolvedAt: null,
   resolvedByUserId: null,
+  resolvedByUserName: null,
   resolutionNote: null,
 };
 afterEach(() => vi.restoreAllMocks());
@@ -90,10 +91,18 @@ describe("report workflow", () => {
   it("does not offer resolution again on a completed report", () => {
     mount(
       <ReportResolution
-        report={{ ...report, status: 4, resolutionNote: "Đã ẩn", resolvedAt: "2026-11-04T10:00:00Z" }}
+        report={{
+          ...report,
+          status: 4,
+          resolutionNote: "Đã ẩn",
+          resolvedAt: "2026-11-04T10:00:00Z",
+          resolvedByUserId: 3,
+          resolvedByUserName: "kiem_duyet",
+        }}
       />,
     );
     expect(screen.queryByRole("button", { name: "Chấp nhận báo cáo" })).not.toBeInTheDocument();
     expect(screen.getByText("Đã ẩn")).toBeInTheDocument();
+    expect(screen.getByText(/Nhân viên kiem_duyet/)).toBeInTheDocument();
   });
 });

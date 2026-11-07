@@ -275,6 +275,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IProductVariantService, ProductVariantService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IUserNameLookup, UserNameLookup>();
         // Ảnh đại diện (2026-11-05): tự đổi / gỡ + xóa ảnh khi đóng tài khoản
         services.Configure<UserAvatarOptions>(configuration.GetSection(UserAvatarOptions.Section));
         services.AddScoped<IUserAvatarService, UserAvatarService>();

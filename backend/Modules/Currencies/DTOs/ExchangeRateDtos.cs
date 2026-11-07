@@ -19,5 +19,7 @@ public class ExchangeRateDto
     public DateTime EffectiveAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public int? CreatedByUserId { get; set; }
+    // Tên đăng nhập người nhập tỷ giá (null = không có / người dùng không còn → màn hình hiện #id)
+    public string? CreatedByUserName { get; set; }
     public string? Note { get; set; }
 }

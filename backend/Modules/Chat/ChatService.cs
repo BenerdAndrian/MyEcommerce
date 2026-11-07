@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 public sealed partial class ChatService(StoreDbContext db, ICurrentUserService user, ChatAccess access,
     IBusinessSettingsService settings, IChatContextResolver contexts, IPrivateDocumentStorage storage,
-    IDomainEventOutbox outbox, TimeProvider time, ILogger<ChatService> logger)
+    IDomainEventOutbox outbox, TimeProvider time, ILogger<ChatService> logger, IUserNameLookup userNames)
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 

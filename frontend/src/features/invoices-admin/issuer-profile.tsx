@@ -9,7 +9,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { useSession } from "@/features/auth/session-context";
 import { errorMessage } from "@/lib/api/errors";
 import { hasRole } from "@/lib/auth/roles";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatUserName } from "@/lib/format";
 import {
   issuerDocumentUrl,
   useIssuerAction,
@@ -64,7 +64,8 @@ export function IssuerProfileScreen() {
         <Badge tone={STATE_BADGE[state].tone}>{STATE_BADGE[state].label}</Badge>
         {profile?.regimeConfirmedAt ? (
           <span className="text-sm text-muted-foreground">
-            Duyệt lúc {formatDateTime(profile.regimeConfirmedAt)} bởi người dùng #{profile.regimeConfirmedByUserId}
+            Duyệt lúc {formatDateTime(profile.regimeConfirmedAt)} bởi{" "}
+            {formatUserName(profile.regimeConfirmedByUserName, profile.regimeConfirmedByUserId)}
           </span>
         ) : null}
       </div>
@@ -131,8 +132,8 @@ function ApprovalPanel({ profile, me }: { profile: IssuerProfile; me: { id: numb
       {revision ? (
         <>
           <p className="text-muted-foreground">
-            Đề xuất bởi người dùng #{revision.proposedByUserId} lúc {formatDateTime(revision.proposedAt)}. Hóa đơn vẫn
-            lập theo hồ sơ đang dùng tới khi bản sửa được duyệt.
+            Đề xuất bởi {formatUserName(revision.proposedByUserName, revision.proposedByUserId)} lúc{" "}
+            {formatDateTime(revision.proposedAt)}. Hóa đơn vẫn lập theo hồ sơ đang dùng tới khi bản sửa được duyệt.
           </p>
           <table className="w-full">
             <thead className="text-left text-xs text-muted-foreground">
@@ -164,8 +165,8 @@ function ApprovalPanel({ profile, me }: { profile: IssuerProfile; me: { id: numb
         </>
       ) : (
         <p className="text-muted-foreground">
-          Khai bởi người dùng #{profile.updatedByUserId ?? "—"}. Kế toán kiểm thông tin với thông báo chấp nhận của cơ
-          quan thuế rồi duyệt.
+          Khai bởi {formatUserName(profile.updatedByUserName, profile.updatedByUserId)}. Kế toán kiểm thông tin với
+          thông báo chấp nhận của cơ quan thuế rồi duyệt.
         </p>
       )}
       {blocker ? (
@@ -432,9 +433,11 @@ function RevisionHistory({ profileId }: { profileId: number }) {
       <ol className="space-y-1 border-l border-border pl-3">
         {revisions.data.map((r) => (
           <li key={r.revisionId}>
-            <span className="font-medium">{REVISION_STATUS[r.status] ?? r.status}</span> · đề xuất bởi #
-            {r.proposedByUserId} lúc {formatDateTime(r.proposedAt)}
-            {r.decidedAt ? ` · quyết định bởi #${r.decidedByUserId ?? "—"} lúc ${formatDateTime(r.decidedAt)}` : ""}
+            <span className="font-medium">{REVISION_STATUS[r.status] ?? r.status}</span> · đề xuất bởi{" "}
+            {formatUserName(r.proposedByUserName, r.proposedByUserId)} lúc {formatDateTime(r.proposedAt)}
+            {r.decidedAt
+              ? ` · quyết định bởi ${formatUserName(r.decidedByUserName, r.decidedByUserId)} lúc ${formatDateTime(r.decidedAt)}`
+              : ""}
             {r.decisionNote ? <span className="block text-muted-foreground">{r.decisionNote}</span> : null}
           </li>
         ))}

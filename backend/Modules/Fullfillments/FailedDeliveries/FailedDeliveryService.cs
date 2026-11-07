@@ -30,6 +30,7 @@ public sealed class FailedDeliveryService(
     IEnumerable<ICarrierFailedDeliveryActions> carriers,
     IWarehouseScope warehouseScope,
     ICurrentUserService currentUser,
+    IUserNameLookup userNames,
     IUnitOfWork unitOfWork,
     TimeProvider time,
     ICodRefusals codRefusals) : IFailedDeliveryService
@@ -236,6 +237,8 @@ public sealed class FailedDeliveryService(
         // Tên hàng + SKU cho phiếu nhận lại (kho đếm theo tên, không theo mã dòng đơn)
         var names = await db.Set<OrderItem>().AsNoTracking().Where(x => x.OrderID == order.Id)
             .Select(x => new { x.Id, x.ProductVariants.SKU, x.ProductVariants.Product.ProductName }).ToListAsync(cancellationToken);
+        // Tên người thao tác cho nhật ký (một truy vấn cho mọi dòng)
+        var userNamesById = await userNames.GetNamesAsync(actions.Select(x => (int?)x.UserId), cancellationToken);
         return new FailedDeliveryDto
         {
             OrderId = order.Id,
@@ -263,7 +266,7 @@ public sealed class FailedDeliveryService(
             })).ToList(),
             Actions = actions.Select(x => new FailedDeliveryActionDto
             {
-                Action = x.Action, ShipmentId = x.ShipmentId, Reason = x.Reason, UserId = x.UserId, At = x.At, Detail = x.Detail
+                Action = x.Action, ShipmentId = x.ShipmentId, Reason = x.Reason, UserId = x.UserId, UserName = userNamesById.NameOf(x.UserId), At = x.At, Detail = x.Detail
             }).ToList()
         };
     }
@@ -328,6 +331,8 @@ public class FailedDeliveryActionDto
     public int? ShipmentId { get; set; }
     public string? Reason { get; set; }
     public int UserId { get; set; }
+    // Tên đăng nhập người thao tác (null = người dùng không còn → màn hình hiện #id)
+    public string? UserName { get; set; }
     public DateTime At { get; set; }
     public string? Detail { get; set; }
 }

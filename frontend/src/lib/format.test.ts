@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatMoney } from "./format";
+import { formatDate, formatDateTime, formatMoney, formatUserName } from "./format";
 
 // Intl dùng khoảng trắng không ngắt (U+00A0); chuẩn hóa để so sánh
 const normalize = (value: string) => value.replace(/\s/g, " ");
@@ -32,5 +32,13 @@ describe("formatDate / formatDateTime", () => {
 
   it("ngày thật vẫn hiển thị", () => {
     expect(formatDate("2026-11-03T12:00:00Z")).toContain("2026");
+  });
+});
+
+describe("formatUserName", () => {
+  it("shows the name, falls back to #id, then to a dash", () => {
+    expect(formatUserName("thu_ngan", 3)).toBe("thu_ngan");
+    expect(formatUserName(null, 3)).toBe("#3");
+    expect(formatUserName(undefined, null)).toBe("—");
   });
 });

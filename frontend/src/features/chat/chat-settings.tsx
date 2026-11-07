@@ -10,7 +10,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { useRoleNames } from "@/features/users/users-api";
 import { errorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/cn";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatUserName } from "@/lib/format";
 import {
   useChatGrantAction,
   useChatGrants,
@@ -77,7 +77,7 @@ function GrantsSection() {
                   href={`/admin/users/${grant.userId}`}
                   className="font-semibold underline-offset-4 hover:underline"
                 >
-                  Nhân viên #{grant.userId}
+                  {formatUserName(grant.userName, grant.userId)}
                 </Link>
               )}
               {grant.storeId ? ` · cửa hàng #${grant.storeId}` : ""}
@@ -256,7 +256,7 @@ function MetricsSection() {
                   <tr key={row.staffUserId}>
                     <td className="py-2 pr-4">
                       <Link href={`/admin/users/${row.staffUserId}`} className="underline-offset-4 hover:underline">
-                        {row.staffUserName ?? `#${row.staffUserId}`}
+                        {formatUserName(row.staffUserName, row.staffUserId)}
                       </Link>
                     </td>
                     <td className="py-2 pr-4 tabular-nums">{row.closedCount}</td>

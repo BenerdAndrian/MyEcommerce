@@ -32,6 +32,12 @@ function toDate(value: string | Date | null | undefined): Date | null {
   return date;
 }
 
+// Người thao tác trên màn hình admin: tên đăng nhập backend trả kèm id; chỉ hiện "#id" khi người dùng không còn
+export function formatUserName(name: string | null | undefined, id: number | null | undefined): string {
+  if (name) return name;
+  return id === null || id === undefined ? "—" : `#${id}`;
+}
+
 export function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined) return "—";
   return new Intl.NumberFormat(LOCALE).format(value);

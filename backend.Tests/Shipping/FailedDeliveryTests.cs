@@ -71,6 +71,8 @@ public class FailedDeliveryTests
         Assert.Equal(afterCall.Shipments.Single().Parcels.Select(x => x.TrackingCode), call.Codes);
         Assert.All(afterCall.LastCarrierResults, x => Assert.True(x.Accepted));
         Assert.Single(afterCall.Actions, x => x.Action == FailedDeliveryActionType.ReturnToSender && x.Reason == "Khách từ chối nhận" && x.UserId == AdminId);
+        var adminName = await TestFixtures.UserNameAsync(app, AdminId);   // nhật ký hiện tên người thao tác
+        Assert.Contains(afterCall.Actions, x => x.UserId == AdminId && x.UserName == adminName);
 
         // Chốt khi còn kiện giao thất bại → 400; khách không thao tác được
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Service(sp).ResolveAsync(orderId,

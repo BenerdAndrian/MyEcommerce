@@ -3,8 +3,13 @@ using Microsoft.EntityFrameworkCore;
 
 public sealed partial class ChatService
 {
-    public async Task<List<ChatGrant>> GrantsAsync(CancellationToken ct = default)
-    { access.Admin(); return await db.Set<ChatGrant>().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct); }
+    public async Task<List<ChatGrantRowDto>> GrantsAsync(CancellationToken ct = default)
+    {
+        access.Admin();
+        var grants = await db.Set<ChatGrant>().AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct);
+        var names = await userNames.GetNamesAsync(grants.Select(x => x.UserId), ct);
+        return grants.Select(x => new ChatGrantRowDto(x.Id, x.UserId, names.NameOf(x.UserId), x.RoleName, x.StoreId, x.GrantedByUserId, x.CreatedAt)).ToList();
+    }
 
     public async Task<ChatGrant> GrantAsync(ChatGrantDto dto, CancellationToken ct = default)
     {

@@ -48,6 +48,7 @@ public class BusinessSettingsWorkflowTests
         var history = await app.RunAsync(sp => Settings(sp).GetHistoryAsync(key));
         Assert.Equal(2, history.Count);
         Assert.Equal(("30", "45", AdminId), (history[0].OldValue, history[0].NewValue, history[0].ChangedByUserId));
+        Assert.Equal(await TestFixtures.UserNameAsync(app, AdminId), history[0].ChangedByUserName);
         Assert.Equal((null, "30"), (history[1].OldValue, history[1].NewValue));
         Assert.Equal(45, await app.RunAsync(sp => Settings(sp).GetIntAsync(key)));
     }

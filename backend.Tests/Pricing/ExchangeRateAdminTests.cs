@@ -22,6 +22,8 @@ public class ExchangeRateAdminTests
 
         var first = await app.RunAsync(sp => Rates(sp).CreateAsync(Dto()));
         Assert.Equal(("USD", "VND", 1), (first.FromCurrency, first.ToCurrency, first.CreatedByUserId));
+        var adminName = await TestFixtures.UserNameAsync(app, 1);
+        Assert.Equal(adminName, first.CreatedByUserName);
         await app.RunAsync(sp => Rates(sp).CreateAsync(Dto(rate: 25_100m)));
 
         foreach (var bad in new[] { Dto(from: "US"), Dto(to: "V1D"), Dto(to: "usd"), Dto(rate: 0), Dto(source: " ") })
@@ -29,6 +31,7 @@ public class ExchangeRateAdminTests
 
         var history = await app.RunAsync(sp => Rates(sp).GetHistoryAsync("usd", "vnd", 0));
         Assert.Single(history);   // take kẹp tối thiểu 1
+        Assert.Equal(adminName, history[0].CreatedByUserName);   // màn hình hiện tên người nhập, không chỉ #id
         Assert.Equal(2, (await app.RunAsync(sp => Rates(sp).GetHistoryAsync(null, null, 50))).Count);
     }
 

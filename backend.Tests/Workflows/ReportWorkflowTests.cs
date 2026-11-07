@@ -80,6 +80,15 @@ public class ReportWorkflowTests
         Assert.Empty(await app.RunAsync(sp => sp.GetRequiredService<ICommentService>().GetCommentsByProductId(productId)));
         var resolved = await app.RunAsync(sp => Reports(sp).GetByIdAsync(reportId));
         Assert.Equal((ReportStatus.Accepted, "vi phạm", AdminId), (resolved.Status, resolved.ResolutionNote, resolved.ResolvedByUserId));
+        // Màn hình admin hiện tên nhân viên xử lý (chi tiết + danh sách); khách xem report của mình không nhận tên nhân viên
+        var adminName = await TestFixtures.UserNameAsync(app, AdminId);
+        Assert.Equal(adminName, resolved.ResolvedByUserName);
+        var adminList = await app.RunAsync(sp => Reports(sp).QueryReportAsync(new QueryReportDto()));
+        Assert.Equal(adminName, adminList.Items.Single(x => x.ReportId == reportId).ResolvedByUserName);
+        app.ActAs(OtherCustomerId, "Customer");
+        var mine = await app.RunAsync(sp => Reports(sp).GetMyReportsAsync(new QueryReportDto()));
+        Assert.Null(mine.Items.Single(x => x.ReportId == reportId).ResolvedByUserName);
+        app.ActAs(AdminId, "Admin");
 
         await app.RunAsync(sp => Reports(sp).RejectAsync(productReportId, "không vi phạm"));
 

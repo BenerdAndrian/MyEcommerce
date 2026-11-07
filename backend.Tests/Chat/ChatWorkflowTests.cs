@@ -166,6 +166,9 @@ public class ChatWorkflowTests
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Chat(sp).ClaimAsync(message.ConversationId)));
         app.ActAs(1, "Admin");
         var storeGrant = await app.RunAsync(sp => Chat(sp).GrantAsync(new() { UserId = s.Agent, StoreId = s.Store }));
+        // Danh sách quyền hiện tên nhân viên thay vì #id
+        var agentName = await TestFixtures.UserNameAsync(app, s.Agent);
+        Assert.All(await app.RunAsync(sp => Chat(sp).GrantsAsync()), x => Assert.Equal((s.Agent, agentName), (x.UserId, x.UserName)));
         app.ActAs(s.Agent, "Customer");
         await app.RunAsync(sp => Chat(sp).ClaimAsync(message.ConversationId));
         await app.RunAsync(sp => Chat(sp).SendStaffAsync(message.ConversationId, Send("Hello")));

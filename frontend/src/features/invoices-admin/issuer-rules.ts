@@ -23,8 +23,10 @@ export type IssuerRevision = {
   problems: string[];
   status: number;
   proposedByUserId: number;
+  proposedByUserName: string | null;
   proposedAt: string;
   decidedByUserId: number | null;
+  decidedByUserName: string | null;
   decidedAt: string | null;
   decisionNote: string | null;
 };
@@ -34,7 +36,9 @@ export type IssuerProfile = IssuerFields & {
   storeId: number | null;
   regimeConfirmedAt: string | null;
   regimeConfirmedByUserId: number | null;
+  regimeConfirmedByUserName: string | null;
   updatedByUserId: number | null;
+  updatedByUserName: string | null;
   regimeRuleVersion: string;
   requiredKind: number | null;
   allowedTimings: number[];

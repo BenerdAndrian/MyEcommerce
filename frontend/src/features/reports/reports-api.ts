@@ -16,6 +16,7 @@ export type Report = {
   reporters: { userId: number; userName: string; reasonTitle: string | null; note: string | null; createdAt: string }[];
   resolvedAt: string | null;
   resolvedByUserId: number | null;
+  resolvedByUserName: string | null;
   resolutionNote: string | null;
 };
 export type ReportReason = {

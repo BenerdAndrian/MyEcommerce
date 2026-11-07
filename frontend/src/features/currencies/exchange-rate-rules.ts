@@ -9,6 +9,7 @@ export type ExchangeRate = {
   effectiveAt: string;
   createdAt: string;
   createdByUserId: number | null;
+  createdByUserName: string | null;
   note: string | null;
 };
 
