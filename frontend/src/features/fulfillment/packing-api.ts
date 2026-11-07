@@ -87,6 +87,8 @@ export type Parcel = {
   isOversized: boolean;
   totalItemQuantity: number;
   scanComplete: boolean;
+  // Tiền hãng thu hộ ở kiện (chốt lúc mua nhãn, in trên nhãn); null = không thu hộ / chưa có nhãn
+  codAmount: number | null;
   warnings: { code: string; message: string; severity: string }[];
   items: {
     orderItemId: number;

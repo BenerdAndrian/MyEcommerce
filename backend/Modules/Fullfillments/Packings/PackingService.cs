@@ -543,6 +543,7 @@ public partial class PackingService : IPackingService
             IsOversized = parcel.IsOverSized,
             TotalItemQuantity = parcel.ParcelItems.Sum(x => x.Quantity),
             ScanComplete = PackingScanRules.IsComplete(parcel),
+            CodAmount = parcel.CodAmount > 0 ? parcel.CodAmount : null,
             Warnings = warnings,
             Items = parcel.ParcelItems
                 .Select(MapParcelItemToDto)

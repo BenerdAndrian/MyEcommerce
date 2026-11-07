@@ -24,6 +24,9 @@ public class ParcelDto
     // P4: mọi đơn vị trong kiện đã quét đúng mã
     public bool ScanComplete { get; set; }
 
+    // Tiền hãng thu hộ ở kiện này (chốt lúc mua nhãn, in trên nhãn); null = không thu hộ / chưa mua nhãn
+    public decimal? CodAmount { get; set; }
+
 
     public List<ParcelWarningDto> Warnings { get; set; } = [];
 

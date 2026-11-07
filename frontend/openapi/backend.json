@@ -30728,6 +30728,11 @@
           "scanComplete": {
             "type": "boolean"
           },
+          "codAmount": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "warnings": {
             "type": "array",
             "items": {

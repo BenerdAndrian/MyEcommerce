@@ -120,11 +120,16 @@ public class CodFeeTests
     {
         await using var app = await CodWorkflowTests.CodAppAsync();
         await SetAsync(app, BusinessSettingKeys.CodFeeFixed, 15_000);
-        var (orderId, _, _) = await CodWorkflowTests.LabelledCodOrderAsync(app);
+        var (orderId, shipmentId, _) = await CodWorkflowTests.LabelledCodOrderAsync(app);
 
         await using var db = app.CreateDbContext();
         var order = await db.Set<es.Order>().AsNoTracking().SingleAsync(x => x.Id == orderId);
         Assert.Equal(15_000m, order.CodFeeAmount);
         Assert.Equal(order.TotalAmount, (await db.Set<Parcel>().Where(x => x.CodAmount > 0).ToListAsync()).Sum(x => x.CodAmount!.Value));
+
+        // Màn kho thấy tiền thu hộ từng kiện (in trên nhãn)
+        var shipment = await app.RunAsync(sp => sp.GetRequiredService<Ecommerce.Application.Interfaces.Services.IPackingService>()
+            .GetShipmentAsync(shipmentId, default));
+        Assert.Equal(order.TotalAmount, shipment.Parcels.Sum(x => x.CodAmount ?? 0));
     }
 }

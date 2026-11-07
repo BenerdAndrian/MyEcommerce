@@ -408,6 +408,11 @@ function ParcelCard({
         {formatNumber(spec.totalWeight)} g · {formatNumber(spec.length)}×{formatNumber(spec.width)}×
         {formatNumber(spec.height)} cm
       </p>
+      {parcel.codAmount ? (
+        <p className="text-sm">
+          Thu hộ khi giao: <span className="font-medium">{formatMoney(parcel.codAmount, "VND")}</span>
+        </p>
+      ) : null}
 
       {editable && parcel.totalItemQuantity > 1 ? (
         splitting ? (

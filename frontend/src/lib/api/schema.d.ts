@@ -28723,6 +28723,8 @@ export interface components {
             /** Format: int32 */
             totalItemQuantity?: number;
             scanComplete?: boolean;
+            /** Format: double */
+            codAmount?: number | null;
             warnings?: components["schemas"]["ParcelWarningDto"][] | null;
             items?: components["schemas"]["ParcelItemDto"][] | null;
         };
