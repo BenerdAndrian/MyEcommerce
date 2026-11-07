@@ -115,6 +115,8 @@ export type Shipment = {
   labelPurchasedAt: string | null;
   parcelCount: number;
   totalItemQuantity: number;
+  // Shop bật Packing.RequireScanBeforeConfirm: phải quét đủ mới xác nhận đóng gói
+  scanRequired: boolean;
   parcels: Parcel[];
 };
 

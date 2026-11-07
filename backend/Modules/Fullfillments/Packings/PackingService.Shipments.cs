@@ -134,7 +134,10 @@ public partial class PackingService
                 cancellationToken,
                 WarehouseAccess.View);
 
-        return MapShipmentToDto(shipment);
+        var dto = MapShipmentToDto(shipment);
+        dto.ScanRequired = await _businessSettings.GetIntAsync(
+            BusinessSettingKeys.PackingRequireScanBeforeConfirm, cancellationToken) == 1;
+        return dto;
     }
 
     // Tạo shipment rỗng để đóng gói phần hàng còn lại của order warehouse

@@ -3,6 +3,8 @@ import {
   ALL_WAREHOUSE_STATUSES,
   LabelStatus,
   canBuyLabel,
+  itemScanLabel,
+  parcelScanBadge,
   queueQuery,
   shipmentEditable,
   uniqueRates,
@@ -45,5 +47,23 @@ describe("giá mua nhãn", () => {
       { rateId: "GHN:heavy", method: 0 },
     ];
     expect(uniqueRates(rates)).toEqual([rates[0], rates[2]]);
+  });
+});
+
+describe("packing scan display", () => {
+  const item = (quantity: number, scannedQuantity: number) => ({ quantity, scannedQuantity });
+
+  it("hides scan progress when scanning is optional and has not started", () => {
+    expect(itemScanLabel(item(10, 0), false)).toBeNull();
+    expect(parcelScanBadge({ scanComplete: false, items: [item(10, 0)] }, false)).toBeNull();
+  });
+
+  it("shows progress once scanning starts or when the shop requires it", () => {
+    expect(itemScanLabel(item(10, 3), false)).toEqual({ text: "đã quét 3/10", done: false });
+    expect(itemScanLabel(item(10, 0), true)).toEqual({ text: "đã quét 0/10", done: false });
+    expect(itemScanLabel(item(1, 1), false)?.done).toBe(true);
+    expect(parcelScanBadge({ scanComplete: false, items: [item(10, 0)] }, true)?.label).toBe("Chưa quét");
+    expect(parcelScanBadge({ scanComplete: false, items: [item(10, 2), item(1, 0)] }, false)?.label).toBe("Đang quét");
+    expect(parcelScanBadge({ scanComplete: true, items: [item(1, 1)] }, false)?.tone).toBe("success");
   });
 });

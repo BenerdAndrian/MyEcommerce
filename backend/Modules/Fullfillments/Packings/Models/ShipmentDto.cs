@@ -49,5 +49,8 @@ public class ShipmentDto
 
     public decimal TotalWeight { get; set; }
 
+    // Cài đặt Packing.RequireScanBeforeConfirm = 1: phải quét đủ mới xác nhận (màn kho hiện tiến độ quét theo đó)
+    public bool ScanRequired { get; set; }
+
     public List<ParcelDto> Parcels { get; set; } = [];
 }

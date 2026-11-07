@@ -193,6 +193,9 @@ public class PackingEditWorkflowTests
         var warning = Assert.Single(created.Warnings);
         Assert.Equal(nameof(ParcelEstimateStatus.MissingPackagingSpec), warning.Code);
         Assert.Contains("Chưa có quy cách đóng gói", warning.Message);
+
+        // Màn kho biết có bắt buộc quét không (setting Packing.RequireScanBeforeConfirm, mặc định 0)
+        Assert.False((await ShipmentAsync(app, shipmentId)).ScanRequired);
     }
 
     [Fact]

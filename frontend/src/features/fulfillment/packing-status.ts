@@ -108,3 +108,23 @@ export function uniqueRates<T extends { rateId: string }>(rates: readonly T[]): 
   const seen = new Set<string>();
   return rates.filter((rate) => (seen.has(rate.rateId) ? false : (seen.add(rate.rateId), true)));
 }
+
+// Quét mã khi đóng gói là tùy chọn trừ khi shop bật Packing.RequireScanBeforeConfirm. Kiện không quét vẫn có đủ hàng:
+// chỉ hiện tiến độ quét khi đã bắt đầu quét hoặc shop bắt buộc quét (không hiện "0/10" như thể kiện rỗng).
+export function itemScanLabel(
+  item: { quantity: number; scannedQuantity: number },
+  scanRequired: boolean,
+): { text: string; done: boolean } | null {
+  if (item.scannedQuantity <= 0 && !scanRequired) return null;
+  const done = item.scannedQuantity >= item.quantity;
+  return { text: `đã quét ${item.scannedQuantity}/${item.quantity}`, done };
+}
+
+export function parcelScanBadge(
+  parcel: { scanComplete: boolean; items: { quantity: number; scannedQuantity: number }[] },
+  scanRequired: boolean,
+): { label: string; tone: "success" | "warning" | "neutral" } | null {
+  if (parcel.scanComplete) return { label: "Đã quét đủ", tone: "success" };
+  if (parcel.items.some((item) => item.scannedQuantity > 0)) return { label: "Đang quét", tone: "warning" };
+  return scanRequired ? { label: "Chưa quét", tone: "warning" } : null;
+}

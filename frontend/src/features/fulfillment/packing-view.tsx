@@ -16,7 +16,14 @@ import { usePackingAction, usePackingDetail, useShipment, type Parcel } from "./
 import { CarrierTrackingPanel } from "./carrier-tracking-panel";
 import { FailedDeliveryPanel } from "./failed-delivery-panel";
 import { mergeBlocker, splitParcelItems, splitShipmentBody } from "./parcel-split-rules";
-import { LABEL_STATUS, SHIPMENT_STATUS, WAREHOUSE_ORDER_STATUS, shipmentEditable } from "./packing-status";
+import {
+  LABEL_STATUS,
+  SHIPMENT_STATUS,
+  WAREHOUSE_ORDER_STATUS,
+  itemScanLabel,
+  parcelScanBadge,
+  shipmentEditable,
+} from "./packing-status";
 import { ShipmentLabelPanel, type PackingRun as Run } from "./shipment-label-panel";
 
 // Đóng gói một đơn tại một kho: hàng được phân bổ (đã gói / còn lại), từng kiện giao với các kiện hàng,
@@ -209,6 +216,7 @@ function ShipmentCard({
               key={parcel.parcelId}
               shipmentId={shipmentId}
               parcel={parcel}
+              scanRequired={data.scanRequired}
               editable={editable}
               pending={pending}
               run={run}
@@ -288,13 +296,15 @@ function ShipmentCard({
               <Trash2 /> Xóa lô
             </ConfirmButton>
             <Button
-              disabled={pending || data.parcels.length === 0}
+              disabled={pending || data.parcels.length === 0 || (data.scanRequired && !allScanned)}
               onClick={() => run({ kind: "confirm", shipmentId }, "Đã xác nhận đóng gói.")}
             >
               Xác nhận đóng gói
             </Button>
-            {!allScanned ? (
-              <p className="text-xs text-muted-foreground">Còn kiện chưa quét đủ (cửa hàng có thể bắt buộc quét).</p>
+            {data.scanRequired && !allScanned ? (
+              <p className="text-xs text-muted-foreground">
+                Shop bắt buộc quét: cần quét đủ mã mọi kiện trước khi xác nhận.
+              </p>
             ) : null}
           </div>
         ) : null}
@@ -308,6 +318,7 @@ function ShipmentCard({
 function ParcelCard({
   shipmentId,
   parcel,
+  scanRequired,
   editable,
   pending,
   run,
@@ -316,6 +327,7 @@ function ParcelCard({
 }: {
   shipmentId: number;
   parcel: Parcel;
+  scanRequired: boolean;
   editable: boolean;
   pending: boolean;
   run: Run;
@@ -326,12 +338,14 @@ function ParcelCard({
   const [splitQty, setSplitQty] = useState<Record<number, number>>({});
   const [splitError, setSplitError] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [scanQty, setScanQty] = useState("1");
   const [editingSpec, setEditingSpec] = useState(false);
   const spec = parcel.finalSpec;
   const [weight, setWeight] = useState(String(spec.totalWeight));
   const [length, setLength] = useState(String(spec.length));
   const [width, setWidth] = useState(String(spec.width));
   const [height, setHeight] = useState(String(spec.height));
+  const scanBadge = parcelScanBadge(parcel, scanRequired);
   // Mở form với kích thước hiện tại của kiện (có thể vừa đổi sau "dùng quy cách mặc định")
   const openSpecEditor = () => {
     setWeight(String(spec.totalWeight));
@@ -361,7 +375,7 @@ function ParcelCard({
           Kiện hàng {parcel.parcelNumber}
         </label>
         <div className="flex flex-wrap gap-1">
-          {parcel.scanComplete ? <Badge tone="success">Đã quét đủ</Badge> : <Badge>Chưa quét đủ</Badge>}
+          {scanBadge ? <Badge tone={scanBadge.tone}>{scanBadge.label}</Badge> : null}
           {parcel.isOversized ? <Badge tone="warning">Cồng kềnh</Badge> : null}
           {parcel.isManuallyAdjusted ? <Badge tone="info">Đã sửa kích thước</Badge> : null}
         </div>
@@ -370,17 +384,25 @@ function ParcelCard({
         <Alert key={warning.code} tone={warning.severity === "Error" ? "danger" : "warning"} title={warning.message} />
       ))}
       <ul className="space-y-1 text-sm">
-        {parcel.items.map((item) => (
-          <li key={`${item.orderItemId}-${item.productVariantId}`} className="flex justify-between gap-2">
-            <span>
-              {item.productName ?? item.sku}
-              <span className="font-mono text-xs text-muted-foreground"> {item.sku}</span>
-            </span>
-            <span className={item.scannedQuantity >= item.quantity ? "text-success" : ""}>
-              {item.scannedQuantity}/{item.quantity}
-            </span>
-          </li>
-        ))}
+        {parcel.items.map((item) => {
+          const scan = itemScanLabel(item, scanRequired);
+          return (
+            <li key={`${item.orderItemId}-${item.productVariantId}`} className="flex justify-between gap-2">
+              <span>
+                {item.productName ?? item.sku}
+                <span className="font-mono text-xs text-muted-foreground"> {item.sku}</span>
+              </span>
+              <span className="text-right">
+                <span className="font-medium">× {formatNumber(item.quantity)}</span>
+                {scan ? (
+                  <span className={`block text-xs ${scan.done ? "text-success" : "text-muted-foreground"}`}>
+                    {scan.text}
+                  </span>
+                ) : null}
+              </span>
+            </li>
+          );
+        })}
       </ul>
       <p className="text-xs text-muted-foreground">
         {formatNumber(spec.totalWeight)} g · {formatNumber(spec.length)}×{formatNumber(spec.width)}×
@@ -449,9 +471,14 @@ function ParcelCard({
             className="flex gap-2"
             onSubmit={async (event) => {
               event.preventDefault();
-              if (!code.trim()) return;
-              if (await run({ kind: "scan", shipmentId, parcelId: parcel.parcelId, code: code.trim(), quantity: 1 }))
+              const quantity = Number(scanQty);
+              if (!code.trim() || !(quantity >= 1)) return;
+              // Một lần quét + số lượng (vd. 10 gói cùng mã); backend chặn quét vượt số cần gói
+              const ok = await run({ kind: "scan", shipmentId, parcelId: parcel.parcelId, code: code.trim(), quantity });
+              if (ok !== false) {
                 setCode("");
+                setScanQty("1");
+              }
             }}
           >
             <Input
@@ -459,6 +486,13 @@ function ParcelCard({
               placeholder="Quét mã vạch / SKU"
               value={code}
               onChange={(e) => setCode(e.target.value)}
+            />
+            <Input
+              aria-label="Số lượng quét"
+              inputMode="numeric"
+              className="w-16 text-right"
+              value={scanQty}
+              onChange={(e) => setScanQty(e.target.value.replace(/\D/g, ""))}
             />
             <Button type="submit" variant="outline" size="icon" aria-label="Quét" disabled={pending}>
               <ScanLine />
