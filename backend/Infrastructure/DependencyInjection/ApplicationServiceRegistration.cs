@@ -543,6 +543,7 @@ public static class ApplicationServiceRegistration
         // After-sales
         services.AddScoped<IAfterSalesRepository, AfterSalesRepository>();
         services.AddScoped<IAfterSaleImageRepository, AfterSaleImageRepository>();
+        services.Configure<AfterSalePhotoOptions>(configuration.GetSection(AfterSalePhotoOptions.SectionName));
         services.AddScoped<IAftersaleImageService, AfterSaleImageService>();
         services.AddScoped<IAfterSalesService, AfterSalesService>();
         services.AddScoped<IInPersonReturnService, InPersonReturnService>();

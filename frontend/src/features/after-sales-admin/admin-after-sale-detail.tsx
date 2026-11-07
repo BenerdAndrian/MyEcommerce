@@ -1,5 +1,6 @@
 "use client";
 
+import { AfterSalePhotos } from "@/features/after-sales/after-sale-photos";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -153,6 +154,7 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
               ) : null}
             </dl>
             {d.note ? <p className="rounded-xl bg-muted/50 p-3">Khách ghi: {d.note}</p> : null}
+            <AfterSalePhotos urls={d.imageUrls} />
           </CardContent>
         </Card>
 

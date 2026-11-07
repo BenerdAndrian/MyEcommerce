@@ -1,5 +1,6 @@
 "use client";
 
+import { AfterSalePhotos } from "./after-sale-photos";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -121,6 +122,7 @@ export function AfterSaleDetailView({ id }: { id: number }) {
         </dl>
         {d.inspectionNote ? <p className="text-sm">Ghi chú kiểm hàng: {d.inspectionNote}</p> : null}
         {d.note ? <p className="text-sm text-muted-foreground">Bạn ghi: {d.note}</p> : null}
+        <AfterSalePhotos urls={d.imageUrls} title="Ảnh bạn đã gửi" />
         {actions.cancel ? (
           <Button
             variant="outline"

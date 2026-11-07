@@ -227,7 +227,9 @@ public class AfterSalesService : IAfterSalesService
                 "Không tìm thấy yêu cầu after-sale.");
         }
 
-        return _mapper.Map<AfterSaleDetailDto>(afterSale);
+        var dto = _mapper.Map<AfterSaleDetailDto>(afterSale);
+        dto.ImageUrls = await _aftersaleImageService.GetImageUrlsAsync(afterSale.Id);
+        return dto;
     }
 
     // ============================================================
@@ -239,6 +241,8 @@ public class AfterSalesService : IAfterSalesService
      ReturnRequestModel request,
      CancellationToken cancellationToken)
     {
+        // Ảnh minh chứng sai (loại / dung lượng / số lượng) → 400 trước khi tạo yêu cầu
+        await _aftersaleImageService.EnsureValidAsync(request.ImageFiles, cancellationToken);
         // ============================================================
         // 1. GET CURRENT USER
         // ============================================================
@@ -414,7 +418,7 @@ public class AfterSalesService : IAfterSalesService
             await _aftersaleImageService.UploadAfterSaleImagesAsync(
                 returnRequest.Id,
                 request.ImageFiles,
-                "AfterSaleImages");
+                cancellationToken);
         }
 
 
@@ -434,6 +438,8 @@ public class AfterSalesService : IAfterSalesService
       ExchangeRequestModel request,
       CancellationToken cancellationToken)
     {
+        // Ảnh minh chứng sai (loại / dung lượng / số lượng) → 400 trước khi tạo yêu cầu
+        await _aftersaleImageService.EnsureValidAsync(request.ImageFiles, cancellationToken);
         // ============================================================
         // 1. GET CURRENT USER
         // ============================================================
@@ -695,7 +701,7 @@ public class AfterSalesService : IAfterSalesService
             await _aftersaleImageService.UploadAfterSaleImagesAsync(
                 afterSales.Id,
                 request.ImageFiles,
-                "Aftersale");
+                cancellationToken);
         }
 
 

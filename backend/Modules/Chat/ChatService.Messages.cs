@@ -149,9 +149,9 @@ public sealed partial class ChatService
         {
             if (file.Length <= 0 || file.Length > maxBytes) throw new BadRequestException("Ảnh rỗng hoặc vượt dung lượng cho phép.");
             await using var input = file.OpenReadStream();
-            var header = new byte[12];
+            var header = new byte[ImageContentRules.HeaderLength];
             var read = await input.ReadAtLeastAsync(header, header.Length, false, ct);
-            var format = ChatImageRules.Format(file.ContentType, header.AsSpan(0, read));
+            var format = ImageContentRules.Format(file.ContentType, header.AsSpan(0, read));
             await using var hashed = file.OpenReadStream();
             prepared.Add(new(file, format, Convert.ToHexString(await SHA256.HashDataAsync(hashed, ct))));
         }
@@ -213,15 +213,3 @@ public static class ChatRoutingRules
     }
 }
 
-public static class ChatImageRules
-{
-    public static string Format(string? contentType, ReadOnlySpan<byte> bytes)
-    {
-        var type = contentType?.ToLowerInvariant();
-        if (type == "image/png" && bytes.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })) return "png";
-        if (type == "image/jpeg" && bytes.StartsWith(new byte[] { 255, 216, 255 })) return "jpg";
-        if (type == "image/gif" && (bytes.StartsWith("GIF87a"u8) || bytes.StartsWith("GIF89a"u8))) return "gif";
-        if (type == "image/webp" && bytes.Length >= 12 && bytes[..4].SequenceEqual("RIFF"u8) && bytes[8..12].SequenceEqual("WEBP"u8)) return "webp";
-        throw new BadRequestException("Chỉ nhận ảnh PNG, JPEG, GIF hoặc WebP có nội dung đúng định dạng.");
-    }
-}

@@ -13,7 +13,8 @@ public class AfterSalesProfile : Profile
             .ForMember(x => x.AfterSaleItems, opt => opt.MapFrom(x => x.Item))
             .ForMember(x => x.AfterSaleExchangeItems, opt => opt.MapFrom(x => x.ExchangeItem))
             .ForMember(x => x.PickUpAddress, opt => opt.MapFrom(x => x.AfterSalePickUpAddressSnapshot))
-            .ForMember(x => x.DeliveryAddress, opt => opt.MapFrom(x => x.AfterSaleDeliveryAddressSnapshot));
+            .ForMember(x => x.DeliveryAddress, opt => opt.MapFrom(x => x.AfterSaleDeliveryAddressSnapshot))
+            .ForMember(x => x.ImageUrls, opt => opt.Ignore());   // nạp riêng ở GetAfterSalesByIdAsync
 
         CreateMap<AfterSalesItem, AfterSaleItemDto>()
             .ForMember(x => x.ProductName, opt => opt.MapFrom(x => x.ProductVariants != null ? x.ProductVariants.Product.ProductName : null))

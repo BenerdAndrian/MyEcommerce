@@ -1,6 +1,7 @@
 using backend.Tests.Infrastructure;
 using Ecommerce.Application.Interfaces.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace backend.Tests.Workflows;
@@ -164,5 +165,52 @@ public class AfterSaleGuardTests
         var before = await RefundObligationCountAsync(app);
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => AfterSales(sp).RefundToUser(exchangeId)));
         Assert.Equal(before, await RefundObligationCountAsync(app));
+    }
+
+    // 2026-11-07 (xem giao diện + user duyệt lưu riêng tư): ảnh minh chứng hiện cho khách, Admin / kho; lưu kho riêng tư,
+    // chỉ trả link ký có hạn (không URL công khai); file sai / quá số ảnh bị chặn trước khi tạo yêu cầu
+    [Fact]
+    public async Task Evidence_photos_are_private_and_returned_as_expiring_links_to_the_owner_and_staff()
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        await using var _ = app;
+        var orderItemId = await OrderItemIdAsync(app, orderId);
+        IFormFile Photo(string name, string type = "image/jpeg") =>
+            new FormFile(new MemoryStream([255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1]), 0, 12, "ImageFiles", name)
+                { Headers = new HeaderDictionary(), ContentType = type };
+        var before = await AfterSaleCountAsync(app);
+
+        // File không phải ảnh thật / quá 5 ảnh → 400, không tạo yêu cầu, không tải gì lên
+        app.ActAs(CustomerId, "Customer");
+        var bad = Return(orderId, orderItemId, 1);
+        bad.ImageFiles = [Photo("gia.png", "image/png")];
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => AfterSales(sp).CreateReturnRequestAsync(bad, default)));
+        bad.ImageFiles = Enumerable.Range(1, 6).Select(i => Photo($"loi-{i}.jpg")).ToList();
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => AfterSales(sp).CreateReturnRequestAsync(bad, default)));
+        Assert.Equal(before, await AfterSaleCountAsync(app));
+        Assert.Empty(app.Documents.Stored);
+
+        var request = Return(orderId, orderItemId, 1);
+        request.ImageFiles = [Photo("loi-1.jpg"), Photo("loi-2.jpg")];
+        var created = await app.RunAsync(sp => AfterSales(sp).CreateReturnRequestAsync(request, default));
+        Assert.Equal(2, app.Documents.Stored.Count);
+
+        await using (var db = app.CreateDbContext())
+        {
+            var rows = await db.Set<AfterSaleImages>().AsNoTracking().Where(x => x.AfterSaleId == created.AfterSaleId).ToListAsync();
+            Assert.All(rows, x => Assert.Equal(("", "authenticated"), (x.ImageUrl, x.DeliveryType)));   // không URL công khai
+        }
+
+        var mine = await app.RunAsync(sp => AfterSales(sp).GetAfterSalesByIdAsync(created.AfterSaleId, default));
+        Assert.Equal(2, mine.ImageUrls.Count);
+        Assert.All(mine.ImageUrls, url => Assert.Contains("expires=", url));                       // link ký có hạn
+        Assert.All(app.Documents.Stored.Keys, id => Assert.Contains(mine.ImageUrls, url => url.Contains(id)));
+
+        await app.ActAsAdminOperatorAsync(AdminId);
+        Assert.Equal(2, (await app.RunAsync(sp => AfterSales(sp).GetAfterSalesByIdAsync(created.AfterSaleId, default))).ImageUrls.Count);
+
+        // Yêu cầu không có ảnh → danh sách rỗng (không null)
+        var plain = await AfterSaleLogisticsWorkflowTests.CreateReturnAsync(app, orderId, approve: false);
+        Assert.Empty((await app.RunAsync(sp => AfterSales(sp).GetAfterSalesByIdAsync(plain, default))).ImageUrls);
     }
 }

@@ -26,6 +26,8 @@ public class AfterSaleDetailDto
     public AfterSaleAddressSnapshotDto DeliveryAddress{set;get;}
     // R3: cách gửi trả + cửa hàng dự kiến (InStore: không có vận đơn trả, nhận tại quầy)
     public ReturnMethod ReturnMethod{set;get;}
+    // Ảnh minh chứng khách gửi (hàng lỗi / sai) — Admin / kho xem khi duyệt và kiểm hàng, khách xem lại
+    public List<string> ImageUrls { get; set; } = [];
     public int? ReturnStoreId{set;get;}
     
 }

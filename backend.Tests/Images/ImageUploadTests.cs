@@ -199,7 +199,8 @@ public class ImageUploadTests
         Assert.Null(ProductImageRules.PrimaryUrlForVariant(null));
     }
 
-    // s13: after-sale nhận multipart/form-data (trước đây [FromBody] JSON: không gửi được ảnh)
+    // s13: after-sale nhận multipart/form-data (trước đây [FromBody] JSON: không gửi được ảnh).
+    // 2026-11-07: ảnh minh chứng lưu kho RIÊNG TƯ (không vào kho ảnh công khai), chữ ký file phải đúng định dạng
     [Fact]
     public async Task Return_request_photos_are_stored_with_the_request()
     {
@@ -214,12 +215,19 @@ public class ImageUploadTests
         {
             OrderId = orderId, OrderItemId = orderItemId, ProductVariantId = 1, Quantity = 1,
             Reason = ReturnReason.SpoiledProduct, PickUpAddressId = 1,
-            ImageFiles = [File("damage-1.jpg", "image/jpeg"), File("damage-2.png")]
+            ImageFiles = [Signed("damage-1.jpg", "image/jpeg", [255, 216, 255, 224]), Signed("damage-2.png", "image/png", [137, 80, 78, 71, 13, 10, 26, 10])]
         }, default));
 
         await using var check = app.CreateDbContext();
         var photos = await check.Set<AfterSaleImages>().AsNoTracking().Where(x => x.AfterSaleId == request.AfterSaleId).ToListAsync();
         Assert.Equal(2, photos.Count);
-        Assert.All(photos, x => Assert.True(app.Storage.Stored.ContainsKey(x.PublicId!)));
+        Assert.All(photos, x => Assert.True(app.Documents.Stored.ContainsKey(x.PublicId!)));
+        Assert.All(photos, x => Assert.False(app.Storage.Stored.ContainsKey(x.PublicId!)));
+
+        static IFormFile Signed(string name, string contentType, byte[] header)
+        {
+            var bytes = header.Concat(new byte[64]).ToArray();
+            return new FormFile(new MemoryStream(bytes), 0, bytes.Length, "ImageFiles", name) { Headers = new HeaderDictionary(), ContentType = contentType };
+        }
     }
 }

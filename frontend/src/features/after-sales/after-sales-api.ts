@@ -45,6 +45,8 @@ export type AfterSaleDetail = AfterSaleSummary & {
   } | null;
   inspectionStatus: InspectionStatusValue;
   inspectionNote: string | null;
+  // Ảnh minh chứng khách gửi kèm yêu cầu
+  imageUrls: string[];
 };
 
 export type AfterSaleLogistics = {

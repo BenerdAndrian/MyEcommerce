@@ -234,10 +234,13 @@ export function AfterSaleRequestForm({ orderId, orderItemId }: { orderId: number
             <ImagePlus className="size-5" />
             {images.length > 0 ? `Đã chọn ${images.length} ảnh` : "Chọn ảnh hàng lỗi / sai"}
           </label>
+          <p className="text-xs text-muted-foreground">
+            PNG, JPEG, GIF hoặc WebP, tối đa 10 MB mỗi ảnh. Ảnh chỉ bạn và cửa hàng xem được.
+          </p>
           <input
             id="as-images"
             type="file"
-            accept="image/*"
+            accept="image/png,image/jpeg,image/gif,image/webp"
             multiple
             className="sr-only"
             onChange={(e) => setImages(Array.from(e.target.files ?? []).slice(0, MAX_IMAGES))}
