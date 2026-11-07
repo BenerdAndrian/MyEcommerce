@@ -1125,10 +1125,10 @@ private async Task<CheckoutCoreResult> PaymentCoreAsync(List<ItemShippingOptionD
     // 2. PAYMENT METHODS
     // ==========================================
 
-    // Phương thức của quầy POS (tiền mặt / chuyển khoản tại quầy) không hiện ở checkout online
+    // Phương thức của quầy POS (tiền mặt / chuyển khoản tại quầy) và phương thức shop đã tắt không hiện ở checkout online
     var paymentMethods =
         (await _paymentMethodRepository.GetAllAsync())
-            .Where(x => PaymentMethodRules.IsForChannel(x, SalesChannel.Online))
+            .Where(x => PaymentMethodRules.OfferedAtCheckout(x, FulfilmentMethod.Delivery))
             .ToList();
 
     if (paymentMethods == null ||
@@ -1404,7 +1404,7 @@ private decimal CalculateSelectedShippingFee(
             await _paymentMethodRepository.GetByIdAsync(paymentMethodId)
             ?? throw new NotFoundException("Phương thức thanh toán không tồn tại.");
 
-        if (!paymentMethod.isActive || !PaymentMethodRules.IsForCheckout(paymentMethod, session.FulfilmentMethod))
+        if (!PaymentMethodRules.OfferedAtCheckout(paymentMethod, session.FulfilmentMethod))
         {
             throw new BadRequestException(
                 "Phương thức thanh toán hiện không khả dụng.");
@@ -1494,9 +1494,9 @@ private decimal CalculateSelectedShippingFee(
 
         var methods = await _paymentMethodRepository.GetAllAsync();
         var current = methods.FirstOrDefault(x => x.Id == updated.PaymentMethodId);
-        if (current == null || !current.isActive || !PaymentMethodRules.IsForCheckout(current, updated.FulfilmentMethod))
+        if (current == null || !PaymentMethodRules.OfferedAtCheckout(current, updated.FulfilmentMethod))
         {
-            var allowed = methods.Where(x => x.isActive && PaymentMethodRules.IsForCheckout(x, updated.FulfilmentMethod)).ToList();
+            var allowed = methods.Where(x => PaymentMethodRules.OfferedAtCheckout(x, updated.FulfilmentMethod)).ToList();
             var fallback = updated.FulfilmentMethod == FulfilmentMethod.StorePickup
                 ? allowed.FirstOrDefault(x => x.PaymentMethodType == PaymentMethodType.PayAtStore) ?? allowed.FirstOrDefault()
                 : allowed.FirstOrDefault(x => x.Id == GetDefaultPaymentMethod(updated.UserAddress?.Country?.CountryCode ?? "", allowed));
@@ -1658,7 +1658,7 @@ private decimal CalculateSelectedShippingFee(
         if (codSelected && !cod.Available)
         {
             var online = methods.FirstOrDefault(x =>
-                x.isActive && x.PaymentMethodType == PaymentMethodType.Online && PaymentMethodRules.IsForCheckout(x, session.FulfilmentMethod));
+                x.PaymentMethodType == PaymentMethodType.Online && PaymentMethodRules.OfferedAtCheckout(x, session.FulfilmentMethod));
             if (online != null)
             {
                 ApplyPaymentMethod(session, online);
@@ -1704,7 +1704,7 @@ private decimal CalculateSelectedShippingFee(
     private async Task<CheckoutResultDto> BuildSessionResultAsync(CheckoutSession session)
     {
         var paymentMethods = (await _paymentMethodRepository.GetAllAsync())
-            .Where(x => PaymentMethodRules.IsForCheckout(x, session.FulfilmentMethod))
+            .Where(x => PaymentMethodRules.OfferedAtCheckout(x, session.FulfilmentMethod))
             .ToList();
 
         return new CheckoutResultDto

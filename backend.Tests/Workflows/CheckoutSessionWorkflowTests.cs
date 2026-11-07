@@ -62,6 +62,9 @@ public class CheckoutSessionWorkflowTests
 
         var cod = checkout.PaymentMethods.Single(x => x.Code == "COD");
         var vnpay = checkout.PaymentMethods.Single(x => x.Code == "VNPAY");
+        // Phương thức shop đã tắt (MoMo trong seed) không hiện cho khách; tên COD hiển thị tiếng Việt (2026-11-07)
+        Assert.DoesNotContain(checkout.PaymentMethods, x => x.Code == "MOMO");
+        Assert.Equal("Thanh toán khi nhận hàng (COD)", cod.Name);
         await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Checkout(sp).ChangePaymentMethodAsync(checkout.CheckoutSessionId, cod.PaymentMethodId)));
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Checkout(sp).ChangePaymentMethodAsync(checkout.CheckoutSessionId, 999999)));
 

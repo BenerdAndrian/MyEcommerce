@@ -27,7 +27,7 @@ import {
 } from "./order-status";
 import { OrderRefunds } from "./order-refunds";
 import { useMyCancelRequests, useMyOrder, useOrderAction, useOrderTracking, type OrderDetail } from "./orders-api";
-import { PAYMENT_STATUS } from "./payment-status";
+import { PAYMENT_STATUS, paymentLine } from "./payment-status";
 import { useOnNewTrackingEvent } from "./use-live-tracking";
 import { LiveIndicator } from "@/components/common/live-indicator";
 
@@ -235,8 +235,7 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
               <span className="display text-2xl tabular-nums">{formatMoney(data.totalAmount, data.currency)}</span>
             </div>
             <p className="text-ink-foreground/60">
-              {data.payment?.paymentMethodName ?? "—"}
-              {data.payment?.paidAt ? ` · trả lúc ${formatDateTime(data.payment.paidAt)}` : ""}
+              {paymentLine(data.payment, formatDateTime)}
             </p>
           </section>
           <OrderInvoice orderId={data.orderID} cancelled={data.orderFulfillmentStatus === OrderStatus.Cancelled} />

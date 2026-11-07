@@ -47,6 +47,7 @@ export type OrderSummary = {
 export type OrderDetail = OrderSummary & {
   payment: {
     paymentMethodName: string;
+    paymentMethodCode?: string | null;
     isOnline: boolean;
     status: PaymentStatusValue;
     amount: number;

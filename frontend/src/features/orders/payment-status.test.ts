@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRetryPayment, PaymentStatus, shouldKeepWaiting } from "./payment-status";
+import { canRetryPayment, PaymentStatus, shouldKeepWaiting, paymentLine } from "./payment-status";
 
 describe("payment status rules", () => {
   it("chỉ chờ tiếp khi còn Pending và chưa hết thời gian chờ", () => {
@@ -16,5 +16,23 @@ describe("payment status rules", () => {
     expect(canRetryPayment(PaymentStatus.Pending, true, earlier, now)).toBe(false);
     expect(canRetryPayment(PaymentStatus.Pending, false, later, now)).toBe(false);
     expect(canRetryPayment(PaymentStatus.Paid, true, later, now)).toBe(false);
+  });
+});
+
+describe("payment line on the customer order", () => {
+  const time = (iso: string) => `T(${iso})`;
+
+  it("shows when an online payment was made", () => {
+    expect(paymentLine({ paymentMethodName: "VNPay", paymentMethodCode: "VNPAY", paidAt: "2026-11-07" }, time)).toBe(
+      "VNPay · trả lúc T(2026-11-07)",
+    );
+    expect(paymentLine({ paymentMethodName: "VNPay", paymentMethodCode: "VNPAY", paidAt: null }, time)).toBe("VNPay");
+    expect(paymentLine(null, time)).toBe("—");
+  });
+
+  it("never shows the carrier transfer time of a cash on delivery payment", () => {
+    expect(
+      paymentLine({ paymentMethodName: "Thanh toán khi nhận hàng (COD)", paymentMethodCode: "COD", paidAt: "2026-11-07" }, time),
+    ).toBe("Thanh toán khi nhận hàng (COD) · trả tiền mặt khi nhận hàng");
   });
 });

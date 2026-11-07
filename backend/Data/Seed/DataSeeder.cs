@@ -702,7 +702,8 @@ public static class SeedData
             new PaymentMethods
             {
                 Id = 1,
-                PaymentName = "Cash On Delivery",
+                // Tên hiển thị cho khách (checkout, đơn hàng, hóa đơn): tiếng Việt như các phương thức khác
+                PaymentName = "Thanh toán khi nhận hàng (COD)",
                 PaymentCode = "COD",
                 PaymentMethodType = PaymentMethodType.Cod,
                 isActive = true

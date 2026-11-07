@@ -37,3 +37,14 @@ export function canRetryPayment(
   if (status !== PaymentStatus.Pending || !isOnline) return false;
   return !paymentExpiresAt || new Date(paymentExpiresAt).getTime() > now;
 }
+
+// Dòng phương thức thanh toán trên đơn của khách. COD: khách trả tiền mặt cho shipper lúc nhận hàng — ngày "đã trả" của
+// payment là lúc hãng chuyển tiền về cho shop (đối soát nội bộ), không phải lúc khách trả → không hiện giờ đó cho khách.
+export function paymentLine(
+  payment: { paymentMethodName: string; paymentMethodCode?: string | null; paidAt: string | null } | null,
+  formatTime: (iso: string) => string,
+): string {
+  if (!payment) return "—";
+  if (payment.paymentMethodCode === "COD") return `${payment.paymentMethodName} · trả tiền mặt khi nhận hàng`;
+  return payment.paidAt ? `${payment.paymentMethodName} · trả lúc ${formatTime(payment.paidAt)}` : payment.paymentMethodName;
+}

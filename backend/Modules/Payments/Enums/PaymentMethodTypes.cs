@@ -32,6 +32,11 @@ public static class PaymentMethodRules
         _ => IsForChannel(method, SalesChannel.Online)
     };
 
+    // Danh sách khách thấy ở checkout online: phương thức đang bật + hợp cách nhận hàng. Phương thức shop đã tắt (vd. MoMo) không hiện;
+    // COD bị chặn vì chính sách (hạn mức, bom hàng, thị trường) vẫn hiện kèm lý do qua IsAvailable / UnavailableReason
+    public static bool OfferedAtCheckout(PaymentMethods method, FulfilmentMethod fulfilment) =>
+        method.isActive && IsForCheckout(method, fulfilment);
+
     // Trả khi nhận hàng (COD khi giao, trả tại quầy khi nhận tại cửa hàng): xác nhận / đóng gói trước khi có tiền
     public static bool PaysOnHandover(PaymentMethodType type) =>
         type is PaymentMethodType.Cod or PaymentMethodType.PayAtStore;

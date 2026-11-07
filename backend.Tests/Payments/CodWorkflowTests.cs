@@ -10,7 +10,7 @@ namespace backend.Tests.Payments;
 public class CodWorkflowTests
 {
     private const int CustomerId = 3;
-    private const int CodMethodId = 1;     // seed: Cash On Delivery
+    private const int CodMethodId = 1;     // seed: Thanh toán khi nhận hàng (COD)
     private const int VnPayMethodId = 2;
 
     // Hãng giả của harness có mã "EasyPost" → cấu hình nó là hãng thu hộ
