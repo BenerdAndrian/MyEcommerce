@@ -28,6 +28,7 @@ export type ChatMetrics = {
   to: string;
   closed: {
     staffUserId: number;
+    staffUserName?: string | null;
     closedCount: number;
     averageFirstResponseSeconds: number | null;
     averageResolutionSeconds: number;

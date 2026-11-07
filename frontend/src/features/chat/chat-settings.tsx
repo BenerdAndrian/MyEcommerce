@@ -256,7 +256,7 @@ function MetricsSection() {
                   <tr key={row.staffUserId}>
                     <td className="py-2 pr-4">
                       <Link href={`/admin/users/${row.staffUserId}`} className="underline-offset-4 hover:underline">
-                        #{row.staffUserId}
+                        {row.staffUserName ?? `#${row.staffUserId}`}
                       </Link>
                     </td>
                     <td className="py-2 pr-4 tabular-nums">{row.closedCount}</td>

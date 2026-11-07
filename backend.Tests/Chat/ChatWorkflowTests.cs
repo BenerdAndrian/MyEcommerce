@@ -92,6 +92,13 @@ public class ChatWorkflowTests
         Assert.Equal(1, await db.Set<ChatConversation>().CountAsync());
         Assert.Equal(1, await db.Set<ChatResolution>().CountAsync());
         Assert.NotNull((await db.Set<ChatResolution>().SingleAsync()).FirstResponseSeconds);
+
+        // Số liệu theo nhân viên có tên đăng nhập (màn cấu hình chat không chỉ hiện "#id") — 2026-11-07
+        app.ActAs(1, "Admin");
+        var metrics = System.Text.Json.JsonSerializer.SerializeToElement(await app.RunAsync(sp => Chat(sp).MetricsAsync(null, null)));
+        var row = Assert.Single(metrics.GetProperty("closed").EnumerateArray());
+        Assert.Equal(1, row.GetProperty("staffUserId").GetInt32());
+        Assert.Equal((await db.Set<es.User>().SingleAsync(x => x.Id == 1)).UserName, row.GetProperty("staffUserName").GetString());
     }
 
     [Fact]

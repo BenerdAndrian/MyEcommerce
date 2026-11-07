@@ -63,7 +63,10 @@ public sealed partial class ChatService
         var closed = await db.Set<ChatResolution>().Where(x => x.ClosedAt >= start && x.ClosedAt <= end)
             .GroupBy(x => x.StaffUserId).Select(g => new
             {
-                staffUserId = g.Key, closedCount = g.Count(),
+                staffUserId = g.Key,
+                // Tên đăng nhập để bảng số liệu đọc được (trước chỉ hiện "#id")
+                staffUserName = db.Set<es.User>().Where(u => u.Id == g.Key).Select(u => u.UserName).FirstOrDefault(),
+                closedCount = g.Count(),
                 averageFirstResponseSeconds = g.Average(x => (double?)x.FirstResponseSeconds),
                 averageResolutionSeconds = g.Average(x => (double)x.ResolutionSeconds)
             }).ToListAsync(ct);
