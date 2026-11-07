@@ -26,7 +26,9 @@ import { errorMessage } from "@/lib/api/errors";
 import { hasRole } from "@/lib/auth/roles";
 import { formatDateTime } from "@/lib/format";
 import { AddOnRefundSection } from "./after-sale-addon-refunds";
-import { adminAfterSaleActions, inspectionReasonLabel, NOTE_MAX } from "./after-sale-admin-rules";
+import { RefundCards } from "@/features/refunds-admin/refund-review";
+import { useAdminRefunds } from "@/features/refunds-admin/refunds-api";
+import { adminAfterSaleActions, inspectionReasonLabel, needsRefundBackfill, NOTE_MAX } from "./after-sale-admin-rules";
 import { ProgressSection } from "./after-sale-progress";
 import { ShipmentsSection } from "./after-sale-shipments";
 import {
@@ -52,6 +54,7 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
   const isAdmin = user ? hasRole(user.roles, "Admin") : false;
   // Tên / ảnh hàng + tiền tệ lấy từ đơn (chỉ Admin xem được đơn; kho thấy mã phiên bản, tiền theo VND mặc định)
   const order = useAdminOrder(detail.data?.orderId ?? 0, { enabled: isAdmin && detail.data !== undefined });
+  const refunds = useAdminRefunds({ afterSaleId: id }, isAdmin);
   const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
   const run: AfterSaleRun = async (input, done) => {
@@ -188,9 +191,16 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
         <AddOnRefundSection afterSaleId={id} currency={currency} pending={pending} run={run} />
       ) : null}
 
-      {actions.refundObligation ? (
+      {/* Khoản hoàn của yêu cầu này (cùng thẻ + thao tác như màn Hoàn tiền); chỉ Admin đọc được sổ hoàn tiền */}
+      {refunds.data?.length ? (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Hoàn tiền</h2>
+          <RefundCards refunds={refunds.data} showOrder={false} />
+        </section>
+      ) : null}
+      {needsRefundBackfill(actions.refundObligation, refunds.data) ? (
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          Không thấy khoản hoàn tiền của yêu cầu này ở mục Hoàn tiền?
+          Yêu cầu trả hàng đã đạt kiểm định nhưng chưa có khoản hoàn tiền.
           <ConfirmButton
             confirmLabel="Ghi khoản hoàn"
             loading={pending}

@@ -50,9 +50,11 @@ export type RefundEvent = {
 const KEY = ["admin-refunds"] as const;
 const MAX_TAKE = 200; // PaymentRefundService.MaxTake
 
-export function useAdminRefunds(query: { status?: number; orderId?: number }) {
+// enabled: sổ hoàn tiền chỉ Admin đọc được (màn đổi / trả dùng chung với nhân viên kho)
+export function useAdminRefunds(query: { status?: number; orderId?: number; afterSaleId?: number }, enabled = true) {
   return useQuery({
     queryKey: [...KEY, "list", query],
+    enabled,
     queryFn: async () =>
       ((
         await api.GET("/api/admin/payment-refunds", {
@@ -60,6 +62,7 @@ export function useAdminRefunds(query: { status?: number; orderId?: number }) {
             query: {
               status: query.status as Schemas["PaymentRefundStatus"] | undefined,
               orderId: query.orderId,
+              afterSaleId: query.afterSaleId,
               take: MAX_TAKE,
             },
           },

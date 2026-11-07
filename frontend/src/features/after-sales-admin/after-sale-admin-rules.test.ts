@@ -8,8 +8,7 @@ import {
   noteLabel,
   ShipmentPurpose,
   tabStatuses,
-  type AdminActionInput,
-} from "./after-sale-admin-rules";
+  type AdminActionInput, needsRefundBackfill } from "./after-sale-admin-rules";
 
 const base: AdminActionInput = {
   isAdmin: true,
@@ -140,5 +139,15 @@ describe("noteLabel", () => {
     expect(noteLabel({ customerVisible: true, optional: false })).toBe("Ghi chú (khách thấy)");
     expect(noteLabel({ customerVisible: false, optional: true })).toBe("Ghi chú (không bắt buộc)");
     expect(noteLabel({ customerVisible: false, optional: false })).toBe("Ghi chú");
+  });
+});
+
+describe("refund backfill button", () => {
+  it("shows only when allowed, loaded and no return refund exists yet", () => {
+    expect(needsRefundBackfill(true, [])).toBe(true);
+    expect(needsRefundBackfill(true, [{ reason: 6 }])).toBe(true);
+    expect(needsRefundBackfill(true, [{ reason: 4 }])).toBe(false);
+    expect(needsRefundBackfill(true, undefined)).toBe(false);
+    expect(needsRefundBackfill(false, [])).toBe(false);
   });
 });

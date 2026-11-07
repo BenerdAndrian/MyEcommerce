@@ -149,3 +149,12 @@ export function noteLabel(options: { customerVisible: boolean; optional: boolean
   );
   return parts.length ? `Ghi chú (${parts.join(", ")})` : "Ghi chú";
 }
+
+// Lý do "Trả hàng" của khoản hoàn (PaymentRefundReason.AfterSaleReturn)
+export const RETURN_REFUND_REASON = 4;
+
+// Nút "Ghi bù khoản hoàn": chỉ khi được phép (Admin, trả hàng đã đạt kiểm định) và danh sách khoản hoàn của yêu cầu đã tải
+// mà chưa có khoản hoàn trả hàng nào (backend vẫn idempotent; ẩn để Admin không bị mời ghi lại khoản đã có)
+export function needsRefundBackfill(allowed: boolean, refunds: readonly { reason: number }[] | undefined): boolean {
+  return allowed && refunds !== undefined && !refunds.some((refund) => refund.reason === RETURN_REFUND_REASON);
+}
