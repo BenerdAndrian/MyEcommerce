@@ -1,5 +1,6 @@
 "use client";
 
+import { orderAmountRows } from "@/features/orders/order-amounts";
 import { ArrowLeft, User } from "lucide-react";
 import Link from "next/link";
 import { Money, PageHeader, StatusBadge } from "@/components/common/data-display";
@@ -83,13 +84,7 @@ export function AdminOrderDetailView({ orderId }: { orderId: number }) {
 }
 
 function ItemsCard({ order }: { order: AdminOrderDetail }) {
-  const rows: [string, number][] = [
-    ["Tạm tính", order.subTotal],
-    ["Phí vận chuyển", order.shippingFee],
-    ...(order.addOnAmount > 0 ? ([["Dịch vụ kèm theo", order.addOnAmount]] as [string, number][]) : []),
-    ...(order.discountAmount > 0 ? ([["Giảm giá", -order.discountAmount]] as [string, number][]) : []),
-    ...(order.loyaltyDiscountAmount > 0 ? ([["Điểm thưởng", -order.loyaltyDiscountAmount]] as [string, number][]) : []),
-  ];
+  const rows = orderAmountRows(order);
   return (
     <Card>
       <CardHeader>
@@ -183,7 +178,12 @@ function PaymentCard({ order }: { order: AdminOrderDetail }) {
             <p>
               Số tiền: <Money amount={payment.amount} currency={order.currency} />
             </p>
-            {payment.paidAt ? <p className="text-muted-foreground">Trả lúc {formatDateTime(payment.paidAt)}</p> : null}
+            {payment.paidAt ? (
+              <p className="text-muted-foreground">
+                {/* COD: ngày "đã trả" là lúc hãng chuyển tiền thu hộ về cho shop, không phải lúc khách trả */}
+                {payment.paymentMethodCode === "COD" ? "Hãng chuyển tiền về lúc" : "Trả lúc"} {formatDateTime(payment.paidAt)}
+              </p>
+            ) : null}
             {payment.isOnline && order.paymentExpiresAt && payment.status === 0 ? (
               <p className="text-muted-foreground">Hạn thanh toán {formatDateTime(order.paymentExpiresAt)}</p>
             ) : null}

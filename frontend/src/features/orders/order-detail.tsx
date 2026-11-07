@@ -27,6 +27,7 @@ import {
 } from "./order-status";
 import { OrderRefunds } from "./order-refunds";
 import { useMyCancelRequests, useMyOrder, useOrderAction, useOrderTracking, type OrderDetail } from "./orders-api";
+import { orderAmountRows } from "./order-amounts";
 import { PAYMENT_STATUS, paymentLine } from "./payment-status";
 import { useOnNewTrackingEvent } from "./use-live-tracking";
 import { LiveIndicator } from "@/components/common/live-indicator";
@@ -216,20 +217,9 @@ export function OrderDetailView({ orderId }: { orderId: number }) {
           </section>
           <section className="space-y-2 rounded-2xl bg-ink p-5 text-sm text-ink-foreground">
             <p className="eyebrow text-accent">Thanh toán</p>
-            <Money label="Tạm tính" value={data.subTotal} currency={data.currency} />
-            {data.addOnAmount > 0 ? (
-              <Money label="Dịch vụ kèm theo" value={data.addOnAmount} currency={data.currency} />
-            ) : null}
-            <Money label="Phí vận chuyển" value={data.shippingFee} currency={data.currency} />
-            {data.discountAmount > 0 ? (
-              <Money label="Giảm giá" value={-data.discountAmount} currency={data.currency} />
-            ) : null}
-            {data.loyaltyDiscountAmount > 0 ? (
-              <Money label="Điểm thưởng" value={-data.loyaltyDiscountAmount} currency={data.currency} />
-            ) : null}
-            {(data.codFeeAmount ?? 0) > 0 ? (
-              <Money label="Phí thu hộ" value={data.codFeeAmount!} currency={data.currency} />
-            ) : null}
+            {orderAmountRows(data).map(([label, value]) => (
+              <Money key={label} label={label} value={value} currency={data.currency} />
+            ))}
             <div className="flex items-baseline justify-between border-t border-ink-foreground/15 pt-3">
               <span>Tổng</span>
               <span className="display text-2xl tabular-nums">{formatMoney(data.totalAmount, data.currency)}</span>
