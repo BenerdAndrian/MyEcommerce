@@ -27,3 +27,5 @@ Cập nhật COD 2026-11-06: phí thu hộ hiển thị riêng ở checkout và 
 Mỗi bước: kiểu từ OpenAPI → component trong `features/<module>/` → trang → test component + thử trên trình duyệt với backend thật → cập nhật `architecture.md` §3 và bảng này.
 
 Giao diện theo thiết kế tham khảo (cửa hàng giày) nhưng chuyển sang nhiều ngành hàng: danh mục, sản phẩm nổi bật, nhãn đều lấy từ backend; không dùng số liệu hay chính sách viết cứng.
+
+Cập nhật 2026-11-07 (đi màn hình bằng tài khoản khách, đơn COD thật #12114): checkout COD (dòng phí thu hộ, chọn / đổi phương thức, sửa địa chỉ ngay trong checkout rồi hủy), chi tiết đơn (hành trình GHN, hoàn tiền, hóa đơn), yêu cầu đổi / trả #3015, sổ địa chỉ, ví voucher, thành viên đã xem bằng mắt. Sửa: ảnh minh chứng đổi / trả hiện ở màn khách + Admin / kho, hóa đơn điều chỉnh hiện cho khách, tên COD tiếng Việt, ẩn phương thức shop đã tắt, đơn COD ghi "trả tiền mặt khi nhận hàng". Còn: các màn quản trị chưa xem bằng mắt (người dùng, duyệt bình luận / báo cáo, chat nhân viên, hóa đơn, tỷ giá, thống kê) và thao tác ghi trên màn đổi / trả, hoàn tiền quản trị.
