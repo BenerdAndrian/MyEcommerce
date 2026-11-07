@@ -53,7 +53,11 @@ export function StocktakeDetail({ id }: { id: number }) {
         </span>
       </header>
       {s.note ? <p>Ghi chú: {s.note}</p> : null}
-      {s.reviewNote ? <Alert title={`Người duyệt: ${s.reviewNote}`} /> : null}
+      {s.reviewNote ? (
+        <Alert
+          title={`Ghi chú khi duyệt${s.reviewedAt ? ` (${formatDateTime(s.reviewedAt)})` : ""}: ${s.reviewNote}`}
+        />
+      ) : null}
       {s.status !== StocktakeStatus.Counting && s.varianceValue !== null ? (
         <Alert tone={s.requiresAdmin ? "warning" : "info"} title={`Chênh lệch giá trị ${formatMoney(s.varianceValue)}`}>
           Thiếu {formatMoney(s.lossValue)} · thừa {formatMoney(s.gainValue)}
