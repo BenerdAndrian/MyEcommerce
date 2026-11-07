@@ -21,10 +21,12 @@ public static class CustomerPaidReturnRules
     }
 
     // Tiền hàng dự kiến hoàn cho số lượng trả: giá thực trả (rule 15), không gồm phí ship lượt giao (CM3).
-    // ReturnedQuantity đã gồm phần hủy tại quầy (OrderItem) → đơn vị đã hoàn = ReturnedQuantity
-    public static decimal ProductRefund(OrderItem item, int quantity, string currency) =>
+    // ReturnedQuantity đã gồm phần hủy tại quầy (OrderItem) → đơn vị đã hoàn = ReturnedQuantity.
+    // alreadyRecorded: lần trả này đã được cộng vào ReturnedQuantity (ghi bù nghĩa vụ sau kiểm định) → bỏ chính nó khỏi phần đã hoàn
+    public static decimal ProductRefund(OrderItem item, int quantity, string currency, bool alreadyRecorded = false) =>
         OrderItemPricing.ShareForUnits(
-            OrderItemPricing.PaidProductAmount(item), item.Quantity, item.ReturnedQuantity, quantity, currency);
+            OrderItemPricing.PaidProductAmount(item), item.Quantity,
+            alreadyRecorded ? Math.Max(0, item.ReturnedQuantity - quantity) : item.ReturnedQuantity, quantity, currency);
 
     // CM7: hãng tới lấy + trừ phí vào tiền hoàn chỉ khi phí ước tính nhỏ hơn tiền hoàn; ngược lại khách chọn cửa hàng / tự gửi / trả trước phần chênh
     public static bool CarrierDeductionCovers(decimal quote, decimal productRefund) => quote < productRefund;

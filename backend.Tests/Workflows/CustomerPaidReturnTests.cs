@@ -113,6 +113,13 @@ public class CustomerPaidReturnTests
         Assert.Equal(OrderItemPricing.PaidProductAmount(item) - 5m * TestFixtures.TestUsdToVndRate, refund.Product);
         Assert.Equal((0m, refund.Product), (refund.Shipping, refund.Total));
         Assert.Equal(stockBefore.OnHand + 2, (await AfterSaleLogisticsWorkflowTests.StockAsync(app, 1, 1)).OnHand);
+
+        // Live 2026-11-07 (#3015): Admin ghi bù nghĩa vụ sau kiểm định từng 400 "vượt số lượng đã mua" (đếm lần trả này hai lần);
+        // giờ idempotent: không lỗi, không thêm khoản
+        await app.ActAsAdminOperatorAsync(1);
+        await app.RunAsync(sp => AfterSales(sp).RefundToUser(request.AfterSaleId));
+        await app.RunAsync(sp => AfterSales(sp).RefundToUser(request.AfterSaleId));
+        Assert.Equal(refund, await RefundAsync(app, request.AfterSaleId));
     }
 
     // (giá nhãn, khách đã trả riêng, tiền hàng) → điều chỉnh: dương = trừ, âm = hoàn lại phần trả dư; shop không bù

@@ -1137,11 +1137,12 @@ public class AfterSalesService : IAfterSalesService
 
         // Ghi nghĩa vụ hoàn (idempotent theo after-sale) cho return đã kiểm định trước khi có ledger;
         // tiền thực sự đi qua api/admin/payment-refunds (approve → complete)
-        await AddReturnRefundObligationAsync(aftersale);
+        // Kiểm định đạt đã ghi nhận lần trả này vào ReturnedQuantity (ApplyInspectionApprovedAsync) → tính tiền hàng không đếm nó hai lần
+        await AddReturnRefundObligationAsync(aftersale, returnAlreadyRecorded: true);
         await _unitOfWork.SaveChangesAsync();
     }
 
-    private async Task AddReturnRefundObligationAsync(AfterSales afterSale)
+    private async Task AddReturnRefundObligationAsync(AfterSales afterSale, bool returnAlreadyRecorded = false)
     {
         var orderItem =
             await _orderItemRepository.GetByIdAsync(afterSale.Item.OrderItemId)
@@ -1158,7 +1159,7 @@ public class AfterSalesService : IAfterSalesService
 
         // Lý do phía khách: không hoàn phí ship lượt giao (CM3), trừ phí nhãn gửi trả chưa được khách trả riêng (CM1/CM7)
         var currency = (await _afterSalesRepository.GetOrderCurrencyAsync(afterSale.OrderId)) ?? "VND";
-        var productRefund = CustomerPaidReturnRules.ProductRefund(orderItem, afterSale.Item.ReturnQuantity, currency);
+        var productRefund = CustomerPaidReturnRules.ProductRefund(orderItem, afterSale.Item.ReturnQuantity, currency, returnAlreadyRecorded);
         var deduction = await _logistics.CustomerReturnShippingDeductionAsync(afterSale, productRefund, CancellationToken.None);
         await _paymentRefundService.AddAfterSaleReturnAsync(
             afterSale.Id,
