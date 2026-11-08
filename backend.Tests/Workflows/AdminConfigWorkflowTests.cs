@@ -1,4 +1,5 @@
 using backend.Tests.Infrastructure;
+using es;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -56,8 +57,18 @@ public class AdminConfigWorkflowTests
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => config(sp).SetWarehouseMethodAsync(1, 99, true)));
 
         var methods = await app.RunAsync(sp => config(sp).GetWarehouseMethodsAsync(1));
-        var link = Assert.Single(methods);
-        Assert.False(link.IsActive);
+        Assert.False(methods.Single(x => x.ShippingMethodId == 1).IsActive);
+        // Kho chưa cấu hình phương thức nào (vd. kho cửa hàng): vẫn liệt kê mọi phương thức đang dùng, ở trạng thái tắt
+        var unconfigured = await app.RunAsync(sp => config(sp).GetWarehouseMethodsAsync(2));
+        Assert.NotEmpty(unconfigured);
+        Assert.All(unconfigured, x => Assert.False(x.IsActive || x.HasWarehouseSetting));
+        Assert.Equal(methods.Select(x => x.ShippingMethodId).Order(), unconfigured.Select(x => x.ShippingMethodId).Order());
+        Assert.DoesNotContain(unconfigured, x => x.ShipmentMethodType == ShippingMethodType.StorePickup);
+        await using (var methodsDb = app.CreateDbContext())
+        {
+            var pickupId = await methodsDb.Set<ShippingMethod>().Where(x => x.ShipmentMethodType == ShippingMethodType.StorePickup).Select(x => x.Id).FirstAsync();
+            await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => config(sp).SetWarehouseMethodAsync(2, pickupId, true)));
+        }
 
         await using var db = app.CreateDbContext();
         Assert.Equal(2, await db.Set<ParcelSystemConfig>().CountAsync());

@@ -34,6 +34,8 @@ public class WarehouseShippingMethodDto
     public string ShippingMethodName { get; set; } = string.Empty;
     public ShippingMethodType ShipmentMethodType { get; set; }
     public bool IsActive { get; set; }
+    // false = kho chưa có dòng cho phương thức này (liệt kê để Admin bật; IsActive luôn false)
+    public bool HasWarehouseSetting { get; set; }
 }
 
 public class SetWarehouseShippingMethodDto

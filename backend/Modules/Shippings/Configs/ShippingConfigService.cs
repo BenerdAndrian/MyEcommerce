@@ -159,9 +159,18 @@ public class ShippingConfigService : IShippingConfigService
             .Include(x => x.ShippingMethod)
             .Where(x => x.WarehouseId == warehouseId));
 
+        // Mọi phương thức đang dùng được của shop; kho chưa cấu hình → hiện "tắt" để Admin bật được ngay
+        // (SetWarehouseMethodAsync tạo dòng khi chưa có). Trước: kho mới / kho cửa hàng không có dòng → màn hình trống.
+        // "Nhận tại cửa hàng" không phải cách giao của kho (cấu hình ở module cửa hàng) → không liệt kê, không bật ở đây
+        var methods = await _shipmentMethodRepository.GetAllAsync(q => q.Where(x => x.IsActive && x.ShipmentMethodType != ShippingMethodType.StorePickup));
+        var unconfigured = methods
+            .Where(m => links.All(l => l.ShippingMethodId != m.Id))
+            .Select(m => ToDto(new WarehouseShippingMethod { WarehouseId = warehouseId, ShippingMethodId = m.Id, ShippingMethod = m, IsActive = false }, configured: false));
+
         return links
-            .OrderBy(x => x.ShippingMethodId)
             .Select(ToDto)
+            .Concat(unconfigured)
+            .OrderBy(x => x.ShippingMethodId)
             .ToList();
     }
 
@@ -177,6 +186,9 @@ public class ShippingConfigService : IShippingConfigService
 
         var method = await _shipmentMethodRepository.GetByIdAsync(shippingMethodId)
             ?? throw new NotFoundException("Không tìm thấy shipping method.");
+        // Bật dòng này sẽ làm kho bị coi là giao tận nơi được (WarehouseFulfilmentRules.CanShipOnlineOrders)
+        if (method.ShipmentMethodType == ShippingMethodType.StorePickup)
+            throw new BadRequestException("Nhận tại cửa hàng được bật ở cấu hình cửa hàng, không bật theo kho ở đây.");
 
         var link = (await _warehouseShippingMethodRepository.GetAllAsync(q => q
                 .Where(x => x.WarehouseId == warehouseId && x.ShippingMethodId == shippingMethodId)))
@@ -332,8 +344,11 @@ public class ShippingConfigService : IShippingConfigService
         }
     }
 
-    private static WarehouseShippingMethodDto ToDto(WarehouseShippingMethod x) => new()
+    private static WarehouseShippingMethodDto ToDto(WarehouseShippingMethod x) => ToDto(x, configured: true);
+
+    private static WarehouseShippingMethodDto ToDto(WarehouseShippingMethod x, bool configured) => new()
     {
+        HasWarehouseSetting = configured,
         WarehouseId = x.WarehouseId,
         ShippingMethodId = x.ShippingMethodId,
         ShippingMethodName = x.ShippingMethod?.Name ?? string.Empty,

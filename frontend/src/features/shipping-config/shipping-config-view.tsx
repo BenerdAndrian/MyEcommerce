@@ -187,6 +187,7 @@ function MethodsCard({ warehouseId }: { warehouseId: number }) {
             <span className="font-medium">{method.shippingMethodName}</span>
             <input
               type="checkbox"
+              aria-label={method.shippingMethodName}
               checked={method.isActive}
               disabled={action.isPending}
               onChange={(event) =>

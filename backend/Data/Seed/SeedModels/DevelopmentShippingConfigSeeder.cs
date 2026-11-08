@@ -44,7 +44,7 @@ public static class DevelopmentShippingConfigSeeder
         foreach (var link in options.WarehouseMethods)
         {
             var existing = await config.GetWarehouseMethodsAsync(link.WarehouseId);
-            if (existing.Any(x => x.ShippingMethodId == link.ShippingMethodId))
+            if (existing.Any(x => x.ShippingMethodId == link.ShippingMethodId && x.HasWarehouseSetting))
                 continue;
 
             await config.SetWarehouseMethodAsync(link.WarehouseId, link.ShippingMethodId, true, cancellationToken);
