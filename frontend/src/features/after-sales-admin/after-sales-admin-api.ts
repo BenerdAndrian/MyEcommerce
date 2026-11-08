@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import type { PagedResult } from "@/features/catalog/types";
 import type { AfterSaleDetail, AfterSaleLogistics, AfterSaleSummary } from "@/features/after-sales/after-sales-api";
 import type { RequestStatusValue } from "@/features/after-sales/after-sale-rules";
+import { ADMIN_REFUNDS_KEY } from "@/features/refunds-admin/refunds-api";
 import type { Schemas } from "@/lib/api/client";
 import { api } from "@/lib/api/client";
 
@@ -96,7 +97,9 @@ export function useAdminAfterSales(query: AdminAfterSaleQuery) {
         await api.GET("/api/after-sales", {
           params: {
             query: {
-              Statuses: query.statuses.length ? (query.statuses as unknown as Schemas["AfterSaleRequestStatus"][]) : undefined,
+              Statuses: query.statuses.length
+                ? (query.statuses as unknown as Schemas["AfterSaleRequestStatus"][])
+                : undefined,
               AfterSaleType: query.type as Schemas["AfterSaleType"] | undefined,
               Search: query.search || undefined,
               CurrentPage: query.page,
@@ -140,7 +143,8 @@ export function useReasonTemplates(purpose: number) {
   return useQuery({
     queryKey: ["reason-templates", purpose],
     queryFn: async () =>
-      (await api.GET("/api/reason-templates", { params: { query: { purpose: purpose as Schemas["ReasonPurpose"] } } })).data as unknown as {
+      (await api.GET("/api/reason-templates", { params: { query: { purpose: purpose as Schemas["ReasonPurpose"] } } }))
+        .data as unknown as {
         reasonTemplateId: number;
         title: string;
       }[],
@@ -227,10 +231,13 @@ export function useAdminAfterSaleAction(id: number) {
             params: { path: { ...path, shipmentId: action.shipmentId } },
           }));
         case "approveVariance":
-          return void (await api.POST("/api/after-sales/{afterSalesId}/shipments/{shipmentId}/shipping-variance/approve", {
-            params: { path: { ...path, shipmentId: action.shipmentId } },
-            body: { maxLabelCost: action.maxLabelCost, reason: action.reason },
-          }));
+          return void (await api.POST(
+            "/api/after-sales/{afterSalesId}/shipments/{shipmentId}/shipping-variance/approve",
+            {
+              params: { path: { ...path, shipmentId: action.shipmentId } },
+              body: { maxLabelCost: action.maxLabelCost, reason: action.reason },
+            },
+          ));
         case "refundObligation":
           return void (await api.POST("/api/after-sales/{afterSalesId}/refund-obligation", { params: { path } }));
         case "addOnRefunds":
@@ -240,6 +247,12 @@ export function useAdminAfterSaleAction(id: number) {
           }));
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
+    // Kiểm hàng đạt / ghi bù / hoàn add-on tạo khoản hoàn ở backend → làm mới cả danh sách hoàn tiền,
+    // nếu không trang vẫn báo "chưa có khoản hoàn" và mời ghi bù
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMIN_REFUNDS_KEY }),
+      ]),
   });
 }

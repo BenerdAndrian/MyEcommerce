@@ -47,7 +47,9 @@ export type RefundEvent = {
   occurredAt: string;
 };
 
-const KEY = ["admin-refunds"] as const;
+// Màn khác làm phát sinh / đổi khoản hoàn (kiểm hàng đổi / trả, ghi bù) làm mới danh sách theo khóa này
+export const ADMIN_REFUNDS_KEY = ["admin-refunds"] as const;
+const KEY = ADMIN_REFUNDS_KEY;
 const MAX_TAKE = 200; // PaymentRefundService.MaxTake
 
 // enabled: sổ hoàn tiền chỉ Admin đọc được (màn đổi / trả dùng chung với nhân viên kho)
@@ -98,7 +100,10 @@ export function useRefundAction(refundId: number) {
       const path = { refundId };
       switch (action.kind) {
         case "approve":
-          return void (await api.POST("/api/admin/payment-refunds/{refundId}/approve", { params: { path }, body: { note: action.note } }));
+          return void (await api.POST("/api/admin/payment-refunds/{refundId}/approve", {
+            params: { path },
+            body: { note: action.note },
+          }));
         case "submit":
           return void (await api.POST("/api/admin/payment-refunds/{refundId}/submit", { params: { path } }));
         case "reconcile":
@@ -109,9 +114,15 @@ export function useRefundAction(refundId: number) {
             body: { providerReference: action.providerReference, note: action.note },
           }));
         case "fail":
-          return void (await api.POST("/api/admin/payment-refunds/{refundId}/fail", { params: { path }, body: { reason: action.reason } }));
+          return void (await api.POST("/api/admin/payment-refunds/{refundId}/fail", {
+            params: { path },
+            body: { reason: action.reason },
+          }));
         case "cancel":
-          return void (await api.POST("/api/admin/payment-refunds/{refundId}/cancel", { params: { path }, body: { note: action.note } }));
+          return void (await api.POST("/api/admin/payment-refunds/{refundId}/cancel", {
+            params: { path },
+            body: { note: action.note },
+          }));
       }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
