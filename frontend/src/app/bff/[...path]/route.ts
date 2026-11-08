@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { applyClientIp } from "@/lib/server/client-ip";
 import { isTrustedWrite } from "@/lib/server/csrf";
 import { serverEnv } from "@/lib/server/env";
 import { clearSession, getFreshAccessToken } from "@/lib/server/session";
@@ -15,6 +16,11 @@ const DROPPED_REQUEST_HEADERS = [
   "content-length",
   "origin",
   "referer",
+  // Header proxy do trình duyệt tự gửi được → bỏ; IP người dùng đặt lại bằng applyClientIp (chỉ khi tin được)
+  "x-forwarded-for",
+  "x-forwarded-host",
+  "x-forwarded-port",
+  "x-forwarded-proto",
 ];
 const DROPPED_RESPONSE_HEADERS = [
   "connection",
@@ -40,6 +46,7 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
 
   const headers = new Headers(request.headers);
   DROPPED_REQUEST_HEADERS.forEach((name) => headers.delete(name));
+  applyClientIp(headers, request.headers.get("x-forwarded-for"));
   // Access token sắp / đã hết hạn → gia hạn bằng refresh token trước khi gọi backend
   const token = await getFreshAccessToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);

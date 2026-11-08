@@ -6,6 +6,8 @@ const schema = z.object({
   BACKEND_URL: z.url(),
   APP_ORIGIN: z.url(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  // Số proxy tin cậy đứng trước Next ghi thêm IP vào X-Forwarded-For (0 = Next nhận request trực tiếp: không tin header này)
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
 });
 
 let cached: z.infer<typeof schema> | undefined;
