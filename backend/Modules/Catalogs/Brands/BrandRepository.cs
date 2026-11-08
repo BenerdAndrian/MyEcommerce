@@ -74,6 +74,8 @@ public class BrandRepository
                 LogoUrl = x.LogoUrl,
                 WebsiteUrl = x.WebsiteUrl,
                 IsActive = x.IsActive,
+                // Cùng cách đếm với chi tiết thương hiệu (BrandService); trước để trống → danh sách luôn hiện 0
+                ProductCount = x.Products.Count(),
                 CreatedAt = x.CreatedAt,
                 UpdatedAt = x.UpdatedAt
             })

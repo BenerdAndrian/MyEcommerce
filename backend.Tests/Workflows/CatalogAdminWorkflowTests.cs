@@ -79,6 +79,9 @@ public class CatalogAdminWorkflowTests
         // Có sản phẩm → không xóa được; số sản phẩm trong chi tiết
         await Svc<IProductService, ProductResponseDto>(app, s => s.CreateProduct(new CreateProductDto { ProductName = "SP hãng", Description = "d", CategoryID = 1, BrandId = brand.Id, HasOptions = true }));
         Assert.Equal(1, (await Svc<IBrandService, BrandResponseDto>(app, s => s.GetBrandByIdAsync(brand.Id))).ProductCount);
+        // Danh sách thương hiệu (màn quản trị) đếm giống chi tiết
+        var listed = await Svc<IBrandService, PagedResult<BrandResponseDto>>(app, s => s.GetAllBrands(new QueryBrandDto { Search = "Test" }));
+        Assert.Equal(1, listed.Items.Single(x => x.Id == brand.Id).ProductCount);
         await Assert.ThrowsAsync<ConflictException>(() => Svc<IBrandService>(app, s => s.DeleteBrandAsync(brand.Id)));
 
         await Svc<IBrandService>(app, s => s.DeleteBrandAsync(other.Id));
