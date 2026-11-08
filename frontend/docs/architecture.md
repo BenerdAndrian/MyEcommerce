@@ -242,7 +242,7 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `features/orders-admin/admin-orders-api.ts` ✏️ `useAdminOrder(id, { enabled })`.
 
 ### Quản trị: hoàn tiền (Admin)
-- `features/refunds-admin/refund-rules.ts` — `ADMIN_REFUND_STATUS`, `REFUND_REASON_LABEL` (đủ lý do 0–13), `REFUND_TABS` + `refundTab(key)`, `refundActions({ status, providerRequestId })` → nút (duyệt / gửi cổng / xác nhận có mã / đối soát / đánh thất bại / hủy); đã gửi cổng có mã lệnh → chỉ đối soát hoặc xác nhận (không đánh thất bại tay, tránh hoàn hai lần).
+- `features/refunds-admin/refund-rules.ts` — `ADMIN_REFUND_STATUS`, `REFUND_REASON_LABEL` (đủ lý do 0–13), `REFUND_TABS` + `refundTab(key)`, `refundActions({ status, providerRequestId })` → nút (duyệt / gửi cổng / xác nhận có mã / đối soát / hủy); đã gửi cổng có mã lệnh → chỉ đối soát hoặc xác nhận (tránh hoàn hai lần). ✏️ (2026-11-08) bỏ "đánh thất bại" (backend xóa endpoint `fail`: không bao giờ thành công).
 - `features/refunds-admin/refunds-api.ts` — `useAdminRefunds({ status?, orderId? })` (200 khoản mới nhất), `useRefundEvents(id)`, `useRefundAction(id)`.
 - `features/refunds-admin/refund-review.tsx` (`/admin/refunds`) — tab trạng thái + lọc mã đơn (`?tab=&order=`), thẻ từng khoản (tiền hàng / ship, tài khoản nhận, mã tham chiếu, cảnh báo cần kiểm tra, lịch sử); `RefundCards` dùng lại ở chi tiết đơn quản trị (khối Hoàn tiền).
 - `features/after-sales/after-sale-rules.ts` ✏️ `exchangeTargetText(item)` → "Tên (SKU) × SL" (thiếu tên → mã phiên bản), dùng ở chi tiết đổi / trả của khách và Admin. `features/orders/order-refunds.tsx` ✏️ nhãn lý do 11–13.
@@ -375,3 +375,5 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - ✏️ (2026-11-05) `components/ui/input.tsx` `Input`: ô số đang chọn rời ô khi lăn chuột (chống đổi giá trị ngoài ý muốn; có test).
 - 🆕 (2026-11-07) `features/after-sales/after-sale-photos.tsx` — `AfterSalePhotos urls title` (ảnh minh chứng khách gửi, dùng ở chi tiết đổi / trả của khách và `admin-after-sale-detail.tsx`); `features/invoices/invoice-rules.ts` — `adjustmentLabel`, `totalAfterAdjustments` (hóa đơn điều chỉnh / thay thế trong `order-invoice.tsx`); `features/orders/payment-status.ts` 🆕 `paymentLine` (COD không hiện giờ hãng chuyển tiền).
 - 🆕 (2026-11-07) `features/orders/order-amounts.ts` — `orderAmountRows(order)` (dòng tiền của đơn, dùng ở trang khách và Admin); `after-sales-admin/after-sale-admin-rules.ts` 🆕 `needsRefundBackfill`; chi tiết đổi / trả Admin có khối Hoàn tiền (`RefundCards`).
+- ✏️ (2026-11-09) `features/fulfillment/shipment-label-panel.tsx` — prop `allowVoid` (chỉ `packing-view.tsx` bật): nút "Hủy nhãn" (xác nhận 2 bước) khi `canVoidLabel` (`packing-status.ts`, nhãn đã mua; backend chặn khi hãng đã lấy hàng / từ chối) → action `voidLabel` (`packing-api.ts`, `POST …/void-label`) → kiện về đã đóng gói để mua lại / đổi hãng.
+
