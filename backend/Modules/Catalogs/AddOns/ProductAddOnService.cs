@@ -290,11 +290,19 @@ public class ProductAddOnService(StoreDbContext db) : IProductAddOnService
             : await db.Set<ProductVariants>().AsNoTracking()
                 .Where(x => materialIds.Contains(x.Id))
                 .ToDictionaryAsync(x => x.Id, x => x.SKU, ct);
+        // Tên sản phẩm của cả danh sách: một truy vấn
+        var productIds = addOns.Where(x => x.ProductId != null).Select(x => x.ProductId!.Value).Distinct().ToList();
+        var productNames = productIds.Count == 0
+            ? []
+            : await db.Set<Product>().AsNoTracking()
+                .Where(x => productIds.Contains(x.Id))
+                .ToDictionaryAsync(x => x.Id, x => x.ProductName, ct);
 
         return addOns.Select(x => new ProductAddOnDto
         {
             AddOnId = x.Id,
             ProductId = x.ProductId,
+            ProductName = x.ProductId is int pid && productNames.TryGetValue(pid, out var productName) ? productName : null,
             CategoryId = x.CategoryId,
             Name = x.Name,
             Description = x.Description,

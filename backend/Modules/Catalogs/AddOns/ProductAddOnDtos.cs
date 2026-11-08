@@ -44,6 +44,8 @@ public class ProductAddOnDto
 {
     public int AddOnId { get; set; }
     public int? ProductId { get; set; }
+    // Tên sản phẩm gắn dịch vụ (màn quản trị hiện tên thay "#id"); null khi dùng chung cho danh mục
+    public string? ProductName { get; set; }
     public int? CategoryId { get; set; }
     public string Name { get; set; } = "";
     public string? Description { get; set; }

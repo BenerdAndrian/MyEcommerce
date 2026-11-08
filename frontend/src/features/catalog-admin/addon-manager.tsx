@@ -55,7 +55,7 @@ export function AddOnManager() {
               `Danh mục ${categoryName.get(addOn.categoryId) ?? `#${addOn.categoryId}`}`
             ) : (
               <Link href={`/admin/products/${addOn.productId}`} className="underline">
-                Sản phẩm #{addOn.productId}
+                {addOn.productName ?? `Sản phẩm #${addOn.productId}`}
               </Link>
             )}
             {" · "}

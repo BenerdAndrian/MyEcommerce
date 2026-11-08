@@ -27,6 +27,8 @@ export const ADDON_TEXT_MAX = 200;
 export type AddOn = {
   addOnId: number;
   productId: number | null;
+  // Tên sản phẩm gắn dịch vụ (null khi dùng chung cho danh mục)
+  productName: string | null;
   categoryId: number | null;
   name: string;
   description: string | null;
@@ -214,15 +216,24 @@ export type PackagingOverride = {
 export type OverrideTarget = { kind: "product"; id: number } | { kind: "variant"; id: number };
 
 // Add-on đóng gói đang áp dụng cho sản phẩm: riêng của sản phẩm + dùng chung của danh mục chưa bị tắt
-export function packagingAddOnsFor(own: readonly AddOn[], shared: readonly AddOn[], excludedIds: ReadonlySet<number>): AddOn[] {
+export function packagingAddOnsFor(
+  own: readonly AddOn[],
+  shared: readonly AddOn[],
+  excludedIds: ReadonlySet<number>,
+): AddOn[] {
   return [...own, ...shared.filter((addOn) => !excludedIds.has(addOn.addOnId))].filter(
     (addOn) => addOn.packagingEffect !== 0,
   );
 }
 
-export function overrideFor(overrides: readonly PackagingOverride[], target: OverrideTarget): PackagingOverride | undefined {
+export function overrideFor(
+  overrides: readonly PackagingOverride[],
+  target: OverrideTarget,
+): PackagingOverride | undefined {
   return overrides.find((o) =>
-    target.kind === "variant" ? o.productVariantId === target.id : o.productId === target.id && o.productVariantId === null,
+    target.kind === "variant"
+      ? o.productVariantId === target.id
+      : o.productId === target.id && o.productVariantId === null,
   );
 }
 
@@ -241,7 +252,12 @@ export function addOnPackagingText(
 }
 
 // Cùng luật AddOnPackagingRules.ValidateOverride: cả 4 số > 0
-export function overrideBlocker(values: { weight: string; length: string; width: string; height: string }): string | null {
+export function overrideBlocker(values: {
+  weight: string;
+  length: string;
+  width: string;
+  height: string;
+}): string | null {
   return Object.values(values).every((v) => Number(v) > 0)
     ? null
     : "Quy cách ghi đè cần cân nặng (gram) và kích thước (cm) lớn hơn 0.";
