@@ -87,12 +87,15 @@ public class PromotionProfile : Profile
         CreateMap<Promotion, PromotionResponseDto>()
             .ForMember(
                 dest => dest.PromotionId,
-                opt => opt.MapFrom(src => src.Id));
+                opt => opt.MapFrom(src => src.Id))
+            // Cần truy vấn mã còn dùng được: repository / service điền (PromotionCodeRules.NeedsActiveCode)
+            .ForMember(dest => dest.NeedsActiveCode, opt => opt.Ignore());
 
         CreateMap<Promotion, PromotionDetailResponseDto>()
             .ForMember(
                 dest => dest.PromotionId,
                 opt => opt.MapFrom(src => src.Id))
+            .ForMember(dest => dest.NeedsActiveCode, opt => opt.Ignore())
             .ForMember(
                 dest => dest.LogicalOperator,
                 opt => opt.MapFrom(src => src.RuleLogicalOperator))
