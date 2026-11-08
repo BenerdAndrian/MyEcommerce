@@ -240,6 +240,9 @@ public class PromotionRepository
         },x=>x.Id);
 
     // PROJECTION + PAGINATION
+    var now = DateTime.UtcNow;
+    var usableVoucher = PromotionCodeRules.UsableVoucher(now);
+    var usableCoupon = PromotionCodeRules.UsableCoupon(now);
     return await query
         .Select(x => new PromotionResponseDto
         {
@@ -255,6 +258,9 @@ public class PromotionRepository
             Priority = x.Priority,
             IsStackable = x.IsStackable,
             IsUserAppliedPromotion = x.IsUserAppliedPromotion,
+            NeedsActiveCode = x.IsUserAppliedPromotion
+                && !x.PromotionVouchers.AsQueryable().Any(usableVoucher)
+                && !x.PromotionCoupons.AsQueryable().Any(usableCoupon),
             Channels = x.Channels,
             UsageLimit = x.UsageLimit
         })

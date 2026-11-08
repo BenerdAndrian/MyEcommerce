@@ -21,6 +21,8 @@ export type PromotionSummary = {
   priority: number;
   isStackable: boolean;
   isUserAppliedPromotion: boolean;
+  // Cần mã nhưng chưa có voucher / coupon nào dùng được → không ai được hưởng
+  needsActiveCode: boolean;
   channels: number;
   usageLimit: number | null;
 };
@@ -80,7 +82,13 @@ export type CampaignDetail = Campaign & {
   images: { imageId: number; imageUrl: string; title: string; description: string | null; uploadedAt: string }[];
 };
 
-export type Rank = { rankId: number; rankName: string; requiredPoints: number; expirationDays: number | null; isActive: boolean };
+export type Rank = {
+  rankId: number;
+  rankName: string;
+  requiredPoints: number;
+  expirationDays: number | null;
+  isActive: boolean;
+};
 
 const PROMOTIONS = ["admin-promotions"] as const;
 const VOUCHERS = ["admin-vouchers"] as const;
@@ -230,7 +238,9 @@ export function useVoucherMutations() {
     }),
     unassign: useMutation({
       mutationFn: async ({ userId, voucherId }: { userId: number; voucherId: number }) =>
-        void (await api.DELETE("/api/users/{userId}/vouchers/{voucherId}", { params: { path: { userId, voucherId } } })),
+        void (await api.DELETE("/api/users/{userId}/vouchers/{voucherId}", {
+          params: { path: { userId, voucherId } },
+        })),
       onSuccess: done,
     }),
   };
@@ -360,12 +370,16 @@ export function useCampaignMutations() {
     }),
     addPromotion: useMutation({
       mutationFn: async ({ id, promotionId }: { id: number; promotionId: number }) =>
-        void (await api.POST("/api/Campaigns/{id}/promotions/{promotionId}", { params: { path: { id, promotionId } } })),
+        void (await api.POST("/api/Campaigns/{id}/promotions/{promotionId}", {
+          params: { path: { id, promotionId } },
+        })),
       onSuccess: done,
     }),
     removePromotion: useMutation({
       mutationFn: async ({ id, promotionId }: { id: number; promotionId: number }) =>
-        void (await api.DELETE("/api/Campaigns/{id}/promotions/{promotionId}", { params: { path: { id, promotionId } } })),
+        void (await api.DELETE("/api/Campaigns/{id}/promotions/{promotionId}", {
+          params: { path: { id, promotionId } },
+        })),
       onSuccess: done,
     }),
     // AddCampaignImageDto: một ảnh mỗi lần (Image) + tiêu đề tùy chọn; ảnh lên Cloudinary thật

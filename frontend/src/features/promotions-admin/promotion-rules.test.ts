@@ -151,6 +151,7 @@ describe("fromPromotionDetail", () => {
       couponUsedCount: 0,
       unlimitedTimeDays: false,
       isUserAppliedPromotion: true,
+      needsActiveCode: false,
       startedAt: "2026-11-01T00:00:00Z",
       endedAt: null,
       promotionTargets: [
@@ -224,9 +225,9 @@ describe("voucher / coupon", () => {
     const ok = { ...form, endedAt: "2026-11-20T00:00" };
     expect(codeFormErrors("voucher", { ...ok, claimable: true, claimLimit: "1000" }, "2026-11-30T23:59")).toEqual([]);
     expect(codeFormErrors("voucher", { ...ok, claimable: true, claimLimit: "" }, "2026-11-30T23:59")).toEqual([]);
-    expect(codeFormErrors("voucher", { ...ok, claimable: true, claimLimit: "0" }, "2026-11-30T23:59").join(" ")).toMatch(
-      /Số lượt lưu/,
-    );
+    expect(
+      codeFormErrors("voucher", { ...ok, claimable: true, claimLimit: "0" }, "2026-11-30T23:59").join(" "),
+    ).toMatch(/Số lượt lưu/);
     // Tắt tự lưu thì bỏ qua ô số lượt
     expect(codeFormErrors("voucher", { ...ok, claimable: false, claimLimit: "abc" }, "2026-11-30T23:59")).toEqual([]);
     expect(claimSummary({ isClaimable: true, claimLimit: 1000, claimedCount: 12 })).toBe("Khách tự lưu 12/1000");

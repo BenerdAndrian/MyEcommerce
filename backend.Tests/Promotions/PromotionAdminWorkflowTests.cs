@@ -258,6 +258,34 @@ public class PromotionAdminWorkflowTests
     }
 
     [Fact]
+    public async Task Codes_belong_only_to_code_only_promotions_and_a_code_only_promotion_without_codes_is_flagged()
+    {
+        await using var app = NewApp();
+        // Khuyến mãi tự áp dụng: ai đủ điều kiện cũng được hưởng → voucher / coupon vô nghĩa → 400
+        var auto = Promo("AUTO1");
+        var autoCreated = await CreateAsync(app, auto);
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => sp.GetRequiredService<ICouponService>().CreateCoupon(new CreateCouponDto
+            { PromotionId = autoCreated.PromotionId, Code = "AUTO1C", UsageLimit = 5, StartedAt = auto.StartedAt, EndedAt = auto.EndedAt })));
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => sp.GetRequiredService<IVoucherService>().CreateVoucher(new CreateVoucherDto
+            { PromotionId = autoCreated.PromotionId, VoucherName = "Auto voucher", VoucherCode = "AUTO1V", StartedAt = auto.StartedAt, EndedAt = auto.EndedAt })));
+        Assert.False((await Svc(app, s => s.GetPromotionById(autoCreated.PromotionId))).NeedsActiveCode);
+
+        // Khuyến mãi cần mã mà chưa có mã nào → cảnh báo (chi tiết + danh sách); có coupon còn dùng được → hết cảnh báo
+        var coded = Promo("CODED1");
+        coded.IsUserAppliedPromotion = true;
+        var codedCreated = await CreateAsync(app, coded);
+        Assert.True((await Svc(app, s => s.GetPromotionById(codedCreated.PromotionId))).NeedsActiveCode);
+        var listed = await Svc(app, s => s.GetAllPromotions(new QueryPromotionDto { PageSize = 100 }));
+        Assert.True(listed.Items.Single(x => x.PromotionId == codedCreated.PromotionId).NeedsActiveCode);
+        Assert.False(listed.Items.Single(x => x.PromotionId == autoCreated.PromotionId).NeedsActiveCode);
+        await app.RunAsync(sp => sp.GetRequiredService<ICouponService>().CreateCoupon(new CreateCouponDto
+            { PromotionId = codedCreated.PromotionId, Code = "CODED1C", UsageLimit = 5, StartedAt = coded.StartedAt, EndedAt = coded.EndedAt }));
+        Assert.False((await Svc(app, s => s.GetPromotionById(codedCreated.PromotionId))).NeedsActiveCode);
+        listed = await Svc(app, s => s.GetAllPromotions(new QueryPromotionDto { PageSize = 100 }));
+        Assert.False(listed.Items.Single(x => x.PromotionId == codedCreated.PromotionId).NeedsActiveCode);
+    }
+
+    [Fact]
     public async Task Activate_and_deactivate_follow_state_limits_and_expiry()
     {
         await using var app = NewApp();

@@ -16,6 +16,8 @@ public class PromotionDetailResponseDto
     public int CouponUsedCount{set;get;}
     public bool unlimitedTimeDays{set;get;}
     public bool IsUserAppliedPromotion{set;get;}
+    // Khuyến mãi cần mã nhưng chưa có voucher / coupon nào dùng được → không ai được hưởng
+    public bool NeedsActiveCode { set; get; }
     public DateTime StartedAt{set;get;}
     public DateTime? EndedAt{set;get;}
     public DateTime CreatedAt { set; get; }

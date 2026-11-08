@@ -68,6 +68,7 @@ export function PromotionEditorPage({ id }: { id: number | null }) {
       id={id}
       initial={initial}
       state={detail.data ? promotionState(detail.data) : null}
+      needsActiveCode={detail.data?.needsActiveCode ?? false}
     />
   );
 }
@@ -76,8 +77,10 @@ function PromotionEditor({
   id,
   initial,
   state,
+  needsActiveCode,
 }: {
   id: number | null;
+  needsActiveCode: boolean;
   initial: PromotionFormValues;
   state: ReturnType<typeof promotionState> | null;
 }) {
@@ -441,6 +444,11 @@ function PromotionEditor({
         ) : null}
       </div>
 
+      {needsActiveCode ? (
+        <Alert tone="warning" title="Khuyến mãi này cần mã nhưng chưa có voucher / coupon nào dùng được">
+          Khách chưa hưởng được khuyến mãi. Tạo voucher (cấp cho khách hoặc cho khách tự lấy) hoặc coupon bên dưới.
+        </Alert>
+      ) : null}
       {id !== null && initial.userApplied ? (
         <PromotionCodes promotionId={id} promotionEnd={initial.noEnd ? null : initial.endedAt} />
       ) : null}

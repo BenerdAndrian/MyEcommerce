@@ -267,6 +267,7 @@ export type PromotionDetail = {
   couponUsedCount: number;
   unlimitedTimeDays: boolean;
   isUserAppliedPromotion: boolean;
+  needsActiveCode: boolean;
   startedAt: string;
   endedAt: string | null;
   promotionTargets: {

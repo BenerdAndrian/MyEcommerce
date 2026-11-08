@@ -13,6 +13,8 @@ public class PromotionResponseDto
     public int Priority { set; get; }
     public bool IsStackable { set; get; }
     public bool IsUserAppliedPromotion { set; get; }
+    // Khuyến mãi cần mã nhưng chưa có voucher / coupon nào dùng được → không ai được hưởng (màn quản trị cảnh báo)
+    public bool NeedsActiveCode { set; get; }
     public PromotionChannels Channels { set; get; }
     public int? UsageLimit { set; get; }
 }

@@ -17,7 +17,9 @@ import { useAdminPromotions, usePromotionMutations, type PromotionSummary } from
 // Danh sách khuyến mãi (Admin): trạng thái theo thời gian, loại (tự áp / cần mã), kênh, lượt dùng; bật / tắt nhanh
 export function PromotionList() {
   const [search, setSearch] = useState("");
-  const [query, setQuery] = useState<{ search?: string; active?: boolean; userApplied?: boolean; page: number }>({ page: 1 });
+  const [query, setQuery] = useState<{ search?: string; active?: boolean; userApplied?: boolean; page: number }>({
+    page: 1,
+  });
   const list = useAdminPromotions(query);
   const { toggle } = usePromotionMutations();
 
@@ -40,6 +42,7 @@ export function PromotionList() {
       cell: (p) => (
         <div className="flex flex-col items-start gap-1">
           <Badge>{p.isUserAppliedPromotion ? "Cần mã (voucher / coupon)" : "Tự áp dụng"}</Badge>
+          {p.needsActiveCode ? <Badge tone="warning">Chưa có mã dùng được</Badge> : null}
           <span className="text-xs text-muted-foreground">{channelLabel(p.channels)}</span>
         </div>
       ),
@@ -59,7 +62,11 @@ export function PromotionList() {
       align: "right",
       cell: (p) => `${p.usedCount}${p.usageLimit ? ` / ${p.usageLimit}` : ""}`,
     },
-    { key: "state", header: "Trạng thái", cell: (p) => <StatusBadge value={promotionState(p)} map={PROMOTION_STATE} /> },
+    {
+      key: "state",
+      header: "Trạng thái",
+      cell: (p) => <StatusBadge value={promotionState(p)} map={PROMOTION_STATE} />,
+    },
     {
       key: "actions",
       header: <span className="sr-only">Thao tác</span>,
@@ -88,7 +95,12 @@ export function PromotionList() {
             setQuery({ ...query, search: search.trim() || undefined, page: 1 });
           }}
         >
-          <Input aria-label="Tìm khuyến mãi" placeholder="Mã, tên hoặc mô tả" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input
+            aria-label="Tìm khuyến mãi"
+            placeholder="Mã, tên hoặc mô tả"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <Button type="submit" variant="outline" size="icon" aria-label="Tìm">
             <Search />
           </Button>
@@ -97,7 +109,9 @@ export function PromotionList() {
           aria-label="Trạng thái"
           className="w-36"
           value={query.active === undefined ? "" : String(query.active)}
-          onChange={(e) => setQuery({ ...query, active: e.target.value === "" ? undefined : e.target.value === "true", page: 1 })}
+          onChange={(e) =>
+            setQuery({ ...query, active: e.target.value === "" ? undefined : e.target.value === "true", page: 1 })
+          }
         >
           <option value="">Bật và tắt</option>
           <option value="true">Đang bật</option>

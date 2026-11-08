@@ -78,8 +78,10 @@ public class PromotionService : IPromotionService
                 "Không tìm thấy khuyến mãi.");
         }
 
-        return _mapper.Map<PromotionDetailResponseDto>(
-            promotion);
+        var detail = _mapper.Map<PromotionDetailResponseDto>(promotion);
+        detail.NeedsActiveCode = PromotionCodeRules.NeedsActiveCode(
+            promotion.IsUserAppliedPromotion, PromotionCodeRules.HasUsableCode(promotion, DateTime.UtcNow));
+        return detail;
     }
 
     // =====================================================

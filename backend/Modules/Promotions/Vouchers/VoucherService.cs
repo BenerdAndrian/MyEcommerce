@@ -142,6 +142,8 @@ public class VoucherService : IVoucherService
                 "Không tìm thấy promotion.");
         }
 
+        PromotionCodeRules.EnsureAcceptsCodes(promotion);
+
         ValidateVoucherAgainstPromotion(
             dto.StartedAt,
             dto.EndedAt,

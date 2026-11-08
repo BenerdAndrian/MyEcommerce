@@ -61,6 +61,7 @@ public class CouponService : ICouponService
         Normalize(dto);
         var promotion = await _promotionRepository.GetByIdAsync(dto.PromotionId);
         if (promotion == null) throw new NotFoundException("Không tìm thấy chương trình khuyến mãi.");
+        PromotionCodeRules.EnsureAcceptsCodes(promotion);
         ValidateCouponAgainstPromotion(dto.StartedAt, dto.EndedAt, promotion);
         await EnsureCodeAvailableAsync(dto.Code, null);
         var coupon = _mapper.Map<PromotionCoupon>(dto);
