@@ -40,5 +40,8 @@ public interface IAfterSalesRepository : IBaseRepository<AfterSales>
         CancellationToken cancellationToken);
 
     Task<string?> GetOrderCurrencyAsync(int orderId);
+
+    // Trong transaction của caller: khóa ghi dòng after-sale tới commit/rollback → các thao tác tranh chấp cùng yêu cầu xếp hàng
+    Task LockForUpdateAsync(int afterSaleId, CancellationToken cancellationToken);
     Task<int> GetInspectedUnitsBeforeAsync(int orderItemId, int afterSaleId);
 }

@@ -177,6 +177,91 @@ public class ExchangeReplacementFailurePathTests
             replacement.ShipmentId, new ApproveShippingVarianceDto { MaxLabelCost = 0m, Reason = "thử" }, default)));
     }
 
+    // Hai request tạo hàng đổi cùng lúc (request kia commit ngay trước khi request này mở transaction): chỉ một vận đơn,
+    // giữ tồn đúng một lần — cả khi kho gửi đã có trong đơn lẫn khi kho gửi chưa từng giao đơn này
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Concurrent_replacement_creation_makes_one_shipment_and_reserves_once(int shippingWarehouseId)
+    {
+        var (app, afterSaleId) = await InspectedShopPaidExchangeAsync();
+        await using var _ = app;
+        await InspectPassAsync(app, afterSaleId);
+        await SetStockAsync(app, 3, 1, shippingWarehouseId == 1 ? 3 : 0);
+        await SetStockAsync(app, 3, 2, shippingWarehouseId == 2 ? 3 : 0);
+        var before = await AfterSaleLogisticsWorkflowTests.StockAsync(app, 3, shippingWarehouseId);
+
+        await app.ActAsAdminOperatorAsync(AdminId);
+        app.TransactionHook.BeforeNextTransaction = () =>
+            app.RunAsync(sp => Logistics(sp).CreateReplacementShipmentsAsync(afterSaleId, default));
+        var created = await app.RunAsync(sp => Logistics(sp).CreateReplacementShipmentsAsync(afterSaleId, default));
+
+        var replacement = Assert.Single(created.Shipments, x => x.Purpose == AfterSaleShipmentPurpose.Replacement);
+        Assert.Equal(shippingWarehouseId, replacement.WarehouseId);
+        Assert.Equal(1, await ShipmentCountAsync(app, afterSaleId, AfterSaleShipmentPurpose.Replacement));
+        Assert.Equal(before.Reserved + 1, (await AfterSaleLogisticsWorkflowTests.StockAsync(app, 3, shippingWarehouseId)).Reserved);
+    }
+
+    // Hai request tạo vận đơn trả cùng lúc (request kia commit ngay trước khi request này ghi): chỉ một vận đơn trả
+    // → không thể mua hai nhãn cho một lần trả hàng
+    [Fact]
+    public async Task Concurrent_return_shipment_preparation_makes_one_shipment()
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        await using var _ = app;
+        var returnId = await AfterSaleLogisticsWorkflowTests.CreateReturnAsync(app, orderId);
+        await MakeWarehouse2NearestToPickupAsync(app, returnId);
+
+        await app.ActAsAdminOperatorAsync(AdminId);
+        app.TransactionHook.BeforeNextTransaction = () =>
+            app.RunAsync(sp => Logistics(sp).PrepareReturnShipmentAsync(returnId, default));
+        var prepared = await app.RunAsync(sp => Logistics(sp).PrepareReturnShipmentAsync(returnId, default));
+
+        Assert.Equal(2, Assert.Single(prepared.Shipments).WarehouseId);   // kho chưa từng giao đơn này
+        Assert.Equal(1, await ShipmentCountAsync(app, returnId, AfterSaleShipmentPurpose.Return));
+        await using var db = app.CreateDbContext();
+        var warehouses = await db.Set<OrderWarehouse>().AsNoTracking().Where(x => x.OrderId == orderId)
+            .GroupBy(x => x.WarehouseId).Select(g => g.Count()).ToListAsync();
+        Assert.All(warehouses, count => Assert.Equal(1, count));
+    }
+
+    // Kho 2 (chưa giao đơn này) ngay tại địa chỉ lấy hàng, kho 1 ở xa → hàng trả về kho 2
+    private static async Task MakeWarehouse2NearestToPickupAsync(AppHarness app, int afterSaleId)
+    {
+        const double lat = 10.77, lng = 106.70;
+        await using var db = app.CreateDbContext();
+        var afterSale = await db.Set<AfterSales>().Include(x => x.AfterSalePickUpAddressSnapshot).SingleAsync(x => x.Id == afterSaleId);
+        (afterSale.AfterSalePickUpAddressSnapshot.Latitude, afterSale.AfterSalePickUpAddressSnapshot.Longitude) = (lat, lng);
+        foreach (var warehouse in await db.Set<Warehouse>().Where(x => x.Id == 1 || x.Id == 2).ToListAsync())
+            (warehouse.Latitude, warehouse.Longitude) = warehouse.Id == 2 ? (lat, lng) : (21.03, 105.85);
+        await db.SaveChangesAsync();
+    }
+
+    // Tự gửi: kho đã nhận hàng thì khách không khai / sửa mã vận đơn được nữa (409), dữ liệu đã khai giữ nguyên
+    [Fact]
+    public async Task Self_ship_details_are_locked_once_the_warehouse_received_the_return()
+    {
+        var (app, orderId) = await AfterSaleRefundWorkflowTests.DeliveredVnPayOrderAsync();
+        await using var _ = app;
+        var returnId = await AfterSaleLogisticsWorkflowTests.CreateReturnAsync(app, orderId);
+        await using (var db = app.CreateDbContext())
+        {
+            var stored = await db.Set<AfterSales>().SingleAsync(x => x.Id == returnId);
+            (stored.ReturnMethod, stored.SelfShipCarrier, stored.SelfShipTrackingCode, stored.ReturnReceivedAt) =
+                (ReturnMethod.SelfShip, "Viettel Post", "VTP1", DateTime.UtcNow);
+            await db.SaveChangesAsync();
+        }
+
+        app.ActAs(3, "Customer");
+        await Assert.ThrowsAsync<ConflictException>(() => app.RunAsync(sp => Logistics(sp).SubmitSelfShipAsync(returnId,
+            new SelfShipSubmitDto { Carrier = "J&T", TrackingCode = "JT2" }, default)));
+        await using (var db = app.CreateDbContext())
+        {
+            var stored = await db.Set<AfterSales>().AsNoTracking().SingleAsync(x => x.Id == returnId);
+            Assert.Equal(("Viettel Post", "VTP1"), (stored.SelfShipCarrier, stored.SelfShipTrackingCode));
+        }
+    }
+
     // Hãng từ chối hủy nhãn: 400 với lý do, nhãn + kiện giữ nguyên trạng thái đã mua (không "hủy giả" trong hệ thống)
     [Fact]
     public async Task Carrier_refusing_to_void_keeps_the_label_purchased()

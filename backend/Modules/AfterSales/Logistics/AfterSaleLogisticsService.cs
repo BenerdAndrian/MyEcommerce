@@ -217,18 +217,48 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             afterSale.Item.ReturnQuantity,
             afterSale.Item.OrderItemId);
 
-        afterSale.OptedWarehouseId = warehouse.Id;
-
-        await AddShipmentAsync(
-            afterSale,
-            warehouse.Id,
-            ShippingType.ReturnShipment,
-            AfterSaleShipmentPurpose.Return,
-            parcels);
-
-        await SaveIdempotentAsync(cancellationToken);
+        await CreateShipmentsOnceAsync(afterSaleId, AfterSaleShipmentPurpose.Return, async () =>
+        {
+            afterSale.OptedWarehouseId = warehouse.Id;
+            await AddShipmentAsync(afterSale, warehouse.Id, ShippingType.ReturnShipment, AfterSaleShipmentPurpose.Return, parcels);
+        }, cancellationToken);
 
         return await ToDtoAsync(await LoadAsync(afterSaleId, cancellationToken));
+    }
+
+    // ⚙️ Tạo vận đơn after-sale đúng một lần: khóa dòng after-sale trong transaction rồi kiểm lại → request song song xếp hàng,
+    // bên sau thấy vận đơn đã có (không thêm OrderWarehouse / vận đơn thứ hai, không giữ tồn hai lần). Kho chưa từng giao đơn
+    // tạo OrderWarehouse mới nên unique index (AftersaleId, Purpose, OrderWarehouseId) không chặn được trường hợp đó.
+    private async Task CreateShipmentsOnceAsync(int afterSaleId, AfterSaleShipmentPurpose purpose, Func<Task> create,
+        CancellationToken cancellationToken)
+    {
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            await _afterSalesRepository.LockForUpdateAsync(afterSaleId, cancellationToken);
+            if (await FindShipmentsAsync(afterSaleId, purpose) is { Count: > 0 })
+            {
+                await _unitOfWork.RollbackTransactionAsync();
+                _unitOfWork.ClearChangeTracker();
+                return;
+            }
+
+            await create();
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch (DbUpdateException)
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            _unitOfWork.ClearChangeTracker();
+            if (await FindShipmentsAsync(afterSaleId, purpose) is not { Count: > 0 })
+                throw;
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
     }
 
     // Kho xác nhận đã nhận hàng trả (khách gửi qua label của hệ thống hoặc tự mang tới)
@@ -646,9 +676,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
         var variantId = afterSale.ExchangeItem.ProductVariantId;
         var materialWarehouse = allocations[0].Warehouse;
 
-        await _unitOfWork.BeginTransactionAsync();
-
-        try
+        await CreateShipmentsOnceAsync(afterSaleId, AfterSaleShipmentPurpose.Replacement, async () =>
         {
             foreach (var (warehouse, quantity) in allocations)
             {
@@ -692,24 +720,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
                     AfterSaleShipmentPurpose.Replacement,
                     parcels);
             }
-
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-            await _unitOfWork.CommitTransactionAsync();
-        }
-        catch (DbUpdateException)
-        {
-            // Request song song đã tạo trước (unique index / tồn kho đổi): rollback, không giữ tồn lần 2
-            await _unitOfWork.RollbackTransactionAsync();
-            _unitOfWork.ClearChangeTracker();
-
-            if (await FindShipmentsAsync(afterSaleId, AfterSaleShipmentPurpose.Replacement) is not { Count: > 0 })
-                throw;
-        }
-        catch
-        {
-            await _unitOfWork.RollbackTransactionAsync();
-            throw;
-        }
+        }, cancellationToken);
 
         return await ToDtoAsync(await LoadAsync(afterSaleId, cancellationToken));
     }
@@ -774,15 +785,12 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             afterSale.Item.ReturnQuantity,
             afterSale.Item.OrderItemId);
 
-        // Hàng không đạt kiểm định không nằm trong tồn bán được: shipment này không đụng tồn kho
-        await AddShipmentAsync(
-            afterSale,
-            afterSale.OptedWarehouseId.Value,
-            ShippingType.DeliveryShipment,
-            AfterSaleShipmentPurpose.SendBack,
-            parcels);
-
-        await SaveIdempotentAsync(cancellationToken);
+        // Hàng không đạt kiểm định không nằm trong tồn bán được: shipment này không đụng tồn kho.
+        // Khách tự gửi / mang tới cửa hàng: kho giữ hàng chưa có OrderWarehouse của đơn → cần khóa như vận đơn trả
+        var warehouseId = afterSale.OptedWarehouseId.Value;
+        await CreateShipmentsOnceAsync(afterSaleId, AfterSaleShipmentPurpose.SendBack, () =>
+            AddShipmentAsync(afterSale, warehouseId, ShippingType.DeliveryShipment, AfterSaleShipmentPurpose.SendBack, parcels),
+            cancellationToken);
 
         return await ToDtoAsync(await LoadAsync(afterSaleId, cancellationToken));
     }

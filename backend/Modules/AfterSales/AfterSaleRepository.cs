@@ -304,6 +304,17 @@ public class AfterSalesRepository
     }
 
 
+    // UPDATE giữ nguyên giá trị: SQL Server giữ khóa dòng tới hết transaction (cùng cách với OrderRepository.LockOrderForUpdateAsync)
+    public async Task LockForUpdateAsync(int afterSaleId, CancellationToken cancellationToken)
+    {
+        if (_storeDbContext.Database.CurrentTransaction == null)
+            throw new InvalidOperationException("LockForUpdateAsync phải chạy trong transaction.");
+
+        await _dbSet
+            .Where(x => x.Id == afterSaleId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Note, x => x.Note), cancellationToken);
+    }
+
     public async Task<string?> GetOrderCurrencyAsync(int orderId)
     {
         return await _storeDbContext.Set<es.Order>()
