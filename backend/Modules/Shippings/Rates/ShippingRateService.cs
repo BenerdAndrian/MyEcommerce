@@ -42,25 +42,7 @@ public class ShippingRateService : IShippingRateService
                 ToAddress = ToAddress(userAddress),
 
                 // Province/Ward của warehouse là FK tuỳ chọn (kho ngoài VN, kho seed): dùng text khi null
-                FromAddress = new Address
-                {
-                    Street = warehouse.AddressDetail,
-
-                    FirstUnitLocation =
-                        warehouse.Province?.FullName
-                        ?? warehouse.StateProvince,
-
-                    SecondUnitLocation =
-                        warehouse.Ward?.FullName
-                        ?? warehouse.City,
-
-                    Country = fromCountryCode!,
-
-                    Zip =
-                        warehouse.PostalCode,
-
-                    ContactName = warehouse.WarehouseName
-                },
+                FromAddress = WithCountry(ShippingAddresses.FromWarehouse(warehouse), fromCountryCode),
 
                 ParcelSpec = parcelSpecs
             };
@@ -201,28 +183,15 @@ public class ShippingRateService : IShippingRateService
     private async Task<string?> CountryCodeAsync(int countryId) =>
         (await _countriesRepository.GetByIdAsync(countryId))?.CountryCode;
 
-    private static Address ToAddress(UserAddress userAddress) =>
-        new()
-        {
-            Street = userAddress.AddressDetail,
+    private static Address ToAddress(UserAddress userAddress) => ShippingAddresses.FromUserAddress(userAddress);
 
-            FirstUnitLocation =
-                userAddress.ProvinceName
-                ?? userAddress.StateProvince,
-
-            SecondUnitLocation =
-                userAddress.WardName
-                ?? userAddress.City,
-
-            Country =
-                userAddress.Country.CountryCode,
-
-            Zip =
-                userAddress.PostalCode,
-
-            ContactName = userAddress.ReceiverName,
-            ContactPhone = userAddress.ReceiverPhone
-        };
+    // Kho chưa nạp Country (Include): mã quốc gia tra riêng
+    private static Address WithCountry(Address address, string? countryCode)
+    {
+        if (string.IsNullOrEmpty(address.Country))
+            address.Country = countryCode ?? string.Empty;
+        return address;
+    }
 
     // Rate tính tiền cho khách (checkout/đặt hàng) phải cùng tiền tệ với order.
     // Rate không có tỷ giá hợp lệ bị loại (fail closed): allocation thiếu rate cho method
@@ -270,26 +239,8 @@ public class ShippingRateService : IShippingRateService
         {
             ToAddress = ToAddress(toAddress),
 
-            FromAddress = new Address
-            {
-                Street =
-                    fulfillmentParcel.Warehouse.AddressDetail,
-
-                FirstUnitLocation =
-                    fulfillmentParcel.Warehouse.ProvinceName
-                    ?? fulfillmentParcel.Warehouse.StateProvince,
-
-                SecondUnitLocation =
-                    fulfillmentParcel.Warehouse.WardName
-                    ?? fulfillmentParcel.Warehouse.City,
-
-                Country =
-                    // Mã ISO (trước đây gửi tên quốc gia); GetShippingRatesAsync bù khi DTO chưa có
-                    fulfillmentParcel.Warehouse.CountryCode ?? string.Empty,
-
-                Zip =
-                    fulfillmentParcel.Warehouse.PostalCode
-            },
+            // Mã ISO (trước đây gửi tên quốc gia); GetShippingRatesAsync bù khi DTO chưa có
+            FromAddress = ShippingAddresses.FromWarehouse(fulfillmentParcel.Warehouse),
 
             ParcelSpec =
                 fulfillmentParcel.Parcels

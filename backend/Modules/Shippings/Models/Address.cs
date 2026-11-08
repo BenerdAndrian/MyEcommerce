@@ -9,4 +9,7 @@ public class Address
     // Liên hệ (carrier nội địa như GHN bắt buộc tên/số điện thoại người nhận ngay cả khi báo giá)
     public string? ContactName{set;get;}
     public string? ContactPhone{set;get;}
+    // Tọa độ (WGS84): hãng giao nội thành (Lalamove) bắt buộc; hãng khác bỏ qua. null = chưa có
+    public double? Latitude{set;get;}
+    public double? Longitude{set;get;}
 }

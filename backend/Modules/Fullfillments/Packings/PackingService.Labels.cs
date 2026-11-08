@@ -720,25 +720,8 @@ public partial class PackingService
 
         return new LabelShipmentDetails
         {
-            FromAddress = new Address
-            {
-                Street = warehouse.AddressDetail,
-                FirstUnitLocation = warehouse.Province?.FullName ?? warehouse.StateProvince ?? string.Empty,
-                SecondUnitLocation = warehouse.Ward?.FullName ?? warehouse.City ?? string.Empty,
-                Country = warehouse.Country?.CountryCode ?? string.Empty,
-                Zip = warehouse.PostalCode,
-                ContactName = warehouse.WarehouseName
-            },
-            ToAddress = new Address
-            {
-                Street = order.ShippingAddressDetail,
-                FirstUnitLocation = order.ShippingProvinceName ?? order.ShippingStateProvince ?? string.Empty,
-                SecondUnitLocation = order.ShippingWardName ?? order.ShippingCity ?? string.Empty,
-                Country = toCountry?.CountryCode ?? string.Empty,
-                Zip = order.ShippingPostalCode,
-                ContactName = order.ReceiverName,
-                ContactPhone = order.ReceiverPhone
-            },
+            FromAddress = ShippingAddresses.FromWarehouse(warehouse),
+            ToAddress = ShippingAddresses.FromOrder(order, toCountry?.CountryCode),
             // Số tiền hãng thu hộ đã chốt cho từng kiện (CodAmounts); không phải COD = 0
             CodAmount = parcels.Sum(x => x.CodAmount ?? 0m),
             Parcels = parcels

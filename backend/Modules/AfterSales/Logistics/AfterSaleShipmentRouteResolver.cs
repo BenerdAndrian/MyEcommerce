@@ -98,16 +98,7 @@ public class AfterSaleShipmentRouteResolver : IAfterSaleShipmentRouteResolver
         };
     }
 
-    public static Address WarehouseAddress(Warehouse warehouse) => new()
-    {
-        Street = warehouse.AddressDetail,
-        FirstUnitLocation = warehouse.Province?.FullName ?? warehouse.StateProvince ?? string.Empty,
-        SecondUnitLocation = warehouse.Ward?.FullName ?? warehouse.City ?? string.Empty,
-        Country = warehouse.Country?.CountryCode ?? string.Empty,
-        Zip = warehouse.PostalCode,
-        ContactName = warehouse.WarehouseName,
-        ContactPhone = warehouse.ContactPhone
-    };
+    public static Address WarehouseAddress(Warehouse warehouse) => ShippingAddresses.FromWarehouse(warehouse);
 
     public async Task<Address> SnapshotAddressAsync(AfterSaleAddressSnapshot snapshot)
     {
@@ -115,15 +106,6 @@ public class AfterSaleShipmentRouteResolver : IAfterSaleShipmentRouteResolver
         var country = await _countriesRepository.GetByNameAsync(snapshot.CountryName)
             ?? throw new BadRequestException($"Không xác định được quốc gia '{snapshot.CountryName}' của địa chỉ after-sale.");
 
-        return new Address
-        {
-            Street = snapshot.AddressDetail,
-            FirstUnitLocation = snapshot.ProvinceName ?? snapshot.StateProvince ?? string.Empty,
-            SecondUnitLocation = snapshot.WardName ?? snapshot.City ?? string.Empty,
-            Country = country.CountryCode,
-            Zip = snapshot.PostalCode,
-            ContactName = snapshot.ReceiverName,
-            ContactPhone = snapshot.PhoneNumber
-        };
+        return ShippingAddresses.FromSnapshot(snapshot, country.CountryCode);
     }
 }
