@@ -26,7 +26,7 @@ public class ShipmentAdminWorkflowTests
         app.ActAs(1, "Admin");
 
         var all = await app.RunAsync(sp => Providers(sp).GetAllShippingProvidersAsync());
-        Assert.Equal(["GHN", "GHTK", "EasyPost"], all.OrderBy(x => x.ShipmentProviderId).Select(x => x.ShipmentProviderCode));
+        Assert.Equal(["GHN", "GHTK", "EasyPost", "Lalamove"], all.OrderBy(x => x.ShipmentProviderId).Select(x => x.ShipmentProviderCode));
 
         Task<List<RouteProvider>> Route() => app.RunAsync(sp =>
             sp.GetRequiredService<IShippingProviderAvailability>().GetProvidersForRouteAsync(1, "VN", "US"));

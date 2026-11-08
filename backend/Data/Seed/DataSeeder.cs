@@ -690,6 +690,14 @@ public static class SeedData
                 ShipmentProviderCode = "EasyPost",
                 ShipmentProviderName = "EasyPost (quốc tế)",
                 IsActive = true
+            },
+            // Adapter Lalamove: giao nhanh nội thành bằng tài xế (lô một kiện, cần tọa độ). Tắt tới khi shop có khóa API và bật
+            new ShipmentProvider
+            {
+                Id = 4,
+                ShipmentProviderCode = "Lalamove",
+                ShipmentProviderName = "Lalamove (giao nhanh nội thành)",
+                IsActive = false
             }
         );
 

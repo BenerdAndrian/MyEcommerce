@@ -31,7 +31,9 @@ public static class ApplicationServiceRegistration
         // Nhà vận chuyển: mỗi hãng một thư mục + một hàm đăng ký (adapter, nguồn tracking / COD, webhook). Thứ tự = thứ tự báo giá.
         services.AddEasyPostCarrier(configuration);
         services.AddGhnCarrier(configuration);
+        services.AddLalamoveCarrier(configuration);
         services.AddScoped<ICarrierShopAccounts, CarrierShopAccounts>();
+        services.AddScoped<ICarrierTrackingCodes, CarrierTrackingCodes>();
 
         //add context for taking out current user
         services.AddHttpContextAccessor();

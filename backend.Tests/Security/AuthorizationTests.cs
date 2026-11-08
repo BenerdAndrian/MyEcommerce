@@ -32,6 +32,7 @@ public class AuthorizationTests
         "AuthController.CancelEmailChange",
         "GhnWebhookController.ReceiveAsync",
         "EasyPostWebhookController.ReceiveAsync",
+        "LalamoveWebhookController.ReceiveAsync",
         // P2: SePay — bảo vệ bằng API key hoặc chữ ký HMAC + timestamp, fail closed khi chưa cấu hình
         "SePayWebhookController.Receive",
         "LocationController.GetAllCountriesAsync",

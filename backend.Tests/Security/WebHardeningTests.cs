@@ -175,7 +175,7 @@ public class WebHardeningTests
 
         // Cổng thanh toán / carrier tự gửi lại: không bị giới hạn (mất callback = mất trạng thái)
         var webhookControllers = typeof(VnPayController).Assembly.GetTypes()
-            .Where(x => x.Name is "GhnWebhookController" or "EasyPostWebhookController" || x == typeof(VnPayController));
+            .Where(x => x.Name is "GhnWebhookController" or "EasyPostWebhookController" or "LalamoveWebhookController" || x == typeof(VnPayController));
         foreach (var controller in webhookControllers)
         {
             Assert.Null(controller.GetCustomAttribute<EnableRateLimitingAttribute>());
