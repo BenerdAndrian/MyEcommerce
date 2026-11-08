@@ -90,67 +90,35 @@ public Task<LabelBoughtResult> LookupPurchasedLabelsAsync(
         return result;
     }
 
-    private BestWarehouseAllocation? FindCheapestAllocation(
-        List<List<FulfillmentShipments>> allocations)
-    {
-        var evaluations = EvaluateAllocations(
-            allocations,
-            ShippingMethodType.Economy
-        );
-
-        if (evaluations.Count == 0)
-            return null;
-
-        var best = evaluations
+    private WarehouseAllocationEvaluation? FindCheapestAllocation(
+        List<List<FulfillmentShipments>> allocations) =>
+        EvaluateAllocations(allocations, ShippingMethodType.Economy)
             .OrderBy(x => x.TotalShippingCost)
             .ThenBy(x => x.ShipmentCount)
             .ThenBy(x => x.MaxDeliveryDays)
-            .First();
+            .FirstOrDefault();
 
-        return new BestWarehouseAllocation
-        {
-            OptimizeType = ShippingOptimizationType.Economical,
-            FulfillmentShipments = best.FulfillmentShipments
-        };
-    }
-
-    private BestWarehouseAllocation? FindFastestAllocation(
-        List<List<FulfillmentShipments>> allocations)
-    {
-        var evaluations = EvaluateAllocations(
-            allocations,
-            ShippingMethodType.Fastest
-        );
-
-        if (evaluations.Count == 0)
-            return null;
-
-        var best = evaluations
+    private WarehouseAllocationEvaluation? FindFastestAllocation(
+        List<List<FulfillmentShipments>> allocations) =>
+        EvaluateAllocations(allocations, ShippingMethodType.Fastest)
             .OrderBy(x => x.MaxDeliveryDays)
             .ThenBy(x => x.TotalShippingCost)
             .ThenBy(x => x.ShipmentCount)
-            .First();
-
-        return new BestWarehouseAllocation
-        {
-            OptimizeType = ShippingOptimizationType.Fastest,
-            FulfillmentShipments = best.FulfillmentShipments
-        };
-    }
+            .FirstOrDefault();
 
     public List<BestWarehouseAllocation> GetBestAllocation(
         List<List<FulfillmentShipments>> allocations)
     {
-
         var result = new List<BestWarehouseAllocation>();
 
         var cheapest = FindCheapestAllocation(allocations);
         if (cheapest != null)
-            result.Add(cheapest);
+            result.Add(new BestWarehouseAllocation { OptimizeType = ShippingOptimizationType.Economical, FulfillmentShipments = cheapest.FulfillmentShipments });
 
+        // "Giao nhanh" chỉ hiện khi thật sự nhanh hơn "Tiết kiệm" (hãng chỉ có một dịch vụ → hai lựa chọn giống hệt)
         var fastest = FindFastestAllocation(allocations);
-        if (fastest != null)
-            result.Add(fastest);
+        if (fastest != null && ShippingOptionRules.OfferFastest(cheapest?.MaxDeliveryDays, fastest.MaxDeliveryDays, cheapest != null))
+            result.Add(new BestWarehouseAllocation { OptimizeType = ShippingOptimizationType.Fastest, FulfillmentShipments = fastest.FulfillmentShipments });
 
         return result;
     }
