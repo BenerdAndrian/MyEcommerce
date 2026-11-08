@@ -1070,7 +1070,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             var amount = await ToCurrencyAsync(rate.Rate, rate.Currency, currency, cancellationToken);
 
             if (amount != null && (cheapest == null || amount < cheapest.Value.Amount))
-                cheapest = (amount.Value, AfterSaleChargeRules.ServiceKey(rate.ProviderCode, rate.Carrier, rate.Service));
+                cheapest = (amount.Value, AfterSaleChargeRules.QuoteKey(rate));
         }
 
         return cheapest;
@@ -1187,7 +1187,7 @@ public class AfterSaleLogisticsService : IAfterSaleLogisticsService
             // Giá đã báo là giá chốt: phải đúng dịch vụ đã báo; trôi giá trong ngưỡng an toàn → shop chịu (ghi sổ lúc hoàn tất)
             var quotedKey = lines.Select(x => x.Line)
                 .FirstOrDefault(x => x.Kind == AfterSaleChargeKind.ReplacementShipping && x.WarehouseId == warehouseId)?.QuotedServiceKey;
-            if (quotedKey != null && quotedKey != AfterSaleChargeRules.ServiceKey(rate.ProviderCode, rate.Carrier, rate.Service))
+            if (quotedKey != null && quotedKey != AfterSaleChargeRules.QuoteKey(rate))
                 throw new ConflictException($"Chọn đúng dịch vụ đã báo phí cho khách ({quotedKey.Replace('|', ' ').Trim()}).");
             var tolerance = await _businessSettings.GetIntAsync(BusinessSettingKeys.AfterSalesShippingVarianceTolerancePercent, cancellationToken);
             if (AfterSaleChargeRules.WithinTolerance(cost, covered, tolerance))

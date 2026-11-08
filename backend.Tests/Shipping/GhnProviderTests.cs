@@ -127,6 +127,8 @@ public class GhnProviderTests
         var rate = Assert.Single(response.Rates);
         Assert.Equal((41_800m, "VND", "GHN"), (rate.Rate, rate.Currency, rate.Carrier));
         Assert.Equal(3, rate.DeliveryDays); // 14/10 01:00 → 16/10 16:59
+        // Tên hiển thị không lộ mã kỹ thuật; mã dịch vụ ổn định làm khóa báo phí (kiện ≥ 20 kg → dịch vụ hàng nặng)
+        Assert.Equal(("Hàng nặng", "heavy", "GHN:heavy"), (rate.Service, rate.ServiceCode, rate.RateId));
         Assert.Empty(response.Shipments);    // GHN không tạo shipment lúc báo giá
     }
 

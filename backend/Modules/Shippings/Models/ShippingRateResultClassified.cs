@@ -5,7 +5,12 @@ public class ShippingRateResultClassified
     public string? ProviderCode{set;get;}
     public ShippingMethodType Method{set;get;} = ShippingMethodType.NotClassiFied;
 
+    // Tên dịch vụ để hiển thị (có thể đổi chữ); không dùng làm khóa
     public string Service { get; set; } = null!;
+
+    // Mã dịch vụ ổn định giữa các lần lấy giá của cùng provider (GHN: "standard" / "heavy"); null = Service đã ổn định
+    // (EasyPost: tên dịch vụ của hãng). Khác RateId: RateId của EasyPost đổi mỗi lần lấy giá.
+    public string? ServiceCode { get; set; }
 
     public string Carrier { get; set; } = string.Empty;
 

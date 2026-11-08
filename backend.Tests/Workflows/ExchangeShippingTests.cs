@@ -255,7 +255,7 @@ public class ExchangeShippingTests
         var afterSaleId = await AfterSaleLogisticsWorkflowTests.CreateExchangeAsync(app, orderId, toVariant: 3);
         await PrepayAndShipReturnAsync(app, afterSaleId);
         var line = Assert.Single((await app.RunAsync(sp => Logistics(sp).GetAsync(afterSaleId, default))).ChargeLines);
-        Assert.Equal(AfterSaleChargeRules.ServiceKey("EasyPost", "TestCarrier", "TestGround"), line.QuotedServiceKey);
+        Assert.Equal("EASYPOST|TESTCARRIER|TESTGROUND", line.QuotedServiceKey);   // EasyPost: mã dịch vụ = tên dịch vụ của hãng
 
         // Quá hạn 24 giờ + hãng tăng lên 6 USD → khoản gộp được báo lại trước khi khách trả
         await using (var db = app.CreateDbContext())

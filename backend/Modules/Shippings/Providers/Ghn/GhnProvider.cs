@@ -136,7 +136,9 @@ public class GhnProvider : IShippingProvider, ICarrierFailedDeliveryActions
             RateId = heavy ? "GHN:heavy" : "GHN:standard",
             Method = ShippingMethodType.NotClassiFied,
             Carrier = "GHN",
-            Service = heavy ? "Hàng nặng (service_type_id 5)" : "Hàng nhẹ (service_type_id 2)",
+            // Dịch vụ GHN chọn theo cân nặng (service_type_id 2 / 5 lúc tạo đơn); tên chỉ để hiển thị
+            Service = heavy ? "Hàng nặng" : "Hàng nhẹ",
+            ServiceCode = heavy ? "heavy" : "standard",
             Rate = total,
             Currency = "VND",
             DeliveryDays = DeliveryDays(latest),

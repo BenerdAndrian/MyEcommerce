@@ -101,8 +101,10 @@ public static class AfterSaleChargeRules
     public static ExchangeShippingPricing PricingFromSetting(int value) =>
         value == (int)ExchangeShippingPricing.ActualCost ? ExchangeShippingPricing.ActualCost : ExchangeShippingPricing.QuotedPriceFinal;
 
-    public static string ServiceKey(string? providerCode, string? carrier, string? service) =>
-        $"{providerCode}|{carrier}|{service}".ToUpperInvariant();
+    // Khóa dịch vụ đã báo phí cho khách: provider | hãng | mã dịch vụ ổn định (không theo tên hiển thị) —
+    // lúc mua nhãn phải cùng khóa này (chế độ giá chốt)
+    public static string QuoteKey(ShippingRateResultClassified rate) =>
+        $"{rate.ProviderCode}|{rate.Carrier}|{rate.ServiceCode ?? rate.Service}".ToUpperInvariant();
 
     // Ngưỡng an toàn của chế độ giá chốt: phí nhãn ≤ đã thu × (1 + %): lệch nhỏ do trôi giá → shop chịu, ghi sổ
     public static bool WithinTolerance(decimal labelCost, decimal covered, int tolerancePercent) =>
