@@ -44,17 +44,19 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const hasBody = !["GET", "HEAD"].includes(request.method);
+  // Đọc hết body rồi mới gửi (không stream): fetch của Node gặp 401 với body dạng stream thì ném lỗi
+  // "expected non-null body source" → trước đây phiên hết hạn khi bấm lưu hiện "Không kết nối được máy chủ".
+  // Body lớn nhất là ảnh tải lên (vài MB) nên đệm trong bộ nhớ là chấp nhận được.
+  const body = hasBody ? await request.arrayBuffer() : undefined;
   let upstream: Response;
   try {
     upstream = await fetch(target, {
       method: request.method,
       headers,
-      body: hasBody ? request.body : undefined,
-      // Bắt buộc khi body là stream (Node fetch)
-      ...(hasBody ? { duplex: "half" } : {}),
+      body,
       redirect: "manual",
       cache: "no-store",
-    } as RequestInit);
+    });
   } catch {
     return NextResponse.json({ message: "Không kết nối được máy chủ. Vui lòng thử lại." }, { status: 502 });
   }
