@@ -216,9 +216,20 @@ public sealed class FakeShippingProvider : IShippingProvider
 
     public Task<VoidShippingPurchaseResult> VoidSingleShippingPurchaseAsync(ShippingPurchaseVoidRequest request, CancellationToken cancellationToken) => Void(request);
 
+    // Hãng từ chối hủy nhãn (quá hạn hủy / đã lấy hàng ở phía hãng): mọi kiện Success = false
+    public bool RefuseVoid { get; set; }
+
     private Task<VoidShippingPurchaseResult> Void(ShippingPurchaseVoidRequest request)
     {
         VoidRequests.Add(request);
+        if (RefuseVoid)
+            return Task.FromResult(new VoidShippingPurchaseResult
+            {
+                ExternalOrderId = request.ExternalOrderId,
+                ExternalRefunds = request.Parcels
+                    .Select(x => new VoidExternalRefund { ParcelId = x.ParcelId, ExternalShipmentId = x.ExternalShipmentId, TrackingCode = x.TrackingCode, Success = false })
+                    .ToList()
+            });
         foreach (var parcel in request.Parcels)
             Voided.Add(parcel.ExternalShipmentId ?? string.Empty);
 
