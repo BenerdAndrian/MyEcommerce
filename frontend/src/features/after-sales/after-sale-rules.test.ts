@@ -10,6 +10,8 @@ import {
   RequestStatus,
   ReturnMethod,
   paymentBreakdown,
+  requestAddress,
+  HAND_OVER_ADDRESS_LABEL,
 } from "./after-sale-rules";
 import { afterSaleFormData, type NewAfterSale } from "./after-sales-api";
 
@@ -137,5 +139,37 @@ describe("paymentBreakdown", () => {
     ]);
     expect(paymentBreakdown(9123, lines)).toEqual([]);
     expect(paymentBreakdown(9121, lines)).toEqual([]);
+  });
+});
+
+describe("requestAddress", () => {
+  it("asks self-ship returns for the address the parcel is sent from", () => {
+    expect(requestAddress(AfterSaleType.Return, ReturnMethod.SelfShip)).toEqual({
+      needed: true,
+      title: "Địa chỉ gửi hàng trả đi",
+      sendsFrom: true,
+      receivesExchange: false,
+    });
+  });
+
+  it("uses one address for pickup and the replacement of a carrier exchange", () => {
+    const address = requestAddress(AfterSaleType.Exchange, ReturnMethod.Carrier);
+    expect(address).toMatchObject({ needed: true, sendsFrom: true, receivesExchange: true });
+    expect(address.title).toBe("Địa chỉ lấy hàng trả và nhận hàng đổi");
+  });
+
+  it("needs no address for an in-store return", () => {
+    expect(requestAddress(AfterSaleType.Return, ReturnMethod.InStore).needed).toBe(false);
+    expect(requestAddress(AfterSaleType.Exchange, ReturnMethod.InStore)).toMatchObject({
+      needed: true,
+      sendsFrom: false,
+    });
+  });
+});
+
+describe("HAND_OVER_ADDRESS_LABEL", () => {
+  it("does not call a self-shipped return a pickup", () => {
+    expect(HAND_OVER_ADDRESS_LABEL[ReturnMethod.SelfShip]).toBe("Khách gửi từ");
+    expect(HAND_OVER_ADDRESS_LABEL[ReturnMethod.Carrier]).toBe("Lấy hàng tại");
   });
 });

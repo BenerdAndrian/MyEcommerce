@@ -68,13 +68,29 @@ export const RETURN_METHODS = [
   {
     value: ReturnMethod.SelfShip,
     label: "Tôi tự gửi tới kho",
-    hint: "Tự chọn hãng, tự trả cước, khai mã vận đơn sau khi được duyệt.",
+    hint: "Tự chọn hãng, tự trả cước, khai mã vận đơn sau khi được duyệt. Cần địa chỉ bạn gửi đi.",
   },
 ] as const;
+
+// Địa chỉ của form gửi yêu cầu: hãng tới lấy → địa chỉ lấy hàng; tự gửi → địa chỉ gửi đi (backend lưu làm nơi bàn giao);
+// đổi hàng → cũng là nơi nhận hàng đổi. Một địa chỉ cho cả hai vai trò.
+export function requestAddress(type: AfterSaleTypeValue, method: ReturnMethodValue) {
+  const sendsFrom = method === ReturnMethod.Carrier || method === ReturnMethod.SelfShip;
+  const receivesExchange = type === AfterSaleType.Exchange;
+  const from = method === ReturnMethod.Carrier ? "Địa chỉ lấy hàng trả" : "Địa chỉ gửi hàng trả đi";
+  const title = sendsFrom && receivesExchange ? `${from} và nhận hàng đổi` : sendsFrom ? from : "Địa chỉ nhận hàng đổi";
+  return { needed: sendsFrom || receivesExchange, title, sendsFrom, receivesExchange };
+}
 export const RETURN_METHOD_LABEL: Record<ReturnMethodValue, string> = {
   0: "Hãng vận chuyển tới lấy",
   1: "Mang tới cửa hàng",
   2: "Tự gửi tới kho",
+};
+// Nhãn của địa chỉ bàn giao đã lưu trên yêu cầu (pickUpAddress) theo cách gửi trả
+export const HAND_OVER_ADDRESS_LABEL: Record<ReturnMethodValue, string> = {
+  0: "Lấy hàng tại",
+  1: "Mang tới",
+  2: "Khách gửi từ",
 };
 
 // Đơn đã (một phần) giao tới khách mới yêu cầu đổi / trả được; quà tặng không đổi / trả riêng

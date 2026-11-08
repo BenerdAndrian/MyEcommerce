@@ -17,6 +17,7 @@ import {
   INSPECTION_STATUS,
   reasonLabel,
   REQUEST_STATUS,
+  HAND_OVER_ADDRESS_LABEL,
   RETURN_METHOD_LABEL,
 } from "@/features/after-sales/after-sale-rules";
 import { ProductImage } from "@/features/catalog/product-image";
@@ -151,7 +152,7 @@ export function AdminAfterSaleDetailView({ id }: { id: number }) {
                 )}
               />
               <Info label="Cách gửi trả" value={RETURN_METHOD_LABEL[d.returnMethod]} />
-              <Info label="Lấy hàng tại" value={addressText(d.pickUpAddress)} />
+              <Info label={HAND_OVER_ADDRESS_LABEL[d.returnMethod]} value={addressText(d.pickUpAddress)} />
               {d.afterSaleType === AfterSaleType.Exchange ? (
                 <Info label="Giao hàng đổi tới" value={addressText(d.deliveryAddress)} />
               ) : null}

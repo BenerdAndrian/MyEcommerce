@@ -21,6 +21,7 @@ import {
   canRequestAfterSale,
   EXCHANGE_REASONS,
   isCustomerPaidReason,
+  requestAddress,
   RETURN_METHODS,
   RETURN_REASONS,
   ReturnMethod,
@@ -64,19 +65,14 @@ export function AfterSaleRequestForm({ orderId, orderItemId }: { orderId: number
 
   const reasons = type === AfterSaleType.Return ? RETURN_REASONS : EXCHANGE_REASONS;
   const customerPaid = reason !== null && isCustomerPaidReason(type, reason);
-  const needsAddress = method === ReturnMethod.Carrier || type === AfterSaleType.Exchange;
-  const addressTitle =
-    method === ReturnMethod.Carrier && type === AfterSaleType.Exchange
-      ? "Địa chỉ lấy hàng trả và nhận hàng đổi"
-      : method === ReturnMethod.Carrier
-        ? "Địa chỉ lấy hàng trả"
-        : "Địa chỉ nhận hàng đổi";
+  const address = requestAddress(type, method);
 
   const submit = async () => {
     setFormError(null);
     if (reason === null) return setFormError("Chọn lý do.");
-    if (type === AfterSaleType.Exchange && exchangeVariantId === null) return setFormError("Chọn phiên bản muốn đổi sang.");
-    if (needsAddress && addressId === null) return setFormError("Chọn địa chỉ.");
+    if (type === AfterSaleType.Exchange && exchangeVariantId === null)
+      return setFormError("Chọn phiên bản muốn đổi sang.");
+    if (address.needed && addressId === null) return setFormError("Chọn địa chỉ.");
     try {
       const created = await create.mutateAsync({
         type,
@@ -88,9 +84,9 @@ export function AfterSaleRequestForm({ orderId, orderItemId }: { orderId: number
         note,
         images,
         returnMethod: method,
-        pickUpAddressId: method === ReturnMethod.Carrier ? addressId : null,
+        pickUpAddressId: address.sendsFrom ? addressId : null,
         exchangeVariantId,
-        deliveryAddressId: type === AfterSaleType.Exchange ? addressId : null,
+        deliveryAddressId: address.receivesExchange ? addressId : null,
         payShippingDifference: payDifference,
       });
       router.push(`/account/returns/${created.afterSaleId}`);
@@ -191,7 +187,8 @@ export function AfterSaleRequestForm({ orderId, orderItemId }: { orderId: number
               </Select>
             )}
             <p className="text-xs text-muted-foreground">
-              Hàng đổi đắt hơn: bạn trả thêm phần chênh; rẻ hơn: shop hoàn lại phần chênh. Số tiền chốt sau khi kiểm hàng.
+              Hàng đổi đắt hơn: bạn trả thêm phần chênh; rẻ hơn: shop hoàn lại phần chênh. Số tiền chốt sau khi kiểm
+              hàng.
             </p>
           </div>
         ) : null}
@@ -206,16 +203,21 @@ export function AfterSaleRequestForm({ orderId, orderItemId }: { orderId: number
           ))}
         </fieldset>
 
-        {needsAddress ? (
+        {address.needed ? (
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider">{addressTitle} *</p>
+            <p className="text-xs font-semibold uppercase tracking-wider">{address.title} *</p>
             <AddressPicker selectedId={addressId} onSelect={(address) => setAddressId(address.addressID)} />
           </div>
         ) : null}
 
         {type === AfterSaleType.Return && customerPaid && method === ReturnMethod.Carrier ? (
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={payDifference} onChange={(e) => setPayDifference(e.target.checked)} />
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={payDifference}
+              onChange={(e) => setPayDifference(e.target.checked)}
+            />
             <span>Nếu phí gửi trả cao hơn tiền được hoàn, tôi đồng ý trả trước phần chênh để hãng tới lấy hàng.</span>
           </label>
         ) : null}
@@ -276,7 +278,9 @@ function Choice({
       className={cn(
         "rounded-xl border px-4 py-3 text-left text-sm transition-colors",
         block ? "block w-full" : "flex-1",
-        selected ? "border-ink bg-ink text-ink-foreground [&_.text-muted-foreground]:text-ink-foreground/70" : "border-border hover:bg-muted",
+        selected
+          ? "border-ink bg-ink text-ink-foreground [&_.text-muted-foreground]:text-ink-foreground/70"
+          : "border-border hover:bg-muted",
       )}
     >
       {children}
