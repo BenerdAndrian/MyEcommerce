@@ -536,4 +536,18 @@ public class WarehousePackingController : ControllerBase
 
         return Ok(result);
     }
+
+    // Hủy nhãn khi hãng chưa lấy hàng (đặt nhầm, hãng không có tài xế, đổi hãng): kiện về "đã đóng gói" để mua lại
+    [HttpPost("shipments/{shipmentId:int}/void-label")]
+    public async Task<IActionResult> VoidLabel(
+        int orderId,
+        int warehouseId,
+        int shipmentId,
+        CancellationToken cancellationToken)
+    {
+        await _packingService.EnsureShipmentScopeAsync(
+            orderId, warehouseId, shipmentId, cancellationToken);
+
+        return Ok(await _packingService.VoidLabelAsync(shipmentId, cancellationToken));
+    }
 }

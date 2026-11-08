@@ -309,7 +309,7 @@ function ShipmentCard({
           </div>
         ) : null}
 
-        <ShipmentLabelPanel shipmentId={shipmentId} shipment={data} pending={pending} run={run} />
+        <ShipmentLabelPanel shipmentId={shipmentId} shipment={data} pending={pending} run={run} allowVoid />
       </CardContent>
     </Card>
   );

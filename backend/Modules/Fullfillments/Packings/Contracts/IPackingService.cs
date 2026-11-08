@@ -139,6 +139,12 @@ public interface IPackingService
     Task<ShipmentManagementModelData> ReconcileLabelPurchaseAsync(
         int shipmentId,
         CancellationToken cancellationToken);
+
+    // Hủy nhãn đã mua khi hãng chưa lấy hàng (đặt nhầm, hãng không có tài xế, đổi hãng): hủy ở hãng rồi kiện về
+    // "đã đóng gói" để báo giá / mua lại. Hãng từ chối hủy → 400, không đổi gì.
+    Task<ShipmentManagementModelData> VoidLabelAsync(
+        int shipmentId,
+        CancellationToken cancellationToken);
     Task<List<ShipmentReplacementDto>> GetShipmentsNeedReplacementAsync(
         int warehouseId,
         CancellationToken cancellationToken);

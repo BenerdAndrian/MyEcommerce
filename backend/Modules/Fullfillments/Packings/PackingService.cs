@@ -45,6 +45,8 @@ public partial class PackingService : IPackingService
     // COD (design/cod.md): số tiền thu hộ của kiện + hãng nào thu hộ được
     private readonly ICodAmounts _codAmounts;
     private readonly ICodAvailabilityPolicy _codPolicy;
+    // Hủy nhãn ở hãng (dùng chung với after-sale / yêu cầu hủy đơn)
+    private readonly IShipmentLabelVoidService _labelVoider;
 
     public PackingService(
         IPackingRepository packingRepository,
@@ -70,8 +72,10 @@ public partial class PackingService : IPackingService
         IStorePickupLifecycle storePickupLifecycle,
         IEnumerable<IAfterSaleLabelPurchaseGuard> labelGuards,
         ICodAmounts codAmounts,
-        ICodAvailabilityPolicy codPolicy)
+        ICodAvailabilityPolicy codPolicy,
+        IShipmentLabelVoidService labelVoider)
     {
+        _labelVoider = labelVoider;
         _labelGuards = labelGuards;
         _codAmounts = codAmounts;
         _codPolicy = codPolicy;

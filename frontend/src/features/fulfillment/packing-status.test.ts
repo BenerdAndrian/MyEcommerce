@@ -3,6 +3,7 @@ import {
   ALL_WAREHOUSE_STATUSES,
   LabelStatus,
   canBuyLabel,
+  canVoidLabel,
   itemScanLabel,
   parcelScanBadge,
   queueQuery,
@@ -65,5 +66,13 @@ describe("packing scan display", () => {
     expect(parcelScanBadge({ scanComplete: false, items: [item(10, 0)] }, true)?.label).toBe("Chưa quét");
     expect(parcelScanBadge({ scanComplete: false, items: [item(10, 2), item(1, 0)] }, false)?.label).toBe("Đang quét");
     expect(parcelScanBadge({ scanComplete: true, items: [item(1, 1)] }, false)?.tone).toBe("success");
+  });
+});
+
+describe("canVoidLabel", () => {
+  it("only a purchased label can be voided (carrier pickup is checked by the backend)", () => {
+    expect(canVoidLabel({ labelPurchaseStatus: LabelStatus.Purchased })).toBe(true);
+    for (const status of [LabelStatus.NotPurchased, LabelStatus.Voided, LabelStatus.InProgress, LabelStatus.Failed])
+      expect(canVoidLabel({ labelPurchaseStatus: status })).toBe(false);
   });
 });

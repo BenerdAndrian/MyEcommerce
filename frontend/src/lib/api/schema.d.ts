@@ -1870,6 +1870,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/Auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RefreshSessionRequestDto"];
+                    "text/json": components["schemas"]["RefreshSessionRequestDto"];
+                    "application/*+json": components["schemas"]["RefreshSessionRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/Auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RefreshSessionRequestDto"];
+                    "text/json": components["schemas"]["RefreshSessionRequestDto"];
+                    "application/*+json": components["schemas"]["RefreshSessionRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/Auth/register": {
         parameters: {
             query?: never;
@@ -9648,6 +9726,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/webhooks/lalamove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/Location/countries": {
         parameters: {
             query?: never;
@@ -12631,47 +12742,6 @@ export interface paths {
                     "application/json": components["schemas"]["CompletePaymentRefundDto"];
                     "text/json": components["schemas"]["CompletePaymentRefundDto"];
                     "application/*+json": components["schemas"]["CompletePaymentRefundDto"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/payment-refunds/{refundId}/fail": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    refundId: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["FailPaymentRefundDto"];
-                    "text/json": components["schemas"]["FailPaymentRefundDto"];
-                    "application/*+json": components["schemas"]["FailPaymentRefundDto"];
                 };
             };
             responses: {
@@ -26830,6 +26900,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments/{shipmentId}/void-label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: number;
+                    warehouseId: number;
+                    shipmentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/warehouse-staff": {
         parameters: {
             query?: never;
@@ -28173,10 +28280,6 @@ export interface components {
             extraDays?: number;
             note: string;
         };
-        FailPaymentRefundDto: {
-            reason?: string | null;
-            providerReference?: string | null;
-        };
         /**
          * Format: int32
          * @enum {integer}
@@ -29502,6 +29605,9 @@ export interface components {
         RecordStocktakeCountsDto: {
             lines?: components["schemas"]["StocktakeCountDto"][] | null;
         };
+        RefreshSessionRequestDto: {
+            refreshToken?: string | null;
+        };
         RefundRecipientRequest: {
             bankName?: string | null;
             accountNumber?: string | null;
@@ -29753,6 +29859,7 @@ export interface components {
             providerCode?: string | null;
             method?: components["schemas"]["ShippingMethodType"];
             service?: string | null;
+            serviceCode?: string | null;
             carrier?: string | null;
             /** Format: double */
             rate?: number;

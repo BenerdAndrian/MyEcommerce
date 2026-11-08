@@ -7,22 +7,25 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { formatMoney } from "@/lib/format";
 import type { PackingAction, Rate, ShipmentManagement } from "./packing-api";
-import { LabelStatus, canBuyLabel, uniqueRates } from "./packing-status";
+import { LabelStatus, canBuyLabel, canVoidLabel, uniqueRates } from "./packing-status";
 
 export type PackingRun = (action: PackingAction, done?: string) => Promise<ShipmentManagement | void | false>;
 
 // Lấy giá → chọn giá → mua nhãn (tạo vận đơn thật ở hãng, có phí) và đối soát khi lần mua trước chưa rõ kết quả.
 // Dùng chung cho kiện giao của đơn (trang đóng gói) và kiện của đổi / trả (cùng endpoint packing theo shipmentId).
+// allowVoid: nút hủy nhãn (chỉ trang đóng gói đơn; đổi / trả có thao tác hủy riêng).
 export function ShipmentLabelPanel({
   shipmentId,
   shipment,
   pending,
   run,
+  allowVoid = false,
 }: {
   shipmentId: number;
   shipment: { packingStatus: number; labelPurchaseStatus: number };
   pending: boolean;
   run: PackingRun;
+  allowVoid?: boolean;
 }) {
   const [rates, setRates] = useState<ShipmentManagement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -76,6 +79,22 @@ export function ShipmentLabelPanel({
               Mua nhãn
             </ConfirmButton>
           ) : null}
+        </div>
+      ) : null}
+
+      {allowVoid && canVoidLabel(shipment) ? (
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+          <p className="text-sm text-muted-foreground">Hãng chưa lấy hàng? Hủy nhãn để đặt lại hoặc đổi hãng.</p>
+          <ConfirmButton
+            size="md"
+            confirmLabel="Hủy nhãn ở hãng (kiện về đã đóng gói)"
+            loading={pending}
+            onConfirm={async () => {
+              await run({ kind: "voidLabel", shipmentId }, "Đã hủy nhãn.");
+            }}
+          >
+            Hủy nhãn
+          </ConfirmButton>
         </div>
       ) : null}
 

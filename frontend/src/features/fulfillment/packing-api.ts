@@ -268,7 +268,9 @@ export type PackingAction =
   | { kind: "selectRate"; shipmentId: number; rateId: string }
   // Mua nhãn = tạo vận đơn thật ở hãng (tốn phí); đối soát = hỏi lại hãng khi lần mua trước chưa rõ kết quả
   | { kind: "buyLabel"; shipmentId: number; rateId: string }
-  | { kind: "reconcile"; shipmentId: number };
+  | { kind: "reconcile"; shipmentId: number }
+  // Hủy nhãn khi hãng chưa lấy hàng (đặt nhầm, hãng không có tài xế, đổi hãng): kiện về "đã đóng gói" để mua lại
+  | { kind: "voidLabel"; shipmentId: number };
 
 export function usePackingAction(orderId: number, warehouseId: number) {
   const queryClient = useQueryClient();
@@ -369,6 +371,12 @@ export function usePackingAction(orderId: number, warehouseId: number) {
         case "reconcile":
           return (
             await api.POST(`${prefix}/{shipmentId}/reconcile-label`, {
+              params: { path: { ...base, shipmentId: action.shipmentId } },
+            })
+          ).data as unknown as ShipmentManagement;
+        case "voidLabel":
+          return (
+            await api.POST(`${prefix}/{shipmentId}/void-label`, {
               params: { path: { ...base, shipmentId: action.shipmentId } },
             })
           ).data as unknown as ShipmentManagement;

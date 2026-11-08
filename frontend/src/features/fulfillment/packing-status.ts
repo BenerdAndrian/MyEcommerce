@@ -92,6 +92,11 @@ export function shipmentEditable(shipment: { packingStatus: number; labelPurchas
   );
 }
 
+// Hủy nhãn (đơn hàng, màn đóng gói): khi nhãn đã mua; backend chặn nếu hãng đã lấy hàng hoặc hãng từ chối hủy
+export function canVoidLabel(shipment: { labelPurchaseStatus: number }): boolean {
+  return shipment.labelPurchaseStatus === LabelStatus.Purchased;
+}
+
 // Mua nhãn được khi đã xác nhận đóng gói và chưa có nhãn (hoặc nhãn cũ đã hủy / lỗi / cần thay)
 export function canBuyLabel(shipment: { packingStatus: number; labelPurchaseStatus: number }): boolean {
   return (

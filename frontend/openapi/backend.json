@@ -1781,6 +1781,68 @@
         }
       }
     },
+    "/api/Auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshSessionRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshSessionRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshSessionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshSessionRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshSessionRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshSessionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/Auth/register": {
       "post": {
         "tags": [
@@ -9218,6 +9280,18 @@
         }
       }
     },
+    "/api/webhooks/lalamove": {
+      "post": {
+        "tags": [
+          "LalamoveWebhook"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/Location/countries": {
       "get": {
         "tags": [
@@ -11990,48 +12064,6 @@
             "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/CompletePaymentRefundDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/admin/payment-refunds/{refundId}/fail": {
-      "post": {
-        "tags": [
-          "PaymentRefund"
-        ],
-        "parameters": [
-          {
-            "name": "refundId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FailPaymentRefundDto"
-              }
-            },
-            "text/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FailPaymentRefundDto"
-              }
-            },
-            "application/*+json": {
-              "schema": {
-                "$ref": "#/components/schemas/FailPaymentRefundDto"
               }
             }
           }
@@ -25662,6 +25694,47 @@
         }
       }
     },
+    "/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments/{shipmentId}/void-label": {
+      "post": {
+        "tags": [
+          "WarehousePacking"
+        ],
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "shipmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/admin/warehouse-staff": {
       "get": {
         "tags": [
@@ -29087,24 +29160,6 @@
             "maxLength": 500,
             "minLength": 3,
             "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
-      "FailPaymentRefundDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "maxLength": 500,
-            "minLength": 0,
-            "type": "string",
-            "nullable": true
-          },
-          "providerReference": {
-            "maxLength": 100,
-            "minLength": 0,
-            "type": "string",
-            "nullable": true
           }
         },
         "additionalProperties": false
@@ -33066,6 +33121,16 @@
         },
         "additionalProperties": false
       },
+      "RefreshSessionRequestDto": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "RefundRecipientRequest": {
         "type": "object",
         "properties": {
@@ -33866,6 +33931,10 @@
             "$ref": "#/components/schemas/ShippingMethodType"
           },
           "service": {
+            "type": "string",
+            "nullable": true
+          },
+          "serviceCode": {
             "type": "string",
             "nullable": true
           },
@@ -35589,6 +35658,9 @@
     },
     {
       "name": "Kitchen"
+    },
+    {
+      "name": "LalamoveWebhook"
     },
     {
       "name": "Location"
