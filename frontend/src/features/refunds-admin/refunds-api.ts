@@ -89,7 +89,6 @@ export type RefundAction =
   | { kind: "submit" }
   | { kind: "reconcile" }
   | { kind: "complete"; providerReference: string; note: string | null }
-  | { kind: "fail"; reason: string }
   | { kind: "cancel"; note: string };
 
 // Gửi cổng / đối soát gọi VNPay thật (sandbox ở dev); xác nhận hoàn tất cần mã tham chiếu của giao dịch hoàn
@@ -112,11 +111,6 @@ export function useRefundAction(refundId: number) {
           return void (await api.POST("/api/admin/payment-refunds/{refundId}/complete", {
             params: { path },
             body: { providerReference: action.providerReference, note: action.note },
-          }));
-        case "fail":
-          return void (await api.POST("/api/admin/payment-refunds/{refundId}/fail", {
-            params: { path },
-            body: { reason: action.reason },
           }));
         case "cancel":
           return void (await api.POST("/api/admin/payment-refunds/{refundId}/cancel", {

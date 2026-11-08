@@ -20,12 +20,14 @@ public class RefundInputLimitsHttpTests
             new { providerReference = tooLongReference })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await app.Http.PostAsJsonAsync("/api/admin/payment-refunds/999999/complete",
             new { providerReference = "FT1", note = tooLongNote })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await app.Http.PostAsJsonAsync("/api/admin/payment-refunds/999999/fail",
-            new { reason = tooLongNote })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await app.Http.PostAsJsonAsync("/api/admin/payment-refunds/999999/cancel",
             new { note = tooLongNote })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await app.Http.PostAsJsonAsync("/api/admin/payment-refunds/999999/approve",
             new { note = tooLongNote })).StatusCode);
+
+        // Đánh thất bại tay đã bỏ (2026-11-08): route không còn
+        Assert.Equal(HttpStatusCode.NotFound, (await app.Http.PostAsJsonAsync("/api/admin/payment-refunds/999999/fail",
+            new { reason = "x" })).StatusCode);
 
         // Độ dài hợp lệ → qua binding, tới service: khoản không tồn tại → 404
         Assert.Equal(HttpStatusCode.NotFound, (await app.Http.PostAsJsonAsync("/api/admin/payment-refunds/999999/complete",

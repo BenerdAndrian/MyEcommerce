@@ -75,14 +75,6 @@ public class PaymentRefundNoteDto
     public string? Note { get; set; }
 }
 
-public class FailPaymentRefundDto
-{
-    [System.ComponentModel.DataAnnotations.StringLength(500)]
-    public string Reason { get; set; } = string.Empty;
-    [System.ComponentModel.DataAnnotations.StringLength(100)]
-    public string? ProviderReference { get; set; }
-}
-
 public interface IPaymentRefundService
 {
     // Thêm nghĩa vụ hoàn tiền vào unit of work hiện tại (caller SaveChanges). false = đã có (idempotent).
@@ -156,7 +148,6 @@ public interface IPaymentRefundService
     Task<PaymentRefundDto> ApproveAsync(int refundId, string? note, CancellationToken cancellationToken = default);
     // Xác nhận tiền đã hoàn (mã tham chiếu bắt buộc) → Completed
     Task<PaymentRefundDto> CompleteAsync(int refundId, CompletePaymentRefundDto dto, CancellationToken cancellationToken = default);
-    Task<PaymentRefundDto> FailAsync(int refundId, FailPaymentRefundDto dto, CancellationToken cancellationToken = default);
     Task<PaymentRefundDto> CancelAsync(int refundId, string? note, CancellationToken cancellationToken = default);
 
     // Gửi ĐÚNG 1 lệnh hoàn qua API provider cho nghĩa vụ đã duyệt: giành quyền gửi (Approved →
@@ -778,32 +769,6 @@ public class PaymentRefundService : IPaymentRefundService
         refund.CompletedByUserId = ActorUserId();
 
         await ApplyPaymentRefundStatusAsync(refund);
-
-        await SaveAsync(cancellationToken);
-        return ToDto(refund);
-    }
-
-    public async Task<PaymentRefundDto> FailAsync(int refundId, FailPaymentRefundDto dto, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(dto.Reason))
-            throw new BadRequestException("Phải nhập lý do thất bại.");
-
-        var refund = await GetForUpdateAsync(refundId);
-        var now = Now();
-
-        // Lệnh đã gửi cổng mà chưa có kết quả: đánh Failed tay rồi duyệt lại sẽ gửi lệnh thứ 2 trong khi
-        // lệnh đầu có thể đã hoàn tiền → chỉ kết quả của cổng (gửi/đối soát) mới được kết luận thất bại
-        if (refund.ProviderRequestId != null &&
-            refund.Status is PaymentRefundStatus.SubmittedToProvider or PaymentRefundStatus.ProviderAccepted)
-        {
-            throw new ConflictException(
-                "Lệnh hoàn đã gửi cổng thanh toán chưa có kết quả: chỉ đối soát với cổng, không đánh thất bại thủ công.");
-        }
-
-        await TransitionAsync(refund, PaymentRefundStatus.Failed, $"refund:{refund.Id}:failed:{now.Ticks}", now, dto.Reason, dto.ProviderReference);
-
-        refund.FailedAt = now;
-        refund.FailureReason = dto.Reason.Trim();
 
         await SaveAsync(cancellationToken);
         return ToDto(refund);

@@ -63,7 +63,7 @@ export function refundTab(key: string | null) {
 
 export const REFUND_NOTE_MAX = 500;
 
-// Nút theo trạng thái. Đã gửi cổng mà chưa có kết quả: chỉ đối soát (không đánh thất bại tay → tránh hoàn hai lần).
+// Nút theo trạng thái. Đã gửi cổng mà chưa có kết quả: chỉ đối soát (không có thao tác đánh thất bại tay → tránh hoàn hai lần).
 export function refundActions(refund: { status: number; providerRequestId: string | null }) {
   const s = refund.status;
   const awaitingProvider = refund.providerRequestId !== null && (s === RefundStatus.SubmittedToProvider || s === RefundStatus.ProviderAccepted);
@@ -73,7 +73,6 @@ export function refundActions(refund: { status: number; providerRequestId: strin
     complete:
       s === RefundStatus.Approved || s === RefundStatus.SubmittedToProvider || s === RefundStatus.ProviderAccepted,
     reconcile: awaitingProvider,
-    fail: (s === RefundStatus.SubmittedToProvider || s === RefundStatus.ProviderAccepted) && !awaitingProvider,
     cancel: s === RefundStatus.Pending || s === RefundStatus.Approved || s === RefundStatus.Failed,
   };
 }

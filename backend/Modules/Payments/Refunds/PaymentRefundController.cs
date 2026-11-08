@@ -59,15 +59,6 @@ public class PaymentRefundController : ControllerBase
         return Ok(await _paymentRefundService.CompleteAsync(refundId, dto, cancellationToken));
     }
 
-    [HttpPost("{refundId:int}/fail")]
-    public async Task<IActionResult> Fail(
-        int refundId,
-        [FromBody] FailPaymentRefundDto dto,
-        CancellationToken cancellationToken)
-    {
-        return Ok(await _paymentRefundService.FailAsync(refundId, dto, cancellationToken));
-    }
-
     // Gửi đúng 1 lệnh hoàn qua API cổng (VNPay) cho nghĩa vụ đã duyệt. Kết quả chưa rõ → giữ
     // SubmittedToProvider và đối soát (worker / reconcile), không bao giờ tự gửi lại.
     [HttpPost("{refundId:int}/submit")]

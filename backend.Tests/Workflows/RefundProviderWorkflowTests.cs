@@ -209,10 +209,8 @@ public class RefundProviderWorkflowTests
         Assert.NotNull(submitted.NextProviderCheckAt);
         Assert.Equal(PaymentStatus.Paid, (await PaymentAsync(paid)).Payment.PaymentStatus);
 
-        // Không gửi lại, không đánh thất bại tay (sẽ mở đường gửi lệnh thứ 2)
+        // Không gửi lại, không hủy (sẽ mở đường gửi lệnh thứ 2); không có thao tác đánh thất bại tay
         await Assert.ThrowsAsync<ConflictException>(() => paid.App.RunAsync(sp => Refunds(sp).SubmitToProviderAsync(paid.RefundId)));
-        await Assert.ThrowsAsync<ConflictException>(() => paid.App.RunAsync(sp =>
-            Refunds(sp).FailAsync(paid.RefundId, new FailPaymentRefundDto { Reason = "timeout" })));
         await Assert.ThrowsAsync<ConflictException>(() => paid.App.RunAsync(sp => Refunds(sp).CancelAsync(paid.RefundId, "nhầm")));
 
         // Đối soát chỉ dùng QueryDR: VNPay báo đã hoàn toàn phần đúng số tiền → Completed

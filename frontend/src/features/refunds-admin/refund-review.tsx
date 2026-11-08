@@ -104,7 +104,7 @@ export function RefundCards({ refunds, showOrder = true }: { refunds: AdminRefun
   );
 }
 
-type Form = "approve" | "complete" | "fail" | "cancel" | null;
+type Form = "approve" | "complete" | "cancel" | null;
 
 function RefundCard({ refund, showOrder }: { refund: AdminRefund; showOrder: boolean }) {
   const action = useRefundAction(refund.id);
@@ -212,11 +212,6 @@ function RefundCard({ refund, showOrder }: { refund: AdminRefund; showOrder: boo
               Đối soát với cổng
             </Button>
           ) : null}
-          {actions.fail ? (
-            <Button variant="ghost" onClick={() => setForm("fail")}>
-              Đánh thất bại
-            </Button>
-          ) : null}
           {actions.cancel ? (
             <Button variant="ghost" onClick={() => setForm("cancel")}>
               Hủy khoản hoàn
@@ -245,18 +240,6 @@ function RefundCard({ refund, showOrder }: { refund: AdminRefund; showOrder: boo
             onSubmit={(reference, note) =>
               run({ kind: "complete", providerReference: reference, note: note || null }, "Đã xác nhận hoàn tiền.")
             }
-          />
-        ) : null}
-        {form === "fail" ? (
-          <TextForm
-            title="Đánh dấu thất bại (có thể duyệt lại sau)"
-            label="Lý do"
-            submit="Đánh thất bại"
-            danger
-            required
-            pending={action.isPending}
-            onCancel={() => setForm(null)}
-            onSubmit={(text) => run({ kind: "fail", reason: text }, "Đã ghi thất bại.")}
           />
         ) : null}
         {form === "cancel" ? (
