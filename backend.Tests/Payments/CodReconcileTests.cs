@@ -1,6 +1,8 @@
 using backend.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace backend.Tests.Payments;
 
@@ -12,8 +14,14 @@ public class CodReconcileTests
     internal sealed class FakeCodSource : ICarrierCodSource
     {
         public CarrierCodStatus? Status { get; set; }
+        public Exception? Fail { get; set; }
+        public int Calls { get; private set; }
         public string ProviderCode => "EasyPost";
-        public Task<CarrierCodStatus?> GetAsync(string trackingNumber, int warehouseId, CancellationToken cancellationToken) => Task.FromResult(Status);
+        public Task<CarrierCodStatus?> GetAsync(string trackingNumber, int warehouseId, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Fail != null ? Task.FromException<CarrierCodStatus?>(Fail) : Task.FromResult(Status);
+        }
     }
 
     private static ICodReconcileService Reconcile(IServiceProvider sp) => sp.GetRequiredService<ICodReconcileService>();
@@ -110,5 +118,64 @@ public class CodReconcileTests
         Assert.True(CodReconcileRules.FullyTransferred([(100m, DateTime.UtcNow), (null, null), (0m, null)]));
         Assert.False(CodReconcileRules.FullyTransferred([(100m, DateTime.UtcNow), (50m, null)]));
         Assert.False(CodReconcileRules.FullyTransferred([(null, null)]));
+    }
+
+    // Một lượt của worker: lỗi hãng không làm hỏng lượt (đơn chưa trả, lượt sau hỏi lại); hãng không trả lời → hẹn hỏi lại
+    // sau RecheckHours; con trỏ đi tiếp khi lô đầy, về 0 khi hết; tiền về → đơn đã thanh toán
+    [Fact]
+    public async Task Worker_pass_survives_carrier_errors_reschedules_silent_carriers_and_pages_with_a_cursor()
+    {
+        var (app, source, orderId, _, parcels) = await DeliveredCodOrderAsync();
+        await using var _ = app;
+        await using var scope = app.CreateScope();
+        var worker = new CodReconcileWorker(scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new CodReconcileOptions { BatchSize = 1, RecheckHours = 12 }), TimeProvider.System, NullLogger<CodReconcileWorker>.Instance);
+        var parcelAmount = (await StateAsync(app, orderId)).Parcels.Single().CodAmount!.Value;
+
+        // Hãng lỗi: lượt chạy xong không ném lỗi, lô đầy (1/1) → con trỏ = kiện vừa xét; từ con trỏ đó không còn gì → về 0
+        source.Fail = new HttpRequestException("GHN 502");
+        Assert.Equal(parcels[0], await worker.RunOnceAsync(0, default));
+        Assert.Equal(0, await worker.RunOnceAsync(parcels[0], default));
+        Assert.Equal(PaymentStatus.Pending, (await StateAsync(app, orderId)).Payment.PaymentStatus);
+
+        // Lỗi không đặt lịch hỏi lại → lượt kế hỏi ngay; hãng không trả lời (null) → hẹn sau 12 giờ, lượt kế không hỏi
+        source.Fail = null;
+        source.Status = null;
+        var calls = source.Calls;
+        await worker.RunOnceAsync(0, default);
+        Assert.Equal(calls + 1, source.Calls);
+        Assert.True((await StateAsync(app, orderId)).Parcels.Single().CodNextCheckAt > DateTime.UtcNow.AddHours(11));
+        await worker.RunOnceAsync(0, default);
+        Assert.Equal(calls + 1, source.Calls);
+
+        // Tới hạn + tiền đã về → đơn đã thanh toán qua lượt worker
+        await using (var db = app.CreateDbContext())
+        {
+            var parcel = await db.Set<Parcel>().SingleAsync(x => x.Id == parcels[0]);
+            parcel.CodNextCheckAt = DateTime.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+        }
+        source.Status = new CarrierCodStatus(parcelAmount, true, DateTime.UtcNow, true, DateTime.UtcNow);
+        await worker.RunOnceAsync(0, default);
+        var state = await StateAsync(app, orderId);
+        Assert.Equal((PaymentStatus.Paid, PaymentStatus.Paid, 1), (state.Payment.PaymentStatus, state.Order.PaymentStatus, state.Transactions));
+    }
+
+    // Kiện chưa giao xong (chưa có tiền thu hộ): Admin không xác nhận tay được, đơn giữ nguyên chưa trả
+    [Fact]
+    public async Task Manual_confirm_is_refused_before_the_parcel_is_delivered()
+    {
+        await using var app = await CodWorkflowTests.CodAppAsync();
+        var (orderId, _, _) = await CodWorkflowTests.LabelledCodOrderAsync(app);
+        int parcelId;
+        await using (var db = app.CreateDbContext())
+            parcelId = await db.Set<Parcel>().Where(x => x.CodAmount > 0).Select(x => x.Id).SingleAsync();
+
+        app.ActAs(1, "Admin");
+        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Reconcile(sp).ConfirmManuallyAsync(parcelId,
+            new CodManualConfirmRequest { Amount = 100_000, Reference = "GHN-PHIEN-9", Reason = "Bấm nhầm trước khi giao xong" }, default)));
+        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Reconcile(sp).ConfirmManuallyAsync(999_999,
+            new CodManualConfirmRequest { Amount = 100_000, Reference = "GHN-PHIEN-9", Reason = "Kiện không tồn tại trong hệ thống" }, default)));
+        Assert.Equal(PaymentStatus.Pending, (await StateAsync(app, orderId)).Payment.PaymentStatus);
     }
 }

@@ -477,4 +477,24 @@ public class RefundProviderWorkflowTests
         Assert.Single(Sent(paid.App, "querydr"));
         Assert.Equal(0, await Worker(DateTime.UtcNow.AddDays(1)).RunOnceAsync(default));   // xong rồi: không còn trong hàng đợi
     }
+
+    // Mất kết nối khi gửi lệnh hoàn / khi đối soát: kết quả chưa rõ → giữ "đã gửi cổng" (không bao giờ thành thất bại),
+    // không gửi lại, không hủy; đối soát lỗi không đổi gì
+    [Fact]
+    public async Task Network_errors_while_submitting_or_reconciling_never_fail_or_resend_the_refund()
+    {
+        var paid = await PaidAndCancelledAsync();
+        await using var __ = paid.App;
+        Reply(paid.App, _ => throw new HttpRequestException("connection reset"), _ => throw new HttpRequestException("timeout"));
+
+        var submitted = await paid.App.RunAsync(sp => Refunds(sp).SubmitToProviderAsync(paid.RefundId));
+        Assert.Equal(PaymentRefundStatus.SubmittedToProvider, submitted.Status);
+        Assert.NotNull(submitted.ProviderRequestId);
+        await Assert.ThrowsAsync<ConflictException>(() => paid.App.RunAsync(sp => Refunds(sp).CancelAsync(paid.RefundId, "mất kết nối")));
+
+        var checkedOnce = await paid.App.RunAsync(sp => Refunds(sp).ReconcileWithProviderAsync(paid.RefundId));
+        Assert.Equal((PaymentRefundStatus.SubmittedToProvider, submitted.ProviderRequestId), (checkedOnce.Status, checkedOnce.ProviderRequestId));
+        Assert.Single(Sent(paid.App, "refund"));
+        Assert.Equal(PaymentStatus.Paid, (await PaymentAsync(paid)).Payment.PaymentStatus);
+    }
 }
