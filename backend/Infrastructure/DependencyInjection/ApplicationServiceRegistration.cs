@@ -28,37 +28,10 @@ public static class ApplicationServiceRegistration
         // trùng nhờ token/khóa nhưng sẽ gọi cổng/provider trùng lặp.
         var workersEnabled = configuration.GetValue("BackgroundWorkers:Enabled", true);
 
-        //config easyPost api call
-        services.AddHttpClient<EasyPostProvider>(client =>
-        {
-            client.BaseAddress = new Uri("https://api.easypost.com/v2/");
-
-            // EasyPost dùng Basic auth với API key làm username; key lấy từ
-            // configuration/user-secrets ("EasyPost:ApiKey"), không commit vào repo
-            var easyPostApiKey = configuration["EasyPost:ApiKey"];
-
-            if (!string.IsNullOrWhiteSpace(easyPostApiKey))
-            {
-                client.DefaultRequestHeaders.Authorization =
-                    new System.Net.Http.Headers.AuthenticationHeaderValue(
-                        "Basic",
-                        Convert.ToBase64String(Encoding.UTF8.GetBytes(easyPostApiKey + ":")));
-            }
-        });
-
-        // GHN (nội địa VN). Token/ShopId/WebhookToken từ user-secrets section "GHN"; mặc định staging.
-        // Header Token/ShopId gắn theo từng request (ShopId theo kho), không đặt ở DefaultRequestHeaders.
-        services.Configure<GhnOptions>(configuration.GetSection(GhnOptions.SectionName));
-        services.AddHttpClient<GhnProvider>((sp, client) =>
-        {
-            var ghn = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<GhnOptions>>().Value;
-
-            if (Uri.TryCreate(ghn.BaseUrl, UriKind.Absolute, out var baseUri))
-                client.BaseAddress = baseUri;
-
-            // Không retry tự động: tạo đơn có client_order_code nên retry an toàn chỉ khi có chủ đích
-            client.Timeout = TimeSpan.FromSeconds(Math.Clamp(ghn.TimeoutSeconds, 5, 100));
-        });
+        // Nhà vận chuyển: mỗi hãng một thư mục + một hàm đăng ký (adapter, nguồn tracking / COD, webhook). Thứ tự = thứ tự báo giá.
+        services.AddEasyPostCarrier(configuration);
+        services.AddGhnCarrier(configuration);
+        services.AddScoped<ICarrierShopAccounts, CarrierShopAccounts>();
 
         //add context for taking out current user
         services.AddHttpContextAccessor();
@@ -443,10 +416,6 @@ public static class ApplicationServiceRegistration
         services.AddScoped<ICheckoutCalculationService, CheckoutCalculationService>();
 
         // Shipping
-        services.AddScoped<IShippingProvider>(sp => sp.GetRequiredService<EasyPostProvider>());
-        services.AddScoped<IShippingProvider>(sp => sp.GetRequiredService<GhnProvider>());
-        // DF1: GHN hỗ trợ giao lại / cho hoàn khi giao thất bại
-        services.AddScoped<ICarrierFailedDeliveryActions>(sp => sp.GetRequiredService<GhnProvider>());
         services.AddScoped<IShippingProviderFactory, ShippingProviderFactory>();
         services.AddScoped<IShippingProviderAvailability, ShippingProviderAvailability>();
         services.AddScoped<IShippingRateService, ShippingRateService>();
@@ -507,12 +476,10 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IShipmentTrackingService, ShipmentTrackingService>();
         // Đối soát tracking định kỳ khi webhook bị mất (chỉ đọc ở carrier; Tracking:Reconcile:Enabled, mặc định tắt)
         services.Configure<TrackingReconcileOptions>(configuration.GetSection(TrackingReconcileOptions.SectionName));
-        services.AddScoped<ICarrierTrackingSource, GhnTrackingSource>();
         services.AddScoped<ITrackingReconcileService, TrackingReconcileService>();
         if (workersEnabled) services.AddHostedService<TrackingReconcileWorker>();
         // COD: đối soát tiền hãng thu hộ chuyển về (chỉ đọc ở hãng; Payments:Cod:Reconcile)
         services.Configure<CodReconcileOptions>(configuration.GetSection(CodReconcileOptions.SectionName));
-        services.AddScoped<ICarrierCodSource, GhnCodSource>();
         services.AddScoped<ICodReconcileService, CodReconcileService>();
         if (workersEnabled) services.AddHostedService<CodReconcileWorker>();
         // Label quá hạn mà hãng chưa lấy hàng → báo kho + Admin (BusinessSettings Shipping.PickupDelayAlertHours, 0 = tắt)

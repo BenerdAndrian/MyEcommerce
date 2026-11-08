@@ -2,10 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ef;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 // Webhook trạng thái đơn của GHN (tài liệu "Order Status Callback", 2026-10-14). GHN KHÔNG ký payload;
@@ -21,20 +19,20 @@ public class GhnWebhookController : ControllerBase
 {
     private readonly IShipmentTrackingService _shipmentTrackingService;
     private readonly GhnProvider _ghnProvider;
-    private readonly StoreDbContext _db;
+    private readonly ICarrierShopAccounts _shops;
     private readonly GhnOptions _options;
     private readonly ILogger<GhnWebhookController> _logger;
 
     public GhnWebhookController(
         IShipmentTrackingService shipmentTrackingService,
         GhnProvider ghnProvider,
-        StoreDbContext db,
+        ICarrierShopAccounts shops,
         IOptions<GhnOptions> options,
         ILogger<GhnWebhookController> logger)
     {
         _shipmentTrackingService = shipmentTrackingService;
         _ghnProvider = ghnProvider;
-        _db = db;
+        _shops = shops;
         _options = options.Value;
         _logger = logger;
     }
@@ -115,11 +113,7 @@ public class GhnWebhookController : ControllerBase
     }
 
     private async Task<bool> IsOwnShopAsync(string shopId, CancellationToken cancellationToken) =>
-        shopId == _options.ShopId ||
-        await _db.Set<WarehouseShippingProvider>().AnyAsync(x =>
-            x.ShipmentProvider.ShipmentProviderCode == GhnProvider.Code &&
-            x.ExternalShopId == shopId,
-            cancellationToken);
+        shopId == _options.ShopId || await _shops.IsWarehouseShopAsync(GhnProvider.Code, shopId, cancellationToken);
 
     internal static bool TokenMatches(string provided, string expected) =>
         !string.IsNullOrEmpty(provided) &&
@@ -134,36 +128,4 @@ public class GhnWebhookPayload
     [JsonPropertyName("Type")] public string? Type { get; set; }
     [JsonPropertyName("Status")] public string? Status { get; set; }
     [JsonPropertyName("Time")] public DateTime? Time { get; set; }
-}
-
-// Trạng thái GHN (tài liệu "Order Status Codes") → trạng thái carrier nội bộ
-public static class GhnStatusMapper
-{
-    // Cùng một cách ghi nhận cho webhook và đối soát định kỳ (TrackingReconcileService)
-    public static CarrierTrackingUpdate ToUpdate(string orderCode, string ghnStatus, ShipmentStatus status, DateTime? occurredAt) => new()
-    {
-        TrackingCode = orderCode,
-        Status = status,
-        Description = $"GHN: {ghnStatus}",
-        OccurredAt = (occurredAt ?? DateTime.UtcNow).ToUniversalTime()
-    };
-
-    public static ShipmentStatus? Map(string status) => status switch
-    {
-        "ready_to_pick" or "picking" or "money_collect_picking" => ShipmentStatus.PickUpScheduled,
-        "picked" or "storing" or "sorting" or "transporting" => ShipmentStatus.InTransit,
-        "delivering" or "money_collect_delivering" => ShipmentStatus.OutForDelivery,
-        "delivered" => ShipmentStatus.Delivered,
-        // Giao thất bại và đang hoàn về người gửi: chưa về tới kho
-        "delivery_fail" or "waiting_to_return" or "return" or "return_transporting"
-            or "return_sorting" or "returning" or "return_fail" => ShipmentStatus.DeliveryFailed,
-        "returned" => ShipmentStatus.Returned,
-        "cancel" => ShipmentStatus.Cancelled,
-        // Sự cố cần người xử lý: không đổi parcel, ghi hành trình + báo Admin / kho (ShipmentTrackingService)
-        "exception" or "lost" or "damage" or "scrap" => ShipmentStatus.Exception,
-        _ => null
-    };
-
-    public static bool NeedsManualHandling(string status) =>
-        status is "exception" or "lost" or "damage" or "scrap";
 }

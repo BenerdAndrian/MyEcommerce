@@ -25,35 +25,6 @@ public interface ICarrierTrackingSource
     Task<CarrierTrackingUpdate?> GetLatestAsync(string trackingNumber, int warehouseId, CancellationToken cancellationToken);
 }
 
-public sealed class GhnTrackingSource(GhnProvider ghn, StoreDbContext db, ILogger<GhnTrackingSource> logger) : ICarrierTrackingSource
-{
-    public string ProviderCode => GhnProvider.Code;
-
-    public async Task<CarrierTrackingUpdate?> GetLatestAsync(string trackingNumber, int warehouseId, CancellationToken cancellationToken)
-    {
-        if (!ghn.IsConfigured)
-            return null;
-
-        // Shop GHN của kho (nếu có), không thì shop mặc định GHN:ShopId
-        var shopId = await db.Set<WarehouseShippingProvider>()
-            .Where(x => x.WarehouseId == warehouseId && x.ShipmentProvider.ShipmentProviderCode == GhnProvider.Code)
-            .Select(x => x.ExternalShopId)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var detail = await ghn.GetOrderDetailAsync(trackingNumber, shopId, cancellationToken);
-        if (detail?.Status == null)
-            return null;
-
-        var status = GhnStatusMapper.Map(detail.Status);
-        if (status == null)
-            return null;
-        if (GhnStatusMapper.NeedsManualHandling(detail.Status))
-            logger.LogWarning("GHN: đơn {OrderCode} ở trạng thái {Status}, cần xử lý thủ công.", trackingNumber, detail.Status);
-
-        return GhnStatusMapper.ToUpdate(trackingNumber, detail.Status, status.Value, detail.UpdatedDate);
-    }
-}
-
 public sealed record TrackingReconcileCandidate(int ParcelProviderId, string TrackingNumber, string ProviderCode, int WarehouseId);
 
 public interface ITrackingReconcileService
@@ -72,7 +43,6 @@ public sealed class TrackingReconcileService(
     IOptions<TrackingReconcileOptions> options) : ITrackingReconcileService
 {
     // Shipment cũ không lưu provider (trước khi có GHN) = EasyPost
-    private const string LegacyProviderCode = "EasyPost";
 
     private static readonly ParcelStatus[] OpenStatuses =
         [ParcelStatus.LabelPurchased, ParcelStatus.InTransit, ParcelStatus.OutForDelivery, ParcelStatus.DeliveryFailed];
@@ -103,7 +73,7 @@ public sealed class TrackingReconcileService(
             .ToListAsync(cancellationToken);
 
         return rows
-            .Select(x => new TrackingReconcileCandidate(x.Id, x.TrackingNumber!, x.ShippingProviderCode ?? LegacyProviderCode, x.WarehouseId))
+            .Select(x => new TrackingReconcileCandidate(x.Id, x.TrackingNumber!, LegacyShippingProvider.Resolve(x.ShippingProviderCode), x.WarehouseId))
             .ToList();
     }
 

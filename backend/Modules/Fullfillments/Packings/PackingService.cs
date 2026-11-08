@@ -15,7 +15,6 @@ namespace Ecommerce.Application.Services;
 public partial class PackingService : IPackingService
 {
     // Shipment/cache cũ (trước khi rate có ProviderCode) đều qua EasyPost
-    private const string LegacyProviderCode = "EasyPost";
 
     // Đối soát mua label chỉ sau khi claim đủ cũ (lớn hơn timeout HttpClient 100s của provider)
     internal static readonly TimeSpan LabelPurchaseReconcileDelay = TimeSpan.FromMinutes(5);

@@ -29,26 +29,6 @@ public interface ICarrierCodSource
     Task<CarrierCodStatus?> GetAsync(string trackingNumber, int warehouseId, CancellationToken cancellationToken);
 }
 
-public sealed class GhnCodSource(GhnProvider ghn, StoreDbContext db) : ICarrierCodSource
-{
-    public string ProviderCode => GhnProvider.Code;
-
-    public async Task<CarrierCodStatus?> GetAsync(string trackingNumber, int warehouseId, CancellationToken cancellationToken)
-    {
-        if (!ghn.IsConfigured)
-            return null;
-        var shopId = await db.Set<WarehouseShippingProvider>()
-            .Where(x => x.WarehouseId == warehouseId && x.ShipmentProvider.ShipmentProviderCode == GhnProvider.Code)
-            .Select(x => x.ExternalShopId)
-            .FirstOrDefaultAsync(cancellationToken);
-        var detail = await ghn.GetOrderDetailAsync(trackingNumber, shopId, cancellationToken);
-        return detail == null
-            ? null
-            : new CarrierCodStatus(detail.CodAmount, detail.IsCodCollected, CodReconcileRules.CarrierDate(detail.CodCollectDate),
-                detail.IsCodTransferred, CodReconcileRules.CarrierDate(detail.CodTransferDate));
-    }
-}
-
 public static class CodReconcileRules
 {
     // GHN dùng null hoặc 0001-01-01 cho "chưa có"
@@ -129,7 +109,7 @@ public sealed class CodReconcileService(
                 x.Parcel.OrderWarehouseShipment.OrderWarehouse.WarehouseId
             })
             .ToListAsync(ct);
-        return rows.Select(x => new CodReconcileCandidate(x.ParcelId, x.TrackingNumber!, x.ShippingProviderCode ?? "EasyPost", x.WarehouseId)).ToList();
+        return rows.Select(x => new CodReconcileCandidate(x.ParcelId, x.TrackingNumber!, LegacyShippingProvider.Resolve(x.ShippingProviderCode), x.WarehouseId)).ToList();
     }
 
     public async Task<bool> ReconcileAsync(CodReconcileCandidate candidate, CancellationToken ct)

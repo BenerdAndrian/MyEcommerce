@@ -17,15 +17,18 @@ public class ShippingProviderAvailability : IShippingProviderAvailability
 {
     private readonly StoreDbContext _db;
     private readonly IEnumerable<IShippingProvider> _providers;
+    private readonly ICarrierShopAccounts _shops;
     private readonly ILogger<ShippingProviderAvailability> _logger;
 
     public ShippingProviderAvailability(
         StoreDbContext db,
         IEnumerable<IShippingProvider> providers,
+        ICarrierShopAccounts shops,
         ILogger<ShippingProviderAvailability> logger)
     {
         _db = db;
         _providers = providers;
+        _shops = shops;
         _logger = logger;
     }
 
@@ -73,14 +76,7 @@ public class ShippingProviderAvailability : IShippingProviderAvailability
         var adapter = FindAdapter(providerCode)
             ?? throw new BadRequestException($"Không có adapter cho nhà vận chuyển '{providerCode}'.");
 
-        var row = await _db.Set<WarehouseShippingProvider>()
-            .AsNoTracking()
-            .Include(x => x.ShipmentProvider)
-            .FirstOrDefaultAsync(x =>
-                x.WarehouseId == warehouseId &&
-                x.ShipmentProvider.ShipmentProviderCode == adapter.ShippingCode);
-
-        return new RouteProvider(adapter, row?.ExternalShopId);
+        return new RouteProvider(adapter, await _shops.ShopIdForWarehouseAsync(adapter.ShippingCode, warehouseId));
     }
 
     private async Task<List<WarehouseShippingProvider>> LoadEnabledAsync(int warehouseId) =>

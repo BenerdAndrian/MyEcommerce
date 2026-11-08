@@ -55,7 +55,7 @@ public static class CodEligibilityRules
             {
                 var rate = shipment.ShippingResponse.Rates.FirstOrDefault(x => x.Method == method);
                 if (rate != null)
-                    result.Add(rate.ProviderCode ?? shipment.ShippingResponse.ExternalProviderCode ?? "EasyPost");
+                    result.Add(LegacyShippingProvider.Resolve(rate.ProviderCode ?? shipment.ShippingResponse.ExternalProviderCode));
             }
         }
         return result;

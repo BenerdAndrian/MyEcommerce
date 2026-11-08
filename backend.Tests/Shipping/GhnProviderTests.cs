@@ -415,7 +415,7 @@ public class GhnProviderTests
             $$"""{ "code": 200, "message": "Success", "data": { "order_code": "L8TEST", "status": "{{ghnStatus}}", "shop_id": 111, "updated_date": "2026-10-14T03:00:00Z" } }"""));
         using var sqlite = new backend.Tests.Infrastructure.SqliteTestDb();
         await using var db = sqlite.CreateContext();
-        var source = new GhnTrackingSource(provider, db, NullLogger<GhnTrackingSource>.Instance);
+        var source = new GhnTrackingSource(provider, new CarrierShopAccounts(db), NullLogger<GhnTrackingSource>.Instance);
 
         var update = await source.GetLatestAsync("L8TEST", 1, default);
 
@@ -437,7 +437,44 @@ public class GhnProviderTests
         using var sqlite = new backend.Tests.Infrastructure.SqliteTestDb();
         await using var db = sqlite.CreateContext();
 
-        Assert.Null(await new GhnTrackingSource(provider, db, NullLogger<GhnTrackingSource>.Instance).GetLatestAsync("NOPE", 1, default));
+        Assert.Null(await new GhnTrackingSource(provider, new CarrierShopAccounts(db), NullLogger<GhnTrackingSource>.Instance).GetLatestAsync("NOPE", 1, default));
+    }
+
+    // Đối soát thu hộ đọc chi tiết đơn GHN (chỉ đọc): số tiền, đã thu / đã chuyển + ngày; GHN ghi "chưa có" bằng 0001-01-01
+    [Theory]
+    [InlineData(true, "2026-11-06T08:00:00Z", "2026-11-09T02:00:00Z")]
+    [InlineData(false, "0001-01-01T00:00:00Z", "0001-01-01T00:00:00Z")]
+    public async Task Cod_source_maps_the_order_detail_and_treats_year_one_dates_as_missing(bool transferred, string collect, string transfer)
+    {
+        var (provider, handler) = Create((_, _) => Json(
+            $$"""{ "code": 200, "message": "Success", "data": { "order_code": "LYCOD1", "status": "delivered", "shop_id": 111, "cod_amount": 1192810, "is_cod_collected": {{(transferred ? "true" : "false")}}, "cod_collect_date": "{{collect}}", "is_cod_transferred": {{(transferred ? "true" : "false")}}, "cod_transfer_date": "{{transfer}}" } }"""));
+        using var sqlite = new backend.Tests.Infrastructure.SqliteTestDb();
+        await using var db = sqlite.CreateContext();
+
+        var status = await new GhnCodSource(provider, new CarrierShopAccounts(db)).GetAsync("LYCOD1", 1, default);
+
+        Assert.NotNull(status);
+        Assert.Equal((1_192_810m, transferred, transferred), (status.Amount, status.Collected, status.Transferred));
+        Assert.Equal(transferred ? new DateTime(2026, 11, 9, 2, 0, 0, DateTimeKind.Utc) : null, status.TransferredAt?.ToUniversalTime());
+        Assert.Equal(transferred, status.CollectedAt != null);
+        var call = Assert.Single(handler.Calls);
+        Assert.Contains("v2/shipping-order/detail?order_code=LYCOD1", call.Path);
+        Assert.Equal(DefaultShop, call.ShopId);
+    }
+
+    [Fact]
+    public async Task Cod_source_returns_nothing_for_an_unknown_order_or_without_configuration()
+    {
+        var (provider, _) = Create((_, _) => Json(
+            """{ "code": 400, "message": "Lỗi gọi API: corev2_tenant_order_detail - Đơn hàng không tồn tại", "data": null }""", HttpStatusCode.BadRequest));
+        using var sqlite = new backend.Tests.Infrastructure.SqliteTestDb();
+        await using var db = sqlite.CreateContext();
+        Assert.Null(await new GhnCodSource(provider, new CarrierShopAccounts(db)).GetAsync("NOPE", 1, default));
+
+        // Thiếu token GHN: không gọi hãng, coi như chưa hỏi được (kiện được hỏi lại sau)
+        var unconfigured = new GhnProvider(new HttpClient(new StubHandler((_, _) => throw new InvalidOperationException("không được gọi"))),
+            Options.Create(new GhnOptions()), new FixedTime(), NullLogger<GhnProvider>.Instance);
+        Assert.Null(await new GhnCodSource(unconfigured, new CarrierShopAccounts(db)).GetAsync("LYCOD1", 1, default));
     }
 }
 

@@ -81,7 +81,7 @@ public class GhnWebhookControllerTests
                 TimeProvider.System,
                 NullLogger<GhnProvider>.Instance);
             await using var db = Sqlite.CreateContext();
-            var controller = new GhnWebhookController(Tracking, provider, db, options, NullLogger<GhnWebhookController>.Instance);
+            var controller = new GhnWebhookController(Tracking, provider, new CarrierShopAccounts(db), options, NullLogger<GhnWebhookController>.Instance);
 
             var http = new DefaultHttpContext();
             http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));

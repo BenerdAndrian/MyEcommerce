@@ -955,12 +955,12 @@ public partial class OrderService : IOrderService
 
         // Chỉ shipment tạo sẵn của chính provider báo giá rate đã chọn (EasyPost); provider tạo đơn
         // lúc mua label (GHN) không có gì để map ở bước đặt hàng
-        var providerCode = rate.ProviderCode ?? shipmentPlan.ShippingReponse.ExternalProviderCode ?? "EasyPost";
+        var providerCode = LegacyShippingProvider.Resolve(rate.ProviderCode ?? shipmentPlan.ShippingReponse.ExternalProviderCode);
 
         if (externalShipments.Count == 0 ||
             externalShipments.Count != parcels.Count ||
             !string.Equals(
-                shipmentPlan.ShippingReponse.ExternalProviderCode ?? "EasyPost",
+                LegacyShippingProvider.Resolve(shipmentPlan.ShippingReponse.ExternalProviderCode),
                 providerCode,
                 StringComparison.OrdinalIgnoreCase))
         {

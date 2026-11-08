@@ -264,7 +264,7 @@ public partial class PackingService
         // ==========================================
 
         // Mua qua đúng provider đã báo giá rate này (mã shop theo kho)
-        var providerCode = selectedRate.ProviderCode ?? LegacyProviderCode;
+        var providerCode = LegacyShippingProvider.Resolve(selectedRate.ProviderCode);
         var (provider, providerShopId) =
             await _providerAvailability.GetProviderForWarehouseAsync(
                 shipment.OrderWarehouse.WarehouseId,
@@ -283,7 +283,7 @@ public partial class PackingService
 
         var preCreated =
             provider.RequiresPreCreatedShipments &&
-            string.Equals(cache.ActualRates!.ExternalProviderCode ?? LegacyProviderCode, providerCode, StringComparison.OrdinalIgnoreCase);
+            string.Equals(LegacyShippingProvider.Resolve(cache.ActualRates!.ExternalProviderCode), providerCode, StringComparison.OrdinalIgnoreCase);
 
         var buyLabelRequest = new BuyLabelRequest
         {
@@ -508,7 +508,7 @@ public partial class PackingService
             .ToList();
 
         // Đối soát qua đúng provider đã ghi ở bước ý định
-        var providerCode = shipment.ShippingProviderCode ?? LegacyProviderCode;
+        var providerCode = LegacyShippingProvider.Resolve(shipment.ShippingProviderCode);
         var (_, providerShopId) =
             await _providerAvailability.GetProviderForWarehouseAsync(
                 shipment.OrderWarehouse.WarehouseId,
@@ -982,7 +982,7 @@ public partial class PackingService
                 .GetByShipmentIdAsync(shipment.Id);
 
         var shipmentProvider = providers
-            .FirstOrDefault(x => x.Provider == (shipment.ShippingProviderCode ?? LegacyProviderCode));
+            .FirstOrDefault(x => x.Provider == LegacyShippingProvider.Resolve(shipment.ShippingProviderCode));
 
         return new ShipmentManagementModelData
         {
