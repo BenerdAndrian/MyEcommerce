@@ -17,11 +17,13 @@ public class AuthService : IAuthService
     private readonly IAccountService _accountService;
     private readonly IAccountDeletionService _accountDeletionService;
     private readonly TimeProvider _timeProvider;
+    private readonly IRefreshTokenService _refreshTokens;
 
     public AuthService(IRoleRepository roleRepository, IAuthRepository authRepository, IUserRepository userRepository,
         IOptions<JwtSettings> jwtOptions, IUnitOfWork unitOfWork, IUserRoleService userRoleService, IAccountService accountService,
-        IAccountDeletionService accountDeletionService, TimeProvider timeProvider)
+        IAccountDeletionService accountDeletionService, TimeProvider timeProvider, IRefreshTokenService refreshTokens)
     {
+        _refreshTokens = refreshTokens;
         _timeProvider = timeProvider;
         _accountDeletionService = accountDeletionService;
         _accountService = accountService;
@@ -98,6 +100,41 @@ public class AuthService : IAuthService
             throw new ForbiddenException(AccountStatusRules.LockedMessage(user.LockReason));
         // s15u: đăng nhập trong thời gian chờ xóa = khách quay lại → hủy yêu cầu xóa tài khoản
         var deletionCancelled = await _accountDeletionService.CancelOnLoginAsync(user);
+        var response = await CreateAccessTokenAsync(user);
+        var refresh = await _refreshTokens.IssueAsync(user.Id, user.SecurityStamp);
+        (response.RefreshToken, response.RefreshExpiresAt, response.DeletionRequestCancelled) = (refresh.Token, refresh.ExpiresAt, deletionCancelled);
+        return response;
+    }
+
+    public async Task<LoginResponseDto> RefreshAsync(string? refreshToken, CancellationToken cancellationToken = default)
+    {
+        var rotated = await _refreshTokens.RotateAsync(refreshToken, cancellationToken)
+            ?? throw new UnauthorizedException(SessionExpiredMessage);
+        var user = await _userRepository.GetByIdAsync(rotated.UserId);
+        // Tài khoản bị xóa / đã đổi mật khẩu (stamp khác lúc cấp) → không gia hạn, thu hồi luôn phiên này
+        if (user == null || AccountStatusRules.IsDeleted(user) || !string.Equals(user.SecurityStamp ?? "", rotated.SecurityStamp, StringComparison.Ordinal))
+        {
+            await _refreshTokens.RevokeFamilyAsync(rotated.Next.Token, cancellationToken);
+            throw new UnauthorizedException(SessionExpiredMessage);
+        }
+        if (AccountStatusRules.IsLocked(user))
+        {
+            await _refreshTokens.RevokeFamilyAsync(rotated.Next.Token, cancellationToken);
+            throw new ForbiddenException(AccountStatusRules.LockedMessage(user.LockReason));
+        }
+        var response = await CreateAccessTokenAsync(user);
+        (response.RefreshToken, response.RefreshExpiresAt) = (rotated.Next.Token, rotated.Next.ExpiresAt);
+        return response;
+    }
+
+    public Task LogoutAsync(string? refreshToken, CancellationToken cancellationToken = default) =>
+        _refreshTokens.RevokeFamilyAsync(refreshToken, cancellationToken);
+
+    private const string SessionExpiredMessage = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.";
+
+    // Một chỗ dựng access token (claim + hạn) cho đăng nhập và gia hạn phiên
+    private async Task<LoginResponseDto> CreateAccessTokenAsync(User user)
+    {
         // Một claim cho mỗi role hiệu lực (vai trò chính + UserRoles), vd. Admin + Warehouse
         var roleNames = await _userRoleService.GetRoleNamesAsync(user.Id);
         if (roleNames.Count == 0) throw new NotFoundException("không tìm thấy role của user");
@@ -121,7 +158,8 @@ public class AuthService : IAuthService
             key,
             SecurityAlgorithms.HmacSha256);
 
-        var expires = DateTime.UtcNow.AddHours(1);
+        // Hạn access token theo cấu hình Jwt:ExpireMinutes (trước cố định 1 giờ, bỏ qua cấu hình); hết hạn thì BFF gia hạn bằng refresh token
+        var expires = _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(_jwtSettings.ExpireMinutes > 0 ? _jwtSettings.ExpireMinutes : 60);
 
         var token = new JwtSecurityToken(
             issuer: _jwtSettings.Issuer,
@@ -133,9 +171,8 @@ public class AuthService : IAuthService
         var accessToken = new JwtSecurityTokenHandler().WriteToken(token);
         return new LoginResponseDto
         {
-            AccessToken =accessToken,
-            ExpiresAt = expires,
-            DeletionRequestCancelled = deletionCancelled
+            AccessToken = accessToken,
+            ExpiresAt = expires
         };
     }
 }

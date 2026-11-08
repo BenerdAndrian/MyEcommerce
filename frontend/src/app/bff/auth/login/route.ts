@@ -7,7 +7,7 @@ import { readToken } from "@/lib/auth/token";
 
 const body = z.object({ username: z.string().min(1).max(100), password: z.string().min(1).max(200) });
 
-// Đăng nhập: gọi POST /api/Auth/login, giữ JWT trong cookie httpOnly, trả về thông tin người dùng (không trả token)
+// Đăng nhập: gọi POST /api/Auth/login, giữ JWT + refresh token trong cookie httpOnly, trả về thông tin người dùng (không trả token)
 export async function POST(request: Request) {
   if (!isTrustedWrite(request)) {
     return NextResponse.json({ message: "Yêu cầu không hợp lệ (nguồn gửi không được phép)." }, { status: 403 });
@@ -37,6 +37,11 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ message: "Phiên đăng nhập không hợp lệ." }, { status: 502 });
   }
-  await setSession(payload.accessToken, new Date(payload.expiresAt));
+  await setSession({
+    accessToken: payload.accessToken,
+    expiresAt: new Date(payload.expiresAt),
+    refreshToken: payload.refreshToken,
+    refreshExpiresAt: payload.refreshExpiresAt ? new Date(payload.refreshExpiresAt) : undefined,
+  });
   return NextResponse.json({ user, deletionRequestCancelled: Boolean(payload.deletionRequestCancelled) });
 }

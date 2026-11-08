@@ -2,7 +2,7 @@ import type * as SignalR from "@microsoft/signalr";
 import { NextResponse, type NextRequest } from "next/server";
 import { readToken } from "@/lib/auth/token";
 import { serverEnv } from "@/lib/server/env";
-import { getAccessToken } from "@/lib/server/session";
+import { getFreshAccessToken } from "@/lib/server/session";
 
 // Cầu realtime của BFF: trình duyệt mở MỘT luồng Server-Sent Events (GET /bff/realtime); server Next nối tới các hub
 // SignalR của backend bằng token trong cookie httpOnly rồi chuyển gợi ý sang SSE. Token không bao giờ tới trình duyệt,
@@ -18,9 +18,7 @@ import { getAccessToken } from "@/lib/server/session";
 // Bản Node của SignalR require động ws / eventsource / node-fetch / fetch-cookie: bundler không đóng gói được, còn
 // serverExternalPackages làm dev server tải lại trang liên tục, createRequire bị bundler thay bằng shim (thử 2026-11-05)
 // → lấy require thật của Node qua process.getBuiltinModule (Node ≥ 22.3) rồi nạp lúc chạy, từ thư mục dự án
-const nodeRequire = process
-  .getBuiltinModule("node:module")
-  .createRequire(`${process.cwd()}/package.json`);
+const nodeRequire = process.getBuiltinModule("node:module").createRequire(`${process.cwd()}/package.json`);
 const { HubConnectionBuilder, LogLevel } = nodeRequire("@microsoft/signalr") as typeof SignalR;
 
 const HEARTBEAT_MS = 25_000;
@@ -35,7 +33,7 @@ function hub(base: string, path: string, token: string): SignalR.HubConnection {
 }
 
 export async function GET(request: NextRequest) {
-  const token = await getAccessToken();
+  const token = await getFreshAccessToken();
   const user = token ? readToken(token) : null;
   if (!token || !user) {
     return NextResponse.json({ message: "Chưa đăng nhập." }, { status: 401 });

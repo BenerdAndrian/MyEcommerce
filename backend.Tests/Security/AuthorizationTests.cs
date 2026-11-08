@@ -20,6 +20,9 @@ public class AuthorizationTests
     [
         "AuthController.Login",
         "AuthController.Register",
+        // Gia hạn phiên / đăng xuất: access token có thể đã hết hạn; bảo vệ bằng refresh token 256 bit dùng một lần (thu hồi cả họ khi dùng lại)
+        "AuthController.Refresh",
+        "AuthController.Logout",
         // s15: người chưa đăng nhập (quên mật khẩu) — bảo vệ bằng token một lần trong email + rate limit theo IP
         "AuthController.ForgotPassword",
         "AuthController.ResetPassword",

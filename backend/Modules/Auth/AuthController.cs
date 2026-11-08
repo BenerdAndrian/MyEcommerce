@@ -129,6 +129,20 @@ public class AuthController : ControllerBase
         return Ok(token);
     }
 
+    // Gia hạn phiên: không cần access token (đã hết hạn là chuyện bình thường). Không dùng giới hạn theo IP của nhóm Auth:
+    // mọi request đi qua BFF cùng một IP; token 256 bit ngẫu nhiên nên không dò được.
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh(RefreshSessionRequestDto dto, CancellationToken cancellationToken) =>
+        Ok(await _authService.RefreshAsync(dto.RefreshToken, cancellationToken));
+
+    // Đăng xuất: thu hồi refresh token của phiên (access token còn sống tới khi hết hạn ngắn)
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout(RefreshSessionRequestDto dto, CancellationToken cancellationToken)
+    {
+        await _authService.LogoutAsync(dto.RefreshToken, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("register")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
     public async Task<IActionResult> Register(RegisterRequestDto registerRequestDto)

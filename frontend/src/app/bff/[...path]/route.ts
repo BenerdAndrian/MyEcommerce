@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isTrustedWrite } from "@/lib/server/csrf";
 import { serverEnv } from "@/lib/server/env";
-import { clearSession, getAccessToken } from "@/lib/server/session";
+import { clearSession, getFreshAccessToken } from "@/lib/server/session";
 
 // BFF (backend-for-frontend): trình duyệt gọi /bff/api/..., server Next gắn token từ cookie httpOnly rồi chuyển tới backend.
 // Nhờ vậy: token không lộ ra JavaScript, không cần CORS, một chỗ duy nhất xử lý phiên hết hạn.
@@ -40,7 +40,8 @@ async function forward(request: NextRequest, { params }: { params: Promise<{ pat
 
   const headers = new Headers(request.headers);
   DROPPED_REQUEST_HEADERS.forEach((name) => headers.delete(name));
-  const token = await getAccessToken();
+  // Access token sắp / đã hết hạn → gia hạn bằng refresh token trước khi gọi backend
+  const token = await getFreshAccessToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const hasBody = !["GET", "HEAD"].includes(request.method);

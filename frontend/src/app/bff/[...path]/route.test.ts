@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const session = vi.hoisted(() => ({ getAccessToken: vi.fn(), clearSession: vi.fn() }));
+const session = vi.hoisted(() => ({ getFreshAccessToken: vi.fn(), clearSession: vi.fn() }));
 vi.mock("@/lib/server/session", () => session);
 
 // Backend giả: PUT /api/expired trả 401 mà không đọc body (như backend khi token hết hạn); còn lại trả lại body đã nhận
@@ -31,7 +31,7 @@ beforeAll(async () => {
 });
 afterAll(() => new Promise<void>((resolve) => backend.close(() => resolve())));
 beforeEach(() => {
-  session.getAccessToken.mockReset().mockResolvedValue("token-1");
+  session.getFreshAccessToken.mockReset().mockResolvedValue("token-1");
   session.clearSession.mockReset();
 });
 

@@ -123,6 +123,9 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IWarehouseService,
             WarehouseService>();
         services.AddScoped<IAuthService, AuthService>();
+        // Gia hạn phiên (refresh token, Auth:Session)
+        services.Configure<SessionOptions>(configuration.GetSection(SessionOptions.SectionName));
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         // Tự phục vụ tài khoản (s15): token một lần + email; cache stamp phiên đăng nhập
         services.AddMemoryCache();
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));

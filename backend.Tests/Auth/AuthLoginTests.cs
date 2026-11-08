@@ -27,7 +27,8 @@ public class AuthLoginTests
                 new RecordingEmailSender(), Options.Create(new EmailOptions()),
                 new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
                 TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<AccountService>.Instance),
-            new NoDeletionRequests(), TimeProvider.System);
+            new NoDeletionRequests(), TimeProvider.System,
+            new RefreshTokenService(context, Options.Create(new SessionOptions()), TimeProvider.System));
 
     // Đăng nhập ở đây không thử luồng yêu cầu xóa tài khoản (AccountDeletionTests)
     private sealed class NoDeletionRequests : IAccountDeletionService
