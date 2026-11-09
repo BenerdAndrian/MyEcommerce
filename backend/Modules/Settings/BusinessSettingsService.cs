@@ -59,10 +59,13 @@ public class BusinessSettingsService : IBusinessSettingsService
     private readonly ICurrentUserService _currentUser;
     private readonly TimeProvider _timeProvider;
     private readonly IUserNameLookup _userNames;
+    private readonly HashSet<string> _enabledOptionalGroups;
 
-    public BusinessSettingsService(StoreDbContext db, ICurrentUserService currentUser, TimeProvider timeProvider, IUserNameLookup userNames)
+    public BusinessSettingsService(StoreDbContext db, ICurrentUserService currentUser, TimeProvider timeProvider, IUserNameLookup userNames,
+        IEnumerable<OptionalSettingGroup> optionalGroups)
     {
         _userNames = userNames;
+        _enabledOptionalGroups = optionalGroups.Select(x => x.Prefix).ToHashSet(StringComparer.Ordinal);
         _db = db;
         _currentUser = currentUser;
         _timeProvider = timeProvider;
@@ -94,6 +97,10 @@ public class BusinessSettingsService : IBusinessSettingsService
 
         foreach (var definition in BusinessSettingKeys.All.Values.OrderBy(x => x.Key, StringComparer.Ordinal))
         {
+            // Cài đặt của module cửa hàng không hiện khi gói không có module đó (giá trị mặc định vẫn đọc được)
+            var prefix = OptionalSettingGroup.PrefixOf(definition.Key);
+            if (OptionalSettingGroup.InStore.Contains(prefix) && !_enabledOptionalGroups.Contains(prefix))
+                continue;
             var row = rows.FirstOrDefault(x => x.Key == definition.Key);
             result.Add(ToDto(definition, row, await GetIntAsync(definition.Key, cancellationToken)));
         }

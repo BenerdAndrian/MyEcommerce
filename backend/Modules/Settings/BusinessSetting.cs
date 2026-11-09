@@ -54,6 +54,15 @@ public sealed record BusinessSettingDefinition(
     string Description);
 
 // Danh mục key hợp lệ. Mặc định = giá trị người dùng đã chốt (2026-10-14); admin đổi qua API.
+// Nhóm cài đặt (tiền tố khóa) của module tùy chọn: chỉ hiện ở màn cài đặt khi module đăng ký nhóm đó
+public sealed record OptionalSettingGroup(string Prefix)
+{
+    // Bán tại cửa hàng: nhận tại cửa hàng, quầy POS, phục vụ tại bàn, món / phụ thu (module InStoreModules đăng ký)
+    public static readonly IReadOnlySet<string> InStore = new HashSet<string>(StringComparer.Ordinal) { "Pickup", "Pos", "DineIn", "Food" };
+
+    public static string PrefixOf(string key) => key.Split('.')[0];
+}
+
 public static class BusinessSettingKeys
 {
     // Đơn thanh toán online hết hạn nếu chưa thanh toán thành công (chỉ áp cho đơn tạo sau khi đổi)

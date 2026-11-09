@@ -2,6 +2,7 @@ using backend.Tests.Infrastructure;
 using Ecommerce.Application.Interfaces.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace backend.Tests.Workflows;
 
@@ -24,6 +25,30 @@ public class BusinessSettingsWorkflowTests
 
         var all = await app.RunAsync(sp => Settings(sp).GetAllAsync());
         Assert.All(all, x => Assert.False(x.IsOverridden));
+    }
+
+    // Gói chỉ bán online không thấy cài đặt của bán tại cửa hàng; module đăng ký nhóm nào thì nhóm đó hiện
+    [Fact]
+    public async Task In_store_setting_groups_are_listed_only_when_their_module_registers_them()
+    {
+        static bool InStore(BusinessSettingDto x) => OptionalSettingGroup.InStore.Contains(OptionalSettingGroup.PrefixOf(x.Key));
+
+        await using (var online = AppHarness.WithServices(null, s => s.RemoveAll<OptionalSettingGroup>()))
+        {
+            var all = await online.RunAsync(sp => Settings(sp).GetAllAsync());
+            Assert.DoesNotContain(all, InStore);
+            Assert.Contains(all, x => x.Key == BusinessSettingKeys.UnpaidOnlineOrderTimeoutMinutes);
+            // Giá trị mặc định vẫn đọc được (lõi không phụ thuộc màn cài đặt)
+            Assert.Equal(1, await online.RunAsync(sp => Settings(sp).GetIntAsync(BusinessSettingKeys.DineInSplitEvenlyEnabled)));
+        }
+
+        await using var withPos = AppHarness.WithServices(null, s =>
+        {
+            s.RemoveAll<OptionalSettingGroup>();
+            s.AddSingleton(new OptionalSettingGroup("Pos"));
+        });
+        var listed = (await withPos.RunAsync(sp => Settings(sp).GetAllAsync())).Where(InStore).Select(x => OptionalSettingGroup.PrefixOf(x.Key)).Distinct();
+        Assert.Equal(["Pos"], listed);
     }
 
     [Fact]
