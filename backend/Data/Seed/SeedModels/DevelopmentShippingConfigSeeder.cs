@@ -53,8 +53,16 @@ public static class DevelopmentShippingConfigSeeder
 
         // Kho bật provider: chỉ tạo khi kho chưa có dòng cho provider đó (không đè cấu hình admin).
         // ExternalShopId để trống = shop mặc định của provider (vd. GHN:ShopId trong user-secrets).
+        // Máy chưa khai khóa của hãng (clone mới): bỏ qua hãng đó thay vì làm app không khởi động được.
+        var adapters = services.GetServices<IShippingProvider>().ToList();
         foreach (var link in options.WarehouseProviders)
         {
+            if (!adapters.Any(x => x.IsConfigured && string.Equals(x.ShippingCode, link.ProviderCode, StringComparison.OrdinalIgnoreCase)))
+            {
+                report.SkippedProviders.Add(link.ProviderCode);
+                continue;
+            }
+
             var existing = await config.GetWarehouseProvidersAsync(link.WarehouseId);
             if (existing.Any(x => x.UpdatedAt != null && string.Equals(x.ProviderCode, link.ProviderCode, StringComparison.OrdinalIgnoreCase)))
                 continue;
@@ -197,7 +205,10 @@ public class DevSeedShippingReport
     public int ExchangeRates { get; set; }
     public int CatalogItems { get; set; }
     public int Locations { get; set; }
+    // Hãng trong DevSeed:Shipping:WarehouseProviders chưa có khóa trên máy này → chưa bật cho kho
+    public SortedSet<string> SkippedProviders { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public override string ToString() =>
-        $"parcel limits +{ParcelLimitsVersions}, oversized limits +{OversizedLimitsVersions}, warehouse methods +{WarehouseMethods}, warehouse providers +{WarehouseProviders}, packaging specs +{PackagingSpecs}, exchange rates +{ExchangeRates}, catalog items +{CatalogItems}, locations +{Locations}";
+        $"parcel limits +{ParcelLimitsVersions}, oversized limits +{OversizedLimitsVersions}, warehouse methods +{WarehouseMethods}, warehouse providers +{WarehouseProviders}, packaging specs +{PackagingSpecs}, exchange rates +{ExchangeRates}, catalog items +{CatalogItems}, locations +{Locations}"
+        + (SkippedProviders.Count > 0 ? $", carriers without credentials skipped: {string.Join(", ", SkippedProviders)}" : "");
 }

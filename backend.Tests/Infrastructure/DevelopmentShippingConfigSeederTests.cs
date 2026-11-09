@@ -92,6 +92,27 @@ public class DevelopmentShippingConfigSeederTests
         Assert.Equal(20000m, (await app.RunAsync(sp => sp.GetRequiredService<IShippingConfigService>().GetLimitsAsync())).ParcelLimits!.MaxParcelWeight);
     }
 
+    // Máy mới clone chưa khai khóa của hãng: seed bỏ qua hãng đó (app vẫn khởi động), phần còn lại vẫn được tạo
+    [Fact]
+    public async Task Carrier_without_credentials_is_skipped_instead_of_stopping_startup()
+    {
+        await using var app = new AppHarness();
+        var config = new Dictionary<string, string?>(TestSeedConfig)
+        {
+            ["DevSeed:Shipping:WarehouseProviders:1:WarehouseId"] = "1",
+            ["DevSeed:Shipping:WarehouseProviders:1:ProviderCode"] = "GHN"
+        };
+
+        var report = await app.RunAsync(sp => DevelopmentShippingConfigSeeder.SeedAsync(sp, Bind(config), isDevelopment: true));
+
+        Assert.Equal(["GHN"], report.SkippedProviders);
+        Assert.Equal(1, report.WarehouseProviders);
+        Assert.EndsWith("carriers without credentials skipped: GHN", report.ToString());
+        Assert.Equal((1, 1, 2, 2, 1), await CountsAsync(app));
+        var providers = await app.RunAsync(sp => sp.GetRequiredService<IShippingConfigService>().GetWarehouseProvidersAsync(1));
+        Assert.DoesNotContain(providers, x => x.ProviderCode == "GHN" && x.UpdatedAt != null);
+    }
+
     [Fact]
     public async Task Nothing_is_seeded_outside_development_or_without_configuration()
     {
