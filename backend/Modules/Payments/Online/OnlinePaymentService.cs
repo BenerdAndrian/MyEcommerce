@@ -159,6 +159,13 @@ public class OnlinePaymentService : IOnlinePaymentService
         return _providers.Find(method?.PaymentCode);
     }
 
+    // Callback và redirect chỉ đọc khoản thanh toán thuộc đúng cổng đã xác thực chữ ký.
+    private async Task<Payment?> PaymentForProviderAsync(PaymentTransaction transaction, string providerCode)
+    {
+        var payment = await _paymentRepository.GetByIdAsync(transaction.PaymentId);
+        return payment != null && (await ProviderForAsync(payment))?.Code == providerCode ? payment : null;
+    }
+
     // =========================================================
     // CREATE PAYMENT LINK
     // =========================================================
@@ -366,9 +373,7 @@ public class OnlinePaymentService : IOnlinePaymentService
             return PaymentCallbackOutcome.TransactionNotFound;
 
         // Giao dịch phải thuộc payment của chính cổng gửi callback
-        var payment = await _paymentRepository.GetByIdAsync(transaction.PaymentId);
-
-        if (payment == null || (await ProviderForAsync(payment))?.Code != provider.Code)
+        if (await PaymentForProviderAsync(transaction, provider.Code) == null)
             return PaymentCallbackOutcome.TransactionNotFound;
 
         if (callback.Amount != transaction.Amount)
@@ -877,7 +882,7 @@ public class OnlinePaymentService : IOnlinePaymentService
             ProviderResponseCode = callback?.IsAuthentic == true ? callback.ResponseCode : null
         };
 
-        if (callback is not { IsAuthentic: true, TransactionId: { } transactionId })
+        if (provider == null || callback is not { IsAuthentic: true, TransactionId: { } transactionId })
             return result;
 
         var transaction = await _paymentTransactionRepository.GetByIdAsync(transactionId);
@@ -885,7 +890,7 @@ public class OnlinePaymentService : IOnlinePaymentService
         if (transaction == null)
             return result;
 
-        var payment = await _paymentRepository.GetByIdAsync(transaction.PaymentId);
+        var payment = await PaymentForProviderAsync(transaction, provider.Code);
 
         result.OrderId = payment?.OrderId;
         result.AfterSaleId = payment?.AfterSaleId;
