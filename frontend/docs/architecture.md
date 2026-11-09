@@ -45,7 +45,7 @@ Ba lớp component: **ui** (viên gạch) → **common** (mảnh ghép dùng chu
 - `lib/auth/roles.ts` — `isStaff(roles)` (Admin / Warehouse / Accountant vào khu quản trị), `hasRole(roles, ...wanted)`.
 - `lib/server/session.ts` — `getAccessToken()` → JWT còn hạn | null; `getSessionUser()`; `setSession(token, expiresAt)` (cookie httpOnly, Secure ở production, SameSite=Lax); `clearSession()`.
 - `lib/server/csrf.ts` — ⚙️ `isTrustedWrite(request)` → true khi là GET/HEAD/OPTIONS hoặc `Origin` = `APP_ORIGIN`.
-- `lib/server/backend.ts` — `backendFetch(path, init)` → `Response`: gọi backend từ server, tự gắn token (tắt bằng `auth: false`), không cache.
+- `lib/server/backend.ts` — `backendFetch(path, init)` → `Response`: gọi backend từ server, tự gắn token (tắt bằng `auth: false`), không cache. ✏️ (2026-11-09) gắn IP người dùng (X-Forwarded-For, khi có proxy tin cậy) trừ khi `clientIp: false` — bắt buộc cho đọc trong hàm `"use cache"` (không được đọc `headers()`; trước đó `next build` hỏng).
 - `app/bff/[...path]/route.ts` — ⚙️ proxy GET/POST/PUT/PATCH/DELETE `/bff/api/*` → backend `/api/*`: chặn CSRF, chỉ cho `/api`, bỏ header hop-by-hop / cookie, gắn Bearer, stream body hai chiều; backend lỗi mạng → 502; 401 → xóa cookie.
 - `app/bff/auth/login/route.ts` — `POST { username, password }` → `{ user, deletionRequestCancelled }` + đặt cookie; lỗi backend trả nguyên `{ message }`; backend không chạy → 502.
 - `app/bff/auth/logout/route.ts` — `POST` → 204, xóa cookie.

@@ -14,17 +14,18 @@ import {
 
 // Đọc catalog công khai từ Server Component. ⚙️ `use cache` + cacheLife("minutes"): trang storefront dùng chung một bản
 // (không phụ thuộc người xem), backend không bị gọi lại mỗi lượt xem; dữ liệu cũ tối đa vài phút.
-// Không gửi token (auth: false) nên không có dữ liệu riêng của ai lọt vào cache.
+// Không gửi token (auth: false) nên không có dữ liệu riêng của ai lọt vào cache; không gắn IP người xem (clientIp: false):
+// bản cache dùng chung, và `use cache` không cho đọc headers() của request.
 
 async function getJson<T>(path: string): Promise<T> {
-  const response = await backendFetch(path, { auth: false });
+  const response = await backendFetch(path, { auth: false, clientIp: false });
   if (!response.ok) throw new Error(`GET ${path} → HTTP ${response.status}`);
   return (await response.json()) as T;
 }
 
 // 404 → null (trang chi tiết hiện notFound), lỗi khác → ném
 async function getJsonOrNull<T>(path: string): Promise<T | null> {
-  const response = await backendFetch(path, { auth: false });
+  const response = await backendFetch(path, { auth: false, clientIp: false });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`GET ${path} → HTTP ${response.status}`);
   return (await response.json()) as T;
