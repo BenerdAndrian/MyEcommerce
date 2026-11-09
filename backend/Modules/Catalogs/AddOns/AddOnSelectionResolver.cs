@@ -8,6 +8,10 @@ public class AddOnSelectionInput
     public int AddOnId { get; set; }
     public int? ChoiceId { get; set; }
     public string? Text { get; set; }
+
+    // Khóa so trùng lựa chọn add-on của một dòng (gộp dòng trùng ở checkout / quầy)
+    public static string Key(List<AddOnSelectionInput> selections) =>
+        string.Join(";", selections.OrderBy(x => x.AddOnId).Select(x => $"{x.AddOnId}|{x.ChoiceId}|{x.Text?.Trim()}"));
 }
 
 // Add-on đã kiểm + tính tiền cho một dòng (lưu trong phiên checkout Redis, trả cho client, chép sang OrderItemAddOn)

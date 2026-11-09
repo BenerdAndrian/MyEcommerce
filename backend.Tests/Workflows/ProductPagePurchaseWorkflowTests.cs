@@ -11,7 +11,7 @@ namespace backend.Tests.Workflows;
 //   online; nhận tại cửa hàng là lựa chọn thêm khi hàng giao được, theo công tắc Pickup.OnlineEnabled;
 // - thông số đóng gói cấp sản phẩm (không có spec riêng của phiên bản) dùng được khi giao hàng;
 // - "Đặt chính" ảnh sản phẩm qua API thật; mã vạch có sẵn nhập ngay khi tạo sản phẩm.
-public class ProductPagePurchaseWorkflowTests
+public partial class ProductPagePurchaseWorkflowTests
 {
     private const int AdminId = 1;
     private const int CustomerId = 3;
@@ -22,89 +22,6 @@ public class ProductPagePurchaseWorkflowTests
 
     private static IProductVariantService Variants(IServiceProvider sp) => sp.GetRequiredService<IProductVariantService>();
     private static ICheckoutService Checkout(IServiceProvider sp) => sp.GetRequiredService<ICheckoutService>();
-
-    // Kho 2 = cửa hàng, không có phương thức vận chuyển (bán tại quầy + nhận tại cửa hàng); variant 1 chỉ còn ở kho 2
-    private static async Task<AppHarness> StoreOnlyStockAsync()
-    {
-        var app = new AppHarness();
-        await using (var db = app.CreateDbContext())
-        {
-            await TestFixtures.AddShippingConfigAsync(db);
-            await db.Set<WarehouseShippingMethod>().Where(x => x.WarehouseId == PickupWarehouse).ExecuteDeleteAsync();
-            await db.Set<es.Stock>().Where(x => x.ProductVariantID == PickupOnlyVariant).ExecuteDeleteAsync();
-            db.Add(new es.Stock { ProductVariantID = PickupOnlyVariant, WarehouseID = PickupWarehouse, OnHand = 10, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow });
-            await db.SaveChangesAsync();
-        }
-        app.ActAs(AdminId, "Admin");
-        await app.RunAsync(sp => sp.GetRequiredService<IStoreService>().CreateAsync(
-            new StoreUpsertDto { Code = "CH-01", Name = "Cửa hàng", WarehouseId = PickupWarehouse }));
-        app.ActAs(CustomerId, "Customer");
-        return app;
-    }
-
-    [Fact]
-    public async Task Each_variant_reports_delivery_pickup_or_out_of_stock_on_the_product_page()
-    {
-        await using var app = await StoreOnlyStockAsync();
-
-        var variants = (await app.RunAsync(sp => Variants(sp).GetByProductIdAsync(ProductId))).ToDictionary(x => x.ProductVariantID);
-        Assert.Equal((false, false, true), (variants[PickupOnlyVariant].OnStock, variants[PickupOnlyVariant].DeliveryAvailable, variants[PickupOnlyVariant].PickupAvailable));
-        Assert.Equal((true, true, false), (variants[DeliveryVariant].OnStock, variants[DeliveryVariant].DeliveryAvailable, variants[DeliveryVariant].PickupAvailable));
-
-        // Hàng đã giữ hết = không còn bán được
-        await using (var db = app.CreateDbContext())
-            await db.Set<es.Stock>().Where(x => x.ProductVariantID == DeliveryVariant)
-                .ExecuteUpdateAsync(x => x.SetProperty(s => s.ReservedQuantity, s => s.OnHand));
-        variants = (await app.RunAsync(sp => Variants(sp).GetByProductIdAsync(ProductId))).ToDictionary(x => x.ProductVariantID);
-        Assert.False(variants[DeliveryVariant].OnStock);
-
-        // Checkout dùng đúng luật đó: hết hàng → lỗi ngay khi tạo phiên
-        await Assert.ThrowsAsync<BadRequestException>(() =>
-            app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(DeliveryVariant, new CheckoutItemDto { Quantity = 1 })));
-    }
-
-    [Fact]
-    public async Task Stock_only_at_a_store_is_out_of_stock_online_never_pickup_only()
-    {
-        await using var app = await StoreOnlyStockAsync();
-
-        var error = await Assert.ThrowsAsync<BadRequestException>(() =>
-            app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(PickupOnlyVariant, new CheckoutItemDto { Quantity = 1 })));
-        Assert.Equal(VariantPurchaseAvailability.OnlineOutOfStockMessage, error.Message);
-    }
-
-    [Fact]
-    public async Task Pickup_is_an_extra_option_for_deliverable_goods_and_follows_the_shop_switch()
-    {
-        await using var app = await StoreOnlyStockAsync();
-        // Phiên bản 2: 30 cái ở kho giao hàng 1 + 5 cái ở cửa hàng
-        await using (var db = app.CreateDbContext())
-        {
-            db.Add(new es.Stock { ProductVariantID = DeliveryVariant, WarehouseID = PickupWarehouse, OnHand = 5, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow });
-            await db.SaveChangesAsync();
-        }
-
-        var variant = (await app.RunAsync(sp => Variants(sp).GetByProductIdAsync(ProductId))).Single(x => x.ProductVariantID == DeliveryVariant);
-        Assert.Equal((true, true, true), (variant.OnStock, variant.DeliveryAvailable, variant.PickupAvailable));
-
-        var checkout = await app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(DeliveryVariant, new CheckoutItemDto { Quantity = 2 }));
-        Assert.Equal(FulfilmentMethod.Delivery, checkout.FulfilmentMethod);
-        var store = Assert.Single(await app.RunAsync(sp => Checkout(sp).GetPickupStoresAsync(checkout.CheckoutSessionId)));
-        var pickup = await app.RunAsync(sp => Checkout(sp).ChangeFulfilmentAsync(checkout.CheckoutSessionId,
-            new ChangeCheckoutFulfilmentRequest { Method = FulfilmentMethod.StorePickup, StoreId = store.StoreId, ContactName = "Khách", ContactPhone = "0901234567" }));
-        Assert.Equal(FulfilmentMethod.StorePickup, pickup.FulfilmentMethod);
-
-        // Shop tắt công tắc → chỉ giao tận nơi: không còn cửa hàng để chọn, trang sản phẩm không báo nhận tại cửa hàng
-        app.ActAs(AdminId, "Admin");
-        await app.RunAsync(sp => sp.GetRequiredService<IBusinessSettingsService>().UpdateAsync(BusinessSettingKeys.PickupOnlineEnabled, 0, "chỉ giao"));
-        app.ActAs(CustomerId, "Customer");
-        var again = await app.RunAsync(sp => Checkout(sp).CheckoutItemAsync(DeliveryVariant, new CheckoutItemDto { Quantity = 1 }));
-        Assert.Empty(await app.RunAsync(sp => Checkout(sp).GetPickupStoresAsync(again.CheckoutSessionId)));
-        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Checkout(sp).ChangeFulfilmentAsync(again.CheckoutSessionId,
-            new ChangeCheckoutFulfilmentRequest { Method = FulfilmentMethod.StorePickup, StoreId = store.StoreId, ContactName = "Khách", ContactPhone = "0901234567" })));
-        variant = (await app.RunAsync(sp => Variants(sp).GetByProductIdAsync(ProductId))).Single(x => x.ProductVariantID == DeliveryVariant);
-        Assert.Equal((true, false), (variant.OnStock, variant.PickupAvailable));
-    }
 
     [Fact]
     public async Task Product_level_packaging_spec_is_used_when_the_variant_has_none()

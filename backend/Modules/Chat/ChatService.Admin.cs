@@ -24,7 +24,7 @@ public sealed partial class ChatService
                 ?? throw new NotFoundException("Không tìm thấy vai trò.");
             if (role == "Customer") throw new BadRequestException("Không cấp quyền xem chat cho toàn bộ vai trò Customer; hãy cấp riêng cho nhân viên.");
         }
-        if (dto.StoreId != null && !await db.Set<Store>().AnyAsync(x => x.Id == dto.StoreId && x.IsActive, ct))
+        if (dto.StoreId != null && !await stores.ExistsAsync(dto.StoreId.Value, activeOnly: true, ct))
             throw new NotFoundException("Không tìm thấy cửa hàng.");
         var old = await db.Set<ChatGrant>().SingleOrDefaultAsync(x => x.UserId == dto.UserId && x.RoleName == role && x.StoreId == dto.StoreId, ct);
         if (old != null) return old;

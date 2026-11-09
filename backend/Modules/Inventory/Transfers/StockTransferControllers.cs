@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 public class StockTransferController(IStockTransferService transfers, IReplenishmentService replenishment, IStockLevelService levels,
     ITransferShippingService shipping) : ControllerBase
 {
-    private const string Roles = "Admin,Warehouse," + StoreRules.StoreManagerRole;
+    private const string Roles = "Admin,Warehouse," + StaffRoleNames.StoreManager;
 
     [HttpPost("api/inventory/transfers")]
     public async Task<IActionResult> Create(StockTransferCreateDto dto, CancellationToken ct) => Ok(await transfers.CreateAsync(dto, ct));

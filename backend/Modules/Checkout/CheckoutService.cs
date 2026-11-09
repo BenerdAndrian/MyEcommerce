@@ -1841,7 +1841,7 @@ private decimal CalculateSelectedShippingFee(
         var merged = new List<(string Key, CheckoutLineDraft Line)>();
         for (var i = 0; i < lines.Count; i++)
         {
-            var key = $"{lines[i].ProductVariantId}#{ModifierRules.Key(choices[i])}#{PosSaleRules.AddOnKey(lines[i].AddOns)}#{lines[i].CartItemId}";
+            var key = $"{lines[i].ProductVariantId}#{ModifierRules.Key(choices[i])}#{AddOnSelectionInput.Key(lines[i].AddOns)}#{lines[i].CartItemId}";
             var index = merged.FindIndex(x => x.Key == key);
             var line = lines[i] with { ModifierOptionIds = choices[i].Select(x => x.OptionId).ToList() };
             if (index >= 0)

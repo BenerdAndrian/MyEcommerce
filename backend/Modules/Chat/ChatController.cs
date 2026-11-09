@@ -36,10 +36,6 @@ public sealed class ChatController(ChatService chat) : ControllerBase
     [HttpPost("staff/conversations/{id:int}/close")]
     public async Task<IActionResult> Close(int id, CancellationToken ct)
     { await chat.CloseAsync(id, ct); return NoContent(); }
-    // CH5 b: book a table for the customer (handler only; dine-in store access applies)
-    [HttpPost("staff/conversations/{id:int}/reservations")]
-    public async Task<IActionResult> BookTable(int id, ChatBookTableDto dto, [FromServices] ChatReservations reservations, CancellationToken ct)
-        => StatusCode(201, await reservations.BookAsync(id, dto, ct));
     [HttpPost("staff/conversations/{id:int}/messages")]
     public async Task<IActionResult> SendStaff(int id, [FromForm] ChatSendDto dto, CancellationToken ct) => Ok(await chat.SendStaffAsync(id, dto, ct));
 }

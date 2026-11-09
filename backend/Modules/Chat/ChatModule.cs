@@ -4,7 +4,6 @@ public static class ChatModule
     {
         services.AddScoped<ChatAccess>();
         services.AddScoped<ChatService>();
-        services.AddScoped<ChatReservations>();
         services.AddScoped<ChatAudience>();
         services.AddScoped<ChatPrivacy>();
         services.AddScoped<IAccountDataAnonymizer>(sp => sp.GetRequiredService<ChatPrivacy>());

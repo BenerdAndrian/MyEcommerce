@@ -55,7 +55,7 @@ public interface IChatContextResolver
 }
 
 // Read bridge: never runs business mutations on the linked entity and never returns another customer's snapshot.
-public sealed class ChatContextResolver(StoreDbContext db) : IChatContextResolver
+public sealed class ChatContextResolver(StoreDbContext db, IEnumerable<IChatContextSource> sources) : IChatContextResolver
 {
     public async Task<ChatContext?> ResolveAsync(int customerId, ChatContextKind? kind, int? id, CancellationToken ct)
     {
@@ -66,16 +66,20 @@ public sealed class ChatContextResolver(StoreDbContext db) : IChatContextResolve
         {
             ChatContextKind.Order => await db.Set<Order>().Where(x => x.Id == id && x.UserID == customerId)
                 .Select(x => new ChatContext(kind.Value, x.Id, x.PickupStoreId ?? x.StoreId)).FirstOrDefaultAsync(ct),
-            ChatContextKind.Reservation => await db.Set<DineInReservation>().Where(x => x.Id == id && x.CustomerUserId == customerId)
-                .Select(x => new ChatContext(kind.Value, x.Id, x.StoreId)).FirstOrDefaultAsync(ct),
             ChatContextKind.AfterSale => await db.Set<AfterSales>().Where(x => x.Id == id && x.UserId == customerId)
                 .Select(x => new ChatContext(kind.Value, x.Id, x.Order.PickupStoreId ?? x.Order.StoreId)).FirstOrDefaultAsync(ct),
             ChatContextKind.Product => await db.Set<Product>().Where(x => x.Id == id && x.IsActive)
                 .Select(x => new ChatContext(kind.Value, x.Id, null)).FirstOrDefaultAsync(ct),
-            ChatContextKind.Store => await db.Set<Store>().Where(x => x.Id == id && x.IsActive)
-                .Select(x => new ChatContext(kind.Value, x.Id, x.Id)).FirstOrDefaultAsync(ct),
-            _ => null
+            // Ngữ cảnh của module tùy chọn (cửa hàng, đặt bàn): module đó cài nguồn; không bật → không tìm thấy
+            _ => sources.FirstOrDefault(x => x.Kind == kind) is { } source ? await source.ResolveAsync(customerId, id.Value, ct) : null
         };
         return context ?? throw new NotFoundException("Không tìm thấy ngữ cảnh của khách hàng.");
     }
+}
+
+// Ngữ cảnh tin nhắn thuộc module tùy chọn (Stores: cửa hàng, DineIn: đặt bàn); mỗi module đăng ký nguồn của mình
+public interface IChatContextSource
+{
+    ChatContextKind Kind { get; }
+    Task<ChatContext?> ResolveAsync(int customerId, int id, CancellationToken ct);
 }

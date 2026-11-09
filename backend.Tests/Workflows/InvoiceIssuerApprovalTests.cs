@@ -8,7 +8,7 @@ namespace backend.Tests.Workflows;
 
 // E6 (design/einvoice.md §8 + §8.1): hồ sơ hóa đơn phải được kiểm chứng — kiểm tự động ký hiệu / mẫu số, kế toán (khác người khai) duyệt khi có
 // thông báo chấp nhận của cơ quan thuế, khóa sau duyệt (sửa = bản đề xuất), nhà cung cấp thật không phát hành khi còn lỗi, cảnh báo ngưỡng 1 tỷ.
-public class InvoiceIssuerApprovalTests
+public partial class InvoiceIssuerApprovalTests
 {
     private const int AdminId = 1;
     private static readonly DateTime Now = new(2026, 10, 29, 0, 0, 0, DateTimeKind.Utc);
@@ -89,39 +89,6 @@ public class InvoiceIssuerApprovalTests
         await using (var db = app.CreateDbContext())
             documentId = (await db.Set<InvoiceIssuerDocument>().SingleAsync()).Id;
         await Assert.ThrowsAsync<ConflictException>(() => app.RunAsync(sp => sp.GetRequiredService<IInvoiceIssuerDocumentService>().RemoveAsync(documentId)));
-    }
-
-    [Fact]
-    public async Task Real_provider_does_not_issue_while_the_profile_still_has_problems()
-    {
-        var real = new NamedProvider("MISA");
-        await using var app = AppHarness.WithServices(FakeProvider, services => services.AddSingleton<IEInvoiceProvider>(real));
-        var (shiftId, storeId, cashier) = await CounterAsync(app);
-        app.ActAs(AdminId, "Admin");
-        var dto = Shop();
-        dto.ProviderCode = "MISA";
-        var profile = await app.RunAsync(sp => Profiles(sp).UpsertAsync(null, dto));
-        await AddAcceptanceAsync(app, profile.ProfileId);
-        await ApproveAsync(app, profile.ProfileId);
-        // Sang năm mới (giả lập): ký hiệu hồ sơ là năm cũ → còn lỗi → không phát hành, cần kế toán xem
-        await using (var db = app.CreateDbContext())
-            await db.Set<InvoiceIssuerProfile>().Where(x => x.Id == profile.ProfileId).ExecuteUpdateAsync(s => s.SetProperty(x => x.Series, "C20TAA"));
-
-        app.ActAs(cashier, "Customer", "Cashier");
-        var receipt = await app.RunAsync(sp => sp.GetRequiredService<IPosSaleService>().SellAsync(shiftId, new PosSaleRequestDto
-        {
-            IdempotencyKey = "e6-1", PaymentMethod = PaymentMethodType.Cash, Lines = [new PosSaleLineDto { ProductVariantId = 5, Quantity = 1 }]
-        }));
-        await app.RunAsync(sp => sp.GetRequiredService<IDomainEventDispatcher>().DispatchDueAsync());
-        app.ActAs(AdminId, "Admin");
-        Assert.Equal(0, await app.RunAsync(sp => sp.GetRequiredService<ISalesInvoiceService>().ProcessDueAsync()));
-        await using (var db = app.CreateDbContext())
-        {
-            var invoice = await db.Set<SalesInvoice>().AsNoTracking().SingleAsync(x => x.OrderId == receipt.OrderId);
-            Assert.NotNull(invoice.ReviewRequiredAt);
-            Assert.Contains("còn lỗi", invoice.LastError);
-        }
-        Assert.Equal(0, real.Calls);
     }
 
     [Fact]

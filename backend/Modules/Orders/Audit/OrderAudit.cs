@@ -181,6 +181,17 @@ public sealed class NoStoreAccessCheck : IStoreAccessCheck
     public Task<bool> CanManageAsync(int storeId, CancellationToken ct = default) => Task.FromResult(false);
 }
 
+// Lõi kiểm "cửa hàng này có tồn tại không" mà không đọc bảng của module Stores (module cài; mặc định không có cửa hàng nào)
+public interface IStoreDirectory
+{
+    Task<bool> ExistsAsync(int storeId, bool activeOnly, CancellationToken ct = default);
+}
+
+public sealed class NoStores : IStoreDirectory
+{
+    public Task<bool> ExistsAsync(int storeId, bool activeOnly, CancellationToken ct = default) => Task.FromResult(false);
+}
+
 [ApiController]
 [Authorize]
 public class OrderAuditController(IOrderAuditService audit) : ControllerBase

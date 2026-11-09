@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace backend.Tests.Chat;
 
-public class ChatWorkflowTests
+public partial class ChatWorkflowTests
 {
     private static ChatService Chat(IServiceProvider sp) => sp.GetRequiredService<ChatService>();
     private static ChatSendDto Send(string text = "Xin hỗ trợ") => new() { ClientKey = Guid.NewGuid(), Text = text };
@@ -31,7 +31,7 @@ public class ChatWorkflowTests
         public override DateTimeOffset GetUtcNow() => new(2030, 1, 1, 10, 0, 30, TimeSpan.Zero);
     }
 
-    private static async Task<(int Customer, int Other, int Agent, int Store)> SetupAsync(AppHarness app)
+    private static async Task<(int Customer, int Other, int Agent)> SetupAsync(AppHarness app)
     {
         app.ActAs(1, "Admin");
         await using var db = app.CreateDbContext();
@@ -43,9 +43,8 @@ public class ChatWorkflowTests
             RoleID = role.Id, HashedPassword = PasswordHashing.DisabledPasswordMarker, CreatedAt = DateTime.UtcNow
         }).ToList();
         db.AddRange(users);
-        var store = new Store { Code = "CHAT", Name = "Chat store", WarehouseId = 1, CreatedAt = DateTime.UtcNow };
-        db.Add(store); await db.SaveChangesAsync();
-        return (users[0].Id, users[1].Id, users[2].Id, store.Id);
+        await db.SaveChangesAsync();
+        return (users[0].Id, users[1].Id, users[2].Id);
     }
 
     [Fact]
@@ -132,70 +131,6 @@ public class ChatWorkflowTests
         Assert.NotNull(mine);
         Assert.Null(mine.AssignedUserName);
         Assert.Equal("Shop kiểm tra ngay", mine.LastMessageText);
-    }
-
-    [Fact]
-    public async Task Ownership_context_validation_and_store_permissions_are_enforced()
-    {
-        await using var app = new AppHarness();
-        var s = await SetupAsync(app);
-        int reservationId;
-        await using (var db = app.CreateDbContext())
-        {
-            var reservation = new DineInReservation { CustomerUserId = s.Other, StoreId = s.Store, CreatedByUserId = 1,
-                GuestName = "Other", Phone = "0900000000", IdempotencyKey = "chat-context", StartsAt = DateTime.UtcNow, EndsAt = DateTime.UtcNow.AddHours(1) };
-            db.Add(reservation); await db.SaveChangesAsync(); reservationId = reservation.Id;
-        }
-        app.ActAs(s.Customer, "Customer");
-        var bad = Send(); bad.ContextKind = ChatContextKind.Reservation; bad.ContextId = reservationId; bad.Files = [Image()];
-        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Chat(sp).SendMineAsync(bad)));
-        Assert.Empty(app.Documents.Stored);
-        app.ActAs(1, "Admin");
-        Assert.Empty(await app.RunAsync(sp => Chat(sp).QueueAsync(ChatStatus.Pending, null, null))); // failed first send: no empty queue row
-        app.ActAs(s.Customer, "Customer");
-        var request = Send(); request.ContextKind = ChatContextKind.Store; request.ContextId = s.Store;
-        var message = await app.RunAsync(sp => Chat(sp).SendMineAsync(request));
-        Assert.Equal(s.Store, (await app.RunAsync(sp => Chat(sp).MineAsync()))!.StoreId);
-        app.ActAs(s.Other, "Customer");
-        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Chat(sp).MessagesAsync(message.ConversationId)));
-        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Chat(sp).ReadAsync(message.ConversationId, message.Id)));
-        app.ActAs(1, "Admin");
-        var grant = await app.RunAsync(sp => Chat(sp).GrantAsync(new() { UserId = s.Agent }));
-        app.ActAs(s.Agent, "Customer");
-        Assert.Empty(await app.RunAsync(sp => Chat(sp).QueueAsync(null, null, null)));
-        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Chat(sp).ClaimAsync(message.ConversationId)));
-        app.ActAs(1, "Admin");
-        var storeGrant = await app.RunAsync(sp => Chat(sp).GrantAsync(new() { UserId = s.Agent, StoreId = s.Store }));
-        // Danh sách quyền hiện tên nhân viên thay vì #id
-        var agentName = await TestFixtures.UserNameAsync(app, s.Agent);
-        Assert.All(await app.RunAsync(sp => Chat(sp).GrantsAsync()), x => Assert.Equal((s.Agent, agentName), (x.UserId, x.UserName)));
-        app.ActAs(s.Agent, "Customer");
-        await app.RunAsync(sp => Chat(sp).ClaimAsync(message.ConversationId));
-        await app.RunAsync(sp => Chat(sp).SendStaffAsync(message.ConversationId, Send("Hello")));
-        app.ActAs(1, "Admin");
-        await app.RunAsync(sp => Chat(sp).RevokeAsync(storeGrant.Id));
-        app.ActAs(s.Agent, "Customer");
-        await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Chat(sp).GetAsync(message.ConversationId)));
-    }
-
-    [Fact]
-    public async Task Conditional_claim_rejects_a_stale_competing_scope_and_transfer_changes_access()
-    {
-        await using var app = new AppHarness();
-        var s = await SetupAsync(app);
-        app.ActAs(s.Customer, "Customer");
-        var m = await app.RunAsync(sp => Chat(sp).SendMineAsync(Send()));
-        app.ActAs(1, "Admin");
-        await using var stale = app.CreateScope();
-        await stale.ServiceProvider.GetRequiredService<StoreDbContext>().Set<ChatConversation>().SingleAsync(x => x.Id == m.ConversationId);
-        await app.RunAsync(sp => Chat(sp).ClaimAsync(m.ConversationId));
-        await Assert.ThrowsAsync<ConflictException>(() => Chat(stale.ServiceProvider).ClaimAsync(m.ConversationId));
-        await Assert.ThrowsAsync<BadRequestException>(() => app.RunAsync(sp => Chat(sp).TransferAsync(m.ConversationId, new() { UserId = s.Agent })));
-        await app.RunAsync(sp => Chat(sp).GrantAsync(new() { UserId = s.Agent, StoreId = s.Store }));
-        await app.RunAsync(sp => Chat(sp).TransferAsync(m.ConversationId, new() { UserId = s.Agent, StoreId = s.Store }));
-        app.ActAs(s.Agent, "Customer");
-        Assert.Equal(s.Agent, (await app.RunAsync(sp => Chat(sp).GetAsync(m.ConversationId))).AssignedUserId);
-        await app.RunAsync(sp => Chat(sp).CloseAsync(m.ConversationId));
     }
 
     [Fact]

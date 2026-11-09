@@ -26,6 +26,17 @@ public interface IStoreScreenPush
     Task RegisterDisplayAsync(int registerId, PosDisplayStateDto? state, CancellationToken ct = default);
 }
 
+// Ai được vào nhóm màn hình của một cửa hàng (module Stores cài theo phân công; mặc định không ai — gói không có cửa hàng)
+public interface IStoreScreenAccess
+{
+    Task<bool> CanJoinAsync(int storeId, string topic, CancellationToken ct = default);
+}
+
+public sealed class NoStoreScreenAccess : IStoreScreenAccess
+{
+    public Task<bool> CanJoinAsync(int storeId, string topic, CancellationToken ct = default) => Task.FromResult(false);
+}
+
 public sealed class NoStoreScreenPush : IStoreScreenPush
 {
     public Task RegisterDisplayAsync(int registerId, PosDisplayStateDto? state, CancellationToken ct = default) => Task.CompletedTask;

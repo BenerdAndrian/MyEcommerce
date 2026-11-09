@@ -6,25 +6,19 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 // ?access_token=), gọi Join(storeId, topic) rồi nghe "changed" { storeId, topic, entity, ids } → debounce, tải lại REST; kết nối lại → tải lại hết.
 // Tắt module → lõi dùng NoStoreScreenPush (không đẩy gì; màn hình vẫn tải lại theo REST / poll).
 [Authorize]
-public sealed class StoreHub(IStoreScope scope, ICurrentUserService currentUser) : Hub
+public sealed class StoreHub(IStoreScreenAccess access, ICurrentUserService currentUser) : Hub
 {
     public const string Path = "/hubs/store";
     public const string ClientMethod = "changed";
 
     public static string Group(int storeId, string topic) => $"store-{storeId}-{topic}";
 
-    // RT8: kiểm quyền khi vào nhóm (theo chủ đề); gợi ý không chứa dữ liệu nên giữ tới khi ngắt kết nối
-    public static StoreAccess? AccessFor(string topic) => topic switch
-    {
-        StoreScreenTopics.Pos or StoreScreenTopics.Menu or StoreScreenTopics.Pickup => StoreAccess.Sell,
-        StoreScreenTopics.Floor => StoreAccess.Serve,
-        _ => null
-    };
-
+    // RT8: kiểm quyền khi vào nhóm (theo chủ đề, qua IStoreScreenAccess của module Stores); gợi ý không chứa dữ liệu nên giữ tới khi ngắt kết nối
     public async Task Join(int storeId, string topic)
     {
-        var access = AccessFor(topic) ?? throw new HubException("Chủ đề không hợp lệ.");
-        if (!currentUser.IsInRole("Admin") && !await scope.CanAsync(storeId, access))
+        if (!StoreScreenTopics.All.Contains(topic))
+            throw new HubException("Chủ đề không hợp lệ.");
+        if (!currentUser.IsInRole("Admin") && !await access.CanJoinAsync(storeId, topic))
             throw new HubException("Bạn chưa được phân công ở cửa hàng này.");
         await Groups.AddToGroupAsync(Context.ConnectionId, Group(storeId, topic));
     }

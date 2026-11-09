@@ -119,7 +119,6 @@ public class ChatModelConfiguration : IEntityTypeConfiguration<ChatConversation>
         b.Property(x => x.BlockReason).HasMaxLength(500);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.CustomerUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.AssignedUserId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Store>().WithMany().HasForeignKey(x => x.StoreId).OnDelete(DeleteBehavior.Restrict);
     }
     public void Configure(EntityTypeBuilder<ChatMessage> b)
     {
@@ -161,7 +160,6 @@ public class ChatModelConfiguration : IEntityTypeConfiguration<ChatConversation>
         b.HasIndex(x => new { x.UserId, x.QueueKey }).IsUnique().HasFilter("[UserId] IS NOT NULL");
         b.HasIndex(x => new { x.RoleName, x.QueueKey }).IsUnique().HasFilter("[RoleName] IS NOT NULL");
         b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<Store>().WithMany().HasForeignKey(x => x.StoreId).OnDelete(DeleteBehavior.Restrict);
     }
     public void Configure(EntityTypeBuilder<ChatRateCounter> b)
     {

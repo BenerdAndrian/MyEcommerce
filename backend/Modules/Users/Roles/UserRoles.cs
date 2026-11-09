@@ -240,11 +240,20 @@ public class UserRolesController : ControllerBase
 // Áp khi gán role bổ sung (UserRoleService.AddAsync) và khi đổi role chính (UserService.UpdateUserById).
 public static class PrivilegedRoles
 {
-    public static readonly IReadOnlySet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Admin", "Warehouse", StoreRules.CashierRole, StoreRules.StoreManagerRole, InvoiceSeriesRules.AccountantRole, StoreRules.KitchenRole, StoreRules.WaiterRole };
+    public static readonly IReadOnlySet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Admin", "Warehouse", StaffRoleNames.Cashier, StaffRoleNames.StoreManager, InvoiceSeriesRules.AccountantRole, StaffRoleNames.Kitchen, StaffRoleNames.Waiter };
 
     public static void EnsureCanHold(User user, string roleName)
     {
         if (Names.Contains(roleName) && user.EmailConfirmedAt == null)
             throw new BadRequestException($"Tài khoản cần xác thực email trước khi được gán vai trò {roleName}.");
     }
+}
+
+// Tên role của nhân viên cửa hàng: nằm ở lõi (chỉ là chuỗi) để lõi kiểm quyền được mà không cần module Stores.
+public static class StaffRoleNames
+{
+    public const string Cashier = "Cashier";
+    public const string StoreManager = "StoreManager";
+    public const string Kitchen = "Kitchen";
+    public const string Waiter = "Waiter";
 }

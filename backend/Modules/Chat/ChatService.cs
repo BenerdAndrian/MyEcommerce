@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 public sealed partial class ChatService(StoreDbContext db, ICurrentUserService user, ChatAccess access,
     IBusinessSettingsService settings, IChatContextResolver contexts, IPrivateDocumentStorage storage,
-    IDomainEventOutbox outbox, TimeProvider time, ILogger<ChatService> logger, IUserNameLookup userNames)
+    IDomainEventOutbox outbox, TimeProvider time, ILogger<ChatService> logger, IUserNameLookup userNames, IStoreDirectory stores)
 {
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -67,7 +67,7 @@ public sealed partial class ChatService(StoreDbContext db, ICurrentUserService u
         var c = await LockAsync(id, true, ct);
         EnsureHandler(c);
         if (c.Status == ChatStatus.Closed) throw new ConflictException("Hội thoại đã đóng.");
-        if (dto.StoreId != null && !await db.Set<Store>().AnyAsync(x => x.Id == dto.StoreId && x.IsActive, ct))
+        if (dto.StoreId != null && !await stores.ExistsAsync(dto.StoreId.Value, activeOnly: true, ct))
             throw new NotFoundException("Không tìm thấy cửa hàng.");
         if (dto.UserId != null && !await access.CanStaffAsync(dto.UserId.Value, dto.StoreId, ct))
             throw new BadRequestException("Người nhận chưa có quyền chat tại hàng chờ đích.");

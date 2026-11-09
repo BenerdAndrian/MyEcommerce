@@ -156,7 +156,7 @@ public sealed class StockConversionService(
 }
 
 [ApiController]
-[Authorize(Roles = "Admin,Warehouse," + StoreRules.StoreManagerRole)]
+[Authorize(Roles = "Admin,Warehouse," + StaffRoleNames.StoreManager)]
 public class StockConversionController(IStockConversionService conversions) : ControllerBase
 {
     [HttpPost("api/inventory/conversions")]

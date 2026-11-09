@@ -82,7 +82,8 @@ public interface IInvoiceIssuerProfileService
     Task<ResolvedIssuer> ResolveAsync(int? storeId, CancellationToken ct = default);
 }
 
-public class InvoiceIssuerProfileService(StoreDbContext db, ICurrentUserService currentUser, TimeProvider timeProvider, IUserNameLookup userNames) : IInvoiceIssuerProfileService
+public class InvoiceIssuerProfileService(StoreDbContext db, ICurrentUserService currentUser, TimeProvider timeProvider, IUserNameLookup userNames,
+    IStoreDirectory stores) : IInvoiceIssuerProfileService
 {
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -102,7 +103,7 @@ public class InvoiceIssuerProfileService(StoreDbContext db, ICurrentUserService 
 
     public async Task<InvoiceIssuerProfileDto> UpsertAsync(int? storeId, InvoiceIssuerProfileUpsertDto dto, CancellationToken ct = default)
     {
-        if (storeId is { } id && !await db.Set<Store>().AnyAsync(x => x.Id == id, ct))
+        if (storeId is { } id && !await stores.ExistsAsync(id, activeOnly: false, ct))
             throw new NotFoundException("Không tìm thấy cửa hàng.");
         var normalized = Normalize(dto);
         var decision = Validate(storeId, normalized);

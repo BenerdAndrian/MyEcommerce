@@ -440,6 +440,7 @@ public static class ApplicationServiceRegistration
         services.AddSingleton<AfterCommitInterceptor>();
         services.AddScoped<IAfterCommit, AfterCommit>();
         services.AddScoped<IStoreScreenPush, NoStoreScreenPush>();
+        services.AddScoped<IStoreScreenAccess, NoStoreScreenAccess>();
         services.AddScoped<IStoreScreens, StoreScreens>();
         // R2: đơn → bàn, mã QR → bàn (module DineIn thay)
         services.AddScoped<IOrderTableLookup, NoOrderTables>();
@@ -450,6 +451,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<OrderAuditInterceptor>();
         services.AddScoped<IOrderAuditService, OrderAuditService>();
         services.AddScoped<IStoreAccessCheck, NoStoreAccessCheck>();
+        services.AddScoped<IStoreDirectory, NoStores>();
         // 3c: ca bán cho phiếu kiểm kê cuối ca — module POS thay bằng ca thật
         services.AddScoped<IStocktakeShiftScope, NoStocktakeShifts>();
         // s15v F&B 2a: công thức mẻ + phiếu nấu mẻ (bán thành phẩm / thành phẩm)
@@ -549,16 +551,10 @@ public static class ApplicationServiceRegistration
         services.AddScoped<IUserReportRepository, UserReportRepository>();
         services.AddScoped<IReportService, ReportService>();
         services.AddReportTargetHandlers();
-        // Module tùy chọn (POS, design/pos.md)
-        services.AddStoresModule(workersEnabled);
-        services.AddPosModule(workersEnabled);
-        services.AddFoodServiceModule(workersEnabled);
+        // Module tùy chọn bán tại cửa hàng (Stores, POS, F&B, bếp, tại bàn; design/pos.md): một chỗ, InStoreModules.cs
+        services.AddInStoreModules(workersEnabled);
         // F&B 3a: lô + hạn sử dụng (thay NoStockLots; chỉ tác động khi bật Inventory.LotTrackingEnabled)
         services.AddStockLotsModule(workersEnabled);
-        // s15v F&B 2b: phiếu bếp / màn hình bếp (sau POS: thay nguồn trạng thái món)
-        services.AddKitchenModule();
-        // s15v DineIn: phục vụ tại bàn (cần POS)
-        services.AddDineInModule(workersEnabled);
         // Realtime: gợi ý màn hình cửa hàng (thay NoStoreScreenPush; cần Stores cho kiểm quyền vào nhóm)
         services.AddRealtimeModule();
         services.AddChatModule(workersEnabled);

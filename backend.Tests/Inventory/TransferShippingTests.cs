@@ -1,5 +1,4 @@
 using backend.Tests.Infrastructure;
-using backend.Tests.Stores;
 using es;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,7 +39,7 @@ public class TransferShippingTests
 
     private static async Task<int> StaffAsync(AppHarness app, string name, int warehouseId)
     {
-        var id = await PosReturnTests.AddStaffAsync(app, name, "Warehouse");
+        var id = await TestUsers.AddStaffAsync(app, name, "Warehouse");
         await using var db = app.CreateDbContext();
         db.Add(new UserWarehouse { UserId = id, WarehouseId = warehouseId, CreatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync();
