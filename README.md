@@ -1,0 +1,97 @@
+# Online Store Platform
+
+Full-stack e-commerce system for selling online in Vietnam: a customer storefront and an admin / warehouse back office,
+built on **ASP.NET Core (.NET 10)** and **Next.js 16**. It covers the whole order lifecycle — catalogue, promotions,
+checkout, online payment, multi-warehouse fulfilment, carrier labels and tracking, cash on delivery, returns, exchanges
+and refunds — with the business rules a real shop needs (money trail, idempotent provider calls, concurrency guards).
+
+> Development / sandbox project: payments use the VNPay sandbox, shipping uses the GHN staging, Lalamove sandbox and
+> EasyPost test environments. No real money or goods move.
+
+## Highlights
+
+| Area | What it does |
+|---|---|
+| **Checkout & pricing** | Server-side cart → checkout session → order; one `PromotionEngine` for automatic promotions, coupons, vouchers, gifts and add-ons; shipping fee, COD fee, insurance, loyalty points; prices re-validated at placement. |
+| **Payments** | VNPay: signed IPN + QueryDR reconciliation, never trusts the browser redirect; unpaid-order expiry; cash on delivery with per-parcel collection and carrier remittance reconciliation. |
+| **Refund ledger** | Refund obligations with approve ≠ paid, compensating entries instead of edits, payout providers, full audit trail of who / when / why. |
+| **Fulfilment** | Orders split per warehouse; packing screen with parcels, packaging specs, barcode scan, label purchase / void, failed-delivery handling, stock reservations and transfers between warehouses, stocktakes, lot / expiry tracking. |
+| **Carriers** | `IShippingProvider` extension point with GHN, Lalamove (on-demand) and EasyPost adapters: live rates, labels, webhooks with signature checks, tracking reconciliation workers. |
+| **After-sales** | Returns and exchanges (carrier pickup or self-ship), inspection, send-back fees, replacement shipments, cancellation requests. |
+| **Customer features** | Accounts with email verification, OTP phone change, session renewal, address book with geocoding, wishlist, reviews and comments, loyalty ranks, voucher wallet, in-app notifications and chat (SignalR). |
+| **Back office** | Products / variants / option templates / add-ons, campaigns, promotions, inventory, purchasing, e-invoices, reports, moderation, business settings with change history. |
+
+## Architecture
+
+```
+frontend/  Next.js 16 (App Router) · TypeScript · Tailwind 4 · TanStack Query · openapi-fetch (types generated from the API)
+   └─ /bff  Backend-for-frontend: JWT kept in httpOnly cookies, Origin check on writes, client IP forwarding
+backend/   ASP.NET Core 10 Web API · EF Core 10 (SQL Server) · Redis · SignalR · FluentValidation · AutoMapper · Polly
+   ├─ Modules/<Module>/      one folder per business module (controller, service, rules, entities, DTOs)
+   ├─ Common/                domain events + transactional outbox, money, pagination, realtime hints
+   └─ Infrastructure/        DI registration, background workers, email, geocoding, storage
+backend.Tests/  xUnit — workflow tests through the real DI container on SQLite (fakes only for Redis, carriers, gateways)
+```
+
+Design notes worth reading in the code:
+
+- **One rule, one place** — pure rule classes (`CheckoutPricing`, `ProductAvailability`, `VoucherUsabilityRules`,
+  `OrderCompletionRules`, …) called by every flow; services only orchestrate load → rule → save → event.
+- **Extension points instead of switches** — `IShippingProvider`, `IPaymentProvider`, `IEmailSender`,
+  `IDomainEventHandler<T>`, `ICarrierTrackingSource`; adding a carrier is a new folder plus one `Add<Carrier>Carrier()` call.
+- **Side effects through the outbox** — notifications, realtime hints and image deletion are dispatched from domain
+  events committed in the same transaction as the change.
+- **Safe by default** — owner / scope checks inside queries, idempotency keys and unique indexes on every money or stock
+  effect, optimistic concurrency and row locks where two requests can race, fail closed on missing configuration.
+- **Business values are configuration** — timeouts, windows and fees live in admin-editable business settings and are
+  snapshotted onto the record they affect.
+
+More detail: [docs/architecture.md](docs/architecture.md) and the design notes in [docs/design](docs/design).
+
+## Running locally
+
+Requirements: .NET 10 SDK, Node.js 24+, Docker.
+
+```bash
+# 1. SQL Server + Redis
+cp .env.example .env            # set MSSQL_SA_PASSWORD
+docker compose up -d
+
+# 2. Backend (http://localhost:5062, Swagger at /swagger)
+cd backend
+cp appsettings.Example.json appsettings.json
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=Ecommerce;User ID=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True"
+dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>"
+dotnet user-secrets set "CloudinarySettings:CloudName" "<cloud name>"   # + ApiKey / ApiSecret for image upload
+dotnet tool install --global dotnet-ef
+dotnet ef database update
+dotnet run --launch-profile http
+
+# 3. Frontend (http://localhost:3000)
+cd ../frontend
+cp .env.example .env.local
+npm ci
+npm run dev
+```
+
+Optional sandbox keys (all through user-secrets, never committed): `VnPay:*`, `GHN:*`, `Lalamove:*`, `EasyPost:*`,
+`Mapbox:AccessToken`, `Smtp:*` / `Resend:ApiKey`. Without them the related feature reports that it is not configured.
+
+## Tests
+
+```bash
+dotnet test backend.Tests             # 1,199 backend tests (unit + end-to-end workflows on SQLite)
+cd frontend && npm test               # 316 frontend tests (Vitest + Testing Library)
+npm run typecheck && npm run lint
+```
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `backend/Modules` | Auth, Users, Catalogs, Promotions, Campaigns, Checkout, Orders, Payments, Fulfillment, Shipping, Inventory, Warehouses, AfterSales, Invoices, Procurement, Reviews, Reports, Chat, Notifications, Settings, Statistics |
+| `backend/Migrations` | EF Core migrations |
+| `backend/tools` | endpoint inventory and coverage summary scripts |
+| `frontend/src/app` | routes: storefront `(shop)`, auth `(auth)`, back office `admin`, `bff` proxy |
+| `frontend/src/features` | one folder per feature (API hooks, rules, components) |
+| `frontend/docs` | frontend architecture and screen plan |
