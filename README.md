@@ -77,10 +77,26 @@ npm run dev
 Optional sandbox keys (all through user-secrets, never committed): `VnPay:*`, `GHN:*`, `Lalamove:*`, `EasyPost:*`,
 `Mapbox:AccessToken`, `Smtp:*` / `Resend:ApiKey`. Without them the related feature reports that it is not configured.
 
+### Demo accounts and what works without sandbox keys
+
+The first migration seeds a small demo catalogue and three accounts (`admin` — Admin, `customer02` — customer,
+`minh` — customer) whose sign-in is disabled. In Development, set one password for all three and restart the backend:
+
+```bash
+dotnet user-secrets set "DevSeed:DemoUserPassword" "<a password you choose>"
+```
+
+| Works out of the box | Needs a sandbox account |
+|---|---|
+| Storefront, product pages, cart, wishlist, sign-in, registration (verification links are written to the backend log when no mail provider is configured), account pages, admin back office (catalogue, promotions, users, settings, inventory, reports) | Shipping quotes and labels at checkout (`GHN:*` staging token / `Lalamove:*` sandbox), online payment (`VnPay:*` sandbox), image upload (`CloudinarySettings:*`), address geocoding (`Mapbox:AccessToken`) |
+
+Placing an order needs at least one carrier that can quote the route (GHN staging is free to sign up for) and a payment
+method: VNPay sandbox, or cash on delivery once `Payments:Cod` is enabled for that carrier.
+
 ## Tests
 
 ```bash
-dotnet test backend.Tests             # 1,199 backend tests (unit + end-to-end workflows on SQLite)
+dotnet test backend.Tests             # 1,203 backend tests (unit + end-to-end workflows on SQLite)
 cd frontend && npm test               # 316 frontend tests (Vitest + Testing Library)
 npm run typecheck && npm run lint
 ```
