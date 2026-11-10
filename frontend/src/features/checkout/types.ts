@@ -64,7 +64,7 @@ export type CheckoutShipment = {
   warehouseName: string;
   quantity: number;
   shippingResponse: {
-    rates: { method: number; providerCode: string; carrier: string; service: string; rate: number; currency: string }[];
+    rates: { method: number; providerCode: string | null; carrier: string; service: string; rate: number; currency: string }[];
   } | null;
 };
 
