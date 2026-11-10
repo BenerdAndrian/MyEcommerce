@@ -47,7 +47,7 @@ export function useAdminOrders(query: AdminOrderQuery) {
             },
           },
         })
-      ).data as unknown as PagedResult<AdminOrderSummary>,
+      ).data! satisfies PagedResult<AdminOrderSummary>,
     placeholderData: keepPreviousData,
   });
 }
@@ -58,7 +58,7 @@ export function useAdminOrder(orderId: number, options?: { enabled?: boolean }) 
     enabled: options?.enabled ?? true,
     queryFn: async () =>
       (await api.GET("/api/admin/orders/{orderId}", { params: { path: { orderId } } }))
-        .data as unknown as AdminOrderDetail,
+        .data! satisfies AdminOrderDetail,
   });
 }
 
@@ -68,7 +68,7 @@ export function useOrderAudit(orderId: number) {
     queryKey: [...ADMIN_ORDERS_KEY, "audit", orderId],
     queryFn: async () =>
       ((await api.GET("/api/orders/{orderId}/audit", { params: { path: { orderId } } })).data ??
-        []) as unknown as OrderAuditEntry[],
+        []) satisfies OrderAuditEntry[],
   });
 }
 
@@ -87,7 +87,7 @@ export function useCancelRequests() {
   return useQuery({
     queryKey: CANCEL_REQUESTS_KEY,
     queryFn: async () => {
-      const rows = ((await api.GET("/api/CancelRequest")).data ?? []) as unknown as AdminCancelRequest[];
+      const rows = ((await api.GET("/api/CancelRequest")).data ?? []) satisfies AdminCancelRequest[];
       return [...rows].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
     },
   });
@@ -98,7 +98,7 @@ export function useCancelRejectReasons() {
     queryKey: ["reason-templates", CANCEL_REJECT_PURPOSE],
     queryFn: async () =>
       (await api.GET("/api/reason-templates", { params: { query: { purpose: CANCEL_REJECT_PURPOSE } } }))
-        .data as unknown as { reasonTemplateId: number; title: string }[],
+        .data! satisfies { reasonTemplateId: number; title: string }[],
   });
 }
 
@@ -130,7 +130,7 @@ export function useCancelRequestAction() {
         case "voidShipping":
           // Gọi hãng vận chuyển hủy vận đơn đã mua (thao tác thật với hãng)
           return (await api.POST("/api/CancelRequest/{CancelRequestId}/void-shipping", { params: { path } }))
-            .data as unknown as VoidResult;
+            .data! satisfies VoidResult;
       }
     },
     onSuccess: () =>

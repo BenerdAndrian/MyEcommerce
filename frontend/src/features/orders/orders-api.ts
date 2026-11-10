@@ -87,7 +87,7 @@ export function useMyOrders() {
   return useQuery({
     queryKey: ordersKey,
     queryFn: async () => {
-      const orders = ((await api.GET("/api/Order/me")).data ?? []) as unknown as OrderSummary[];
+      const orders = ((await api.GET("/api/Order/me")).data ?? []) satisfies OrderSummary[];
       return [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     },
   });
@@ -98,7 +98,7 @@ export function useMyOrder(orderId: number, options?: { enabled?: boolean }) {
     queryKey: [...ordersKey, orderId],
     enabled: options?.enabled ?? true,
     queryFn: async () =>
-      (await api.GET("/api/Order/me/{orderId}", { params: { path: { orderId } } })).data as unknown as OrderDetail,
+      (await api.GET("/api/Order/me/{orderId}", { params: { path: { orderId } } })).data! satisfies OrderDetail,
   });
 }
 
@@ -111,7 +111,7 @@ export function useOrderTracking(orderId: number, enabled: boolean) {
     queryFn: async () => {
       const events = ((
         await api.GET("/api/Shipment/ShipmentTrackingEvents/{orderID}", { params: { path: { orderID: orderId } } })
-      ).data ?? []) as unknown as TrackingEvent[];
+      ).data ?? []) satisfies TrackingEvent[];
       return [...events].sort((a, b) => b.occuredAt.localeCompare(a.occuredAt));
     },
   });
@@ -120,7 +120,7 @@ export function useOrderTracking(orderId: number, enabled: boolean) {
 export function useMyCancelRequests() {
   return useQuery({
     queryKey: ["cancel-requests", "me"],
-    queryFn: async () => ((await api.GET("/api/CancelRequest/me")).data ?? []) as unknown as CancelRequest[],
+    queryFn: async () => ((await api.GET("/api/CancelRequest/me")).data ?? []) satisfies CancelRequest[],
   });
 }
 
@@ -151,7 +151,7 @@ export function useOrderAction(orderId: number) {
           return null;
         case "retryPayment": {
           const result = (await api.POST("/api/payments/vnpay/{orderId}/payment-url", { params: { path } }))
-            .data as unknown as { paymentUrl: string };
+            .data! satisfies { paymentUrl: string };
           return result.paymentUrl;
         }
       }

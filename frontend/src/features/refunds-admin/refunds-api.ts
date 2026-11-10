@@ -69,7 +69,7 @@ export function useAdminRefunds(query: { status?: number; orderId?: number; afte
             },
           },
         })
-      ).data ?? []) as unknown as AdminRefund[],
+      ).data ?? []) satisfies AdminRefund[],
     placeholderData: keepPreviousData,
   });
 }
@@ -80,7 +80,7 @@ export function useRefundEvents(refundId: number, enabled: boolean) {
     enabled,
     queryFn: async () =>
       ((await api.GET("/api/admin/payment-refunds/{refundId}/events", { params: { path: { refundId } } })).data ??
-        []) as unknown as RefundEvent[],
+        []) satisfies RefundEvent[],
   });
 }
 

@@ -33,7 +33,7 @@ export function useUnreadCount() {
     refetchInterval: pollInterval(live, UNREAD_POLL_MS),
     refetchIntervalInBackground: false,
     queryFn: async () =>
-      ((await api.GET("/api/Notification/me/unread-count")).data as unknown as { unread: number } | undefined)
+      ((await api.GET("/api/Notification/me/unread-count")).data! satisfies { unread: number } | undefined)
         ?.unread ?? 0,
   });
 }
@@ -42,7 +42,7 @@ export function useMyNotifications() {
   return useQuery({
     queryKey: [...KEY, "list"],
     queryFn: async () => {
-      const list = ((await api.GET("/api/Notification/me")).data ?? []) as unknown as AppNotification[];
+      const list = ((await api.GET("/api/Notification/me")).data ?? []) satisfies AppNotification[];
       return [...list].sort((a, b) => b.sentAt.localeCompare(a.sentAt));
     },
   });

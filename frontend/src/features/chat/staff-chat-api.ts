@@ -64,7 +64,7 @@ export function useStaffQueue(status: number | null) {
         await api.GET("/api/chat/staff/queue", {
           params: { query: { status: status === null ? undefined : (status as 0), take: 100 } },
         })
-      ).data as unknown as StaffConversation[],
+      ).data! satisfies StaffConversation[],
   });
 }
 
@@ -76,7 +76,7 @@ export function useStaffConversation(id: number | null) {
     refetchInterval: pollInterval(live, CHAT_POLL_MS, CHAT_LIVE_FALLBACK_MS),
     queryFn: async () =>
       (await api.GET("/api/chat/conversations/{id}", { params: { path: { id: id! } } }))
-        .data as unknown as StaffConversation,
+        .data! satisfies StaffConversation,
   });
 }
 
@@ -93,7 +93,7 @@ export function useStaffMessages(id: number | null) {
         await api.GET("/api/chat/conversations/{id}/messages", {
           params: { path: { id: id! }, query: { beforeId: pageParam ?? undefined, take: 30 } },
         })
-      ).data as unknown as MessagePage,
+      ).data! satisfies MessagePage,
     getNextPageParam: (last) => last.nextBeforeId,
   });
 }

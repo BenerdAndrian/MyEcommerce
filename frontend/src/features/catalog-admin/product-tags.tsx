@@ -19,7 +19,7 @@ export function ProductTags({ productId }: { productId: number }) {
     queryKey: key,
     queryFn: async () =>
       ((await api.GET("/api/products/{productId}/tags", { params: { path: { productId } } })).data ??
-        []) as unknown as AdminTag[],
+        []) satisfies AdminTag[],
   });
   const all = useAdminTags();
   const [adding, setAdding] = useState("");

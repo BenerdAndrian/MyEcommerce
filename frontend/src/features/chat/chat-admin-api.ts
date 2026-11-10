@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api/client";
+import { api, complete } from "@/lib/api/client";
 
 // Cấu hình chat (chỉ Admin): ai được trả lời chat, giờ hỗ trợ + tin tự động ngoài giờ, số liệu xử lý.
 // Bật / tắt cả tính năng là cài đặt kinh doanh `Chat.Enabled`.
@@ -43,7 +43,7 @@ const KEY = ["chat", "admin"] as const;
 export function useChatGrants() {
   return useQuery({
     queryKey: [...KEY, "grants"],
-    queryFn: async () => (await api.GET("/api/admin/chat/grants")).data as unknown as ChatGrant[],
+    queryFn: async () => (await api.GET("/api/admin/chat/grants")).data! satisfies ChatGrant[],
   });
 }
 
@@ -64,7 +64,7 @@ export function useChatGrantAction() {
 export function useChatSchedule() {
   return useQuery({
     queryKey: [...KEY, "schedule"],
-    queryFn: async () => (await api.GET("/api/admin/chat/schedule")).data as unknown as ChatSchedule,
+    queryFn: async () => complete((await api.GET("/api/admin/chat/schedule")).data!) satisfies ChatSchedule,
   });
 }
 
@@ -81,6 +81,6 @@ export function useSaveChatSchedule() {
 export function useChatMetrics() {
   return useQuery({
     queryKey: [...KEY, "metrics"],
-    queryFn: async () => (await api.GET("/api/admin/chat/metrics")).data as unknown as ChatMetrics,
+    queryFn: async () => (await api.GET("/api/admin/chat/metrics")).data! satisfies ChatMetrics,
   });
 }

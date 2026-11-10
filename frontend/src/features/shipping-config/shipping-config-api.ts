@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api/client";
+import { api, complete } from "@/lib/api/client";
 
 // Cấu hình giao hàng (Admin): giới hạn kiện thường / cồng kềnh (mỗi lần lưu là một phiên bản mới),
 // phương thức giao và hãng vận chuyển bật cho từng kho. Giá trị là cấu hình kinh doanh, không viết cứng ở frontend.
@@ -56,7 +56,7 @@ const providersKey = (warehouseId: number) => ["warehouse-providers", warehouseI
 export function useShippingLimits() {
   return useQuery({
     queryKey: LIMITS_KEY,
-    queryFn: async () => (await api.GET("/api/admin/shipping-config/limits")).data as unknown as ShippingLimits,
+    queryFn: async () => complete((await api.GET("/api/admin/shipping-config/limits")).data!) satisfies ShippingLimits,
   });
 }
 
@@ -81,7 +81,7 @@ export function useWarehouseMethods(warehouseId: number) {
         await api.GET("/api/admin/shipping-config/warehouses/{warehouseId}/methods", {
           params: { path: { warehouseId } },
         })
-      ).data as unknown as WarehouseMethod[],
+      ).data! satisfies WarehouseMethod[],
   });
 }
 
@@ -93,7 +93,7 @@ export function useWarehouseProviders(warehouseId: number) {
         await api.GET("/api/admin/shipping-config/warehouses/{warehouseId}/providers", {
           params: { path: { warehouseId } },
         })
-      ).data as unknown as WarehouseProvider[],
+      ).data! satisfies WarehouseProvider[],
   });
 }
 

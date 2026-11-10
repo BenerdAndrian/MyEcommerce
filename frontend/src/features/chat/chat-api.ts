@@ -40,7 +40,7 @@ export function useMyConversation() {
     retry: false,
     queryFn: async () => {
       try {
-        return ((await api.GET("/api/chat/me")).data ?? null) as unknown as {
+        return ((await api.GET("/api/chat/me")).data ?? null) satisfies {
           id: number;
           status: number;
           blocked: boolean;
@@ -67,7 +67,7 @@ export function useMyMessages(enabled: boolean) {
         await api.GET("/api/chat/me/messages", {
           params: { query: { beforeId: pageParam ?? undefined, take: 30 } },
         })
-      ).data as unknown as MessagePage,
+      ).data! satisfies MessagePage,
     getNextPageParam: (last) => last.nextBeforeId,
   });
 }
@@ -120,6 +120,6 @@ export function useSendMessage() {
 // Ảnh đính kèm là tệp riêng tư: xin link tải có hạn khi khách mở
 export async function attachmentUrl(attachmentId: number): Promise<string> {
   const data = (await api.GET("/api/chat/attachments/{id}/download", { params: { path: { id: attachmentId } } }))
-    .data as unknown as { url: string };
+    .data! satisfies { url: string };
   return data.url;
 }

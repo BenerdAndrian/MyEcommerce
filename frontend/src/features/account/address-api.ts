@@ -24,7 +24,7 @@ export function useAddresses(enabled = true) {
   return useQuery({
     queryKey: ADDRESSES_QUERY_KEY,
     enabled,
-    queryFn: async () => ((await api.GET("/api/UserAddress")).data ?? []) as unknown as UserAddress[],
+    queryFn: async () => ((await api.GET("/api/UserAddress")).data ?? []) satisfies UserAddress[],
   });
 }
 
@@ -34,7 +34,7 @@ export function useProvinces(countryId = VIETNAM_COUNTRY_ID) {
     staleTime: Infinity,
     queryFn: async () => {
       const data = (await api.GET("/api/Location/{countryId}/1stUnit", { params: { path: { countryId } } }))
-        .data as unknown as { firstUnitLocationId: number; firstUnitLocationName: string }[];
+        .data! satisfies { firstUnitLocationId: number; firstUnitLocationName: string }[];
       return data
         .map((item) => ({ id: item.firstUnitLocationId, name: item.firstUnitLocationName }))
         .sort((a, b) => a.name.localeCompare(b.name, "vi"));
@@ -52,7 +52,7 @@ export function useWards(provinceId: number | null, countryId = VIETNAM_COUNTRY_
         await api.GET("/api/Location/{countryId}/{firstUnitId}/2ndUnit", {
           params: { path: { countryId, firstUnitId: provinceId! } },
         })
-      ).data as unknown as { secondUnitLocationId: number; secondUnitLocationName: string }[];
+      ).data! satisfies { secondUnitLocationId: number; secondUnitLocationName: string }[];
       return data
         .map((item) => ({ id: item.secondUnitLocationId, name: item.secondUnitLocationName }))
         .sort((a, b) => a.name.localeCompare(b.name, "vi"));
@@ -68,7 +68,7 @@ export async function previewAddress(input: {
   const response = await api.POST("/api/UserAddress/preview", {
     body: { countryId: VIETNAM_COUNTRY_ID, ...input },
   });
-  return response.data as unknown as AddressPreview;
+  return response.data! satisfies AddressPreview;
 }
 
 export type NewAddress = {
@@ -88,7 +88,7 @@ export function useCreateAddress() {
   return useMutation({
     mutationFn: async (input: NewAddress) =>
       (await api.POST("/api/UserAddress", { body: { countryId: VIETNAM_COUNTRY_ID, ...input } }))
-        .data as unknown as UserAddress,
+        .data! satisfies UserAddress,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ADDRESSES_QUERY_KEY }),
   });
 }
@@ -112,7 +112,7 @@ export function useUpdateAddress() {
       const list = await queryClient.fetchQuery({
         queryKey: ADDRESSES_QUERY_KEY,
         staleTime: 0,
-        queryFn: async () => ((await api.GET("/api/UserAddress")).data ?? []) as unknown as UserAddress[],
+        queryFn: async () => ((await api.GET("/api/UserAddress")).data ?? []) satisfies UserAddress[],
       });
       const saved = list.find((x) => x.addressID === addressId);
       if (!saved) throw new Error("Không tìm thấy địa chỉ vừa sửa.");

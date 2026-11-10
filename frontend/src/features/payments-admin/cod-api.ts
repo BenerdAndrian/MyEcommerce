@@ -46,7 +46,7 @@ export function useCodParcels(state: CodState) {
   return useQuery({
     queryKey: [...KEY, "parcels", state],
     queryFn: async () =>
-      ((await api.GET("/api/admin/cod/parcels", { params: { query: { state } } })).data ?? []) as unknown as CodParcel[],
+      ((await api.GET("/api/admin/cod/parcels", { params: { query: { state } } })).data ?? []) satisfies CodParcel[],
   });
 }
 
@@ -70,7 +70,7 @@ export function useCodCustomer(userId: number | null) {
     enabled: userId !== null,
     queryFn: async () =>
       (await api.GET("/api/admin/cod/customers/{userId}", { params: { path: { userId: userId! } } }))
-        .data as unknown as CodCustomerStatus,
+        .data! satisfies CodCustomerStatus,
   });
 }
 

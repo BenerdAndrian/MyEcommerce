@@ -169,7 +169,7 @@ export function useWarehouseQueue(query: {
             },
           },
         })
-      ).data as unknown as PagedResult<QueueItem>,
+      ).data! satisfies PagedResult<QueueItem>,
     placeholderData: keepPreviousData,
   });
 }
@@ -182,7 +182,7 @@ export function usePackingDetail(orderId: number, warehouseId: number) {
         await api.GET("/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing", {
           params: { path: { orderId, warehouseId } },
         })
-      ).data as unknown as PackingDetail,
+      ).data! satisfies PackingDetail,
   });
 }
 
@@ -194,7 +194,7 @@ export function useShipment(orderId: number, warehouseId: number, shipmentId: nu
         await api.GET("/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments/{shipmentId}", {
           params: { path: { orderId, warehouseId, shipmentId } },
         })
-      ).data as unknown as Shipment,
+      ).data! satisfies Shipment,
   });
 }
 
@@ -213,7 +213,7 @@ export function useShipmentTracking(orderId: number, warehouseId: number, shipme
           "/api/warehouse/orders/{orderId}/warehouses/{warehouseId}/packing/shipments/{shipmentId}/tracking",
           { params: { path: { orderId, warehouseId, shipmentId } } },
         )
-      ).data ?? []) as unknown as TrackingEvent[],
+      ).data ?? []) satisfies TrackingEvent[],
   });
 }
 
@@ -353,33 +353,33 @@ export function usePackingAction(orderId: number, warehouseId: number) {
             await api.POST(`${prefix}/{shipmentId}/rates`, {
               params: { path: { ...base, shipmentId: action.shipmentId } },
             })
-          ).data as unknown as ShipmentManagement;
+          ).data! satisfies ShipmentManagement;
         case "selectRate":
           return (
             await api.PUT(`${prefix}/{shipmentId}/select-rate`, {
               params: { path: { ...base, shipmentId: action.shipmentId } },
               body: { rateId: action.rateId },
             })
-          ).data as unknown as ShipmentManagement;
+          ).data! satisfies ShipmentManagement;
         case "buyLabel":
           return (
             await api.POST(`${prefix}/{shipmentId}/buy-label`, {
               params: { path: { ...base, shipmentId: action.shipmentId } },
               body: { rateId: action.rateId },
             })
-          ).data as unknown as ShipmentManagement;
+          ).data! satisfies ShipmentManagement;
         case "reconcile":
           return (
             await api.POST(`${prefix}/{shipmentId}/reconcile-label`, {
               params: { path: { ...base, shipmentId: action.shipmentId } },
             })
-          ).data as unknown as ShipmentManagement;
+          ).data! satisfies ShipmentManagement;
         case "voidLabel":
           return (
             await api.POST(`${prefix}/{shipmentId}/void-label`, {
               params: { path: { ...base, shipmentId: action.shipmentId } },
             })
-          ).data as unknown as ShipmentManagement;
+          ).data! satisfies ShipmentManagement;
       }
     },
     onSuccess: () =>

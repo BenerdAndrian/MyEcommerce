@@ -25,7 +25,7 @@ export function ExchangeRates() {
         await api.GET("/api/admin/exchange-rates", {
           params: { query: { fromCurrency: pair.from || undefined, toCurrency: pair.to || undefined, take: 100 } },
         })
-      ).data as unknown as ExchangeRate[],
+      ).data! satisfies ExchangeRate[],
   });
   const create = useMutation({
     mutationFn: async (body: ReturnType<typeof parseRateForm> & object) => {

@@ -26,7 +26,7 @@ export function useAdminInvoices(query: InvoiceQuery) {
             },
           },
         })
-      ).data as unknown as PagedResult<SalesInvoice>,
+      ).data! satisfies PagedResult<SalesInvoice>,
   });
 }
 
@@ -34,7 +34,7 @@ export function useAdminInvoice(id: number) {
   return useQuery({
     queryKey: [...KEY, "detail", id],
     queryFn: async () =>
-      (await api.GET("/api/admin/sales-invoices/{id}", { params: { path: { id } } })).data as unknown as SalesInvoice,
+      (await api.GET("/api/admin/sales-invoices/{id}", { params: { path: { id } } })).data! satisfies SalesInvoice,
   });
 }
 
@@ -46,7 +46,7 @@ export function useInvoiceAdjustments(invoiceId?: number, manualOnly = false) {
         await api.GET("/api/admin/sales-invoices/adjustments", {
           params: { query: { invoiceId, manualOnly: manualOnly || undefined } },
         })
-      ).data as unknown as InvoiceAdjustment[],
+      ).data! satisfies InvoiceAdjustment[],
   });
 }
 
@@ -116,9 +116,9 @@ export function useInvoiceAction() {
             await api.POST("/api/admin/sales-invoices/orders/{orderId}", {
               params: { path: { orderId: action.orderId } },
             })
-          ).data as unknown as SalesInvoice;
+          ).data! satisfies SalesInvoice;
         case "process":
-          return (await api.POST("/api/admin/sales-invoices/process")).data as unknown as {
+          return (await api.POST("/api/admin/sales-invoices/process")).data! satisfies {
             issued: number;
             adjusted: number;
           };
@@ -134,7 +134,7 @@ export function useInvoiceCancelReasons() {
     queryKey: ["reason-templates", 4],
     staleTime: 10 * 60_000,
     queryFn: async () =>
-      (await api.GET("/api/reason-templates", { params: { query: { purpose: 4 } } })).data as unknown as {
+      (await api.GET("/api/reason-templates", { params: { query: { purpose: 4 } } })).data! satisfies {
         reasonTemplateId: number;
         title: string;
       }[],

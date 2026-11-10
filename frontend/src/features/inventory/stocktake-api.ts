@@ -16,7 +16,7 @@ export function useStocktakes(warehouseId: number | null, status?: number) {
         await api.GET("/api/inventory/stocktakes", {
           params: { query: { warehouseId: warehouseId!, status: status as 0 | undefined } },
         })
-      ).data as unknown as Stocktake[],
+      ).data! satisfies Stocktake[],
   });
 }
 
@@ -24,7 +24,7 @@ export function useStocktake(id: number) {
   return useQuery({
     queryKey: [...KEY, "detail", id],
     queryFn: async () =>
-      (await api.GET("/api/inventory/stocktakes/{id}", { params: { path: { id } } })).data as unknown as Stocktake,
+      (await api.GET("/api/inventory/stocktakes/{id}", { params: { path: { id } } })).data! satisfies Stocktake,
   });
 }
 
@@ -37,7 +37,7 @@ export function useVarianceReport(warehouseId: number | null, from: string, to: 
         await api.GET("/api/inventory/stocktakes/variance-report", {
           params: { query: { warehouseId: warehouseId!, from: `${from}T00:00:00Z`, to: `${to}T23:59:59Z` } },
         })
-      ).data as unknown as VarianceRow[],
+      ).data! satisfies VarianceRow[],
   });
 }
 
@@ -103,7 +103,7 @@ export function useStocktakeAction() {
             });
         }
       })();
-      return res.data as unknown as Stocktake;
+      return res.data! satisfies Stocktake;
     },
     onSettled: () =>
       Promise.all([

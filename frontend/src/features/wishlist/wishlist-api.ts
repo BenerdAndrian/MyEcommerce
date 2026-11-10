@@ -21,7 +21,7 @@ export function useWishlist() {
   const { user } = useSession();
   return useQuery({
     queryKey: WISHLIST_QUERY_KEY,
-    queryFn: async () => (await api.GET("/api/wishlist")).data as unknown as WishlistItem[],
+    queryFn: async () => (await api.GET("/api/wishlist")).data! satisfies WishlistItem[],
     enabled: user !== null,
   });
 }

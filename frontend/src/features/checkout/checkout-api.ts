@@ -11,7 +11,7 @@ import type { CheckoutLoyaltyOptions, CheckoutSession } from "./types";
 export const checkoutKey = (sessionId: string) => ["checkout", sessionId] as const;
 
 export async function createCheckoutFromCart(): Promise<CheckoutSession> {
-  return (await api.POST("/api/Checkout/myCart")).data as unknown as CheckoutSession;
+  return (await api.POST("/api/Checkout/myCart")).data! satisfies CheckoutSession;
 }
 
 // "Mua ngay": phiên riêng cho đúng một biến thể, không đụng tới giỏ hàng
@@ -21,7 +21,7 @@ export async function createBuyNowCheckout({ productVariantId, quantity }: BuyNo
       params: { path: { productVariantId } },
       body: { quantity, addOns: [] },
     })
-  ).data as unknown as CheckoutSession;
+  ).data! satisfies CheckoutSession;
 }
 
 export function useCheckoutSession(sessionId: string | null) {
@@ -36,7 +36,7 @@ export function useCheckoutSession(sessionId: string | null) {
         await api.GET("/api/Checkout/{checkoutSessionId}", {
           params: { path: { checkoutSessionId: sessionId! } },
         })
-      ).data as unknown as CheckoutSession,
+      ).data! satisfies CheckoutSession,
   });
 }
 
@@ -104,7 +104,7 @@ export function useCheckoutChange(sessionId: string) {
             return api.PUT("/api/Checkout/{checkoutSessionId}/note", { params: { path }, body: { note: change.note } });
         }
       })();
-      return result.data as unknown as CheckoutSession;
+      return result.data! satisfies CheckoutSession;
     },
     onSuccess: (session, change) => {
       queryClient.setQueryData(checkoutKey(sessionId), session);
@@ -123,7 +123,7 @@ export function useCheckoutLoyalty(sessionId: string) {
     queryKey: [...checkoutKey(sessionId), "loyalty"],
     queryFn: async () =>
       (await api.GET("/api/Checkout/{checkoutSessionId}/loyalty-points", { params: { path: { checkoutSessionId: sessionId } } }))
-        .data as unknown as CheckoutLoyaltyOptions,
+        .data! satisfies CheckoutLoyaltyOptions,
   });
 }
 
@@ -149,6 +149,6 @@ export function useVoucherOptions(sessionId: string) {
         await api.GET("/api/Checkout/{checkoutSessionId}/voucher-options", {
           params: { path: { checkoutSessionId: sessionId } },
         })
-      ).data ?? []) as unknown as CheckoutVoucherOption[],
+      ).data ?? []) satisfies CheckoutVoucherOption[],
   });
 }

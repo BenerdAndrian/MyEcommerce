@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api/client";
+import { api, complete } from "@/lib/api/client";
 import type { LowStockItem, ReorderPoint, Replenishment, Suggestion } from "./replenishment-rules";
 
 // Yêu cầu bổ sung hàng + gợi ý, ngưỡng tồn, hàng sắp hết, công tắc cảnh báo của chính mình
@@ -16,7 +16,7 @@ export function useReplenishments(query: { status?: number; warehouseId?: number
         await api.GET("/api/inventory/replenishment-requests", {
           params: { query: { Status: query.status as 0 | undefined, WarehouseId: query.warehouseId, Take: 100 } },
         })
-      ).data as unknown as Replenishment[],
+      ).data! satisfies Replenishment[],
   });
 }
 
@@ -25,7 +25,7 @@ export function useReplenishment(id: number) {
     queryKey: [...KEY, "detail", id],
     queryFn: async () =>
       (await api.GET("/api/inventory/replenishment-requests/{id}", { params: { path: { id } } }))
-        .data as unknown as Replenishment,
+        .data! satisfies Replenishment,
   });
 }
 
@@ -38,7 +38,7 @@ export function useSuggestions(warehouseId: number | null) {
         await api.GET("/api/inventory/replenishment-suggestions", {
           params: { query: { warehouseId: warehouseId! } },
         })
-      ).data ?? []) as unknown as Suggestion[],
+      ).data ?? []) satisfies Suggestion[],
   });
 }
 
@@ -81,7 +81,7 @@ export function useReplenishmentAction() {
             });
         }
       })();
-      return res.data as unknown as Replenishment;
+      return res.data! satisfies Replenishment;
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
@@ -93,7 +93,7 @@ export function useLowStock(warehouseId: number | null) {
     enabled: warehouseId !== null,
     queryFn: async () =>
       ((await api.GET("/api/inventory/low-stock", { params: { query: { warehouseId: warehouseId! } } })).data ??
-        []) as unknown as LowStockItem[],
+        []) satisfies LowStockItem[],
   });
 }
 
@@ -103,7 +103,7 @@ export function useReorderPoints(warehouseId: number | null) {
     enabled: warehouseId !== null,
     queryFn: async () =>
       ((await api.GET("/api/inventory/reorder-points", { params: { query: { warehouseId: warehouseId! } } })).data ??
-        []) as unknown as ReorderPoint[],
+        []) satisfies ReorderPoint[],
   });
 }
 
@@ -141,7 +141,7 @@ export function useMyLowStockAlerts() {
   return useQuery({
     queryKey: [...LEVELS_KEY, "alerts", "me"],
     queryFn: async () =>
-      (await api.GET("/api/inventory/low-stock/alerts/me")).data as unknown as {
+      complete((await api.GET("/api/inventory/low-stock/alerts/me")).data!) satisfies {
         enabled: boolean;
         systemEnabled: boolean;
       },

@@ -62,7 +62,7 @@ export type DeletionReason = { reasonTemplateId: number; title: string; text: st
 export function useDeletionReasons() {
   return useQuery({
     queryKey: ["deletion-reasons"],
-    queryFn: async () => (await api.GET("/api/Auth/deletion-reasons")).data as unknown as DeletionReason[],
+    queryFn: async () => (await api.GET("/api/Auth/deletion-reasons")).data! satisfies DeletionReason[],
   });
 }
 
@@ -75,5 +75,5 @@ export async function requestAccountDeletion(input: {
   reasonTemplateId?: number | null;
   reason?: string | null;
 }) {
-  return (await api.POST("/api/Auth/delete-account", { body: input })).data as unknown as DeletionStatus;
+  return (await api.POST("/api/Auth/delete-account", { body: input })).data! satisfies DeletionStatus;
 }

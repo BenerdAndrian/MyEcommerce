@@ -32,3 +32,16 @@ export async function plainTextAsJson(response: Response): Promise<Response | un
 }
 
 export type Schemas = components["schemas"];
+
+// Schema dùng chung cho body request và kết quả (vd. hồ sơ người mua hóa đơn, giới hạn kiện, giờ hỗ trợ chat):
+// OpenAPI để các trường tùy chọn vì client được bỏ trường có mặc định khi gửi, nhưng backend luôn trả đủ.
+// Complete<T> bỏ `?` / `undefined` ở mọi cấp khi đọc kết quả; `complete(data) satisfies X` vẫn để TypeScript so với kiểu X.
+export type Complete<T> = T extends (infer U)[]
+  ? Complete<U>[]
+  : T extends object
+    ? { [K in keyof T]-?: Complete<Exclude<T[K], undefined>> }
+    : T;
+
+export function complete<T>(data: T): Complete<T> {
+  return data as Complete<T>;
+}

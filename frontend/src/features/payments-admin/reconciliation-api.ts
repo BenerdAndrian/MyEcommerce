@@ -28,7 +28,7 @@ export function useReconcileQueue(reviewOnly: boolean) {
     queryKey: [...KEY, reviewOnly],
     queryFn: async () =>
       ((await api.GET("/api/admin/payments/reconciliation", { params: { query: { reviewOnly } } })).data ??
-        []) as unknown as ReconcileItem[],
+        []) satisfies ReconcileItem[],
   });
 }
 
@@ -44,12 +44,12 @@ export function useReconcileNow() {
           await api.POST("/api/admin/payments/reconciliation/after-sale-payments/{paymentId}", {
             params: { path: { paymentId: item.paymentId } },
           })
-        ).data as unknown as { outcome: string; reason: string };
+        ).data! satisfies { outcome: string; reason: string };
         return outcomeText(result.outcome, result.reason);
       }
       const result = (
         await api.POST("/api/admin/payments/reconciliation/{orderId}", { params: { path: { orderId: item.orderId } } })
-      ).data as unknown as { cancelled: boolean; unresolved: ReconcileItem | null };
+      ).data! satisfies { cancelled: boolean; unresolved: ReconcileItem | null };
       if (result.cancelled)
         return { tone: "success", text: "Cổng xác nhận chưa thanh toán → đơn đã hủy theo luật quá hạn." };
       if (result.unresolved)

@@ -15,7 +15,7 @@ export function useProductOptions(productId: number) {
     queryKey: optionsKey(productId),
     queryFn: async () =>
       ((await api.GET("/api/ProductOption", { params: { query: { productID: productId } } })).data ??
-        []) as unknown as AdminOption[],
+        []) satisfies AdminOption[],
   });
 }
 
@@ -24,7 +24,7 @@ export function useProductVariants(productId: number) {
     queryKey: variantsKey(productId),
     queryFn: async () =>
       ((await api.GET("/api/products/productVariant/{productId}", { params: { path: { productId } } })).data ??
-        []) as unknown as AdminVariant[],
+        []) satisfies AdminVariant[],
   });
 }
 
@@ -88,7 +88,7 @@ export function useVariantAction(productId: number) {
                 attributes: action.attributes,
               },
             })
-          ).data as unknown as GenerateResult;
+          ).data! satisfies GenerateResult;
         case "createDefault":
           await api.POST("/api/products/{productId}/variants", {
             params: { path: { productId } },

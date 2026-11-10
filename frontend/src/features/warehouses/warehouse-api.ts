@@ -47,7 +47,7 @@ export function useAdminWarehouses(enabled = true) {
   return useQuery({
     queryKey: WAREHOUSES_KEY,
     enabled,
-    queryFn: async () => (await api.GET("/api/Warehouse")).data as unknown as AdminWarehouse[],
+    queryFn: async () => (await api.GET("/api/Warehouse")).data! satisfies AdminWarehouse[],
   });
 }
 
@@ -60,7 +60,7 @@ export function useMyWarehouses(enabled = true) {
     queryKey: ["my-warehouses"],
     enabled,
     staleTime: 5 * 60_000,
-    queryFn: async () => ((await api.GET("/api/warehouse/my-warehouses")).data ?? []) as unknown as MyWarehouse[],
+    queryFn: async () => ((await api.GET("/api/warehouse/my-warehouses")).data ?? []) satisfies MyWarehouse[],
   });
 }
 
@@ -71,7 +71,7 @@ export function warehouseLabel(warehouses: readonly MyWarehouse[] | undefined, i
 
 export async function previewWarehouseAddress(input: { provinceId: number; wardId: number; addressDetail: string }) {
   return (await api.POST("/api/Warehouse/preview", { body: { countryId: VIETNAM_COUNTRY_ID, ...input } }))
-    .data as unknown as AddressPreview;
+    .data! satisfies AddressPreview;
 }
 
 export function useWarehouseMutations() {
@@ -104,7 +104,7 @@ export function useWarehouseMutations() {
 export function useWarehouseStaff() {
   return useQuery({
     queryKey: STAFF_KEY,
-    queryFn: async () => (await api.GET("/api/admin/warehouse-staff")).data as unknown as WarehouseStaff[],
+    queryFn: async () => (await api.GET("/api/admin/warehouse-staff")).data! satisfies WarehouseStaff[],
   });
 }
 

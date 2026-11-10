@@ -47,7 +47,7 @@ export function useProductRatings(productId: number) {
   return useQuery({
     queryKey: ratingsKey(productId),
     queryFn: async () =>
-      ((await api.GET("/api/products/{productId}/ratings", { params: { path: { productId } } })).data ?? []) as unknown as ProductRating[],
+      ((await api.GET("/api/products/{productId}/ratings", { params: { path: { productId } } })).data ?? []) satisfies ProductRating[],
   });
 }
 
@@ -55,7 +55,7 @@ export function useProductComments(productId: number) {
   return useQuery({
     queryKey: commentsKey(productId),
     queryFn: async () =>
-      ((await api.GET("/api/products/{productId}/comments", { params: { path: { productId } } })).data ?? []) as unknown as ProductComment[],
+      ((await api.GET("/api/products/{productId}/comments", { params: { path: { productId } } })).data ?? []) satisfies ProductComment[],
   });
 }
 
@@ -65,7 +65,7 @@ export function useCommentImages(commentId: number, enabled: boolean) {
     queryKey: ["comments", commentId, "images"],
     enabled,
     queryFn: async () =>
-      (((await api.GET("/api/comments/{id}", { params: { path: { id: commentId } } })).data as unknown as { images: string[] | null })
+      (((await api.GET("/api/comments/{id}", { params: { path: { id: commentId } } })).data! satisfies { images: string[] | null })
         ?.images ?? []) as string[],
   });
 }

@@ -16,8 +16,8 @@ export function useProductVariants(productId: number | null) {
         api.GET("/api/ProductOption", { params: { query: { productID: productId! } } }),
       ]);
       return {
-        variants: (variants.data ?? []) as unknown as ProductVariant[],
-        options: (options.data ?? []) as unknown as ProductOption[],
+        variants: (variants.data ?? []) satisfies ProductVariant[],
+        options: (options.data ?? []) satisfies ProductOption[],
       };
     },
   });

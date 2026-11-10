@@ -8,13 +8,28 @@ import {
   type ProductOffer,
 } from "./offer-rules";
 
+type Reward = ProductOffer["rewards"][number];
+// Ưu đãi từ API luôn có đủ trường (null khi không dùng); test chỉ ghi trường liên quan
+const reward = (fields: Partial<Reward> & Pick<Reward, "type">): Reward => ({
+  applicationScope: 0,
+  value: null,
+  maxDiscount: null,
+  giftName: null,
+  giftQuantity: null,
+  giftMode: 0,
+  giftRepeatPerMultiple: false,
+  ...fields,
+});
+
 const gift: ProductOffer = {
   promotionId: 1,
   name: "Mua 10 tặng quà",
   scope: "product",
   logic: 0,
   conditions: [{ type: 2, operator: 1, value: 10 }],
-  rewards: [{ type: 2, giftName: "Móc khóa", giftQuantity: 1, giftMode: 0 }],
+  rewards: [reward({ type: 2, giftName: "Móc khóa", giftQuantity: 1 })],
+  endsAt: null,
+  variantIds: null,
 };
 
 describe("ưu đãi sản phẩm", () => {
@@ -52,18 +67,18 @@ describe("ưu đãi sản phẩm", () => {
   });
   it("diễn giải điều kiện và không coi id hạng là điểm", () => {
     expect(offerConditions(gift)).toBe("Số lượng sản phẩm áp dụng ≥ 10");
-    expect(offerConditions({ ...gift, logic: 1, conditions: [...gift.conditions!, { type: 1, value: 891 }] })).toMatch(
+    expect(offerConditions({ ...gift, logic: 1, conditions: [...gift.conditions!, { type: 1, operator: 1, value: 891 }] })).toMatch(
       / hoặc Theo điều kiện hạng thành viên/,
     );
-    expect(offerConditions({ conditions: [{ type: 1, value: 891 }] })).not.toContain("891");
+    expect(offerConditions({ ...gift, conditions: [{ type: 1, operator: 1, value: 891 }] })).not.toContain("891");
   });
   it("giữ trần giảm / phạm vi từng sản phẩm, quà cùng phiên bản và phân biệt phí ship", () => {
-    expect(offerReward({ type: 1, value: 10, maxDiscount: 50000, applicationScope: 1 })).toMatch(
+    expect(offerReward(reward({ type: 1, value: 10, maxDiscount: 50000, applicationScope: 1 }))).toMatch(
       /−10% mỗi sản phẩm, tối đa 50.000/,
     );
-    expect(offerReward({ type: 2, giftQuantity: 2, giftMode: 2 })).toBe("Tặng 2 × phiên bản đang mua");
-    expect(offerReward({ type: 5, value: 50 }, true)).toBe("Giảm phí ship");
-    expect(offerBadges([gift, gift, { rewards: [{ type: 1, value: 10 }] }])).toEqual(["−10%"]);
+    expect(offerReward(reward({ type: 2, giftQuantity: 2, giftMode: 2 }))).toBe("Tặng 2 × phiên bản đang mua");
+    expect(offerReward(reward({ type: 5, value: 50 }), true)).toBe("Giảm phí ship");
+    expect(offerBadges([gift, gift, { ...gift, rewards: [reward({ type: 1, value: 10 })] }])).toEqual(["−10%"]);
     expect(offerBadges([gift])).toEqual([]);
   });
 });

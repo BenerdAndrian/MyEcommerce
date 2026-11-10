@@ -17,7 +17,7 @@ export function useTransfers(query: { status?: number; warehouseId?: number }) {
         await api.GET("/api/inventory/transfers", {
           params: { query: { Status: query.status as 0 | undefined, WarehouseId: query.warehouseId, Take: 100 } },
         })
-      ).data as unknown as StockTransfer[],
+      ).data! satisfies StockTransfer[],
   });
 }
 
@@ -25,7 +25,7 @@ export function useTransfer(id: number) {
   return useQuery({
     queryKey: [...KEY, "detail", id],
     queryFn: async () =>
-      (await api.GET("/api/inventory/transfers/{id}", { params: { path: { id } } })).data as unknown as StockTransfer,
+      (await api.GET("/api/inventory/transfers/{id}", { params: { path: { id } } })).data! satisfies StockTransfer,
   });
 }
 
@@ -95,7 +95,7 @@ export function useTransferAction() {
             });
         }
       })();
-      return res.data as unknown as StockTransfer;
+      return res.data! satisfies StockTransfer;
     },
     onSettled: () =>
       Promise.all([
@@ -113,7 +113,7 @@ export function useTransferShipping(id: number) {
     queryKey: [...KEY, "shipping", id],
     queryFn: async () =>
       (await api.GET("/api/inventory/transfers/{id}/shipping", { params: { path: { id } } }))
-        .data as unknown as TransferShipping,
+        .data! satisfies TransferShipping,
   });
 }
 
@@ -148,7 +148,7 @@ export function useTransferShippingAction(id: number) {
             return api.POST("/api/inventory/transfers/{id}/shipping/void-label", path);
         }
       })();
-      return res.data as unknown as TransferShipping;
+      return res.data! satisfies TransferShipping;
     },
     // Label đổi → nhật ký + trạng thái phiếu (hãng lấy hàng tự ghi xuất) cũng đổi
     onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),

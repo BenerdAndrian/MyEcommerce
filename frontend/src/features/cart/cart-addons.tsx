@@ -21,7 +21,7 @@ export function useProductAddOns(productId: number, quantity: number, enabled: b
     enabled,
     queryFn: async () =>
       ((await api.GET("/api/products/{productId}/addons", { params: { path: { productId }, query: { quantity } } })).data ??
-        []) as unknown as ProductAddOnOption[],
+        []) satisfies ProductAddOnOption[],
   });
 }
 

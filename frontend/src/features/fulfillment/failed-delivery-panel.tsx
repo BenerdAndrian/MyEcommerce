@@ -38,7 +38,7 @@ export function FailedDeliveryPanel({ orderId, warehouseId }: { orderId: number;
     queryKey: key(orderId),
     queryFn: async () =>
       (await api.GET("/api/warehouse/orders/{orderId}/failed-delivery", { params: { path: { orderId } } }))
-        .data as unknown as FailedDelivery,
+        .data! satisfies FailedDelivery,
   });
   const refresh = () =>
     Promise.all([

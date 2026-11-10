@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Schemas } from "@/lib/api/client";
+import { api, complete, type Schemas } from "@/lib/api/client";
 import { toApiError } from "@/lib/api/errors";
 import type { IssuerDocument, IssuerFields, IssuerProfile, IssuerRevision } from "./issuer-rules";
 
@@ -11,7 +11,7 @@ const KEY = ["invoice-issuers"] as const;
 export function useIssuerProfiles() {
   return useQuery({
     queryKey: KEY,
-    queryFn: async () => (await api.GET("/api/admin/invoice-issuers")).data as unknown as IssuerProfile[],
+    queryFn: async () => complete((await api.GET("/api/admin/invoice-issuers")).data!) satisfies IssuerProfile[],
   });
 }
 
@@ -20,11 +20,13 @@ export function useIssuerRevisions(profileId: number | undefined) {
     queryKey: [...KEY, "revisions", profileId],
     enabled: profileId !== undefined,
     queryFn: async () =>
-      (
-        await api.GET("/api/admin/invoice-issuers/{profileId}/revisions", {
-          params: { path: { profileId: profileId! } },
-        })
-      ).data as unknown as IssuerRevision[],
+      complete(
+        (
+          await api.GET("/api/admin/invoice-issuers/{profileId}/revisions", {
+            params: { path: { profileId: profileId! } },
+          })
+        ).data!,
+      ) satisfies IssuerRevision[],
   });
 }
 
@@ -37,7 +39,7 @@ export function useIssuerDocuments(profileId: number | undefined) {
         await api.GET("/api/admin/invoice-issuers/{profileId}/documents", {
           params: { path: { profileId: profileId! } },
         })
-      ).data as unknown as IssuerDocument[],
+      ).data! satisfies IssuerDocument[],
   });
 }
 
@@ -96,6 +98,6 @@ export async function issuerDocumentUrl(documentId: number): Promise<string> {
     await api.GET("/api/admin/invoice-issuer-documents/{documentId}/download-link", {
       params: { path: { documentId } },
     })
-  ).data as unknown as { url: string };
+  ).data! satisfies { url: string };
   return data.url;
 }

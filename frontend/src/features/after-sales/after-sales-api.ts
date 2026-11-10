@@ -80,7 +80,7 @@ export function useMyAfterSales(page: number) {
     queryKey: [...KEY, "my", page],
     queryFn: async () =>
       (await api.GET("/api/after-sales/my", { params: { query: { CurrentPage: page, PageSize: 10 } } }))
-        .data as unknown as PagedResult<AfterSaleSummary>,
+        .data! satisfies PagedResult<AfterSaleSummary>,
   });
 }
 
@@ -89,7 +89,7 @@ export function useAfterSale(id: number) {
     queryKey: [...KEY, id],
     queryFn: async () =>
       (await api.GET("/api/after-sales/{afterSalesId}", { params: { path: { afterSalesId: id } } }))
-        .data as unknown as AfterSaleDetail,
+        .data! satisfies AfterSaleDetail,
   });
 }
 
@@ -98,7 +98,7 @@ export function useAfterSaleLogistics(id: number) {
     queryKey: [...KEY, id, "logistics"],
     queryFn: async () =>
       (await api.GET("/api/after-sales/{afterSalesId}/logistics", { params: { path: { afterSalesId: id } } }))
-        .data as unknown as AfterSaleLogistics,
+        .data! satisfies AfterSaleLogistics,
   });
 }
 
@@ -177,7 +177,7 @@ export function useAfterSaleAction(id: number) {
         });
       } else {
         const result = (await api.POST("/api/after-sales/{afterSalesId}/payment-url", { params: { path } }))
-          .data as unknown as { paymentUrl: string };
+          .data! satisfies { paymentUrl: string };
         window.location.assign(result.paymentUrl);
       }
     },

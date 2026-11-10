@@ -10,7 +10,7 @@ const KEY = ["business-settings"] as const;
 export function useBusinessSettings() {
   return useQuery({
     queryKey: KEY,
-    queryFn: async () => (await api.GET("/api/admin/business-settings")).data as unknown as BusinessSetting[],
+    queryFn: async () => (await api.GET("/api/admin/business-settings")).data! satisfies BusinessSetting[],
   });
 }
 
@@ -20,7 +20,7 @@ export function useSettingHistory(key: string, enabled: boolean) {
     enabled,
     queryFn: async () =>
       (await api.GET("/api/admin/business-settings/{key}/history", { params: { path: { key } } }))
-        .data as unknown as BusinessSettingChange[],
+        .data! satisfies BusinessSettingChange[],
   });
 }
 
@@ -33,7 +33,7 @@ export function useUpdateSetting() {
           params: { path: { key } },
           body: { value, reason: reason.trim() },
         })
-      ).data as unknown as BusinessSetting,
+      ).data! satisfies BusinessSetting,
     onSuccess: (_, { key }) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: KEY, exact: true }),

@@ -47,7 +47,7 @@ const blankToNull = (value: string | undefined) => (value?.trim() ? value.trim()
 export function useAdminCategories() {
   return useQuery({
     queryKey: KEYS.categories,
-    queryFn: async () => (await api.GET("/api/Category")).data as unknown as AdminCategory[],
+    queryFn: async () => (await api.GET("/api/Category")).data! satisfies AdminCategory[],
   });
 }
 
@@ -60,7 +60,7 @@ export function useCategoryMutations() {
     save: useMutation({
       // Tạo mới trả về danh mục vừa tạo (form tạo sản phẩm chọn luôn); sửa trả về undefined
       mutationFn: async ({ id, input }: { id: number | null; input: CategoryInput }) => {
-        if (id === null) return (await api.POST("/api/Category", { body: input })).data as unknown as AdminCategory;
+        if (id === null) return (await api.POST("/api/Category", { body: input })).data! satisfies AdminCategory;
         await api.PUT("/api/Category/{id}", { params: { path: { id } }, body: input });
       },
       onSuccess: refresh,
@@ -83,7 +83,7 @@ export function useAdminBrands(query: { search?: string; page: number }) {
         await api.GET("/api/brands", {
           params: { query: { Search: query.search || undefined, Page: query.page, PageSize: 20, SortBy: "name" } },
         })
-      ).data as unknown as PagedResult<AdminBrand>,
+      ).data! satisfies PagedResult<AdminBrand>,
   });
 }
 
@@ -101,7 +101,7 @@ export function useBrandMutations() {
           logoUrl: blankToNull(input.logoUrl),
           websiteUrl: blankToNull(input.websiteUrl),
         };
-        if (id === null) return (await api.POST("/api/brands", { body })).data as unknown as AdminBrand;
+        if (id === null) return (await api.POST("/api/brands", { body })).data! satisfies AdminBrand;
         await api.PUT("/api/brands/{id}", { params: { path: { id } }, body });
       },
       onSuccess: refresh,
@@ -119,7 +119,7 @@ export function useBrandMutations() {
 export function useAdminTags() {
   return useQuery({
     queryKey: KEYS.tags,
-    queryFn: async () => (await api.GET("/api/tags")).data as unknown as AdminTag[],
+    queryFn: async () => (await api.GET("/api/tags")).data! satisfies AdminTag[],
   });
 }
 

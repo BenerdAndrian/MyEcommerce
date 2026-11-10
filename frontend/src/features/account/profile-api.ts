@@ -23,7 +23,7 @@ export const PROFILE_QUERY_KEY = ["profile"] as const;
 export function useProfile() {
   return useQuery({
     queryKey: PROFILE_QUERY_KEY,
-    queryFn: async () => (await api.GET("/api/User/me")).data as unknown as Profile,
+    queryFn: async () => (await api.GET("/api/User/me")).data! satisfies Profile,
   });
 }
 
@@ -32,7 +32,7 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { fullName: string | null }) =>
-      (await api.PATCH("/api/User/me", { body: input })).data as unknown as Profile,
+      (await api.PATCH("/api/User/me", { body: input })).data! satisfies Profile,
     onSuccess: (profile) => queryClient.setQueryData(PROFILE_QUERY_KEY, profile),
   });
 }
@@ -51,7 +51,7 @@ export function useAvatar() {
       onSuccess: save,
     }),
     remove: useMutation({
-      mutationFn: async () => (await api.DELETE("/api/User/me/avatar")).data as unknown as Profile,
+      mutationFn: async () => (await api.DELETE("/api/User/me/avatar")).data! satisfies Profile,
       onSuccess: save,
     }),
   };
@@ -59,7 +59,7 @@ export function useAvatar() {
 
 // Đổi / gắn SĐT bằng OTP: xin mã → nhập mã. SĐT đã thuộc tài khoản khác → 409.
 export async function requestPhoneCode(phone: string) {
-  return (await api.POST("/api/Auth/phone/link/otp", { body: { phone } })).data as unknown as { expiresAt: string };
+  return (await api.POST("/api/Auth/phone/link/otp", { body: { phone } })).data! satisfies { expiresAt: string };
 }
 
 export function useLinkPhone() {

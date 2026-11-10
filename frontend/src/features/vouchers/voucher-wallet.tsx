@@ -35,7 +35,7 @@ export type MyVoucher = {
 export function useMyVouchers() {
   return useQuery({
     queryKey: ["my-vouchers"],
-    queryFn: async () => ((await api.GET("/api/vouchers/me")).data ?? []) as unknown as MyVoucher[],
+    queryFn: async () => ((await api.GET("/api/vouchers/me")).data ?? []) satisfies MyVoucher[],
   });
 }
 

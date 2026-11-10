@@ -47,14 +47,14 @@ export function useReports(query: ReportQuery, mine = false) {
             },
           },
         })
-      ).data as unknown as PagedResult<Report>,
+      ).data! satisfies PagedResult<Report>,
   });
 }
 export function useReport(id: number) {
   return useQuery({
     queryKey: ["reports", "detail", id],
     queryFn: async () =>
-      (await api.GET("/api/reports/{reportId}", { params: { path: { reportId: id } } })).data as unknown as Report,
+      (await api.GET("/api/reports/{reportId}", { params: { path: { reportId: id } } })).data! satisfies Report,
   });
 }
 export function useReportReasons(targetId: number, enabled = true) {
@@ -63,14 +63,14 @@ export function useReportReasons(targetId: number, enabled = true) {
     enabled,
     queryFn: async () =>
       (await api.GET("/api/report-reason-templates", { params: { query: { targetId } } }))
-        .data as unknown as ReportReason[],
+        .data! satisfies ReportReason[],
   });
 }
 export function useFileReport() {
   const cache = useQueryClient();
   return useMutation({
     mutationFn: async (input: ReturnType<typeof reportPayload>) =>
-      (await api.POST("/api/reports", { body: input })).data as unknown as { reportId: number },
+      (await api.POST("/api/reports", { body: input })).data! satisfies { reportId: number },
     onSuccess: () => cache.invalidateQueries({ queryKey: ["reports"] }),
   });
 }

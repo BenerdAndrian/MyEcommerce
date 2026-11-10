@@ -117,7 +117,7 @@ export function useAdminPromotions(query: PromotionQuery) {
             },
           },
         })
-      ).data as unknown as PagedResult<PromotionSummary>,
+      ).data! satisfies PagedResult<PromotionSummary>,
     placeholderData: keepPreviousData,
   });
 }
@@ -127,7 +127,7 @@ export function useAdminPromotion(id: number, enabled = true) {
     queryKey: [...PROMOTIONS, "detail", id],
     enabled,
     queryFn: async () =>
-      (await api.GET("/api/promotions/{id}", { params: { path: { id } } })).data as unknown as PromotionDetail,
+      (await api.GET("/api/promotions/{id}", { params: { path: { id } } })).data! satisfies PromotionDetail,
   });
 }
 
@@ -139,7 +139,7 @@ export function usePromotionMutations() {
   return {
     create: useMutation({
       mutationFn: async (body: PromotionPayload) =>
-        (await api.POST("/api/promotions", { body: body as never })).data as unknown as { promotionId: number },
+        (await api.POST("/api/promotions", { body: body as never })).data! satisfies { promotionId: number },
       onSuccess: done,
     }),
     update: useMutation({
@@ -170,7 +170,7 @@ export function useAdminVouchers(query: { search?: string; page: number }) {
         await api.GET("/api/vouchers", {
           params: { query: { Search: query.search || undefined, CurrentPage: query.page, PageSize: 20 } },
         })
-      ).data as unknown as PagedResult<Voucher>,
+      ).data! satisfies PagedResult<Voucher>,
     placeholderData: keepPreviousData,
   });
 }
@@ -180,7 +180,7 @@ export function usePromotionVouchers(promotionId: number) {
     queryKey: [...VOUCHERS, "promotion", promotionId],
     queryFn: async () =>
       ((await api.GET("/api/promotions/{id}/vouchers", { params: { path: { id: promotionId } } })).data ??
-        []) as unknown as Voucher[],
+        []) satisfies Voucher[],
   });
 }
 
@@ -190,7 +190,7 @@ export function useVoucherHolders(voucherId: number, enabled: boolean) {
     enabled,
     queryFn: async () =>
       ((await api.GET("/api/vouchers/{id}/users", { params: { path: { id: voucherId } } })).data ??
-        []) as unknown as VoucherHolder[],
+        []) satisfies VoucherHolder[],
   });
 }
 
@@ -255,7 +255,7 @@ export function useAdminCoupons(query: { search?: string; page: number }) {
         await api.GET("/api/coupons", {
           params: { query: { Search: query.search || undefined, CurrentPage: query.page, PageSize: 20 } },
         })
-      ).data as unknown as PagedResult<Coupon>,
+      ).data! satisfies PagedResult<Coupon>,
     placeholderData: keepPreviousData,
   });
 }
@@ -265,7 +265,7 @@ export function usePromotionCoupons(promotionId: number) {
     queryKey: [...COUPONS, "promotion", promotionId],
     queryFn: async () =>
       ((await api.GET("/api/promotions/{id}/coupons", { params: { path: { id: promotionId } } })).data ??
-        []) as unknown as Coupon[],
+        []) satisfies Coupon[],
   });
 }
 
@@ -319,7 +319,7 @@ export function useAdminCampaigns(page: number) {
     queryKey: [...CAMPAIGNS, "list", page],
     queryFn: async () =>
       (await api.GET("/api/Campaigns", { params: { query: { CurrentPage: page, PageSize: 20 } } }))
-        .data as unknown as PagedResult<Campaign>,
+        .data! satisfies PagedResult<Campaign>,
     placeholderData: keepPreviousData,
   });
 }
@@ -328,7 +328,7 @@ export function useAdminCampaign(id: number) {
   return useQuery({
     queryKey: [...CAMPAIGNS, "detail", id],
     queryFn: async () =>
-      (await api.GET("/api/Campaigns/{id}", { params: { path: { id } } })).data as unknown as CampaignDetail,
+      (await api.GET("/api/Campaigns/{id}", { params: { path: { id } } })).data! satisfies CampaignDetail,
   });
 }
 
@@ -346,7 +346,7 @@ export function useCampaignMutations() {
   return {
     create: useMutation({
       mutationFn: async (body: CampaignInput) =>
-        (await api.POST("/api/Campaigns", { body: { ...body, isActive: true } as never })).data as unknown as Campaign,
+        (await api.POST("/api/Campaigns", { body: { ...body, isActive: true } as never })).data! satisfies Campaign,
       onSuccess: done,
     }),
     update: useMutation({
@@ -404,7 +404,7 @@ export function useCampaignMutations() {
 export function useAdminRanks() {
   return useQuery({
     queryKey: RANKS,
-    queryFn: async () => ((await api.GET("/api/ranks")).data ?? []) as unknown as Rank[],
+    queryFn: async () => ((await api.GET("/api/ranks")).data ?? []) satisfies Rank[],
   });
 }
 

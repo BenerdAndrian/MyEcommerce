@@ -61,7 +61,7 @@ export function useAdminProducts(query: AdminProductQuery) {
             },
           },
         })
-      ).data as unknown as PagedResult<AdminProduct>,
+      ).data! satisfies PagedResult<AdminProduct>,
     placeholderData: keepPreviousData,
   });
 }
@@ -70,14 +70,14 @@ export function useAdminProduct(productId: number) {
   return useQuery({
     queryKey: [...PRODUCTS_KEY, "detail", productId],
     queryFn: async () =>
-      (await api.GET("/api/Product/{id}", { params: { path: { id: productId } } })).data as unknown as AdminProduct,
+      (await api.GET("/api/Product/{id}", { params: { path: { id: productId } } })).data! satisfies AdminProduct,
   });
 }
 
 export function useWarehouses() {
   return useQuery({
     queryKey: ["warehouses"],
-    queryFn: async () => (await api.GET("/api/Warehouse")).data as unknown as Warehouse[],
+    queryFn: async () => (await api.GET("/api/Warehouse")).data! satisfies Warehouse[],
     staleTime: 10 * 60_000,
   });
 }
@@ -89,7 +89,7 @@ export function useCategoryTemplates(categoryId: number | null) {
     enabled: categoryId !== null,
     queryFn: async () =>
       (await api.GET("/api/admin/categories/{categoryId}/templates", { params: { path: { categoryId: categoryId! } } }))
-        .data as unknown as { categoryId: number; attributes: CategoryAttribute[] },
+        .data! satisfies { categoryId: number; attributes: CategoryAttribute[] },
   });
 }
 
@@ -103,12 +103,12 @@ export function useProductMutations() {
           attributes: AttributeInput[];
           variantAttributes: AttributeInput[];
         },
-      ) => (await api.POST("/api/Product", { body: input })).data as unknown as AdminProduct,
+      ) => (await api.POST("/api/Product", { body: input })).data! satisfies AdminProduct,
       onSuccess: refresh,
     }),
     update: useMutation({
       mutationFn: async ({ id, input }: { id: number; input: ReturnType<typeof toUpdatePayload> }) =>
-        (await api.PUT("/api/Product/{id}", { params: { path: { id } }, body: input })).data as unknown as AdminProduct,
+        (await api.PUT("/api/Product/{id}", { params: { path: { id } }, body: input })).data! satisfies AdminProduct,
       onSuccess: refresh,
     }),
     setActive: useMutation({

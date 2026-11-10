@@ -107,7 +107,7 @@ export function useAdminAfterSales(query: AdminAfterSaleQuery) {
             },
           },
         })
-      ).data as unknown as PagedResult<AfterSaleSummary>,
+      ).data! satisfies PagedResult<AfterSaleSummary>,
     placeholderData: keepPreviousData,
   });
 }
@@ -117,7 +117,7 @@ export function useAdminAfterSale(id: number) {
     queryKey: detailKey(id),
     queryFn: async () =>
       (await api.GET("/api/after-sales/{afterSalesId}", { params: { path: { afterSalesId: id } } }))
-        .data as unknown as AdminAfterSaleDetail,
+        .data! satisfies AdminAfterSaleDetail,
   });
 }
 
@@ -126,7 +126,7 @@ export function useAdminAfterSaleLogistics(id: number) {
     queryKey: [...detailKey(id), "logistics"],
     queryFn: async () =>
       (await api.GET("/api/after-sales/{afterSalesId}/logistics", { params: { path: { afterSalesId: id } } }))
-        .data as unknown as AdminAfterSaleLogistics,
+        .data! satisfies AdminAfterSaleLogistics,
   });
 }
 
@@ -135,7 +135,7 @@ export function useAddOnRefundOptions(id: number) {
     queryKey: [...detailKey(id), "addon-refunds"],
     queryFn: async () =>
       ((await api.GET("/api/after-sales/{afterSaleId}/addon-refunds", { params: { path: { afterSaleId: id } } }))
-        .data ?? []) as unknown as AddOnRefundOption[],
+        .data ?? []) satisfies AddOnRefundOption[],
   });
 }
 
@@ -144,7 +144,7 @@ export function useReasonTemplates(purpose: number) {
     queryKey: ["reason-templates", purpose],
     queryFn: async () =>
       (await api.GET("/api/reason-templates", { params: { query: { purpose: purpose as Schemas["ReasonPurpose"] } } }))
-        .data as unknown as {
+        .data! satisfies {
         reasonTemplateId: number;
         title: string;
       }[],

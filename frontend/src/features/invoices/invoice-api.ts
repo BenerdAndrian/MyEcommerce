@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api/client";
+import { api, complete } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
 // Hóa đơn điện tử phía khách:
@@ -52,7 +52,7 @@ export function useOrderInvoiceInfo(orderId: number) {
   return useQuery({
     queryKey: ["orders", orderId, "invoice-info"],
     queryFn: async () =>
-      ((await api.GET("/api/Order/me/{orderId}/invoice-info", { params: { path: { orderId } } })).data ?? null) as unknown as InvoiceBuyer | null,
+      complete((await api.GET("/api/Order/me/{orderId}/invoice-info", { params: { path: { orderId } } })).data ?? null) satisfies InvoiceBuyer | null,
   });
 }
 
@@ -60,7 +60,7 @@ export function useSetOrderInvoiceInfo(orderId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (buyer: InvoiceBuyer) =>
-      (await api.PUT("/api/Order/me/{orderId}/invoice-info", { params: { path: { orderId } }, body: buyer })).data as unknown as InvoiceBuyer,
+      complete((await api.PUT("/api/Order/me/{orderId}/invoice-info", { params: { path: { orderId } }, body: buyer })).data!) satisfies InvoiceBuyer,
     onSuccess: (saved) => queryClient.setQueryData(["orders", orderId, "invoice-info"], saved),
   });
 }
@@ -71,7 +71,7 @@ export function useIssuedInvoice(orderId: number) {
     queryKey: ["orders", orderId, "invoice"],
     queryFn: async () => {
       try {
-        return (await api.GET("/api/Order/me/{orderId}/invoice", { params: { path: { orderId } } })).data as unknown as IssuedInvoice;
+        return (await api.GET("/api/Order/me/{orderId}/invoice", { params: { path: { orderId } } })).data! satisfies IssuedInvoice;
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
@@ -85,7 +85,7 @@ const PROFILE_KEY = ["invoice-profile"] as const;
 export function useInvoiceProfile() {
   return useQuery({
     queryKey: PROFILE_KEY,
-    queryFn: async () => ((await api.GET("/api/users/me/invoice-profile")).data ?? null) as unknown as InvoiceBuyer | null,
+    queryFn: async () => complete((await api.GET("/api/users/me/invoice-profile")).data ?? null) satisfies InvoiceBuyer | null,
   });
 }
 
@@ -97,7 +97,7 @@ export function useSaveInvoiceProfile() {
         await api.DELETE("/api/users/me/invoice-profile");
         return null;
       }
-      return (await api.PUT("/api/users/me/invoice-profile", { body: buyer })).data as unknown as InvoiceBuyer;
+      return complete((await api.PUT("/api/users/me/invoice-profile", { body: buyer })).data!) satisfies InvoiceBuyer;
     },
     onSuccess: (saved) => queryClient.setQueryData(PROFILE_KEY, saved),
   });

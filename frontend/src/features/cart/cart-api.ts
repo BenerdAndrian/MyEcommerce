@@ -13,7 +13,7 @@ export function useCart(enabled = true) {
   return useQuery({
     queryKey: CART_QUERY_KEY,
     enabled,
-    queryFn: async () => ((await api.GET("/api/Cart")).data ?? []) as unknown as CartItem[],
+    queryFn: async () => ((await api.GET("/api/Cart")).data ?? []) satisfies CartItem[],
   });
 }
 
@@ -24,7 +24,7 @@ export function useCartCalculation(selectedIds: number[]) {
     enabled: selectedIds.length > 0,
     queryFn: async () =>
       (await api.POST("/api/Cart/select", { body: { cartItemIds: selectedIds, implementations: [] } }))
-        .data as unknown as CartCalculation,
+        .data! satisfies CartCalculation,
   });
 }
 

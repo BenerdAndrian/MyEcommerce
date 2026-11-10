@@ -49,7 +49,7 @@ export function ProductImageManager({ productId }: { productId: number }) {
     queryKey: key,
     queryFn: async () =>
       ((await api.GET("/api/ProductImage/{productID}", { params: { path: { productID: productId } } })).data ??
-        []) as unknown as AdminImage[],
+        []) satisfies AdminImage[],
   });
   const options = useProductOptions(productId);
   const variants = useProductVariants(productId);

@@ -1,25 +1,26 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api/client";
-import { commentFormData, type ProductComment } from "@/features/reviews/reviews-api";
+import { api, type Schemas } from "@/lib/api/client";
+import { commentFormData } from "@/features/reviews/reviews-api";
 import { postForm } from "@/lib/api/form";
 import type { ReportReason } from "@/features/reports/reports-api";
 
-export type ModerationComment = ProductComment & { productName: string; isActive: boolean };
-export type CommentDetail = ModerationComment & { images: string[] };
+// Kiểu lấy thẳng từ OpenAPI (danh sách kiểm duyệt có replyCount; chi tiết có ảnh, không có replyCount)
+export type ModerationComment = Schemas["CommentResponseDto"];
+export type CommentDetail = Schemas["CommentDetailsResponseDto"];
 export type ReasonInput = Pick<ReportReason, "reportTargetId" | "reportTitle" | "message" | "sortOrder" | "isActive">;
 export function useModerationComments() {
   return useQuery({
     queryKey: ["moderation", "comments"],
-    queryFn: async () => (await api.GET("/api/comments")).data as unknown as ModerationComment[],
+    queryFn: async () => (await api.GET("/api/comments")).data! satisfies ModerationComment[],
   });
 }
 export function useModerationComment(id: number) {
   return useQuery({
     queryKey: ["moderation", "comment", id],
     queryFn: async () =>
-      (await api.GET("/api/comments/{id}", { params: { path: { id } } })).data as unknown as CommentDetail,
+      (await api.GET("/api/comments/{id}", { params: { path: { id } } })).data! satisfies CommentDetail,
   });
 }
 export function useModerateComment() {
@@ -45,7 +46,7 @@ export function useModerateComment() {
 export function useAdminReportReasons() {
   return useQuery({
     queryKey: ["report-reasons", "admin"],
-    queryFn: async () => (await api.GET("/api/admin/report-reason-templates")).data as unknown as ReportReason[],
+    queryFn: async () => (await api.GET("/api/admin/report-reason-templates")).data! satisfies ReportReason[],
   });
 }
 export function useReportReasonAction() {

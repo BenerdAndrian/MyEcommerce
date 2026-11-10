@@ -17,7 +17,7 @@ export function PlaceOrderButton({ session }: { session: CheckoutSession }) {
   const place = useMutation({
     mutationFn: async () =>
       (await api.POST("/api/Order", { body: { checkoutSessionId: session.checkoutSessionId } }))
-        .data as unknown as PlaceOrderResult,
+        .data! satisfies PlaceOrderResult,
     onSuccess: (result) => {
       // Dòng giỏ đã đặt bị backend xóa → tải lại giỏ
       queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY });

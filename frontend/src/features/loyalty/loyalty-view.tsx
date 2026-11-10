@@ -57,11 +57,11 @@ export function LoyaltyView() {
     queryKey: ["loyalty", user?.id],
     enabled: !!user,
     queryFn: async () =>
-      (await api.GET("/api/users/{userId}/loyalty", { params: { path: { userId: user!.id } } })).data as unknown as LoyaltyStatus,
+      (await api.GET("/api/users/{userId}/loyalty", { params: { path: { userId: user!.id } } })).data! satisfies LoyaltyStatus,
   });
   const ranks = useQuery({
     queryKey: ["ranks"],
-    queryFn: async () => ((await api.GET("/api/ranks")).data ?? []) as unknown as Rank[],
+    queryFn: async () => ((await api.GET("/api/ranks")).data ?? []) satisfies Rank[],
   });
 
   if (!user || status.isPending) return <Skeleton className="h-64" />;

@@ -16,7 +16,7 @@ export function useAddOns(filter: { productId?: number; categoryId?: number }) {
         await api.GET("/api/admin/addons", {
           params: { query: { productId: filter.productId, categoryId: filter.categoryId, includeInactive: true } },
         })
-      ).data as unknown as AddOn[],
+      ).data! satisfies AddOn[],
   });
 }
 
@@ -53,7 +53,7 @@ export function useAddOnExclusions(productId: number) {
     queryKey: exclusionsKey(productId),
     queryFn: async () =>
       (await api.GET("/api/admin/products/{productId}/addon-exclusions", { params: { path: { productId } } }))
-        .data as unknown as { addOnId: number; name: string }[],
+        .data! satisfies { addOnId: number; name: string }[],
   });
   // PUT thay cả danh sách add-on của danh mục bị tắt cho sản phẩm này
   const set = useMutation({
@@ -63,7 +63,7 @@ export function useAddOnExclusions(productId: number) {
           params: { path: { productId } },
           body: addOnIds,
         })
-      ).data as unknown as { addOnId: number; name: string }[],
+      ).data! satisfies { addOnId: number; name: string }[],
     onSuccess: (data) => queryClient.setQueryData(exclusionsKey(productId), data),
   });
   return { query, set };
@@ -78,7 +78,7 @@ export function useAddOnPackagingOverrides(addOnId: number) {
     queryFn: async () =>
       (
         await api.GET("/api/admin/addons/{addOnId}/packaging-overrides", { params: { path: { addOnId } } })
-      ).data as unknown as PackagingOverride[],
+      ).data! satisfies PackagingOverride[],
   });
 }
 

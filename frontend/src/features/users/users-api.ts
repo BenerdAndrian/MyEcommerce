@@ -56,7 +56,7 @@ export function useAdminUsers(query: UserQuery) {
             },
           },
         })
-      ).data as unknown as PagedResult<AdminUser>,
+      ).data! satisfies PagedResult<AdminUser>,
     // Đổi trang / bộ lọc vẫn giữ bảng cũ trong lúc tải (không nháy khung chờ)
     placeholderData: keepPreviousData,
   });
@@ -66,7 +66,7 @@ export function useAdminUser(userId: number) {
   return useQuery({
     queryKey: [...USERS_KEY, "detail", userId],
     queryFn: async () =>
-      (await api.GET("/api/User/{id}", { params: { path: { id: userId } } })).data as unknown as AdminUser,
+      (await api.GET("/api/User/{id}", { params: { path: { id: userId } } })).data! satisfies AdminUser,
   });
 }
 
@@ -75,7 +75,7 @@ export function useRoleNames() {
   return useQuery({
     queryKey: ["roles"],
     queryFn: async () =>
-      ((await api.GET("/api/Role")).data as unknown as { roleID: number; roleName: string }[]).map(
+      ((await api.GET("/api/Role")).data! satisfies { roleID: number; roleName: string }[]).map(
         (role) => role.roleName,
       ),
     staleTime: 10 * 60_000,
@@ -90,7 +90,7 @@ export function useLockReasons() {
         await api.GET("/api/reason-templates", {
           params: { query: { purpose: ACCOUNT_LOCK_PURPOSE } },
         })
-      ).data as unknown as LockReason[],
+      ).data! satisfies LockReason[],
   });
 }
 

@@ -74,7 +74,7 @@ export function useOrderRefunds(orderId: number) {
     queryKey: refundsKey(orderId),
     queryFn: async () =>
       ((await api.GET("/api/Order/me/{orderId}/refunds", { params: { path: { orderId } } })).data ??
-        []) as unknown as CustomerRefund[],
+        []) satisfies CustomerRefund[],
   });
 }
 

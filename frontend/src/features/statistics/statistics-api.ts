@@ -79,7 +79,7 @@ export function useOverview(range: DateRange) {
     queryKey: [...KEY, "overview", range],
     queryFn: async () =>
       (await api.GET("/api/admin/statistics/overview", { params: { query: { From: range.from, To: range.to } } }))
-        .data as unknown as StatisticsOverview,
+        .data! satisfies StatisticsOverview,
   });
 }
 
@@ -91,7 +91,7 @@ export function useSales(range: DateRange, groupBy: string) {
         await api.GET("/api/admin/statistics/sales", {
           params: { query: { From: range.from, To: range.to, GroupBy: groupBy } },
         })
-      ).data as unknown as SalesSeries,
+      ).data! satisfies SalesSeries,
   });
 }
 
@@ -103,7 +103,7 @@ export function useTopProducts(range: DateRange) {
         await api.GET("/api/admin/statistics/top-products", {
           params: { query: { From: range.from, To: range.to, SortBy: "revenue", Limit: 8 } },
         })
-      ).data as unknown as TopProduct[],
+      ).data! satisfies TopProduct[],
   });
 }
 
@@ -112,7 +112,7 @@ export function useProfit(range: DateRange) {
     queryKey: [...KEY, "profit", range],
     queryFn: async () =>
       (await api.GET("/api/admin/statistics/profit", { params: { query: { From: range.from, To: range.to } } }))
-        .data as unknown as ProfitReport,
+        .data! satisfies ProfitReport,
   });
 }
 
@@ -121,6 +121,6 @@ export function useLowStock() {
     queryKey: [...KEY, "low-stock"],
     queryFn: async () =>
       (await api.GET("/api/admin/statistics/low-stock", { params: { query: { Limit: 8 } } }))
-        .data as unknown as LowStockRow[],
+        .data! satisfies LowStockRow[],
   });
 }

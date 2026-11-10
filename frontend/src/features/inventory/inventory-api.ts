@@ -53,7 +53,7 @@ export function useWarehouseStock(warehouseId: number | null) {
     enabled: warehouseId !== null,
     queryFn: async () =>
       (await api.GET("/api/Inventory/warehouses/{warehouseId}", { params: { path: { warehouseId: warehouseId! } } }))
-        .data as unknown as StockRow[],
+        .data! satisfies StockRow[],
   });
 }
 
@@ -62,21 +62,21 @@ export function useMyStock(enabled: boolean) {
   return useQuery({
     queryKey: ["admin-stock", "mine"],
     enabled,
-    queryFn: async () => ((await api.GET("/api/Inventory")).data ?? []) as unknown as StockRow[],
+    queryFn: async () => ((await api.GET("/api/Inventory")).data ?? []) satisfies StockRow[],
   });
 }
 
 // Tra hàng theo mã quét / mã vạch / SKU (một chỗ với màn đóng gói, nhận hàng PO)
 export async function lookupVariant(code: string) {
   return (await api.GET("/api/warehouse/variants/lookup", { params: { query: { code } } }))
-    .data as unknown as VariantLookup;
+    .data! satisfies VariantLookup;
 }
 
 export function useAdjustReasons() {
   return useQuery({
     queryKey: ["reason-templates", ADJUST_PURPOSE],
     queryFn: async () =>
-      (await api.GET("/api/reason-templates", { params: { query: { purpose: ADJUST_PURPOSE } } })).data as unknown as {
+      (await api.GET("/api/reason-templates", { params: { query: { purpose: ADJUST_PURPOSE } } })).data! satisfies {
         reasonTemplateId: number;
         title: string;
       }[],
@@ -143,7 +143,7 @@ export function useStock(stockId: number) {
   return useQuery({
     queryKey: ["admin-stock", "row", stockId],
     queryFn: async () =>
-      (await api.GET("/api/Inventory/{id}", { params: { path: { id: stockId } } })).data as unknown as StockRow,
+      (await api.GET("/api/Inventory/{id}", { params: { path: { id: stockId } } })).data! satisfies StockRow,
   });
 }
 
@@ -153,7 +153,7 @@ export function useVariantStocks(variantId: number | null) {
     enabled: variantId !== null,
     queryFn: async () =>
       ((await api.GET("/api/Inventory/variants/{variantId}", { params: { path: { variantId: variantId! } } })).data ??
-        []) as unknown as StockRow[],
+        []) satisfies StockRow[],
   });
 }
 
@@ -165,6 +165,6 @@ export function useStockMovements(stockId: number, take: number) {
         await api.GET("/api/Inventory/{id}/movements", {
           params: { path: { id: stockId }, query: { take } },
         })
-      ).data ?? []) as unknown as StockMovement[],
+      ).data ?? []) satisfies StockMovement[],
   });
 }

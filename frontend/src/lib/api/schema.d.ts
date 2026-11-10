@@ -25,7 +25,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AccountDeletionReasonDto"][];
+                        "application/json": components["schemas"]["AccountDeletionReasonDto"][];
+                        "text/json": components["schemas"]["AccountDeletionReasonDto"][];
+                    };
                 };
             };
         };
@@ -60,7 +64,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AccountDeletionRunDto"];
+                        "application/json": components["schemas"]["AccountDeletionRunDto"];
+                        "text/json": components["schemas"]["AccountDeletionRunDto"];
+                    };
                 };
             };
         };
@@ -93,7 +101,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AddOnPackagingOverrideDto"][];
+                        "application/json": components["schemas"]["AddOnPackagingOverrideDto"][];
+                        "text/json": components["schemas"]["AddOnPackagingOverrideDto"][];
+                    };
                 };
             };
         };
@@ -136,7 +148,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AddOnPackagingOverrideDto"];
+                        "application/json": components["schemas"]["AddOnPackagingOverrideDto"];
+                        "text/json": components["schemas"]["AddOnPackagingOverrideDto"];
+                    };
                 };
             };
         };
@@ -153,8 +169,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -198,7 +214,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AddOnPackagingOverrideDto"];
+                        "application/json": components["schemas"]["AddOnPackagingOverrideDto"];
+                        "text/json": components["schemas"]["AddOnPackagingOverrideDto"];
+                    };
                 };
             };
         };
@@ -215,8 +235,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -252,7 +272,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AddOnRefundOptionDto"][];
+                        "application/json": components["schemas"]["AddOnRefundOptionDto"][];
+                        "text/json": components["schemas"]["AddOnRefundOptionDto"][];
+                    };
                 };
             };
         };
@@ -279,7 +303,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentRefundDto"][];
+                        "application/json": components["schemas"]["PaymentRefundDto"][];
+                        "text/json": components["schemas"]["PaymentRefundDto"][];
+                    };
                 };
             };
         };
@@ -318,7 +346,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSalesDtoPagedResult"];
+                        "application/json": components["schemas"]["AfterSalesDtoPagedResult"];
+                        "text/json": components["schemas"]["AfterSalesDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -359,7 +391,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSalesDtoPagedResult"];
+                        "application/json": components["schemas"]["AfterSalesDtoPagedResult"];
+                        "text/json": components["schemas"]["AfterSalesDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -394,7 +430,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleDetailDto"];
+                        "application/json": components["schemas"]["AfterSaleDetailDto"];
+                        "text/json": components["schemas"]["AfterSaleDetailDto"];
+                    };
                 };
             };
         };
@@ -451,7 +491,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleDetailDto"];
+                        "application/json": components["schemas"]["AfterSaleDetailDto"];
+                        "text/json": components["schemas"]["AfterSaleDetailDto"];
+                    };
                 };
             };
         };
@@ -510,7 +554,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleDetailDto"];
+                        "application/json": components["schemas"]["AfterSaleDetailDto"];
+                        "text/json": components["schemas"]["AfterSaleDetailDto"];
+                    };
                 };
             };
         };
@@ -585,7 +633,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleDetailDto"];
+                        "application/json": components["schemas"]["AfterSaleDetailDto"];
+                        "text/json": components["schemas"]["AfterSaleDetailDto"];
+                    };
                 };
             };
         };
@@ -626,7 +678,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleLogisticsDto"];
+                        "application/json": components["schemas"]["AfterSaleLogisticsDto"];
+                        "text/json": components["schemas"]["AfterSaleLogisticsDto"];
+                    };
                 };
             };
         };
@@ -661,7 +717,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleDetailDto"];
+                        "application/json": components["schemas"]["AfterSaleDetailDto"];
+                        "text/json": components["schemas"]["AfterSaleDetailDto"];
+                    };
                 };
             };
         };
@@ -702,7 +762,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleDetailDto"];
+                        "application/json": components["schemas"]["AfterSaleDetailDto"];
+                        "text/json": components["schemas"]["AfterSaleDetailDto"];
+                    };
                 };
             };
         };
@@ -744,7 +808,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InspectionResultDto"];
+                        "application/json": components["schemas"]["InspectionResultDto"];
+                        "text/json": components["schemas"]["InspectionResultDto"];
+                    };
                 };
             };
         };
@@ -785,7 +853,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InspectionResultDto"];
+                        "application/json": components["schemas"]["InspectionResultDto"];
+                        "text/json": components["schemas"]["InspectionResultDto"];
+                    };
                 };
             };
         };
@@ -815,8 +887,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -861,7 +933,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleDetailDto"];
+                        "application/json": components["schemas"]["AfterSaleDetailDto"];
+                        "text/json": components["schemas"]["AfterSaleDetailDto"];
+                    };
                 };
             };
         };
@@ -902,7 +978,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleDetailDto"];
+                        "application/json": components["schemas"]["AfterSaleDetailDto"];
+                        "text/json": components["schemas"]["AfterSaleDetailDto"];
+                    };
                 };
             };
         };
@@ -943,7 +1023,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleDetailDto"];
+                        "application/json": components["schemas"]["AfterSaleDetailDto"];
+                        "text/json": components["schemas"]["AfterSaleDetailDto"];
+                    };
                 };
             };
         };
@@ -976,7 +1060,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleLogisticsDto"];
+                        "application/json": components["schemas"]["AfterSaleLogisticsDto"];
+                        "text/json": components["schemas"]["AfterSaleLogisticsDto"];
+                    };
                 };
             };
         };
@@ -1013,7 +1101,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleLogisticsDto"];
+                        "application/json": components["schemas"]["AfterSaleLogisticsDto"];
+                        "text/json": components["schemas"]["AfterSaleLogisticsDto"];
+                    };
                 };
             };
         };
@@ -1054,7 +1146,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleLogisticsDto"];
+                        "application/json": components["schemas"]["AfterSaleLogisticsDto"];
+                        "text/json": components["schemas"]["AfterSaleLogisticsDto"];
+                    };
                 };
             };
         };
@@ -1096,7 +1192,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleLogisticsDto"];
+                        "application/json": components["schemas"]["AfterSaleLogisticsDto"];
+                        "text/json": components["schemas"]["AfterSaleLogisticsDto"];
+                    };
                 };
             };
         };
@@ -1130,7 +1230,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShippingVarianceReportDto"];
+                        "application/json": components["schemas"]["ShippingVarianceReportDto"];
+                        "text/json": components["schemas"]["ShippingVarianceReportDto"];
+                    };
                 };
             };
         };
@@ -1167,7 +1271,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleLogisticsDto"];
+                        "application/json": components["schemas"]["AfterSaleLogisticsDto"];
+                        "text/json": components["schemas"]["AfterSaleLogisticsDto"];
+                    };
                 };
             };
         };
@@ -1202,7 +1310,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleLogisticsDto"];
+                        "application/json": components["schemas"]["AfterSaleLogisticsDto"];
+                        "text/json": components["schemas"]["AfterSaleLogisticsDto"];
+                    };
                 };
             };
         };
@@ -1237,7 +1349,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleLogisticsDto"];
+                        "application/json": components["schemas"]["AfterSaleLogisticsDto"];
+                        "text/json": components["schemas"]["AfterSaleLogisticsDto"];
+                    };
                 };
             };
         };
@@ -1273,7 +1389,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSaleLogisticsDto"];
+                        "application/json": components["schemas"]["AfterSaleLogisticsDto"];
+                        "text/json": components["schemas"]["AfterSaleLogisticsDto"];
+                    };
                 };
             };
         };
@@ -1308,7 +1428,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentUrlDto"];
+                        "application/json": components["schemas"]["PaymentUrlDto"];
+                        "text/json": components["schemas"]["PaymentUrlDto"];
+                    };
                 };
             };
         };
@@ -1339,7 +1463,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AttributeResponseDto"][];
+                        "application/json": components["schemas"]["AttributeResponseDto"][];
+                        "text/json": components["schemas"]["AttributeResponseDto"][];
+                    };
                 };
             };
         };
@@ -1364,7 +1492,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AttributeResponseDto"];
+                        "application/json": components["schemas"]["AttributeResponseDto"];
+                        "text/json": components["schemas"]["AttributeResponseDto"];
+                    };
                 };
             };
         };
@@ -1397,7 +1529,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AttributeResponseDto"];
+                        "application/json": components["schemas"]["AttributeResponseDto"];
+                        "text/json": components["schemas"]["AttributeResponseDto"];
+                    };
                 };
             };
         };
@@ -1423,7 +1559,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AttributeResponseDto"];
+                        "application/json": components["schemas"]["AttributeResponseDto"];
+                        "text/json": components["schemas"]["AttributeResponseDto"];
+                    };
                 };
             };
         };
@@ -1439,8 +1579,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1482,7 +1622,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AccountDeletionStatusDto"];
+                        "application/json": components["schemas"]["AccountDeletionStatusDto"];
+                        "text/json": components["schemas"]["AccountDeletionStatusDto"];
+                    };
                 };
             };
         };
@@ -1516,8 +1660,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1555,8 +1699,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Accepted */
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1594,8 +1738,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1633,8 +1777,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1672,8 +1816,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Accepted */
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1711,8 +1855,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1750,8 +1894,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1783,8 +1927,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Accepted */
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1819,7 +1963,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ClaimDto"][];
+                        "application/json": components["schemas"]["ClaimDto"][];
+                        "text/json": components["schemas"]["ClaimDto"][];
+                    };
                 };
             };
         };
@@ -1860,7 +2008,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LoginResponseDto"];
+                        "application/json": components["schemas"]["LoginResponseDto"];
+                        "text/json": components["schemas"]["LoginResponseDto"];
+                    };
                 };
             };
         };
@@ -1899,7 +2051,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LoginResponseDto"];
+                        "application/json": components["schemas"]["LoginResponseDto"];
+                        "text/json": components["schemas"]["LoginResponseDto"];
+                    };
                 };
             };
         };
@@ -1933,8 +2089,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1977,45 +2133,14 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
                     content: {
-                        "text/plain": string;
+                        "text/plain": components["schemas"]["RegisterResponseDto"];
+                        "application/json": components["schemas"]["RegisterResponseDto"];
+                        "text/json": components["schemas"]["RegisterResponseDto"];
                     };
                 };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2045,7 +2170,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["BankTransferPollDto"];
+                        "application/json": components["schemas"]["BankTransferPollDto"];
+                        "text/json": components["schemas"]["BankTransferPollDto"];
+                    };
                 };
             };
         };
@@ -2079,7 +2208,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["BankTransferNotificationDto"][];
+                        "application/json": components["schemas"]["BankTransferNotificationDto"][];
+                        "text/json": components["schemas"]["BankTransferNotificationDto"][];
+                    };
                 };
             };
         };
@@ -2235,8 +2368,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2270,7 +2403,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["BusinessSettingDto"][];
+                        "application/json": components["schemas"]["BusinessSettingDto"][];
+                        "text/json": components["schemas"]["BusinessSettingDto"][];
+                    };
                 };
             };
         };
@@ -2305,7 +2442,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["BusinessSettingChangeDto"][];
+                        "application/json": components["schemas"]["BusinessSettingChangeDto"][];
+                        "text/json": components["schemas"]["BusinessSettingChangeDto"][];
+                    };
                 };
             };
         };
@@ -2347,7 +2488,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["BusinessSettingDto"];
+                        "application/json": components["schemas"]["BusinessSettingDto"];
+                        "text/json": components["schemas"]["BusinessSettingDto"];
+                    };
                 };
             };
         };
@@ -2386,7 +2531,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CampaignResponseDtoPagedResult"];
+                        "application/json": components["schemas"]["CampaignResponseDtoPagedResult"];
+                        "text/json": components["schemas"]["CampaignResponseDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -2406,12 +2555,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CampaignResponseDto"];
+                        "application/json": components["schemas"]["CampaignResponseDto"];
+                        "text/json": components["schemas"]["CampaignResponseDto"];
+                    };
                 };
             };
         };
@@ -2444,7 +2597,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CampaignDetailResponseDto"];
+                        "application/json": components["schemas"]["CampaignDetailResponseDto"];
+                        "text/json": components["schemas"]["CampaignDetailResponseDto"];
+                    };
                 };
             };
         };
@@ -2461,8 +2618,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2494,7 +2651,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CampaignResponseDto"];
+                        "application/json": components["schemas"]["CampaignResponseDto"];
+                        "text/json": components["schemas"]["CampaignResponseDto"];
+                    };
                 };
             };
         };
@@ -2524,8 +2685,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2559,8 +2720,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2606,7 +2767,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UploadImagesResponseDto"];
+                        "application/json": components["schemas"]["UploadImagesResponseDto"];
+                        "text/json": components["schemas"]["UploadImagesResponseDto"];
+                    };
                 };
             };
         };
@@ -2638,8 +2803,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2675,7 +2840,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PromotionResponseDto"][];
+                        "application/json": components["schemas"]["PromotionResponseDto"][];
+                        "text/json": components["schemas"]["PromotionResponseDto"][];
+                    };
                 };
             };
         };
@@ -2708,8 +2877,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2729,8 +2898,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2764,7 +2933,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CancelRequestResponseDto"][];
+                        "application/json": components["schemas"]["CancelRequestResponseDto"][];
+                        "text/json": components["schemas"]["CancelRequestResponseDto"][];
+                    };
                 };
             };
         };
@@ -2797,7 +2970,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CancelRequestResponseDto"][];
+                        "application/json": components["schemas"]["CancelRequestResponseDto"][];
+                        "text/json": components["schemas"]["CancelRequestResponseDto"][];
+                    };
                 };
             };
         };
@@ -2832,7 +3009,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CancelRequestResponseDto"][];
+                        "application/json": components["schemas"]["CancelRequestResponseDto"][];
+                        "text/json": components["schemas"]["CancelRequestResponseDto"][];
+                    };
                 };
             };
         };
@@ -2910,7 +3091,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["VoidShippingPurchasesResult"];
+                        "application/json": components["schemas"]["VoidShippingPurchasesResult"];
+                        "text/json": components["schemas"]["VoidShippingPurchasesResult"];
+                    };
                 };
             };
         };
@@ -3026,7 +3211,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CartItemResponseDto"];
+                        "application/json": components["schemas"]["CartItemResponseDto"];
+                        "text/json": components["schemas"]["CartItemResponseDto"];
+                    };
                 };
             };
         };
@@ -3067,7 +3256,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CartItemResponseDto"];
+                        "application/json": components["schemas"]["CartItemResponseDto"];
+                        "text/json": components["schemas"]["CartItemResponseDto"];
+                    };
                 };
             };
         };
@@ -3099,7 +3292,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CartItemResponseDto"][];
+                        "application/json": components["schemas"]["CartItemResponseDto"][];
+                        "text/json": components["schemas"]["CartItemResponseDto"][];
+                    };
                 };
             };
         };
@@ -3140,7 +3337,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CartItemResponseDto"];
+                        "application/json": components["schemas"]["CartItemResponseDto"];
+                        "text/json": components["schemas"]["CartItemResponseDto"];
+                    };
                 };
             };
         };
@@ -3158,7 +3359,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": string;
+                        "application/json": string;
+                        "text/json": string;
+                    };
                 };
             };
         };
@@ -3197,6 +3402,17 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
+                    content: {
+                        "text/plain": components["schemas"]["CartCalculationResponseDto"];
+                        "application/json": components["schemas"]["CartCalculationResponseDto"];
+                        "text/json": components["schemas"]["CartCalculationResponseDto"];
+                    };
+                };
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
                     content?: never;
                 };
             };
@@ -3221,6 +3437,17 @@ export interface paths {
             responses: {
                 /** @description OK */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CartCalculationResponseDto"];
+                        "application/json": components["schemas"]["CartCalculationResponseDto"];
+                        "text/json": components["schemas"]["CartCalculationResponseDto"];
+                    };
+                };
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3262,7 +3489,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CartCalculationResponseDto"];
+                        "application/json": components["schemas"]["CartCalculationResponseDto"];
+                        "text/json": components["schemas"]["CartCalculationResponseDto"];
+                    };
                 };
             };
         };
@@ -3301,7 +3532,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CartCalculationResponseDto"];
+                        "application/json": components["schemas"]["CartCalculationResponseDto"];
+                        "text/json": components["schemas"]["CartCalculationResponseDto"];
+                    };
                 };
             };
         };
@@ -3332,7 +3567,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CategoryResponseDto"][];
+                        "application/json": components["schemas"]["CategoryResponseDto"][];
+                        "text/json": components["schemas"]["CategoryResponseDto"][];
+                    };
                 };
             };
         };
@@ -3357,7 +3596,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CategoryResponseDto"];
+                        "application/json": components["schemas"]["CategoryResponseDto"];
+                        "text/json": components["schemas"]["CategoryResponseDto"];
+                    };
                 };
             };
         };
@@ -3390,7 +3633,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CategoryResponseDto"];
+                        "application/json": components["schemas"]["CategoryResponseDto"];
+                        "text/json": components["schemas"]["CategoryResponseDto"];
+                    };
                 };
             };
         };
@@ -3416,7 +3663,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CategoryResponseDto"];
+                        "application/json": components["schemas"]["CategoryResponseDto"];
+                        "text/json": components["schemas"]["CategoryResponseDto"];
+                    };
                 };
             };
         };
@@ -3432,8 +3683,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3467,7 +3718,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatConversationDto"];
+                        "application/json": components["schemas"]["ChatConversationDto"];
+                        "text/json": components["schemas"]["ChatConversationDto"];
+                    };
                 };
             };
         };
@@ -3503,7 +3758,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatMessagePage"];
+                        "application/json": components["schemas"]["ChatMessagePage"];
+                        "text/json": components["schemas"]["ChatMessagePage"];
+                    };
                 };
             };
         };
@@ -3534,7 +3793,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatMessageDto"];
+                        "application/json": components["schemas"]["ChatMessageDto"];
+                        "text/json": components["schemas"]["ChatMessageDto"];
+                    };
                 };
             };
         };
@@ -3567,7 +3830,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatConversationDto"];
+                        "application/json": components["schemas"]["ChatConversationDto"];
+                        "text/json": components["schemas"]["ChatConversationDto"];
+                    };
                 };
             };
         };
@@ -3605,7 +3872,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatMessagePage"];
+                        "application/json": components["schemas"]["ChatMessagePage"];
+                        "text/json": components["schemas"]["ChatMessagePage"];
+                    };
                 };
             };
         };
@@ -3643,8 +3914,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3681,7 +3952,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatDownloadLinkDto"];
+                        "application/json": components["schemas"]["ChatDownloadLinkDto"];
+                        "text/json": components["schemas"]["ChatDownloadLinkDto"];
+                    };
                 };
             };
         };
@@ -3719,7 +3994,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatConversationDto"][];
+                        "application/json": components["schemas"]["ChatConversationDto"][];
+                        "text/json": components["schemas"]["ChatConversationDto"][];
+                    };
                 };
             };
         };
@@ -3751,8 +4030,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3792,8 +4071,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3827,8 +4106,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3879,7 +4158,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatMessageDto"];
+                        "application/json": components["schemas"]["ChatMessageDto"];
+                        "text/json": components["schemas"]["ChatMessageDto"];
+                    };
                 };
             };
         };
@@ -3910,7 +4193,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatGrantRowDto"][];
+                        "application/json": components["schemas"]["ChatGrantRowDto"][];
+                        "text/json": components["schemas"]["ChatGrantRowDto"][];
+                    };
                 };
             };
         };
@@ -3935,7 +4222,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatGrant"];
+                        "application/json": components["schemas"]["ChatGrant"];
+                        "text/json": components["schemas"]["ChatGrant"];
+                    };
                 };
             };
         };
@@ -3966,8 +4257,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4005,8 +4296,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4042,7 +4333,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatScheduleDto"];
+                        "application/json": components["schemas"]["ChatScheduleDto"];
+                        "text/json": components["schemas"]["ChatScheduleDto"];
+                    };
                 };
             };
         };
@@ -4061,8 +4356,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4101,7 +4396,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatMetricsDto"];
+                        "application/json": components["schemas"]["ChatMetricsDto"];
+                        "text/json": components["schemas"]["ChatMetricsDto"];
+                    };
                 };
             };
         };
@@ -4136,7 +4435,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ChatRetentionRunDto"];
+                        "application/json": components["schemas"]["ChatRetentionRunDto"];
+                        "text/json": components["schemas"]["ChatRetentionRunDto"];
+                    };
                 };
             };
         };
@@ -4177,7 +4480,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4210,7 +4517,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4289,7 +4600,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4330,7 +4645,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4372,7 +4691,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4414,7 +4737,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4456,7 +4783,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4498,7 +4829,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4532,7 +4867,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutVoucherOptionDto"][];
+                        "application/json": components["schemas"]["CheckoutVoucherOptionDto"][];
+                        "text/json": components["schemas"]["CheckoutVoucherOptionDto"][];
+                    };
                 };
             };
         };
@@ -4567,7 +4906,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutLoyaltyOptionsDto"];
+                        "application/json": components["schemas"]["CheckoutLoyaltyOptionsDto"];
+                        "text/json": components["schemas"]["CheckoutLoyaltyOptionsDto"];
+                    };
                 };
             };
         };
@@ -4593,7 +4936,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4634,7 +4981,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4670,7 +5021,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4704,7 +5059,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PickupStoreSnapshot"][];
+                        "application/json": components["schemas"]["PickupStoreSnapshot"][];
+                        "text/json": components["schemas"]["PickupStoreSnapshot"][];
+                    };
                 };
             };
         };
@@ -4746,7 +5105,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4782,7 +5145,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4824,7 +5191,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -4850,7 +5221,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CheckoutResultDto"];
+                        "application/json": components["schemas"]["CheckoutResultDto"];
+                        "text/json": components["schemas"]["CheckoutResultDto"];
+                    };
                 };
             };
         };
@@ -5108,8 +5483,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5172,7 +5547,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CommentResponseDto"][];
+                        "application/json": components["schemas"]["CommentResponseDto"][];
+                        "text/json": components["schemas"]["CommentResponseDto"][];
+                    };
                 };
             };
         };
@@ -5201,7 +5580,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UploadImagesResponseDto"];
+                        "application/json": components["schemas"]["UploadImagesResponseDto"];
+                        "text/json": components["schemas"]["UploadImagesResponseDto"];
+                    };
                 };
             };
         };
@@ -5234,7 +5617,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CommentResponseDto"][];
+                        "application/json": components["schemas"]["CommentResponseDto"][];
+                        "text/json": components["schemas"]["CommentResponseDto"][];
+                    };
                 };
             };
         };
@@ -5278,7 +5665,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UploadImagesResponseDto"];
+                        "application/json": components["schemas"]["UploadImagesResponseDto"];
+                        "text/json": components["schemas"]["UploadImagesResponseDto"];
+                    };
                 };
             };
         };
@@ -5319,7 +5710,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UploadImagesResponseDto"];
+                        "application/json": components["schemas"]["UploadImagesResponseDto"];
+                        "text/json": components["schemas"]["UploadImagesResponseDto"];
+                    };
                 };
             };
         };
@@ -5388,8 +5783,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5423,8 +5818,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5454,8 +5849,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5474,8 +5869,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5518,7 +5913,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CouponResponseDtoPagedResult"];
+                        "application/json": components["schemas"]["CouponResponseDtoPagedResult"];
+                        "text/json": components["schemas"]["CouponResponseDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -5538,12 +5937,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CouponResponseDto"];
+                        "application/json": components["schemas"]["CouponResponseDto"];
+                        "text/json": components["schemas"]["CouponResponseDto"];
+                    };
                 };
             };
         };
@@ -5576,7 +5979,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CouponResponseDetailDto"];
+                        "application/json": components["schemas"]["CouponResponseDetailDto"];
+                        "text/json": components["schemas"]["CouponResponseDetailDto"];
+                    };
                 };
             };
         };
@@ -5593,8 +6000,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5626,7 +6033,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CouponResponseDto"];
+                        "application/json": components["schemas"]["CouponResponseDto"];
+                        "text/json": components["schemas"]["CouponResponseDto"];
+                    };
                 };
             };
         };
@@ -5655,7 +6066,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderResponseDto"][];
+                        "application/json": components["schemas"]["OrderResponseDto"][];
+                        "text/json": components["schemas"]["OrderResponseDto"][];
+                    };
                 };
             };
         };
@@ -5745,8 +6160,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5777,8 +6192,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5814,7 +6229,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CustomerRefundDto"][];
+                        "application/json": components["schemas"]["CustomerRefundDto"][];
+                        "text/json": components["schemas"]["CustomerRefundDto"][];
+                    };
                 };
             };
         };
@@ -5897,6 +6316,13 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         delete?: never;
@@ -5930,7 +6356,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ExchangeRateDto"][];
+                        "application/json": components["schemas"]["ExchangeRateDto"][];
+                        "text/json": components["schemas"]["ExchangeRateDto"][];
+                    };
                 };
             };
         };
@@ -5955,7 +6385,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ExchangeRateDto"];
+                        "application/json": components["schemas"]["ExchangeRateDto"];
+                        "text/json": components["schemas"]["ExchangeRateDto"];
+                    };
                 };
             };
         };
@@ -5994,7 +6428,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ExpenseAdvanceDtoPagedResult"];
+                        "application/json": components["schemas"]["ExpenseAdvanceDtoPagedResult"];
+                        "text/json": components["schemas"]["ExpenseAdvanceDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -6027,7 +6465,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ExpenseAdvanceDto"][];
+                        "application/json": components["schemas"]["ExpenseAdvanceDto"][];
+                        "text/json": components["schemas"]["ExpenseAdvanceDto"][];
+                    };
                 };
             };
         };
@@ -6062,7 +6504,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ExpenseAdvanceDto"];
+                        "application/json": components["schemas"]["ExpenseAdvanceDto"];
+                        "text/json": components["schemas"]["ExpenseAdvanceDto"];
+                    };
                 };
             };
         };
@@ -6105,7 +6551,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ExpenseAdvanceDto"];
+                        "application/json": components["schemas"]["ExpenseAdvanceDto"];
+                        "text/json": components["schemas"]["ExpenseAdvanceDto"];
+                    };
                 };
             };
         };
@@ -6146,7 +6596,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ExpenseAdvanceDto"];
+                        "application/json": components["schemas"]["ExpenseAdvanceDto"];
+                        "text/json": components["schemas"]["ExpenseAdvanceDto"];
+                    };
                 };
             };
         };
@@ -6188,7 +6642,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ExpenseAdvanceDto"];
+                        "application/json": components["schemas"]["ExpenseAdvanceDto"];
+                        "text/json": components["schemas"]["ExpenseAdvanceDto"];
+                    };
                 };
             };
         };
@@ -6223,7 +6681,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseFundingReportDto"];
+                        "application/json": components["schemas"]["PurchaseFundingReportDto"];
+                        "text/json": components["schemas"]["PurchaseFundingReportDto"];
+                    };
                 };
             };
         };
@@ -6258,7 +6720,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["FailedDeliveryDto"];
+                        "application/json": components["schemas"]["FailedDeliveryDto"];
+                        "text/json": components["schemas"]["FailedDeliveryDto"];
+                    };
                 };
             };
         };
@@ -6302,7 +6768,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["FailedDeliveryDto"];
+                        "application/json": components["schemas"]["FailedDeliveryDto"];
+                        "text/json": components["schemas"]["FailedDeliveryDto"];
+                    };
                 };
             };
         };
@@ -6344,7 +6814,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["FailedDeliveryDto"];
+                        "application/json": components["schemas"]["FailedDeliveryDto"];
+                        "text/json": components["schemas"]["FailedDeliveryDto"];
+                    };
                 };
             };
         };
@@ -6385,7 +6859,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["FailedDeliveryDto"];
+                        "application/json": components["schemas"]["FailedDeliveryDto"];
+                        "text/json": components["schemas"]["FailedDeliveryDto"];
+                    };
                 };
             };
         };
@@ -6420,6 +6898,13 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         delete?: never;
@@ -6449,7 +6934,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockResponseDto"][];
+                        "application/json": components["schemas"]["StockResponseDto"][];
+                        "text/json": components["schemas"]["StockResponseDto"][];
+                    };
                 };
             };
         };
@@ -6484,7 +6973,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockResponseDto"];
+                        "application/json": components["schemas"]["StockResponseDto"];
+                        "text/json": components["schemas"]["StockResponseDto"];
+                    };
                 };
             };
         };
@@ -6521,7 +7014,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockMovementDto"][];
+                        "application/json": components["schemas"]["StockMovementDto"][];
+                        "text/json": components["schemas"]["StockMovementDto"][];
+                    };
                 };
             };
         };
@@ -6556,7 +7053,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockResponseDto"][];
+                        "application/json": components["schemas"]["StockResponseDto"][];
+                        "text/json": components["schemas"]["StockResponseDto"][];
+                    };
                 };
             };
         };
@@ -6591,7 +7092,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockResponseDto"][];
+                        "application/json": components["schemas"]["StockResponseDto"][];
+                        "text/json": components["schemas"]["StockResponseDto"][];
+                    };
                 };
             };
         };
@@ -6632,7 +7137,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockResponseDto"];
+                        "application/json": components["schemas"]["StockResponseDto"];
+                        "text/json": components["schemas"]["StockResponseDto"];
+                    };
                 };
             };
         };
@@ -6671,7 +7180,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockResponseDto"];
+                        "application/json": components["schemas"]["StockResponseDto"];
+                        "text/json": components["schemas"]["StockResponseDto"];
+                    };
                 };
             };
         };
@@ -6704,6 +7217,17 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceBuyerDto"];
+                        "application/json": components["schemas"]["InvoiceBuyerDto"];
+                        "text/json": components["schemas"]["InvoiceBuyerDto"];
+                    };
+                };
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
                     content?: never;
                 };
             };
@@ -6730,7 +7254,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceBuyerDto"];
+                        "application/json": components["schemas"]["InvoiceBuyerDto"];
+                        "text/json": components["schemas"]["InvoiceBuyerDto"];
+                    };
                 };
             };
         };
@@ -6762,6 +7290,17 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceBuyerDto"];
+                        "application/json": components["schemas"]["InvoiceBuyerDto"];
+                        "text/json": components["schemas"]["InvoiceBuyerDto"];
+                    };
+                };
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
                     content?: never;
                 };
             };
@@ -6786,7 +7325,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceBuyerDto"];
+                        "application/json": components["schemas"]["InvoiceBuyerDto"];
+                        "text/json": components["schemas"]["InvoiceBuyerDto"];
+                    };
                 };
             };
         };
@@ -6800,8 +7343,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6837,7 +7380,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceIssuerDocumentDto"][];
+                        "application/json": components["schemas"]["InvoiceIssuerDocumentDto"][];
+                        "text/json": components["schemas"]["InvoiceIssuerDocumentDto"][];
+                    };
                 };
             };
         };
@@ -6867,7 +7414,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceIssuerDocumentDto"];
+                        "application/json": components["schemas"]["InvoiceIssuerDocumentDto"];
+                        "text/json": components["schemas"]["InvoiceIssuerDocumentDto"];
+                    };
                 };
             };
         };
@@ -6900,7 +7451,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["DocumentDownloadLinkDto"];
+                        "application/json": components["schemas"]["DocumentDownloadLinkDto"];
+                        "text/json": components["schemas"]["DocumentDownloadLinkDto"];
+                    };
                 };
             };
         };
@@ -6938,7 +7493,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceIssuerDocumentDto"];
+                        "application/json": components["schemas"]["InvoiceIssuerDocumentDto"];
+                        "text/json": components["schemas"]["InvoiceIssuerDocumentDto"];
+                    };
                 };
             };
         };
@@ -6968,7 +7527,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceIssuerProfileDto"][];
+                        "application/json": components["schemas"]["InvoiceIssuerProfileDto"][];
+                        "text/json": components["schemas"]["InvoiceIssuerProfileDto"][];
+                    };
                 };
             };
         };
@@ -7008,7 +7571,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceIssuerProfileDto"];
+                        "application/json": components["schemas"]["InvoiceIssuerProfileDto"];
+                        "text/json": components["schemas"]["InvoiceIssuerProfileDto"];
+                    };
                 };
             };
         };
@@ -7049,7 +7616,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceIssuerProfileDto"];
+                        "application/json": components["schemas"]["InvoiceIssuerProfileDto"];
+                        "text/json": components["schemas"]["InvoiceIssuerProfileDto"];
+                    };
                 };
             };
         };
@@ -7091,7 +7662,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceIssuerProfileDto"];
+                        "application/json": components["schemas"]["InvoiceIssuerProfileDto"];
+                        "text/json": components["schemas"]["InvoiceIssuerProfileDto"];
+                    };
                 };
             };
         };
@@ -7132,7 +7707,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceIssuerProfileDto"];
+                        "application/json": components["schemas"]["InvoiceIssuerProfileDto"];
+                        "text/json": components["schemas"]["InvoiceIssuerProfileDto"];
+                    };
                 };
             };
         };
@@ -7165,7 +7744,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceIssuerRevisionDto"][];
+                        "application/json": components["schemas"]["InvoiceIssuerRevisionDto"][];
+                        "text/json": components["schemas"]["InvoiceIssuerRevisionDto"][];
+                    };
                 };
             };
         };
@@ -7202,6 +7785,13 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
         };
         delete?: never;
@@ -7231,7 +7821,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CountryDto"][];
+                        "application/json": components["schemas"]["CountryDto"][];
+                        "text/json": components["schemas"]["CountryDto"][];
+                    };
                 };
             };
         };
@@ -7250,7 +7844,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CountryDto"][];
+                        "application/json": components["schemas"]["CountryDto"][];
+                        "text/json": components["schemas"]["CountryDto"][];
+                    };
                 };
             };
         };
@@ -7283,7 +7881,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["FirstUnitLocationDto"][];
+                        "application/json": components["schemas"]["FirstUnitLocationDto"][];
+                        "text/json": components["schemas"]["FirstUnitLocationDto"][];
+                    };
                 };
             };
         };
@@ -7319,7 +7921,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SecondUnitLocationDto"][];
+                        "application/json": components["schemas"]["SecondUnitLocationDto"][];
+                        "text/json": components["schemas"]["SecondUnitLocationDto"][];
+                    };
                 };
             };
         };
@@ -7354,7 +7960,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LoyaltyStatusDto"];
+                        "application/json": components["schemas"]["LoyaltyStatusDto"];
+                        "text/json": components["schemas"]["LoyaltyStatusDto"];
+                    };
                 };
             };
         };
@@ -7389,7 +7999,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LoyaltyRunDto"];
+                        "application/json": components["schemas"]["LoyaltyRunDto"];
+                        "text/json": components["schemas"]["LoyaltyRunDto"];
+                    };
                 };
             };
         };
@@ -7430,7 +8044,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LoyaltyStatusDto"];
+                        "application/json": components["schemas"]["LoyaltyStatusDto"];
+                        "text/json": components["schemas"]["LoyaltyStatusDto"];
+                    };
                 };
             };
         };
@@ -7463,7 +8081,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ModifierGroupDto"][];
+                        "application/json": components["schemas"]["ModifierGroupDto"][];
+                        "text/json": components["schemas"]["ModifierGroupDto"][];
+                    };
                 };
             };
         };
@@ -7488,7 +8110,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ModifierGroupDto"];
+                        "application/json": components["schemas"]["ModifierGroupDto"];
+                        "text/json": components["schemas"]["ModifierGroupDto"];
+                    };
                 };
             };
         };
@@ -7521,7 +8147,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ModifierGroupDto"];
+                        "application/json": components["schemas"]["ModifierGroupDto"];
+                        "text/json": components["schemas"]["ModifierGroupDto"];
+                    };
                 };
             };
         };
@@ -7547,7 +8177,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ModifierGroupDto"];
+                        "application/json": components["schemas"]["ModifierGroupDto"];
+                        "text/json": components["schemas"]["ModifierGroupDto"];
+                    };
                 };
             };
         };
@@ -7587,7 +8221,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ModifierGroupDto"];
+                        "application/json": components["schemas"]["ModifierGroupDto"];
+                        "text/json": components["schemas"]["ModifierGroupDto"];
+                    };
                 };
             };
         };
@@ -7622,7 +8260,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ModifierGroupDto"];
+                        "application/json": components["schemas"]["ModifierGroupDto"];
+                        "text/json": components["schemas"]["ModifierGroupDto"];
+                    };
                 };
             };
         };
@@ -7651,7 +8293,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ModifierGroupDto"][];
+                        "application/json": components["schemas"]["ModifierGroupDto"][];
+                        "text/json": components["schemas"]["ModifierGroupDto"][];
+                    };
                 };
             };
         };
@@ -7686,7 +8332,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ModifierGroupDto"][];
+                        "application/json": components["schemas"]["ModifierGroupDto"][];
+                        "text/json": components["schemas"]["ModifierGroupDto"][];
+                    };
                 };
             };
         };
@@ -7712,7 +8362,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ModifierGroupDto"][];
+                        "application/json": components["schemas"]["ModifierGroupDto"][];
+                        "text/json": components["schemas"]["ModifierGroupDto"][];
+                    };
                 };
             };
         };
@@ -7746,7 +8400,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CustomerInvoiceDto"];
+                        "application/json": components["schemas"]["CustomerInvoiceDto"];
+                        "text/json": components["schemas"]["CustomerInvoiceDto"];
+                    };
                 };
             };
         };
@@ -7779,7 +8437,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["MyWarehouseDto"][];
+                        "application/json": components["schemas"]["MyWarehouseDto"][];
+                        "text/json": components["schemas"]["MyWarehouseDto"][];
+                    };
                 };
             };
         };
@@ -7812,7 +8474,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["NotificationResponseDto"][];
+                        "application/json": components["schemas"]["NotificationResponseDto"][];
+                        "text/json": components["schemas"]["NotificationResponseDto"][];
+                    };
                 };
             };
         };
@@ -7845,7 +8511,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UnreadCountDto"];
+                        "application/json": components["schemas"]["UnreadCountDto"];
+                        "text/json": components["schemas"]["UnreadCountDto"];
+                    };
                 };
             };
         };
@@ -7946,8 +8616,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8014,7 +8684,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionTemplateDto"][];
+                        "application/json": components["schemas"]["OptionTemplateDto"][];
+                        "text/json": components["schemas"]["OptionTemplateDto"][];
+                    };
                 };
             };
         };
@@ -8039,7 +8713,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionTemplateDto"];
+                        "application/json": components["schemas"]["OptionTemplateDto"];
+                        "text/json": components["schemas"]["OptionTemplateDto"];
+                    };
                 };
             };
         };
@@ -8072,7 +8750,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionTemplateDto"];
+                        "application/json": components["schemas"]["OptionTemplateDto"];
+                        "text/json": components["schemas"]["OptionTemplateDto"];
+                    };
                 };
             };
         };
@@ -8098,7 +8780,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionTemplateDto"];
+                        "application/json": components["schemas"]["OptionTemplateDto"];
+                        "text/json": components["schemas"]["OptionTemplateDto"];
+                    };
                 };
             };
         };
@@ -8114,8 +8800,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8159,7 +8845,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionTemplateDto"];
+                        "application/json": components["schemas"]["OptionTemplateDto"];
+                        "text/json": components["schemas"]["OptionTemplateDto"];
+                    };
                 };
             };
         };
@@ -8199,7 +8889,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionTemplateDto"];
+                        "application/json": components["schemas"]["OptionTemplateDto"];
+                        "text/json": components["schemas"]["OptionTemplateDto"];
+                    };
                 };
             };
         };
@@ -8220,7 +8914,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionTemplateDto"];
+                        "application/json": components["schemas"]["OptionTemplateDto"];
+                        "text/json": components["schemas"]["OptionTemplateDto"];
+                    };
                 };
             };
         };
@@ -8252,7 +8950,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CategoryTemplatesDto"];
+                        "application/json": components["schemas"]["CategoryTemplatesDto"];
+                        "text/json": components["schemas"]["CategoryTemplatesDto"];
+                    };
                 };
             };
         };
@@ -8294,7 +8996,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CategoryTemplatesDto"];
+                        "application/json": components["schemas"]["CategoryTemplatesDto"];
+                        "text/json": components["schemas"]["CategoryTemplatesDto"];
+                    };
                 };
             };
         };
@@ -8335,7 +9041,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CategoryTemplatesDto"];
+                        "application/json": components["schemas"]["CategoryTemplatesDto"];
+                        "text/json": components["schemas"]["CategoryTemplatesDto"];
+                    };
                 };
             };
         };
@@ -8369,7 +9079,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionValueResponseDto"][];
+                        "application/json": components["schemas"]["OptionValueResponseDto"][];
+                        "text/json": components["schemas"]["OptionValueResponseDto"][];
+                    };
                 };
             };
         };
@@ -8391,12 +9105,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionValueResponseDto"];
+                        "application/json": components["schemas"]["OptionValueResponseDto"];
+                        "text/json": components["schemas"]["OptionValueResponseDto"];
+                    };
                 };
             };
         };
@@ -8429,7 +9147,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionValueResponseDto"];
+                        "application/json": components["schemas"]["OptionValueResponseDto"];
+                        "text/json": components["schemas"]["OptionValueResponseDto"];
+                    };
                 };
             };
         };
@@ -8455,7 +9177,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OptionValueResponseDto"];
+                        "application/json": components["schemas"]["OptionValueResponseDto"];
+                        "text/json": components["schemas"]["OptionValueResponseDto"];
+                    };
                 };
             };
         };
@@ -8471,8 +9197,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8510,7 +9236,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PlaceOrderResultDto"];
+                        "application/json": components["schemas"]["PlaceOrderResultDto"];
+                        "text/json": components["schemas"]["PlaceOrderResultDto"];
+                    };
                 };
             };
         };
@@ -8542,8 +9272,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8582,7 +9312,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderReceivedDto"];
+                        "application/json": components["schemas"]["OrderReceivedDto"];
+                        "text/json": components["schemas"]["OrderReceivedDto"];
+                    };
                 };
             };
         };
@@ -8626,7 +9360,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderResponseDtoPagedResult"];
+                        "application/json": components["schemas"]["OrderResponseDtoPagedResult"];
+                        "text/json": components["schemas"]["OrderResponseDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -8651,7 +9389,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PlaceOrderResultDto"];
+                        "application/json": components["schemas"]["PlaceOrderResultDto"];
+                        "text/json": components["schemas"]["PlaceOrderResultDto"];
+                    };
                 };
             };
         };
@@ -8682,7 +9424,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderResponseDto"][];
+                        "application/json": components["schemas"]["OrderResponseDto"][];
+                        "text/json": components["schemas"]["OrderResponseDto"][];
+                    };
                 };
             };
         };
@@ -8763,7 +9509,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderDetailDto"];
+                        "application/json": components["schemas"]["OrderDetailDto"];
+                        "text/json": components["schemas"]["OrderDetailDto"];
+                    };
                 };
             };
         };
@@ -8836,7 +9586,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderResponseDto"][];
+                        "application/json": components["schemas"]["OrderResponseDto"][];
+                        "text/json": components["schemas"]["OrderResponseDto"][];
+                    };
                 };
             };
         };
@@ -8913,7 +9667,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": string;
+                        "application/json": string;
+                        "text/json": string;
+                    };
                 };
             };
         };
@@ -8929,8 +9687,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8965,8 +9723,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9039,7 +9797,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderAuditEntryDto"][];
+                        "application/json": components["schemas"]["OrderAuditEntryDto"][];
+                        "text/json": components["schemas"]["OrderAuditEntryDto"][];
+                    };
                 };
             };
         };
@@ -9074,7 +9836,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PackagingResponseDto"];
+                        "application/json": components["schemas"]["PackagingResponseDto"];
+                        "text/json": components["schemas"]["PackagingResponseDto"];
+                    };
                 };
             };
         };
@@ -9103,8 +9869,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9141,7 +9907,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PackagingResponseDto"];
+                        "application/json": components["schemas"]["PackagingResponseDto"];
+                        "text/json": components["schemas"]["PackagingResponseDto"];
+                    };
                 };
             };
         };
@@ -9169,8 +9939,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9206,7 +9976,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PackagingResponseDto"][];
+                        "application/json": components["schemas"]["PackagingResponseDto"][];
+                        "text/json": components["schemas"]["PackagingResponseDto"][];
+                    };
                 };
             };
         };
@@ -9250,8 +10024,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9299,8 +10073,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9341,7 +10115,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PartnerDtoPagedResult"];
+                        "application/json": components["schemas"]["PartnerDtoPagedResult"];
+                        "text/json": components["schemas"]["PartnerDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -9366,7 +10144,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PartnerDto"];
+                        "application/json": components["schemas"]["PartnerDto"];
+                        "text/json": components["schemas"]["PartnerDto"];
+                    };
                 };
             };
         };
@@ -9399,7 +10181,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PartnerDto"];
+                        "application/json": components["schemas"]["PartnerDto"];
+                        "text/json": components["schemas"]["PartnerDto"];
+                    };
                 };
             };
         };
@@ -9425,7 +10211,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PartnerDto"];
+                        "application/json": components["schemas"]["PartnerDto"];
+                        "text/json": components["schemas"]["PartnerDto"];
+                    };
                 };
             };
         };
@@ -9460,8 +10250,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9495,8 +10285,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9538,7 +10328,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentResultDtoPagedResult"];
+                        "application/json": components["schemas"]["PaymentResultDtoPagedResult"];
+                        "text/json": components["schemas"]["PaymentResultDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -9571,7 +10365,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentMethodAdminDto"][];
+                        "application/json": components["schemas"]["PaymentMethodAdminDto"][];
+                        "text/json": components["schemas"]["PaymentMethodAdminDto"][];
+                    };
                 };
             };
         };
@@ -9676,7 +10474,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentTransactionResultDto"][];
+                        "application/json": components["schemas"]["PaymentTransactionResultDto"][];
+                        "text/json": components["schemas"]["PaymentTransactionResultDto"][];
+                    };
                 };
             };
         };
@@ -9719,7 +10521,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentManualResolutionDto"];
+                        "application/json": components["schemas"]["PaymentManualResolutionDto"];
+                        "text/json": components["schemas"]["PaymentManualResolutionDto"];
+                    };
                 };
             };
         };
@@ -9760,7 +10566,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentManualResolutionDto"];
+                        "application/json": components["schemas"]["PaymentManualResolutionDto"];
+                        "text/json": components["schemas"]["PaymentManualResolutionDto"];
+                    };
                 };
             };
         };
@@ -9793,7 +10603,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentManualResolutionDto"][];
+                        "application/json": components["schemas"]["PaymentManualResolutionDto"][];
+                        "text/json": components["schemas"]["PaymentManualResolutionDto"][];
+                    };
                 };
             };
         };
@@ -9828,7 +10642,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentReconciliationItemDto"][];
+                        "application/json": components["schemas"]["PaymentReconciliationItemDto"][];
+                        "text/json": components["schemas"]["PaymentReconciliationItemDto"][];
+                    };
                 };
             };
         };
@@ -9863,7 +10681,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentReconciliationItemDto"][];
+                        "application/json": components["schemas"]["PaymentReconciliationItemDto"][];
+                        "text/json": components["schemas"]["PaymentReconciliationItemDto"][];
+                    };
                 };
             };
         };
@@ -9900,7 +10722,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSalePaymentReconcileDto"];
+                        "application/json": components["schemas"]["AfterSalePaymentReconcileDto"];
+                        "text/json": components["schemas"]["AfterSalePaymentReconcileDto"];
+                    };
                 };
             };
         };
@@ -9935,7 +10761,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AfterSalePaymentReconcileDto"];
+                        "application/json": components["schemas"]["AfterSalePaymentReconcileDto"];
+                        "text/json": components["schemas"]["AfterSalePaymentReconcileDto"];
+                    };
                 };
             };
         };
@@ -9970,7 +10800,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderReconcileDto"];
+                        "application/json": components["schemas"]["OrderReconcileDto"];
+                        "text/json": components["schemas"]["OrderReconcileDto"];
+                    };
                 };
             };
         };
@@ -10005,7 +10839,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderReconcileDto"];
+                        "application/json": components["schemas"]["OrderReconcileDto"];
+                        "text/json": components["schemas"]["OrderReconcileDto"];
+                    };
                 };
             };
         };
@@ -10041,7 +10879,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentRefundDto"][];
+                        "application/json": components["schemas"]["PaymentRefundDto"][];
+                        "text/json": components["schemas"]["PaymentRefundDto"][];
+                    };
                 };
             };
         };
@@ -10076,7 +10918,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentRefundEventDto"][];
+                        "application/json": components["schemas"]["PaymentRefundEventDto"][];
+                        "text/json": components["schemas"]["PaymentRefundEventDto"][];
+                    };
                 };
             };
         };
@@ -10118,7 +10964,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentRefundDto"];
+                        "application/json": components["schemas"]["PaymentRefundDto"];
+                        "text/json": components["schemas"]["PaymentRefundDto"];
+                    };
                 };
             };
         };
@@ -10160,7 +11010,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentRefundDto"];
+                        "application/json": components["schemas"]["PaymentRefundDto"];
+                        "text/json": components["schemas"]["PaymentRefundDto"];
+                    };
                 };
             };
         };
@@ -10201,7 +11055,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentRefundDto"];
+                        "application/json": components["schemas"]["PaymentRefundDto"];
+                        "text/json": components["schemas"]["PaymentRefundDto"];
+                    };
                 };
             };
         };
@@ -10236,7 +11094,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentRefundDto"];
+                        "application/json": components["schemas"]["PaymentRefundDto"];
+                        "text/json": components["schemas"]["PaymentRefundDto"];
+                    };
                 };
             };
         };
@@ -10271,7 +11133,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentRefundDto"];
+                        "application/json": components["schemas"]["PaymentRefundDto"];
+                        "text/json": components["schemas"]["PaymentRefundDto"];
+                    };
                 };
             };
         };
@@ -10312,7 +11178,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentRefundDto"];
+                        "application/json": components["schemas"]["PaymentRefundDto"];
+                        "text/json": components["schemas"]["PaymentRefundDto"];
+                    };
                 };
             };
         };
@@ -10351,7 +11221,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["MessageDto"];
+                        "application/json": components["schemas"]["MessageDto"];
+                        "text/json": components["schemas"]["MessageDto"];
+                    };
                 };
             };
         };
@@ -10390,7 +11264,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LoginResponseDto"];
+                        "application/json": components["schemas"]["LoginResponseDto"];
+                        "text/json": components["schemas"]["LoginResponseDto"];
+                    };
                 };
             };
         };
@@ -10429,7 +11307,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OtpSentDto"];
+                        "application/json": components["schemas"]["OtpSentDto"];
+                        "text/json": components["schemas"]["OtpSentDto"];
+                    };
                 };
             };
         };
@@ -10463,8 +11345,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -10513,7 +11395,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductResponseDtoPagedResult"];
+                        "application/json": components["schemas"]["ProductResponseDtoPagedResult"];
+                        "text/json": components["schemas"]["ProductResponseDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -10533,12 +11419,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductResponseDto"];
+                        "application/json": components["schemas"]["ProductResponseDto"];
+                        "text/json": components["schemas"]["ProductResponseDto"];
+                    };
                 };
             };
         };
@@ -10572,8 +11462,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -10607,8 +11497,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -10641,7 +11531,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductResponseDto"];
+                        "application/json": components["schemas"]["ProductResponseDto"];
+                        "text/json": components["schemas"]["ProductResponseDto"];
+                    };
                 };
             };
         };
@@ -10667,7 +11561,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductResponseDto"];
+                        "application/json": components["schemas"]["ProductResponseDto"];
+                        "text/json": components["schemas"]["ProductResponseDto"];
+                    };
                 };
             };
         };
@@ -10683,8 +11581,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -10722,7 +11620,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAddOnDto"][];
+                        "application/json": components["schemas"]["ProductAddOnDto"][];
+                        "text/json": components["schemas"]["ProductAddOnDto"][];
+                    };
                 };
             };
         };
@@ -10747,7 +11649,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAddOnDto"];
+                        "application/json": components["schemas"]["ProductAddOnDto"];
+                        "text/json": components["schemas"]["ProductAddOnDto"];
+                    };
                 };
             };
         };
@@ -10780,7 +11686,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAddOnDto"];
+                        "application/json": components["schemas"]["ProductAddOnDto"];
+                        "text/json": components["schemas"]["ProductAddOnDto"];
+                    };
                 };
             };
         };
@@ -10806,7 +11716,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAddOnDto"];
+                        "application/json": components["schemas"]["ProductAddOnDto"];
+                        "text/json": components["schemas"]["ProductAddOnDto"];
+                    };
                 };
             };
         };
@@ -10822,8 +11736,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -10865,7 +11779,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAddOnDto"];
+                        "application/json": components["schemas"]["ProductAddOnDto"];
+                        "text/json": components["schemas"]["ProductAddOnDto"];
+                    };
                 };
             };
         };
@@ -10900,7 +11818,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAddOnDto"];
+                        "application/json": components["schemas"]["ProductAddOnDto"];
+                        "text/json": components["schemas"]["ProductAddOnDto"];
+                    };
                 };
             };
         };
@@ -10929,7 +11851,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAddOnExclusionDto"][];
+                        "application/json": components["schemas"]["ProductAddOnExclusionDto"][];
+                        "text/json": components["schemas"]["ProductAddOnExclusionDto"][];
+                    };
                 };
             };
         };
@@ -10955,7 +11881,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAddOnExclusionDto"][];
+                        "application/json": components["schemas"]["ProductAddOnExclusionDto"][];
+                        "text/json": components["schemas"]["ProductAddOnExclusionDto"][];
+                    };
                 };
             };
         };
@@ -10991,7 +11921,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAddOnOptionDto"][];
+                        "application/json": components["schemas"]["ProductAddOnOptionDto"][];
+                        "text/json": components["schemas"]["ProductAddOnOptionDto"][];
+                    };
                 };
             };
         };
@@ -11026,7 +11960,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAttributeResponseDto"][];
+                        "application/json": components["schemas"]["ProductAttributeResponseDto"][];
+                        "text/json": components["schemas"]["ProductAttributeResponseDto"][];
+                    };
                 };
             };
         };
@@ -11053,7 +11991,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAttributeResponseDto"];
+                        "application/json": components["schemas"]["ProductAttributeResponseDto"];
+                        "text/json": components["schemas"]["ProductAttributeResponseDto"];
+                    };
                 };
             };
         };
@@ -11087,7 +12029,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAttributeResponseDto"];
+                        "application/json": components["schemas"]["ProductAttributeResponseDto"];
+                        "text/json": components["schemas"]["ProductAttributeResponseDto"];
+                    };
                 };
             };
         };
@@ -11114,7 +12060,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductAttributeResponseDto"];
+                        "application/json": components["schemas"]["ProductAttributeResponseDto"];
+                        "text/json": components["schemas"]["ProductAttributeResponseDto"];
+                    };
                 };
             };
         };
@@ -11131,8 +12081,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11168,7 +12118,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductImageDto"][];
+                        "application/json": components["schemas"]["ProductImageDto"][];
+                        "text/json": components["schemas"]["ProductImageDto"][];
+                    };
                 };
             };
         };
@@ -11195,7 +12149,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UploadProductImagesResponseDto"];
+                        "application/json": components["schemas"]["UploadProductImagesResponseDto"];
+                        "text/json": components["schemas"]["UploadProductImagesResponseDto"];
+                    };
                 };
             };
         };
@@ -11230,8 +12188,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11262,8 +12220,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11338,7 +12296,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductOptionResponseDto"][];
+                        "application/json": components["schemas"]["ProductOptionResponseDto"][];
+                        "text/json": components["schemas"]["ProductOptionResponseDto"][];
+                    };
                 };
             };
         };
@@ -11381,7 +12343,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductOptionResponseDto"];
+                        "application/json": components["schemas"]["ProductOptionResponseDto"];
+                        "text/json": components["schemas"]["ProductOptionResponseDto"];
+                    };
                 };
             };
         };
@@ -11421,7 +12387,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductOptionResponseDto"];
+                        "application/json": components["schemas"]["ProductOptionResponseDto"];
+                        "text/json": components["schemas"]["ProductOptionResponseDto"];
+                    };
                 };
             };
         };
@@ -11437,8 +12407,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11477,12 +12447,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["GetProductVariantResponseDto"];
+                        "application/json": components["schemas"]["GetProductVariantResponseDto"];
+                        "text/json": components["schemas"]["GetProductVariantResponseDto"];
+                    };
                 };
             };
         };
@@ -11515,7 +12489,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["GetProductVariantResponseDto"][];
+                        "application/json": components["schemas"]["GetProductVariantResponseDto"][];
+                        "text/json": components["schemas"]["GetProductVariantResponseDto"][];
+                    };
                 };
             };
         };
@@ -11550,7 +12528,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["GetProductVariantOptionValueResponseDto"];
+                        "application/json": components["schemas"]["GetProductVariantOptionValueResponseDto"];
+                        "text/json": components["schemas"]["GetProductVariantOptionValueResponseDto"];
+                    };
                 };
             };
         };
@@ -11592,7 +12574,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["GetProductVariantResponseDto"];
+                        "application/json": components["schemas"]["GetProductVariantResponseDto"];
+                        "text/json": components["schemas"]["GetProductVariantResponseDto"];
+                    };
                 };
             };
         };
@@ -11608,8 +12594,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11646,8 +12632,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11681,8 +12667,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11715,7 +12701,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductVariantSpecificationResponseDto"][];
+                        "application/json": components["schemas"]["ProductVariantSpecificationResponseDto"][];
+                        "text/json": components["schemas"]["ProductVariantSpecificationResponseDto"][];
+                    };
                 };
             };
         };
@@ -11742,7 +12732,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductVariantSpecificationResponseDto"];
+                        "application/json": components["schemas"]["ProductVariantSpecificationResponseDto"];
+                        "text/json": components["schemas"]["ProductVariantSpecificationResponseDto"];
+                    };
                 };
             };
         };
@@ -11775,7 +12769,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductVariantSpecificationResponseDto"];
+                        "application/json": components["schemas"]["ProductVariantSpecificationResponseDto"];
+                        "text/json": components["schemas"]["ProductVariantSpecificationResponseDto"];
+                    };
                 };
             };
         };
@@ -11801,7 +12799,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductVariantSpecificationResponseDto"];
+                        "application/json": components["schemas"]["ProductVariantSpecificationResponseDto"];
+                        "text/json": components["schemas"]["ProductVariantSpecificationResponseDto"];
+                    };
                 };
             };
         };
@@ -11817,8 +12819,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11861,7 +12863,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PromotionResponseDtoPagedResult"];
+                        "application/json": components["schemas"]["PromotionResponseDtoPagedResult"];
+                        "text/json": components["schemas"]["PromotionResponseDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -11881,12 +12887,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PromotionResponseDto"];
+                        "application/json": components["schemas"]["PromotionResponseDto"];
+                        "text/json": components["schemas"]["PromotionResponseDto"];
+                    };
                 };
             };
         };
@@ -11919,7 +12929,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PromotionDetailResponseDto"];
+                        "application/json": components["schemas"]["PromotionDetailResponseDto"];
+                        "text/json": components["schemas"]["PromotionDetailResponseDto"];
+                    };
                 };
             };
         };
@@ -11936,8 +12950,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -11969,7 +12983,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PromotionResponseDto"];
+                        "application/json": components["schemas"]["PromotionResponseDto"];
+                        "text/json": components["schemas"]["PromotionResponseDto"];
+                    };
                 };
             };
         };
@@ -11999,8 +13017,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -12034,8 +13052,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -12068,7 +13086,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderResponseDto"][];
+                        "application/json": components["schemas"]["OrderResponseDto"][];
+                        "text/json": components["schemas"]["OrderResponseDto"][];
+                    };
                 };
             };
         };
@@ -12103,7 +13125,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["VoucherResponseDto"][];
+                        "application/json": components["schemas"]["VoucherResponseDto"][];
+                        "text/json": components["schemas"]["VoucherResponseDto"][];
+                    };
                 };
             };
         };
@@ -12138,7 +13164,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CouponResponseDto"][];
+                        "application/json": components["schemas"]["CouponResponseDto"][];
+                        "text/json": components["schemas"]["CouponResponseDto"][];
+                    };
                 };
             };
         };
@@ -12178,7 +13208,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseDocumentDtoPagedResult"];
+                        "application/json": components["schemas"]["PurchaseDocumentDtoPagedResult"];
+                        "text/json": components["schemas"]["PurchaseDocumentDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -12218,7 +13252,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseDocumentDto"];
+                        "application/json": components["schemas"]["PurchaseDocumentDto"];
+                        "text/json": components["schemas"]["PurchaseDocumentDto"];
+                    };
                 };
             };
         };
@@ -12251,7 +13289,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseDocumentDto"];
+                        "application/json": components["schemas"]["PurchaseDocumentDto"];
+                        "text/json": components["schemas"]["PurchaseDocumentDto"];
+                    };
                 };
             };
         };
@@ -12277,7 +13319,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseDocumentDto"];
+                        "application/json": components["schemas"]["PurchaseDocumentDto"];
+                        "text/json": components["schemas"]["PurchaseDocumentDto"];
+                    };
                 };
             };
         };
@@ -12311,7 +13357,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["DocumentDownloadLinkDto"];
+                        "application/json": components["schemas"]["DocumentDownloadLinkDto"];
+                        "text/json": components["schemas"]["DocumentDownloadLinkDto"];
+                    };
                 };
             };
         };
@@ -12354,7 +13404,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseDocumentDto"];
+                        "application/json": components["schemas"]["PurchaseDocumentDto"];
+                        "text/json": components["schemas"]["PurchaseDocumentDto"];
+                    };
                 };
             };
         };
@@ -12390,7 +13444,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseDocumentDto"];
+                        "application/json": components["schemas"]["PurchaseDocumentDto"];
+                        "text/json": components["schemas"]["PurchaseDocumentDto"];
+                    };
                 };
             };
         };
@@ -12427,7 +13485,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDtoPagedResult"];
+                        "application/json": components["schemas"]["PurchaseOrderDtoPagedResult"];
+                        "text/json": components["schemas"]["PurchaseOrderDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -12452,7 +13514,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -12485,7 +13551,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -12511,7 +13581,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -12547,7 +13621,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -12588,7 +13666,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -12630,7 +13712,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -12671,7 +13757,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -12712,7 +13802,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -12753,7 +13847,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -12786,7 +13884,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/html": string;
+                    };
                 };
             };
         };
@@ -12821,7 +13921,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/pdf": string;
+                    };
                 };
             };
         };
@@ -12864,7 +13966,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDispatchDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDispatchDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDispatchDto"];
+                    };
                 };
             };
         };
@@ -12897,7 +14003,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDispatchDto"][];
+                        "application/json": components["schemas"]["PurchaseOrderDispatchDto"][];
+                        "text/json": components["schemas"]["PurchaseOrderDispatchDto"][];
+                    };
                 };
             };
         };
@@ -12932,7 +14042,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PartnerPayablesDto"];
+                        "application/json": components["schemas"]["PartnerPayablesDto"];
+                        "text/json": components["schemas"]["PartnerPayablesDto"];
+                    };
                 };
             };
         };
@@ -12975,7 +14089,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -13016,7 +14134,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -13049,7 +14171,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseUnitDto"][];
+                        "application/json": components["schemas"]["PurchaseUnitDto"][];
+                        "text/json": components["schemas"]["PurchaseUnitDto"][];
+                    };
                 };
             };
         };
@@ -13084,7 +14210,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseUnitDto"][];
+                        "application/json": components["schemas"]["PurchaseUnitDto"][];
+                        "text/json": components["schemas"]["PurchaseUnitDto"][];
+                    };
                 };
             };
         };
@@ -13110,7 +14240,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseUnitDto"][];
+                        "application/json": components["schemas"]["PurchaseUnitDto"][];
+                        "text/json": components["schemas"]["PurchaseUnitDto"][];
+                    };
                 };
             };
         };
@@ -13152,7 +14286,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["QuickPurchaseDto"];
+                        "application/json": components["schemas"]["QuickPurchaseDto"];
+                        "text/json": components["schemas"]["QuickPurchaseDto"];
+                    };
                 };
             };
         };
@@ -13190,7 +14328,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["QuickPurchaseDtoPagedResult"];
+                        "application/json": components["schemas"]["QuickPurchaseDtoPagedResult"];
+                        "text/json": components["schemas"]["QuickPurchaseDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -13225,7 +14367,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["QuickPurchaseDto"];
+                        "application/json": components["schemas"]["QuickPurchaseDto"];
+                        "text/json": components["schemas"]["QuickPurchaseDto"];
+                    };
                 };
             };
         };
@@ -13268,7 +14414,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["QuickPurchaseDto"];
+                        "application/json": components["schemas"]["QuickPurchaseDto"];
+                        "text/json": components["schemas"]["QuickPurchaseDto"];
+                    };
                 };
             };
         };
@@ -13299,7 +14449,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RankResponseDto"][];
+                        "application/json": components["schemas"]["RankResponseDto"][];
+                        "text/json": components["schemas"]["RankResponseDto"][];
+                    };
                 };
             };
         };
@@ -13319,12 +14473,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RankResponseDto"];
+                        "application/json": components["schemas"]["RankResponseDto"];
+                        "text/json": components["schemas"]["RankResponseDto"];
+                    };
                 };
             };
         };
@@ -13357,7 +14515,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RankResponseDto"];
+                        "application/json": components["schemas"]["RankResponseDto"];
+                        "text/json": components["schemas"]["RankResponseDto"];
+                    };
                 };
             };
         };
@@ -13374,8 +14536,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -13407,7 +14569,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RankResponseDto"];
+                        "application/json": components["schemas"]["RankResponseDto"];
+                        "text/json": components["schemas"]["RankResponseDto"];
+                    };
                 };
             };
         };
@@ -13436,7 +14602,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserResponseDto"][];
+                        "application/json": components["schemas"]["UserResponseDto"][];
+                        "text/json": components["schemas"]["UserResponseDto"][];
+                    };
                 };
             };
         };
@@ -13472,8 +14642,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -13507,8 +14677,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -13539,7 +14709,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserRankResponseDto"][];
+                        "application/json": components["schemas"]["UserRankResponseDto"][];
+                        "text/json": components["schemas"]["UserRankResponseDto"][];
+                    };
                 };
             };
         };
@@ -13574,7 +14748,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RankResponseDto"];
+                        "application/json": components["schemas"]["RankResponseDto"];
+                        "text/json": components["schemas"]["RankResponseDto"];
+                    };
                 };
             };
         };
@@ -13609,7 +14787,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserRankResponseDto"][];
+                        "application/json": components["schemas"]["UserRankResponseDto"][];
+                        "text/json": components["schemas"]["UserRankResponseDto"][];
+                    };
                 };
             };
         };
@@ -13642,7 +14824,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RatingResponseDto"][];
+                        "application/json": components["schemas"]["RatingResponseDto"][];
+                        "text/json": components["schemas"]["RatingResponseDto"][];
+                    };
                 };
             };
         };
@@ -13677,7 +14863,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RatingResponseDto"];
+                        "application/json": components["schemas"]["RatingResponseDto"];
+                        "text/json": components["schemas"]["RatingResponseDto"];
+                    };
                 };
             };
         };
@@ -13694,8 +14884,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -13727,7 +14917,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RatingResponseDto"];
+                        "application/json": components["schemas"]["RatingResponseDto"];
+                        "text/json": components["schemas"]["RatingResponseDto"];
+                    };
                 };
             };
         };
@@ -13756,7 +14950,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RatingResponseDto"][];
+                        "application/json": components["schemas"]["RatingResponseDto"][];
+                        "text/json": components["schemas"]["RatingResponseDto"][];
+                    };
                 };
             };
         };
@@ -13778,12 +14976,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RatingResponseDto"];
+                        "application/json": components["schemas"]["RatingResponseDto"];
+                        "text/json": components["schemas"]["RatingResponseDto"];
+                    };
                 };
             };
         };
@@ -13816,7 +15018,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RatingResponseDto"][];
+                        "application/json": components["schemas"]["RatingResponseDto"][];
+                        "text/json": components["schemas"]["RatingResponseDto"][];
+                    };
                 };
             };
         };
@@ -13851,7 +15057,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReasonOptionDto"][];
+                        "application/json": components["schemas"]["ReasonOptionDto"][];
+                        "text/json": components["schemas"]["ReasonOptionDto"][];
+                    };
                 };
             };
         };
@@ -13886,7 +15096,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReasonTemplateDto"][];
+                        "application/json": components["schemas"]["ReasonTemplateDto"][];
+                        "text/json": components["schemas"]["ReasonTemplateDto"][];
+                    };
                 };
             };
         };
@@ -13922,7 +15136,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReasonTemplateDto"][];
+                        "application/json": components["schemas"]["ReasonTemplateDto"][];
+                        "text/json": components["schemas"]["ReasonTemplateDto"][];
+                    };
                 };
             };
         };
@@ -13947,7 +15165,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReasonTemplateDto"];
+                        "application/json": components["schemas"]["ReasonTemplateDto"];
+                        "text/json": components["schemas"]["ReasonTemplateDto"];
+                    };
                 };
             };
         };
@@ -13980,7 +15202,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReasonTemplateDto"];
+                        "application/json": components["schemas"]["ReasonTemplateDto"];
+                        "text/json": components["schemas"]["ReasonTemplateDto"];
+                    };
                 };
             };
         };
@@ -14006,7 +15232,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReasonTemplateDto"];
+                        "application/json": components["schemas"]["ReasonTemplateDto"];
+                        "text/json": components["schemas"]["ReasonTemplateDto"];
+                    };
                 };
             };
         };
@@ -14022,8 +15252,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -14060,8 +15290,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -14095,8 +15325,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -14134,7 +15364,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDtoPagedResult"];
+                        "application/json": components["schemas"]["PurchaseOrderDtoPagedResult"];
+                        "text/json": components["schemas"]["PurchaseOrderDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -14169,7 +15403,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["IncomingStockDto"][];
+                        "application/json": components["schemas"]["IncomingStockDto"][];
+                        "text/json": components["schemas"]["IncomingStockDto"][];
+                    };
                 };
             };
         };
@@ -14204,7 +15442,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderDto"];
+                        "application/json": components["schemas"]["PurchaseOrderDto"];
+                        "text/json": components["schemas"]["PurchaseOrderDto"];
+                    };
                 };
             };
         };
@@ -14241,7 +15483,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PurchaseOrderLineDto"];
+                        "application/json": components["schemas"]["PurchaseOrderLineDto"];
+                        "text/json": components["schemas"]["PurchaseOrderLineDto"];
+                    };
                 };
             };
         };
@@ -14284,7 +15530,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["GoodsReceiptDto"];
+                        "application/json": components["schemas"]["GoodsReceiptDto"];
+                        "text/json": components["schemas"]["GoodsReceiptDto"];
+                    };
                 };
             };
         };
@@ -14324,7 +15574,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReportResponseDtoPagedResult"];
+                        "application/json": components["schemas"]["ReportResponseDtoPagedResult"];
+                        "text/json": components["schemas"]["ReportResponseDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -14344,12 +15598,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["CreatedReportDto"];
+                        "application/json": components["schemas"]["CreatedReportDto"];
+                        "text/json": components["schemas"]["CreatedReportDto"];
+                    };
                 };
             };
         };
@@ -14382,7 +15640,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReportResponseDto"];
+                        "application/json": components["schemas"]["ReportResponseDto"];
+                        "text/json": components["schemas"]["ReportResponseDto"];
+                    };
                 };
             };
         };
@@ -14424,7 +15686,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReportResponseDtoPagedResult"];
+                        "application/json": components["schemas"]["ReportResponseDtoPagedResult"];
+                        "text/json": components["schemas"]["ReportResponseDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -14459,7 +15725,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserReportResponseDto"];
+                        "application/json": components["schemas"]["UserReportResponseDto"];
+                        "text/json": components["schemas"]["UserReportResponseDto"];
+                    };
                 };
             };
         };
@@ -14494,7 +15764,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReportReasonTemplateResponseDto"][];
+                        "application/json": components["schemas"]["ReportReasonTemplateResponseDto"][];
+                        "text/json": components["schemas"]["ReportReasonTemplateResponseDto"][];
+                    };
                 };
             };
         };
@@ -14532,8 +15806,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -14573,8 +15847,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -14609,8 +15883,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -14647,7 +15921,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReportReasonTemplateResponseDto"][];
+                        "application/json": components["schemas"]["ReportReasonTemplateResponseDto"][];
+                        "text/json": components["schemas"]["ReportReasonTemplateResponseDto"][];
+                    };
                 };
             };
         };
@@ -14672,7 +15950,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReportReasonTemplateResponseDto"];
+                        "application/json": components["schemas"]["ReportReasonTemplateResponseDto"];
+                        "text/json": components["schemas"]["ReportReasonTemplateResponseDto"];
+                    };
                 };
             };
         };
@@ -14705,7 +15987,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReportReasonTemplateResponseDto"];
+                        "application/json": components["schemas"]["ReportReasonTemplateResponseDto"];
+                        "text/json": components["schemas"]["ReportReasonTemplateResponseDto"];
+                    };
                 };
             };
         };
@@ -14731,7 +16017,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReportReasonTemplateResponseDto"];
+                        "application/json": components["schemas"]["ReportReasonTemplateResponseDto"];
+                        "text/json": components["schemas"]["ReportReasonTemplateResponseDto"];
+                    };
                 };
             };
         };
@@ -14747,8 +16037,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -14785,8 +16075,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -14820,8 +16110,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -14852,7 +16142,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RoleResponseDto"][];
+                        "application/json": components["schemas"]["RoleResponseDto"][];
+                        "text/json": components["schemas"]["RoleResponseDto"][];
+                    };
                 };
             };
         };
@@ -14887,7 +16181,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RoleResponseDto"];
+                        "application/json": components["schemas"]["RoleResponseDto"];
+                        "text/json": components["schemas"]["RoleResponseDto"];
+                    };
                 };
             };
         };
@@ -14923,7 +16221,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesInvoiceAdjustmentDto"][];
+                        "application/json": components["schemas"]["SalesInvoiceAdjustmentDto"][];
+                        "text/json": components["schemas"]["SalesInvoiceAdjustmentDto"][];
+                    };
                 };
             };
         };
@@ -14966,7 +16268,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesInvoiceAdjustmentDto"];
+                        "application/json": components["schemas"]["SalesInvoiceAdjustmentDto"];
+                        "text/json": components["schemas"]["SalesInvoiceAdjustmentDto"];
+                    };
                 };
             };
         };
@@ -15001,7 +16307,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesInvoiceAdjustmentDto"];
+                        "application/json": components["schemas"]["SalesInvoiceAdjustmentDto"];
+                        "text/json": components["schemas"]["SalesInvoiceAdjustmentDto"];
+                    };
                 };
             };
         };
@@ -15042,7 +16352,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesInvoiceAdjustmentDto"];
+                        "application/json": components["schemas"]["SalesInvoiceAdjustmentDto"];
+                        "text/json": components["schemas"]["SalesInvoiceAdjustmentDto"];
+                    };
                 };
             };
         };
@@ -15079,7 +16393,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesInvoiceDtoPagedResult"];
+                        "application/json": components["schemas"]["SalesInvoiceDtoPagedResult"];
+                        "text/json": components["schemas"]["SalesInvoiceDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -15114,7 +16432,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesInvoiceDto"];
+                        "application/json": components["schemas"]["SalesInvoiceDto"];
+                        "text/json": components["schemas"]["SalesInvoiceDto"];
+                    };
                 };
             };
         };
@@ -15151,7 +16473,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesInvoiceDto"];
+                        "application/json": components["schemas"]["SalesInvoiceDto"];
+                        "text/json": components["schemas"]["SalesInvoiceDto"];
+                    };
                 };
             };
         };
@@ -15186,7 +16512,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesInvoiceDto"];
+                        "application/json": components["schemas"]["SalesInvoiceDto"];
+                        "text/json": components["schemas"]["SalesInvoiceDto"];
+                    };
                 };
             };
         };
@@ -15226,7 +16556,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesInvoiceDto"];
+                        "application/json": components["schemas"]["SalesInvoiceDto"];
+                        "text/json": components["schemas"]["SalesInvoiceDto"];
+                    };
                 };
             };
         };
@@ -15268,7 +16602,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesInvoiceDto"];
+                        "application/json": components["schemas"]["SalesInvoiceDto"];
+                        "text/json": components["schemas"]["SalesInvoiceDto"];
+                    };
                 };
             };
         };
@@ -15301,7 +16639,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceRunDto"];
+                        "application/json": components["schemas"]["InvoiceRunDto"];
+                        "text/json": components["schemas"]["InvoiceRunDto"];
+                    };
                 };
             };
         };
@@ -15331,6 +16673,13 @@ export interface paths {
             responses: {
                 /** @description OK */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Service Unavailable */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -15367,7 +16716,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentSummaryDto"][];
+                        "application/json": components["schemas"]["ShipmentSummaryDto"][];
+                        "text/json": components["schemas"]["ShipmentSummaryDto"][];
+                    };
                 };
             };
         };
@@ -15400,7 +16753,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShippingMethodResponseDto"][];
+                        "application/json": components["schemas"]["ShippingMethodResponseDto"][];
+                        "text/json": components["schemas"]["ShippingMethodResponseDto"][];
+                    };
                 };
             };
         };
@@ -15503,7 +16860,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentProviderResponseDto"][];
+                        "application/json": components["schemas"]["ShipmentProviderResponseDto"][];
+                        "text/json": components["schemas"]["ShipmentProviderResponseDto"][];
+                    };
                 };
             };
         };
@@ -15608,7 +16969,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentTrackingEvent"][];
+                        "application/json": components["schemas"]["ShipmentTrackingEvent"][];
+                        "text/json": components["schemas"]["ShipmentTrackingEvent"][];
+                    };
                 };
             };
         };
@@ -15641,7 +17006,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShippingLimitsResponseDto"];
+                        "application/json": components["schemas"]["ShippingLimitsResponseDto"];
+                        "text/json": components["schemas"]["ShippingLimitsResponseDto"];
+                    };
                 };
             };
         };
@@ -15682,7 +17051,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShippingLimitsResponseDto"];
+                        "application/json": components["schemas"]["ShippingLimitsResponseDto"];
+                        "text/json": components["schemas"]["ShippingLimitsResponseDto"];
+                    };
                 };
             };
         };
@@ -15721,7 +17094,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShippingLimitsResponseDto"];
+                        "application/json": components["schemas"]["ShippingLimitsResponseDto"];
+                        "text/json": components["schemas"]["ShippingLimitsResponseDto"];
+                    };
                 };
             };
         };
@@ -15754,7 +17131,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseShippingMethodDto"][];
+                        "application/json": components["schemas"]["WarehouseShippingMethodDto"][];
+                        "text/json": components["schemas"]["WarehouseShippingMethodDto"][];
+                    };
                 };
             };
         };
@@ -15797,7 +17178,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseShippingMethodDto"];
+                        "application/json": components["schemas"]["WarehouseShippingMethodDto"];
+                        "text/json": components["schemas"]["WarehouseShippingMethodDto"];
+                    };
                 };
             };
         };
@@ -15831,7 +17216,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseShippingProviderDto"][];
+                        "application/json": components["schemas"]["WarehouseShippingProviderDto"][];
+                        "text/json": components["schemas"]["WarehouseShippingProviderDto"][];
+                    };
                 };
             };
         };
@@ -15874,7 +17263,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseShippingProviderDto"];
+                        "application/json": components["schemas"]["WarehouseShippingProviderDto"];
+                        "text/json": components["schemas"]["WarehouseShippingProviderDto"];
+                    };
                 };
             };
         };
@@ -15911,7 +17304,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StatisticsOverviewDto"];
+                        "application/json": components["schemas"]["StatisticsOverviewDto"];
+                        "text/json": components["schemas"]["StatisticsOverviewDto"];
+                    };
                 };
             };
         };
@@ -15950,7 +17347,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SalesSeriesDto"];
+                        "application/json": components["schemas"]["SalesSeriesDto"];
+                        "text/json": components["schemas"]["SalesSeriesDto"];
+                    };
                 };
             };
         };
@@ -15990,7 +17391,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TopProductDto"][];
+                        "application/json": components["schemas"]["TopProductDto"][];
+                        "text/json": components["schemas"]["TopProductDto"][];
+                    };
                 };
             };
         };
@@ -16028,7 +17433,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProfitReportDto"];
+                        "application/json": components["schemas"]["ProfitReportDto"];
+                        "text/json": components["schemas"]["ProfitReportDto"];
+                    };
                 };
             };
         };
@@ -16066,7 +17475,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["RevenueBreakdownDto"];
+                        "application/json": components["schemas"]["RevenueBreakdownDto"];
+                        "text/json": components["schemas"]["RevenueBreakdownDto"];
+                    };
                 };
             };
         };
@@ -16103,7 +17516,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LowStockItemDto"][];
+                        "application/json": components["schemas"]["LowStockItemDto"][];
+                        "text/json": components["schemas"]["LowStockItemDto"][];
+                    };
                 };
             };
         };
@@ -16144,7 +17561,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockConversionDto"];
+                        "application/json": components["schemas"]["StockConversionDto"];
+                        "text/json": components["schemas"]["StockConversionDto"];
+                    };
                 };
             };
         };
@@ -16177,7 +17598,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockConversionDto"][];
+                        "application/json": components["schemas"]["StockConversionDto"][];
+                        "text/json": components["schemas"]["StockConversionDto"][];
+                    };
                 };
             };
         };
@@ -16219,7 +17644,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockLotProductDto"];
+                        "application/json": components["schemas"]["StockLotProductDto"];
+                        "text/json": components["schemas"]["StockLotProductDto"];
+                    };
                 };
             };
         };
@@ -16253,7 +17682,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LotExpiryCheckDto"];
+                        "application/json": components["schemas"]["LotExpiryCheckDto"];
+                        "text/json": components["schemas"]["LotExpiryCheckDto"];
+                    };
                 };
             };
         };
@@ -16294,7 +17727,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockLotDto"];
+                        "application/json": components["schemas"]["StockLotDto"];
+                        "text/json": components["schemas"]["StockLotDto"];
+                    };
                 };
             };
         };
@@ -16327,7 +17764,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockLotExpiryChangeDto"][];
+                        "application/json": components["schemas"]["StockLotExpiryChangeDto"][];
+                        "text/json": components["schemas"]["StockLotExpiryChangeDto"][];
+                    };
                 };
             };
         };
@@ -16364,7 +17805,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockLotDto"][];
+                        "application/json": components["schemas"]["StockLotDto"][];
+                        "text/json": components["schemas"]["StockLotDto"][];
+                    };
                 };
             };
         };
@@ -16397,7 +17842,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductionRecipeDto"][];
+                        "application/json": components["schemas"]["ProductionRecipeDto"][];
+                        "text/json": components["schemas"]["ProductionRecipeDto"][];
+                    };
                 };
             };
         };
@@ -16432,7 +17881,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductionRecipeDto"];
+                        "application/json": components["schemas"]["ProductionRecipeDto"];
+                        "text/json": components["schemas"]["ProductionRecipeDto"];
+                    };
                 };
             };
         };
@@ -16474,7 +17927,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ProductionRecipeDto"];
+                        "application/json": components["schemas"]["ProductionRecipeDto"];
+                        "text/json": components["schemas"]["ProductionRecipeDto"];
+                    };
                 };
             };
         };
@@ -16511,7 +17968,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockProductionDto"][];
+                        "application/json": components["schemas"]["StockProductionDto"][];
+                        "text/json": components["schemas"]["StockProductionDto"][];
+                    };
                 };
             };
         };
@@ -16538,7 +17999,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockProductionDto"];
+                        "application/json": components["schemas"]["StockProductionDto"];
+                        "text/json": components["schemas"]["StockProductionDto"];
+                    };
                 };
             };
         };
@@ -16571,7 +18036,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockProductionDto"];
+                        "application/json": components["schemas"]["StockProductionDto"];
+                        "text/json": components["schemas"]["StockProductionDto"];
+                    };
                 };
             };
         };
@@ -16614,7 +18083,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockProductionDto"];
+                        "application/json": components["schemas"]["StockProductionDto"];
+                        "text/json": components["schemas"]["StockProductionDto"];
+                    };
                 };
             };
         };
@@ -16648,7 +18121,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeDto"][];
+                        "application/json": components["schemas"]["StocktakeDto"][];
+                        "text/json": components["schemas"]["StocktakeDto"][];
+                    };
                 };
             };
         };
@@ -16673,7 +18150,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeDto"];
+                        "application/json": components["schemas"]["StocktakeDto"];
+                        "text/json": components["schemas"]["StocktakeDto"];
+                    };
                 };
             };
         };
@@ -16708,7 +18189,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeVarianceReportRowDto"][];
+                        "application/json": components["schemas"]["StocktakeVarianceReportRowDto"][];
+                        "text/json": components["schemas"]["StocktakeVarianceReportRowDto"][];
+                    };
                 };
             };
         };
@@ -16741,7 +18226,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeShiftProductDto"][];
+                        "application/json": components["schemas"]["StocktakeShiftProductDto"][];
+                        "text/json": components["schemas"]["StocktakeShiftProductDto"][];
+                    };
                 };
             };
         };
@@ -16783,7 +18272,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeShiftProductDto"];
+                        "application/json": components["schemas"]["StocktakeShiftProductDto"];
+                        "text/json": components["schemas"]["StocktakeShiftProductDto"];
+                    };
                 };
             };
         };
@@ -16817,7 +18310,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeShiftStatusDto"];
+                        "application/json": components["schemas"]["StocktakeShiftStatusDto"];
+                        "text/json": components["schemas"]["StocktakeShiftStatusDto"];
+                    };
                 };
             };
         };
@@ -16852,7 +18349,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeDto"];
+                        "application/json": components["schemas"]["StocktakeDto"];
+                        "text/json": components["schemas"]["StocktakeDto"];
+                    };
                 };
             };
         };
@@ -16894,7 +18395,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeDto"];
+                        "application/json": components["schemas"]["StocktakeDto"];
+                        "text/json": components["schemas"]["StocktakeDto"];
+                    };
                 };
             };
         };
@@ -16930,7 +18435,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeDto"];
+                        "application/json": components["schemas"]["StocktakeDto"];
+                        "text/json": components["schemas"]["StocktakeDto"];
+                    };
                 };
             };
         };
@@ -16971,7 +18480,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeDto"];
+                        "application/json": components["schemas"]["StocktakeDto"];
+                        "text/json": components["schemas"]["StocktakeDto"];
+                    };
                 };
             };
         };
@@ -17012,7 +18525,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeDto"];
+                        "application/json": components["schemas"]["StocktakeDto"];
+                        "text/json": components["schemas"]["StocktakeDto"];
+                    };
                 };
             };
         };
@@ -17047,7 +18564,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StocktakeDto"];
+                        "application/json": components["schemas"]["StocktakeDto"];
+                        "text/json": components["schemas"]["StocktakeDto"];
+                    };
                 };
             };
         };
@@ -17083,7 +18604,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockTransferDto"][];
+                        "application/json": components["schemas"]["StockTransferDto"][];
+                        "text/json": components["schemas"]["StockTransferDto"][];
+                    };
                 };
             };
         };
@@ -17108,7 +18633,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockTransferDto"];
+                        "application/json": components["schemas"]["StockTransferDto"];
+                        "text/json": components["schemas"]["StockTransferDto"];
+                    };
                 };
             };
         };
@@ -17141,7 +18670,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockTransferDto"];
+                        "application/json": components["schemas"]["StockTransferDto"];
+                        "text/json": components["schemas"]["StockTransferDto"];
+                    };
                 };
             };
         };
@@ -17184,7 +18717,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockTransferDto"];
+                        "application/json": components["schemas"]["StockTransferDto"];
+                        "text/json": components["schemas"]["StockTransferDto"];
+                    };
                 };
             };
         };
@@ -17225,7 +18762,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockTransferDto"];
+                        "application/json": components["schemas"]["StockTransferDto"];
+                        "text/json": components["schemas"]["StockTransferDto"];
+                    };
                 };
             };
         };
@@ -17266,7 +18807,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockTransferDto"];
+                        "application/json": components["schemas"]["StockTransferDto"];
+                        "text/json": components["schemas"]["StockTransferDto"];
+                    };
                 };
             };
         };
@@ -17307,7 +18852,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockTransferDto"];
+                        "application/json": components["schemas"]["StockTransferDto"];
+                        "text/json": components["schemas"]["StockTransferDto"];
+                    };
                 };
             };
         };
@@ -17348,7 +18897,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockTransferDto"];
+                        "application/json": components["schemas"]["StockTransferDto"];
+                        "text/json": components["schemas"]["StockTransferDto"];
+                    };
                 };
             };
         };
@@ -17389,7 +18942,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["StockTransferDto"];
+                        "application/json": components["schemas"]["StockTransferDto"];
+                        "text/json": components["schemas"]["StockTransferDto"];
+                    };
                 };
             };
         };
@@ -17422,7 +18979,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TransferShippingDto"];
+                        "application/json": components["schemas"]["TransferShippingDto"];
+                        "text/json": components["schemas"]["TransferShippingDto"];
+                    };
                 };
             };
         };
@@ -17465,7 +19026,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TransferShippingDto"];
+                        "application/json": components["schemas"]["TransferShippingDto"];
+                        "text/json": components["schemas"]["TransferShippingDto"];
+                    };
                 };
             };
         };
@@ -17506,7 +19071,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TransferShippingDto"];
+                        "application/json": components["schemas"]["TransferShippingDto"];
+                        "text/json": components["schemas"]["TransferShippingDto"];
+                    };
                 };
             };
         };
@@ -17541,7 +19110,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TransferShippingDto"];
+                        "application/json": components["schemas"]["TransferShippingDto"];
+                        "text/json": components["schemas"]["TransferShippingDto"];
+                    };
                 };
             };
         };
@@ -17576,7 +19149,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TransferShippingDto"];
+                        "application/json": components["schemas"]["TransferShippingDto"];
+                        "text/json": components["schemas"]["TransferShippingDto"];
+                    };
                 };
             };
         };
@@ -17611,7 +19188,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReplenishmentDto"][];
+                        "application/json": components["schemas"]["ReplenishmentDto"][];
+                        "text/json": components["schemas"]["ReplenishmentDto"][];
+                    };
                 };
             };
         };
@@ -17636,7 +19217,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReplenishmentDto"];
+                        "application/json": components["schemas"]["ReplenishmentDto"];
+                        "text/json": components["schemas"]["ReplenishmentDto"];
+                    };
                 };
             };
         };
@@ -17669,7 +19254,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReplenishmentDto"];
+                        "application/json": components["schemas"]["ReplenishmentDto"];
+                        "text/json": components["schemas"]["ReplenishmentDto"];
+                    };
                 };
             };
         };
@@ -17712,7 +19301,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReplenishmentDto"];
+                        "application/json": components["schemas"]["ReplenishmentDto"];
+                        "text/json": components["schemas"]["ReplenishmentDto"];
+                    };
                 };
             };
         };
@@ -17753,7 +19346,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReplenishmentDto"];
+                        "application/json": components["schemas"]["ReplenishmentDto"];
+                        "text/json": components["schemas"]["ReplenishmentDto"];
+                    };
                 };
             };
         };
@@ -17794,7 +19391,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReplenishmentDto"];
+                        "application/json": components["schemas"]["ReplenishmentDto"];
+                        "text/json": components["schemas"]["ReplenishmentDto"];
+                    };
                 };
             };
         };
@@ -17829,7 +19430,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReplenishmentDto"];
+                        "application/json": components["schemas"]["ReplenishmentDto"];
+                        "text/json": components["schemas"]["ReplenishmentDto"];
+                    };
                 };
             };
         };
@@ -17862,7 +19467,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReplenishmentSuggestionDto"][];
+                        "application/json": components["schemas"]["ReplenishmentSuggestionDto"][];
+                        "text/json": components["schemas"]["ReplenishmentSuggestionDto"][];
+                    };
                 };
             };
         };
@@ -17897,7 +19506,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReorderPointDto"][];
+                        "application/json": components["schemas"]["ReorderPointDto"][];
+                        "text/json": components["schemas"]["ReorderPointDto"][];
+                    };
                 };
             };
         };
@@ -17921,7 +19534,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ReorderPointDto"];
+                        "application/json": components["schemas"]["ReorderPointDto"];
+                        "text/json": components["schemas"]["ReorderPointDto"];
+                    };
                 };
             };
         };
@@ -17953,8 +19570,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -17990,7 +19607,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LowStockItemDto"][];
+                        "application/json": components["schemas"]["LowStockItemDto"][];
+                        "text/json": components["schemas"]["LowStockItemDto"][];
+                    };
                 };
             };
         };
@@ -18023,7 +19644,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LowStockAlertSettingDto"];
+                        "application/json": components["schemas"]["LowStockAlertSettingDto"];
+                        "text/json": components["schemas"]["LowStockAlertSettingDto"];
+                    };
                 };
             };
         };
@@ -18047,7 +19672,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["LowStockAlertSettingDto"];
+                        "application/json": components["schemas"]["LowStockAlertSettingDto"];
+                        "text/json": components["schemas"]["LowStockAlertSettingDto"];
+                    };
                 };
             };
         };
@@ -18079,7 +19708,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TagResponseDto"][];
+                        "application/json": components["schemas"]["TagResponseDto"][];
+                        "text/json": components["schemas"]["TagResponseDto"][];
+                    };
                 };
             };
         };
@@ -18137,7 +19770,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TagDetailsResponseDto"];
+                        "application/json": components["schemas"]["TagDetailsResponseDto"];
+                        "text/json": components["schemas"]["TagDetailsResponseDto"];
+                    };
                 };
             };
         };
@@ -18154,8 +19791,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18216,7 +19853,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TagResponseDto"][];
+                        "application/json": components["schemas"]["TagResponseDto"][];
+                        "text/json": components["schemas"]["TagResponseDto"][];
+                    };
                 };
             };
         };
@@ -18252,8 +19893,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18287,8 +19928,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18319,8 +19960,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18340,8 +19981,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18375,7 +20016,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TaxCategoryDto"][];
+                        "application/json": components["schemas"]["TaxCategoryDto"][];
+                        "text/json": components["schemas"]["TaxCategoryDto"][];
+                    };
                 };
             };
         };
@@ -18400,7 +20045,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TaxCategoryDto"];
+                        "application/json": components["schemas"]["TaxCategoryDto"];
+                        "text/json": components["schemas"]["TaxCategoryDto"];
+                    };
                 };
             };
         };
@@ -18440,7 +20089,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["TaxCategoryDto"];
+                        "application/json": components["schemas"]["TaxCategoryDto"];
+                        "text/json": components["schemas"]["TaxCategoryDto"];
+                    };
                 };
             };
         };
@@ -18476,8 +20129,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18517,8 +20170,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18562,7 +20215,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserResponseDtoPagedResult"];
+                        "application/json": components["schemas"]["UserResponseDtoPagedResult"];
+                        "text/json": components["schemas"]["UserResponseDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -18597,7 +20254,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserResponseDto"];
+                        "application/json": components["schemas"]["UserResponseDto"];
+                        "text/json": components["schemas"]["UserResponseDto"];
+                    };
                 };
             };
         };
@@ -18623,7 +20284,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserResponseDto"];
+                        "application/json": components["schemas"]["UserResponseDto"];
+                        "text/json": components["schemas"]["UserResponseDto"];
+                    };
                 };
             };
         };
@@ -18639,8 +20304,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18674,7 +20339,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserResponseDto"];
+                        "application/json": components["schemas"]["UserResponseDto"];
+                        "text/json": components["schemas"]["UserResponseDto"];
+                    };
                 };
             };
         };
@@ -18703,7 +20372,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserResponseDto"];
+                        "application/json": components["schemas"]["UserResponseDto"];
+                        "text/json": components["schemas"]["UserResponseDto"];
+                    };
                 };
             };
         };
@@ -18739,8 +20412,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18774,8 +20447,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -18806,7 +20479,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserAddressResponseDto"][];
+                        "application/json": components["schemas"]["UserAddressResponseDto"][];
+                        "text/json": components["schemas"]["UserAddressResponseDto"][];
+                    };
                 };
             };
         };
@@ -18831,7 +20508,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserAddressResponseDto"];
+                        "application/json": components["schemas"]["UserAddressResponseDto"];
+                        "text/json": components["schemas"]["UserAddressResponseDto"];
+                    };
                 };
             };
         };
@@ -18864,7 +20545,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserAddressResponseDto"][];
+                        "application/json": components["schemas"]["UserAddressResponseDto"][];
+                        "text/json": components["schemas"]["UserAddressResponseDto"][];
+                    };
                 };
             };
         };
@@ -18905,7 +20590,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": string;
+                        "application/json": string;
+                        "text/json": string;
+                    };
                 };
             };
         };
@@ -18941,7 +20630,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
                 };
             };
         };
@@ -18957,8 +20650,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -19000,7 +20693,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AddressGeocodingPreviewDto"];
+                        "application/json": components["schemas"]["AddressGeocodingPreviewDto"];
+                        "text/json": components["schemas"]["AddressGeocodingPreviewDto"];
+                    };
                 };
             };
         };
@@ -19039,7 +20736,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserResponseDto"];
+                        "application/json": components["schemas"]["UserResponseDto"];
+                        "text/json": components["schemas"]["UserResponseDto"];
+                    };
                 };
             };
         };
@@ -19058,7 +20759,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserResponseDto"];
+                        "application/json": components["schemas"]["UserResponseDto"];
+                        "text/json": components["schemas"]["UserResponseDto"];
+                    };
                 };
             };
         };
@@ -19090,7 +20795,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserRolesDto"];
+                        "application/json": components["schemas"]["UserRolesDto"];
+                        "text/json": components["schemas"]["UserRolesDto"];
+                    };
                 };
             };
         };
@@ -19127,7 +20836,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserRolesDto"];
+                        "application/json": components["schemas"]["UserRolesDto"];
+                        "text/json": components["schemas"]["UserRolesDto"];
+                    };
                 };
             };
         };
@@ -19149,7 +20862,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserRolesDto"];
+                        "application/json": components["schemas"]["UserRolesDto"];
+                        "text/json": components["schemas"]["UserRolesDto"];
+                    };
                 };
             };
         };
@@ -19181,7 +20898,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["VariantBarcodeDto"][];
+                        "application/json": components["schemas"]["VariantBarcodeDto"][];
+                        "text/json": components["schemas"]["VariantBarcodeDto"][];
+                    };
                 };
             };
         };
@@ -19208,7 +20929,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["VariantBarcodeDto"];
+                        "application/json": components["schemas"]["VariantBarcodeDto"];
+                        "text/json": components["schemas"]["VariantBarcodeDto"];
+                    };
                 };
             };
         };
@@ -19240,8 +20965,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -19277,7 +21002,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["BarcodeGenerationDto"];
+                        "application/json": components["schemas"]["BarcodeGenerationDto"];
+                        "text/json": components["schemas"]["BarcodeGenerationDto"];
+                    };
                 };
             };
         };
@@ -19318,7 +21047,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["GenerateVariantsResultDto"];
+                        "application/json": components["schemas"]["GenerateVariantsResultDto"];
+                        "text/json": components["schemas"]["GenerateVariantsResultDto"];
+                    };
                 };
             };
         };
@@ -19351,7 +21084,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["VariantLookupDto"];
+                        "application/json": components["schemas"]["VariantLookupDto"];
+                        "text/json": components["schemas"]["VariantLookupDto"];
+                    };
                 };
             };
         };
@@ -19388,43 +21125,14 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/payments/vnpay/ipn": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
+                    content: {
+                        "text/plain": components["schemas"]["PaymentUrlDto"];
+                        "application/json": components["schemas"]["PaymentUrlDto"];
+                        "text/json": components["schemas"]["PaymentUrlDto"];
                     };
-                    content?: never;
                 };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -19452,7 +21160,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["VnPayReturnResultDto"];
+                        "application/json": components["schemas"]["VnPayReturnResultDto"];
+                        "text/json": components["schemas"]["VnPayReturnResultDto"];
+                    };
                 };
             };
         };
@@ -19494,7 +21206,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["VoucherResponseDtoPagedResult"];
+                        "application/json": components["schemas"]["VoucherResponseDtoPagedResult"];
+                        "text/json": components["schemas"]["VoucherResponseDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -19514,12 +21230,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["VoucherResponseDto"];
+                        "application/json": components["schemas"]["VoucherResponseDto"];
+                        "text/json": components["schemas"]["VoucherResponseDto"];
+                    };
                 };
             };
         };
@@ -19552,7 +21272,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["MyVoucherDto"][];
+                        "application/json": components["schemas"]["MyVoucherDto"][];
+                        "text/json": components["schemas"]["MyVoucherDto"][];
+                    };
                 };
             };
         };
@@ -19587,7 +21311,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["VoucherDetailResponseDto"];
+                        "application/json": components["schemas"]["VoucherDetailResponseDto"];
+                        "text/json": components["schemas"]["VoucherDetailResponseDto"];
+                    };
                 };
             };
         };
@@ -19604,8 +21332,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -19637,7 +21365,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["VoucherResponseDto"];
+                        "application/json": components["schemas"]["VoucherResponseDto"];
+                        "text/json": components["schemas"]["VoucherResponseDto"];
+                    };
                 };
             };
         };
@@ -19666,7 +21398,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["OrderResponseDto"][];
+                        "application/json": components["schemas"]["OrderResponseDto"][];
+                        "text/json": components["schemas"]["OrderResponseDto"][];
+                    };
                 };
             };
         };
@@ -19701,7 +21437,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserVoucherResponseDto"][];
+                        "application/json": components["schemas"]["UserVoucherResponseDto"][];
+                        "text/json": components["schemas"]["UserVoucherResponseDto"][];
+                    };
                 };
             };
         };
@@ -19734,8 +21474,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -19755,8 +21495,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -19866,7 +21606,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseResponseDto"][];
+                        "application/json": components["schemas"]["WarehouseResponseDto"][];
+                        "text/json": components["schemas"]["WarehouseResponseDto"][];
+                    };
                 };
             };
         };
@@ -19886,12 +21630,16 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseResponseDto"];
+                        "application/json": components["schemas"]["WarehouseResponseDto"];
+                        "text/json": components["schemas"]["WarehouseResponseDto"];
+                    };
                 };
             };
         };
@@ -19924,7 +21672,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseResponseDto"];
+                        "application/json": components["schemas"]["WarehouseResponseDto"];
+                        "text/json": components["schemas"]["WarehouseResponseDto"];
+                    };
                 };
             };
         };
@@ -19950,7 +21702,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseResponseDto"];
+                        "application/json": components["schemas"]["WarehouseResponseDto"];
+                        "text/json": components["schemas"]["WarehouseResponseDto"];
+                    };
                 };
             };
         };
@@ -19966,8 +21722,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -20009,7 +21765,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["AddressGeocodingPreviewDto"];
+                        "application/json": components["schemas"]["AddressGeocodingPreviewDto"];
+                        "text/json": components["schemas"]["AddressGeocodingPreviewDto"];
+                    };
                 };
             };
         };
@@ -20048,7 +21808,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseOrderQueueItemDtoPagedResult"];
+                        "application/json": components["schemas"]["WarehouseOrderQueueItemDtoPagedResult"];
+                        "text/json": components["schemas"]["WarehouseOrderQueueItemDtoPagedResult"];
+                    };
                 };
             };
         };
@@ -20084,7 +21848,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["PackingDetailDto"];
+                        "application/json": components["schemas"]["PackingDetailDto"];
+                        "text/json": components["schemas"]["PackingDetailDto"];
+                    };
                 };
             };
         };
@@ -20120,7 +21888,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"][];
+                        "application/json": components["schemas"]["ShipmentDto"][];
+                        "text/json": components["schemas"]["ShipmentDto"][];
+                    };
                 };
             };
         };
@@ -20142,7 +21914,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
                 };
             };
         };
@@ -20176,7 +21952,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentReplacementDto"][];
+                        "application/json": components["schemas"]["ShipmentReplacementDto"][];
+                        "text/json": components["schemas"]["ShipmentReplacementDto"][];
+                    };
                 };
             };
         };
@@ -20213,7 +21993,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
                 };
             };
         };
@@ -20241,7 +22025,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
                 };
             };
         };
@@ -20264,7 +22052,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
                 };
             };
         };
@@ -20298,7 +22090,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentTrackingEventDto"][];
+                        "application/json": components["schemas"]["ShipmentTrackingEventDto"][];
+                        "text/json": components["schemas"]["ShipmentTrackingEventDto"][];
+                    };
                 };
             };
         };
@@ -20343,7 +22139,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"][];
+                        "application/json": components["schemas"]["ShipmentDto"][];
+                        "text/json": components["schemas"]["ShipmentDto"][];
+                    };
                 };
             };
         };
@@ -20380,7 +22180,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentManagementModelData"];
+                        "application/json": components["schemas"]["ShipmentManagementModelData"];
+                        "text/json": components["schemas"]["ShipmentManagementModelData"];
+                    };
                 };
             };
         };
@@ -20415,7 +22219,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ParcelDto"][];
+                        "application/json": components["schemas"]["ParcelDto"][];
+                        "text/json": components["schemas"]["ParcelDto"][];
+                    };
                 };
             };
         };
@@ -20444,7 +22252,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ParcelDto"];
+                        "application/json": components["schemas"]["ParcelDto"];
+                        "text/json": components["schemas"]["ParcelDto"];
+                    };
                 };
             };
         };
@@ -20480,7 +22292,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ParcelDto"];
+                        "application/json": components["schemas"]["ParcelDto"];
+                        "text/json": components["schemas"]["ParcelDto"];
+                    };
                 };
             };
         };
@@ -20509,7 +22325,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ParcelDto"];
+                        "application/json": components["schemas"]["ParcelDto"];
+                        "text/json": components["schemas"]["ParcelDto"];
+                    };
                 };
             };
         };
@@ -20533,7 +22353,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": boolean;
+                        "application/json": boolean;
+                        "text/json": boolean;
+                    };
                 };
             };
         };
@@ -20568,7 +22392,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ParcelItemDto"][];
+                        "application/json": components["schemas"]["ParcelItemDto"][];
+                        "text/json": components["schemas"]["ParcelItemDto"][];
+                    };
                 };
             };
         };
@@ -20614,7 +22442,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ParcelDto"][];
+                        "application/json": components["schemas"]["ParcelDto"][];
+                        "text/json": components["schemas"]["ParcelDto"][];
+                    };
                 };
             };
         };
@@ -20658,7 +22490,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ParcelDto"];
+                        "application/json": components["schemas"]["ParcelDto"];
+                        "text/json": components["schemas"]["ParcelDto"];
+                    };
                 };
             };
         };
@@ -20681,7 +22517,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ParcelDto"];
+                        "application/json": components["schemas"]["ParcelDto"];
+                        "text/json": components["schemas"]["ParcelDto"];
+                    };
                 };
             };
         };
@@ -20723,7 +22563,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ParcelDto"][];
+                        "application/json": components["schemas"]["ParcelDto"][];
+                        "text/json": components["schemas"]["ParcelDto"][];
+                    };
                 };
             };
         };
@@ -20766,7 +22610,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ParcelDto"];
+                        "application/json": components["schemas"]["ParcelDto"];
+                        "text/json": components["schemas"]["ParcelDto"];
+                    };
                 };
             };
         };
@@ -20830,7 +22678,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentManagementModelData"];
+                        "application/json": components["schemas"]["ShipmentManagementModelData"];
+                        "text/json": components["schemas"]["ShipmentManagementModelData"];
+                    };
                 };
             };
         };
@@ -20872,7 +22724,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentManagementModelData"];
+                        "application/json": components["schemas"]["ShipmentManagementModelData"];
+                        "text/json": components["schemas"]["ShipmentManagementModelData"];
+                    };
                 };
             };
         };
@@ -20916,7 +22772,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentManagementModelData"];
+                        "application/json": components["schemas"]["ShipmentManagementModelData"];
+                        "text/json": components["schemas"]["ShipmentManagementModelData"];
+                    };
                 };
             };
         };
@@ -20953,7 +22813,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentManagementModelData"];
+                        "application/json": components["schemas"]["ShipmentManagementModelData"];
+                        "text/json": components["schemas"]["ShipmentManagementModelData"];
+                    };
                 };
             };
         };
@@ -20990,7 +22854,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentManagementModelData"];
+                        "application/json": components["schemas"]["ShipmentManagementModelData"];
+                        "text/json": components["schemas"]["ShipmentManagementModelData"];
+                    };
                 };
             };
         };
@@ -21024,7 +22892,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseStaffDto"][];
+                        "application/json": components["schemas"]["WarehouseStaffDto"][];
+                        "text/json": components["schemas"]["WarehouseStaffDto"][];
+                    };
                 };
             };
         };
@@ -21061,7 +22933,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WarehouseStaffDto"];
+                        "application/json": components["schemas"]["WarehouseStaffDto"];
+                        "text/json": components["schemas"]["WarehouseStaffDto"];
+                    };
                 };
             };
         };
@@ -21078,8 +22954,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -21113,7 +22989,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WishlistItemResponseDto"][];
+                        "application/json": components["schemas"]["WishlistItemResponseDto"][];
+                        "text/json": components["schemas"]["WishlistItemResponseDto"][];
+                    };
                 };
             };
         };
@@ -21154,7 +23034,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WishlistItemResponseDto"];
+                        "application/json": components["schemas"]["WishlistItemResponseDto"];
+                        "text/json": components["schemas"]["WishlistItemResponseDto"];
+                    };
                 };
             };
         };
@@ -21185,8 +23069,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -21222,7 +23106,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WishlistResponseDto"];
+                        "application/json": components["schemas"]["WishlistResponseDto"];
+                        "text/json": components["schemas"]["WishlistResponseDto"];
+                    };
                 };
             };
         };
@@ -21257,7 +23145,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["UserResponseDto"][];
+                        "application/json": components["schemas"]["UserResponseDto"][];
+                        "text/json": components["schemas"]["UserResponseDto"][];
+                    };
                 };
             };
         };
@@ -21292,7 +23184,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["WishlistCountDto"];
+                        "application/json": components["schemas"]["WishlistCountDto"];
+                        "text/json": components["schemas"]["WishlistCountDto"];
+                    };
                 };
             };
         };
@@ -21308,11 +23204,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccountDeletionReasonDto: {
+            /** Format: int32 */
+            reasonTemplateId: number;
+            title: string;
+            text: string;
+        };
         AccountDeletionRequestDto: {
             currentPassword: string;
             /** Format: int32 */
             reasonTemplateId?: number | null;
             reason?: string | null;
+        };
+        AccountDeletionRunDto: {
+            /** Format: int32 */
+            closed: number;
+            /** Format: int32 */
+            reminded: number;
+        };
+        AccountDeletionStatusDto: {
+            closed: boolean;
+            /** Format: date-time */
+            requestedAt: string | null;
+            /** Format: date-time */
+            scheduledAt: string | null;
+            /** Format: int32 */
+            graceDays: number;
         };
         /**
          * Format: int32
@@ -21324,6 +23241,24 @@ export interface components {
          * @enum {integer}
          */
         AddOnPackagingEffect: 0 | 1 | 2;
+        AddOnPackagingOverrideDto: {
+            /** Format: int32 */
+            overrideId: number;
+            /** Format: int32 */
+            addOnId: number;
+            /** Format: int32 */
+            productId: number | null;
+            /** Format: int32 */
+            productVariantId: number | null;
+            /** Format: double */
+            weight: number;
+            /** Format: double */
+            length: number;
+            /** Format: double */
+            width: number;
+            /** Format: double */
+            height: number;
+        };
         AddOnPackagingOverrideInput: {
             /** Format: double */
             weight?: number;
@@ -21345,8 +23280,24 @@ export interface components {
             /** Format: double */
             amount?: number | null;
         };
+        AddOnRefundOptionDto: {
+            /** Format: int32 */
+            orderItemAddOnId: number;
+            name: string;
+            choiceLabel: string | null;
+            text: string | null;
+            isRefundable: boolean;
+            isPersonalised: boolean;
+            /** Format: double */
+            paidAmount: number;
+            /** Format: double */
+            refundedAmount: number;
+            /** Format: double */
+            maxRefundable: number;
+            notAllowedReason: string | null;
+        };
         AddOnRefundRequest: {
-            items?: components["schemas"]["AddOnRefundItem"][] | null;
+            items?: components["schemas"]["AddOnRefundItem"][];
             /** Format: int32 */
             reasonTemplateId?: number | null;
             reason?: string | null;
@@ -21376,21 +23327,34 @@ export interface components {
             /** Format: int32 */
             productId?: number;
         };
+        AddressGeocodingPreviewDto: {
+            /** Format: uuid */
+            previewToken: string;
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+            provider: components["schemas"]["GeoCodingProvider"];
+            confidence: components["schemas"]["GeocodingConfidence"];
+            accuracy: components["schemas"]["GeocodingAccuracy"];
+            isReliable: boolean;
+            needsConfirmation: boolean;
+        };
         AddressSnapshot: {
-            addressDetail?: string | null;
-            stateProvince?: string | null;
-            city?: string | null;
-            postalCode?: string | null;
+            addressDetail: string;
+            stateProvince: string | null;
+            city: string | null;
+            postalCode: string | null;
             /** Format: int32 */
-            provinceId?: number | null;
+            provinceId: number | null;
             /** Format: int32 */
-            wardId?: number | null;
+            wardId: number | null;
             /** Format: int32 */
-            countryId?: number;
+            countryId: number;
             /** Format: double */
-            latitude?: number | null;
+            latitude: number | null;
             /** Format: double */
-            longitude?: number | null;
+            longitude: number | null;
         };
         AdjustInventoryDto: {
             /** Format: int32 */
@@ -21403,9 +23367,201 @@ export interface components {
             reasonTemplateId?: number | null;
             reason?: string | null;
         };
+        AfterSaleAddressSnapshot: {
+            /** Format: int32 */
+            afterSaleId: number;
+            logisticAddressType: components["schemas"]["LogisticAddressType"];
+            afterSale: components["schemas"]["AfterSales"];
+            receiverName: string;
+            phoneNumber: string;
+            countryName: string;
+            stateProvince: string | null;
+            city: string | null;
+            postalCode: string | null;
+            provinceName: string;
+            wardName: string;
+            addressDetail: string;
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+        };
+        AfterSaleAddressSnapshotDto: {
+            /** Format: int32 */
+            afterSaleId: number;
+            logisticAddressType: components["schemas"]["LogisticAddressType"];
+            receiverName: string;
+            phoneNumber: string;
+            countryName: string;
+            stateProvince: string | null;
+            city: string | null;
+            postalCode: string | null;
+            provinceName: string;
+            wardName: string;
+            addressDetail: string;
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        AfterSaleChargeKind: 1 | 2 | 3;
+        AfterSaleChargeLineDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            paymentId: number;
+            kind: components["schemas"]["AfterSaleChargeKind"];
+            /** Format: int32 */
+            warehouseId: number | null;
+            /** Format: int32 */
+            shipmentId: number | null;
+            /** Format: int32 */
+            quantity: number | null;
+            /** Format: double */
+            amount: number;
+            quotedServiceKey: string | null;
+        };
         AfterSaleDeliveryAddressDto: {
             /** Format: int32 */
             addressId?: number;
+        };
+        AfterSaleDetailDto: {
+            /** Format: int32 */
+            afterSaleId: number;
+            /** Format: int32 */
+            orderId: number;
+            afterSaleType: components["schemas"]["AfterSaleType"];
+            returnReason: components["schemas"]["ReturnReason"];
+            exchangeReason: components["schemas"]["ExchangeReason"];
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            inspectedAt: string | null;
+            note: string | null;
+            resolutionNote: string | null;
+            afterSaleItems: components["schemas"]["AfterSaleItemDto"];
+            afterSaleExchangeItems: components["schemas"]["AfterSaleExchangeItemDto"];
+            inspectionStatus: components["schemas"]["InspectionStatus"];
+            inspectionReason: components["schemas"]["InspectionReason"];
+            inspectionNote: string | null;
+            afterSaleRequestStatus: components["schemas"]["AfterSaleRequestStatus"];
+            pickUpAddress: components["schemas"]["AfterSaleAddressSnapshotDto"];
+            deliveryAddress: components["schemas"]["AfterSaleAddressSnapshotDto"];
+            returnMethod: components["schemas"]["ReturnMethod"];
+            imageUrls: string[];
+            /** Format: int32 */
+            returnStoreId: number | null;
+        };
+        AfterSaleExchangeAddOn: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            exchangeItemId: number;
+            /** Format: int32 */
+            addOnId: number;
+            /** Format: int32 */
+            choiceId: number | null;
+            name: string;
+            choiceLabel: string | null;
+            text: string | null;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: int32 */
+            chargeQuantity: number;
+            /** Format: double */
+            amount: number;
+            isRefundable: boolean;
+            isPersonalised: boolean;
+            packagingEffect: components["schemas"]["AddOnPackagingEffect"];
+            /** Format: int32 */
+            materialVariantId: number | null;
+            /** Format: int32 */
+            materialQuantity: number;
+        };
+        AfterSaleExchangeItemDto: {
+            /** Format: int32 */
+            productVariantId: number;
+            /** Format: int32 */
+            exchangeQuantity: number;
+            productName: string | null;
+            sku: string | null;
+            addOns: components["schemas"]["OrderItemAddOnResponseDto"][];
+        };
+        AfterSaleItemDto: {
+            /** Format: int32 */
+            orderItemId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            /** Format: int32 */
+            returnQuantity: number;
+            productName: string | null;
+            sku: string | null;
+        };
+        AfterSaleLogisticsDto: {
+            /** Format: int32 */
+            afterSaleId: number;
+            /** Format: int32 */
+            orderId: number;
+            afterSaleType: components["schemas"]["AfterSaleType"];
+            status: components["schemas"]["AfterSaleRequestStatus"];
+            inspectionStatus: components["schemas"]["InspectionStatus"];
+            /** Format: int32 */
+            receivingWarehouseId: number | null;
+            /** Format: date-time */
+            returnHandoverDeadline: string | null;
+            /** Format: date-time */
+            returnHandedOverAt: string | null;
+            /** Format: date-time */
+            handoverOverdueAt: string | null;
+            /** Format: date-time */
+            returnReceivedAt: string | null;
+            /** Format: date-time */
+            restockedAt: string | null;
+            /** Format: double */
+            priceGapAmount: number | null;
+            isPriceGapProcessed: boolean;
+            /** Format: double */
+            sendBackShippingAmount: number | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            returnMethod: components["schemas"]["ReturnMethod"];
+            customerPaysReturnShipping: boolean;
+            /** Format: double */
+            returnShippingQuote: number | null;
+            /** Format: double */
+            returnShippingDifferenceAmount: number | null;
+            customerPaysReplacementShipping: boolean;
+            /** Format: double */
+            replacementShippingAmount: number | null;
+            /** Format: double */
+            exchangeChargeAmount: number | null;
+            chargeLines: components["schemas"]["AfterSaleChargeLineDto"][];
+            shippingQuoteIsFinal: boolean;
+            shippingVariances: components["schemas"]["AfterSaleShippingVarianceDto"][];
+            selfShipCarrier: string | null;
+            selfShipTrackingCode: string | null;
+            shipments: components["schemas"]["AfterSaleShipmentDto"][];
+            payments: components["schemas"]["AfterSalePaymentDto"][];
+        };
+        AfterSalePaymentDto: {
+            /** Format: int32 */
+            paymentId: number;
+            purpose: components["schemas"]["PaymentPurpose"];
+            /** Format: double */
+            amount: number;
+            status: components["schemas"]["PaymentStatus"];
+            /** Format: date-time */
+            paidAt: string | null;
+        };
+        AfterSalePaymentReconcileDto: {
+            /** Format: int32 */
+            paymentId: number;
+            outcome: string;
+            reason: string;
         };
         AfterSaleRejectDto: {
             /** Format: int32 */
@@ -21420,17 +23576,192 @@ export interface components {
         AfterSaleResolutionNoteDto: {
             note: string;
         };
+        AfterSaleShipmentDto: {
+            /** Format: int32 */
+            shipmentId: number;
+            /** Format: int32 */
+            orderId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            purpose: components["schemas"]["AfterSaleShipmentPurpose"];
+            status: components["schemas"]["OrderWarehouseShipmentStatus"];
+            labelPurchaseStatus: components["schemas"]["LabelPurchaseStatus"];
+            providerCode: string | null;
+            carrier: string | null;
+            trackingCode: string | null;
+            labelUrl: string | null;
+            /** Format: int32 */
+            parcelCount: number;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        AfterSaleShipmentPurpose: 1 | 2 | 3;
+        AfterSaleShippingVarianceDto: {
+            /** Format: int32 */
+            id: number;
+            kind: components["schemas"]["ShippingVarianceKind"];
+            /** Format: int32 */
+            shipmentId: number | null;
+            /** Format: double */
+            chargedAmount: number;
+            /** Format: double */
+            actualAmount: number;
+            /** Format: double */
+            variance: number;
+            /** Format: int32 */
+            byUserId: number | null;
+            reason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            afterSaleId: number | null;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         AfterSaleType: 0 | 1;
+        AfterSales: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            userId: number | null;
+            user: components["schemas"]["User"];
+            /** Format: int32 */
+            orderId: number;
+            order: components["schemas"]["Order"];
+            afterSaleType: components["schemas"]["AfterSaleType"];
+            returnReason: components["schemas"]["ReturnReason"];
+            exchangeReason: components["schemas"]["ExchangeReason"];
+            note: string | null;
+            /** Format: date-time */
+            inspectedAt: string | null;
+            inspectionStatus: components["schemas"]["InspectionStatus"];
+            inspectionReason: components["schemas"]["InspectionReason"];
+            inspectionNote: string | null;
+            item: components["schemas"]["AfterSalesItem"];
+            afterSaleRequestStatus: components["schemas"]["AfterSaleRequestStatus"];
+            exchangeItem: components["schemas"]["AfterSalesExchangeItem"];
+            afterSalePickUpAddressSnapshot: components["schemas"]["AfterSaleAddressSnapshot"];
+            afterSaleDeliveryAddressSnapshot: components["schemas"]["AfterSaleAddressSnapshot"];
+            /** Format: int32 */
+            optedWarehouseId: number | null;
+            warehouse: components["schemas"]["Warehouse"];
+            isPriceGapProcessed: boolean;
+            /** Format: double */
+            returnShipmentRate: number;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            requestDeadlineSnapshot: string | null;
+            /** Format: date-time */
+            approvedAt: string | null;
+            /** Format: int32 */
+            returnHandoverDaysSnapshot: number | null;
+            /** Format: date-time */
+            returnHandoverDeadline: string | null;
+            /** Format: date-time */
+            returnHandedOverAt: string | null;
+            /** Format: date-time */
+            handoverOverdueAt: string | null;
+            resolutionNote: string | null;
+            /** Format: date-time */
+            returnReceivedAt: string | null;
+            /** Format: int32 */
+            returnReceivedByUserId: number | null;
+            /** Format: date-time */
+            restockedAt: string | null;
+            /** Format: double */
+            priceGapAmount: number | null;
+            /** Format: date-time */
+            priceGapProcessedAt: string | null;
+            /** Format: double */
+            sendBackShippingAmount: number | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            returnMethod: components["schemas"]["ReturnMethod"];
+            /** Format: int32 */
+            returnStoreId: number | null;
+            customerPaysReturnShipping: boolean;
+            /** Format: double */
+            returnShippingQuote: number | null;
+            /** Format: double */
+            returnShippingDifferenceAmount: number | null;
+            customerPaysReplacementShipping: boolean;
+            /** Format: double */
+            exchangeChargeAmount: number | null;
+            shippingQuoteIsFinal: boolean;
+            /** Format: double */
+            replacementShippingAmount: number | null;
+            selfShipCarrier: string | null;
+            selfShipTrackingCode: string | null;
+            /** Format: int32 */
+            replacementPickupStoreId: number | null;
+        };
+        AfterSalesDto: {
+            /** Format: int32 */
+            afterSaleId: number;
+            afterSaleRequestStatus: components["schemas"]["AfterSaleRequestStatus"];
+            resolutionNote: string | null;
+            /** Format: int32 */
+            orderId: number;
+            afterSaleType: components["schemas"]["AfterSaleType"];
+            returnReason: components["schemas"]["ReturnReason"];
+            exchangeReason: components["schemas"]["ExchangeReason"];
+            /** Format: date-time */
+            requestedAt: string;
+            returnMethod: components["schemas"]["ReturnMethod"];
+            /** Format: int32 */
+            returnStoreId: number | null;
+        };
+        AfterSalesDtoPagedResult: {
+            items: components["schemas"]["AfterSalesDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
+        AfterSalesExchangeItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            afterSalesId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            productVariant: components["schemas"]["ProductVariants"];
+            /** Format: int32 */
+            quantity: number;
+            /** Format: double */
+            unitPriceSnapshot: number | null;
+            afterSales: components["schemas"]["AfterSales"];
+            addOns: components["schemas"]["AfterSaleExchangeAddOn"][];
+        };
+        AfterSalesItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            afterSalesId: number;
+            /** Format: int32 */
+            orderItemId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            productVariants: components["schemas"]["ProductVariants"];
+            /** Format: int32 */
+            returnQuantity: number;
+            afterSales: components["schemas"]["AfterSales"];
+        };
         ApplyLoyaltyPointsRequest: {
             /** Format: int32 */
             points?: number;
         };
         ApplyVoucherOrCouponRequest: {
-            implementations?: components["schemas"]["PromotionImplementation"][] | null;
+            implementations?: components["schemas"]["PromotionImplementation"][];
             newImplementation?: components["schemas"]["PromotionImplementation"];
         };
         ApproveShippingVarianceDto: {
@@ -21442,6 +23773,13 @@ export interface components {
             surplusExpiries?: components["schemas"]["StocktakeSurplusExpiryDto"][] | null;
             note?: string | null;
         };
+        Attribute: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            unit: string | null;
+            dataType: components["schemas"]["AttributeDataType"];
+        };
         /**
          * Format: int32
          * @enum {integer}
@@ -21452,40 +23790,186 @@ export interface components {
          * @enum {integer}
          */
         AttributeLevel: 0 | 1;
+        AttributeResponseDto: {
+            /** Format: int32 */
+            attributeId: number;
+            name: string;
+            unit: string | null;
+            dataType: components["schemas"]["AttributeDataType"];
+        };
+        BankTransferNotificationDto: {
+            /** Format: int32 */
+            id: number;
+            provider: string;
+            /** Format: int64 */
+            providerTransactionId: number;
+            gateway: string | null;
+            accountNumber: string | null;
+            transferType: string;
+            /** Format: double */
+            amount: number;
+            content: string | null;
+            code: string | null;
+            referenceCode: string | null;
+            transactionDate: string | null;
+            status: components["schemas"]["BankTransferStatus"];
+            /** Format: int32 */
+            matchedOrderId: number | null;
+            /** Format: date-time */
+            receivedAt: string;
+        };
+        BankTransferPollDto: {
+            /** Format: int32 */
+            added: number;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         BankTransferStatus: 0 | 1 | 2;
+        BarcodeGenerationDto: {
+            /** Format: int32 */
+            generated: number;
+        };
+        Brand: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            brandName: string;
+            description: string | null;
+            logoUrl: string | null;
+            websiteUrl: string | null;
+            isActive: boolean;
+            products: components["schemas"]["Product"][];
+        };
         BrandResponseDto: {
             /** Format: int32 */
-            id?: number;
-            name?: string | null;
-            description?: string | null;
-            logoUrl?: string | null;
-            websiteUrl?: string | null;
+            id: number;
+            name: string;
+            description: string | null;
+            logoUrl: string | null;
+            websiteUrl: string | null;
             /** Format: int32 */
-            productCount?: number;
-            isActive?: boolean;
+            productCount: number;
+            isActive: boolean;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string | null;
+            updatedAt: string | null;
         };
         BrandResponseDtoPagedResult: {
-            items?: components["schemas"]["BrandResponseDto"][] | null;
+            items: components["schemas"]["BrandResponseDto"][];
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
             /** Format: int32 */
-            currentPage?: number;
+            currentPage: number;
             /** Format: int32 */
-            pageSize?: number;
+            pageSize: number;
             /** Format: int32 */
-            totalItems?: number;
+            totalItems: number;
+        };
+        BusinessSettingChangeDto: {
+            /** Format: int32 */
+            id: number;
+            key: string;
+            oldValue: string | null;
+            newValue: string;
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: int32 */
+            changedByUserId: number | null;
+            changedByUserName: string | null;
+            reason: string | null;
+        };
+        BusinessSettingDto: {
+            key: string;
+            /** Format: int32 */
+            value: number;
+            /** Format: int32 */
+            defaultValue: number;
+            /** Format: int32 */
+            minValue: number;
+            /** Format: int32 */
+            maxValue: number;
+            unit: string;
+            description: string;
+            isOverridden: boolean;
+            /** Format: date-time */
+            updatedAt: string | null;
+            /** Format: int32 */
+            updatedByUserId: number | null;
+        };
+        CampaignDetailResponseDto: {
+            /** Format: int32 */
+            campaignId: number;
+            title: string;
+            description: string | null;
+            summaryContent: string;
+            isActive: boolean;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            promotions: components["schemas"]["PromotionResponseDto"][];
+            imageUrls: string[] | null;
+            images: components["schemas"]["CampaignImageDto"][];
+        };
+        CampaignImageDto: {
+            /** Format: int32 */
+            imageId: number;
+            imageUrl: string;
+            title: string;
+            description: string | null;
+            /** Format: date-time */
+            uploadedAt: string;
+        };
+        CampaignResponseDto: {
+            /** Format: int32 */
+            campaignId: number;
+            title: string;
+            description: string | null;
+            summaryContent: string;
+            isActive: boolean;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CampaignResponseDtoPagedResult: {
+            items: components["schemas"]["CampaignResponseDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
         };
         CancelOrderRequestDto: {
             reason?: components["schemas"]["CancellationReasons"];
             content?: string | null;
+        };
+        CancelRequestResponseDto: {
+            /** Format: int32 */
+            cancellationRequestId: number;
+            /** Format: int32 */
+            userID: number;
+            /** Format: int32 */
+            orderId: number;
+            reason: components["schemas"]["CancellationReasons"];
+            content: string | null;
+            cancellationRequestState: components["schemas"]["CancellationRequestStates"];
+            /** Format: date-time */
+            requestedAt: string;
+            rejectReason: string | null;
+            /** Format: date-time */
+            rejectedAt: string | null;
         };
         CancelSalesInvoiceDto: {
             /** Format: int32 */
@@ -21497,11 +23981,118 @@ export interface components {
          * @enum {integer}
          */
         CancellationReasons: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        CancellationRequestStates: 0 | 1 | 2 | 3 | 4;
+        CarrierActionResult: {
+            trackingCode: string;
+            accepted: boolean;
+            message: string | null;
+        };
+        CartAppliedPromotionDto: {
+            /** Format: int32 */
+            promotionId: number;
+            promotionName: string;
+            /** Format: int32 */
+            priority: number;
+            isStackable: boolean;
+        };
+        CartCalculationResponseDto: {
+            items: components["schemas"]["PromotionItemEvaluateResultDto"][];
+            order: components["schemas"]["OrderPromotionEvaluateResultDto"];
+            /** Format: double */
+            totalDiscountAmount: number;
+            /** Format: double */
+            discountOnShipping: number;
+            freeShipping: boolean;
+            orderRewards: components["schemas"]["PromotionRewardResultDto"][];
+            appliedPromotions: components["schemas"]["CartAppliedPromotionDto"][];
+            removedPromotions: components["schemas"]["CartRemovedPromotionDto"][];
+            /** Format: date-time */
+            calculatedAt: string;
+        };
+        CartItemOptionDto: {
+            optionName: string;
+            optionValue: string;
+        };
+        CartItemResponseDto: {
+            /** Format: int32 */
+            cartItemID: number;
+            /** Format: int32 */
+            productVariantID: number;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            productID: number;
+            productName: string;
+            description: string | null;
+            /** Format: double */
+            price: number;
+            imageUrl: string | null;
+            options: components["schemas"]["CartItemOptionDto"][];
+            /** Format: double */
+            subtotal: number;
+            addOns: components["schemas"]["CheckoutItemAddOn"][];
+            /** Format: double */
+            addOnAmount: number;
+            addOnWarning: string | null;
+            modifierOptionIds: number[];
+            modifiers: string[];
+        };
+        CartRemovedPromotionDto: {
+            /** Format: int32 */
+            promotionId: number;
+            promotionName: string;
+            /** Format: int32 */
+            voucherId: number | null;
+            /** Format: int32 */
+            couponId: number | null;
+            reason: string;
+        };
+        Category: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            /** Format: int32 */
+            taxCategoryId: number | null;
+            categoryName: string;
+            categoryDescription: string | null;
+            products: components["schemas"]["Product"][];
+        };
+        CategoryAttributeDto: {
+            /** Format: int32 */
+            attributeId: number;
+            name: string;
+            unit: string | null;
+            dataType: components["schemas"]["AttributeDataType"];
+            level: components["schemas"]["AttributeLevel"];
+            isRequired: boolean;
+            /** Format: int32 */
+            sortOrder: number;
+        };
         CategoryAttributeInputDto: {
             /** Format: int32 */
             attributeId?: number;
             level?: components["schemas"]["AttributeLevel"];
             isRequired?: boolean;
+        };
+        CategoryResponseDto: {
+            /** Format: int32 */
+            categoryID: number;
+            categoryName: string;
+            imageUrl: string | null;
+            categoryDescription: string;
+        };
+        CategoryTemplatesDto: {
+            /** Format: int32 */
+            categoryId: number;
+            options: components["schemas"]["OptionTemplateDto"][];
+            attributes: components["schemas"]["CategoryAttributeDto"][];
         };
         ChangeCheckoutFulfilmentRequest: {
             method?: components["schemas"]["FulfilmentMethod"];
@@ -21531,6 +24122,13 @@ export interface components {
             expiresAt?: string;
             reason: string;
         };
+        ChatAttachmentDto: {
+            /** Format: int32 */
+            id: number;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
         ChatBlockDto: {
             blocked?: boolean;
             reason?: string | null;
@@ -21540,6 +24138,50 @@ export interface components {
          * @enum {integer}
          */
         ChatContextKind: 0 | 1 | 2 | 3 | 4;
+        ChatConversationDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            customerUserId: number | null;
+            /** Format: int32 */
+            storeId: number | null;
+            /** Format: int32 */
+            assignedUserId: number | null;
+            status: components["schemas"]["ChatStatus"];
+            /** Format: date-time */
+            lastMessageAt: string;
+            blocked: boolean;
+            /** Format: int32 */
+            lastReadMessageId: number;
+            /** Format: int32 */
+            customerReadMessageId: number;
+            /** Format: int32 */
+            staffReadMessageId: number;
+            customerName: string | null;
+            assignedUserName: string | null;
+            /** Format: int32 */
+            lastMessageId: number;
+            lastMessageText: string | null;
+            lastMessageKind: components["schemas"]["ChatSenderKind"];
+        };
+        ChatDownloadLinkDto: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        ChatGrant: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            userId: number | null;
+            roleName: string | null;
+            /** Format: int32 */
+            storeId: number | null;
+            /** Format: int32 */
+            grantedByUserId: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
         ChatGrantDto: {
             /** Format: int32 */
             userId?: number | null;
@@ -21547,9 +24189,59 @@ export interface components {
             /** Format: int32 */
             storeId?: number | null;
         };
+        ChatGrantRowDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            userId: number | null;
+            userName: string | null;
+            roleName: string | null;
+            /** Format: int32 */
+            storeId: number | null;
+            /** Format: int32 */
+            grantedByUserId: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ChatMessageDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            conversationId: number;
+            /** Format: int32 */
+            senderUserId: number | null;
+            kind: components["schemas"]["ChatSenderKind"];
+            text: string | null;
+            contextKind: components["schemas"]["ChatContextKind"];
+            /** Format: int32 */
+            contextId: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expectedReplyAt: string | null;
+            unavailable: boolean;
+            attachments: components["schemas"]["ChatAttachmentDto"][];
+        };
+        ChatMessagePage: {
+            items: components["schemas"]["ChatMessageDto"][];
+            /** Format: int32 */
+            nextBeforeId: number | null;
+        };
+        ChatMetricsDto: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            closed: components["schemas"]["ChatStaffMetricsDto"][];
+            active: components["schemas"]["ChatStaffLoadDto"][];
+        };
         ChatReadDto: {
             /** Format: int32 */
             messageId?: number;
+        };
+        ChatRetentionRunDto: {
+            /** Format: int32 */
+            erased: number;
         };
         ChatScheduleDto: {
             /** Format: int32 */
@@ -21566,6 +24258,28 @@ export interface components {
          * Format: int32
          * @enum {integer}
          */
+        ChatSenderKind: 0 | 1 | 2 | 3;
+        ChatStaffLoadDto: {
+            /** Format: int32 */
+            staffUserId: number | null;
+            /** Format: int32 */
+            count: number;
+        };
+        ChatStaffMetricsDto: {
+            /** Format: int32 */
+            staffUserId: number;
+            staffUserName: string | null;
+            /** Format: int32 */
+            closedCount: number;
+            /** Format: double */
+            averageFirstResponseSeconds: number | null;
+            /** Format: double */
+            averageResolutionSeconds: number;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
         ChatStatus: 0 | 1 | 2;
         ChatTransferDto: {
             /** Format: int32 */
@@ -21575,231 +24289,270 @@ export interface components {
         };
         CheckoutItem: {
             /** Format: int32 */
-            lineId?: number;
+            lineId: number;
             /** Format: int32 */
-            cartItemId?: number | null;
-            modifierOptionIds?: number[] | null;
-            modifiers?: string[] | null;
+            cartItemId: number | null;
+            modifierOptionIds: number[];
+            modifiers: string[];
             /** Format: int32 */
-            categoryId?: number;
+            categoryId: number;
             /** Format: int32 */
-            productId?: number;
+            productId: number;
             /** Format: int32 */
-            productVariantId?: number;
+            productVariantId: number;
             /** Format: int32 */
-            tagId?: number;
-            productName?: string | null;
-            sku?: string | null;
-            optionValues?: components["schemas"]["OptionValueDto"][] | null;
+            tagId: number;
+            productName: string;
+            sku: string;
+            optionValues: components["schemas"]["OptionValueDto"][];
             /** Format: int32 */
-            quantity?: number;
-            primaryProductImage?: string | null;
+            quantity: number;
+            primaryProductImage: string;
             /** Format: double */
-            unitPrice?: number;
+            unitPrice: number;
             /** Format: double */
-            readonly subTotal?: number;
-            isRequiredSeparateParcel?: boolean;
-            promotions?: components["schemas"]["PromotionResultDto"][] | null;
+            readonly subTotal: number;
+            isRequiredSeparateParcel: boolean;
+            promotions: components["schemas"]["PromotionResultDto"][] | null;
             /** Format: double */
-            discountAmount?: number | null;
-            packagingSpec?: components["schemas"]["PackagingSnapshot"];
+            discountAmount: number | null;
+            packagingSpec: components["schemas"]["PackagingSnapshot"];
             /** Format: double */
-            promotionTotalUnitPrice?: number | null;
-            checkoutItemGifted?: components["schemas"]["GiftedItem"][] | null;
-            customerNote?: string | null;
-            addOns?: components["schemas"]["CheckoutItemAddOn"][] | null;
+            promotionTotalUnitPrice: number | null;
+            checkoutItemGifted: components["schemas"]["GiftedItem"][] | null;
+            customerNote: string | null;
+            addOns: components["schemas"]["CheckoutItemAddOn"][];
             /** Format: double */
-            readonly addOnAmount?: number;
+            readonly addOnAmount: number;
         };
         CheckoutItemAddOn: {
             /** Format: int32 */
-            addOnId?: number;
+            addOnId: number;
             /** Format: int32 */
-            choiceId?: number | null;
-            name?: string | null;
-            choiceLabel?: string | null;
-            text?: string | null;
+            choiceId: number | null;
+            name: string;
+            choiceLabel: string | null;
+            text: string | null;
             /** Format: double */
-            unitPrice?: number;
-            pricingBasis?: components["schemas"]["AddOnPricingBasis"];
+            unitPrice: number;
+            pricingBasis: components["schemas"]["AddOnPricingBasis"];
             /** Format: int32 */
-            chargeQuantity?: number;
+            chargeQuantity: number;
             /** Format: double */
-            amount?: number;
-            isRefundable?: boolean;
-            isPersonalised?: boolean;
+            amount: number;
+            isRefundable: boolean;
+            isPersonalised: boolean;
             /** Format: int32 */
-            materialVariantId?: number | null;
+            materialVariantId: number | null;
             /** Format: int32 */
-            materialQuantity?: number;
-            packagingEffect?: components["schemas"]["AddOnPackagingEffect"];
+            materialQuantity: number;
+            packagingEffect: components["schemas"]["AddOnPackagingEffect"];
         };
         CheckoutItemDto: {
             /** Format: int32 */
             quantity?: number;
-            addOns?: components["schemas"]["AddOnSelectionInput"][] | null;
+            addOns?: components["schemas"]["AddOnSelectionInput"][];
             modifierOptionIds?: number[] | null;
         };
         CheckoutLoyaltyOptionsDto: {
-            enabled?: boolean;
+            enabled: boolean;
             /** Format: int32 */
-            spendablePoints?: number;
+            spendablePoints: number;
             /** Format: int32 */
-            pointValue?: number;
+            pointValue: number;
             /** Format: int32 */
-            maxRedeemPercent?: number;
+            maxRedeemPercent: number;
             /** Format: int32 */
-            minPoints?: number;
+            minPoints: number;
             /** Format: int32 */
-            maxUsablePoints?: number;
-            applyOrder?: string | null;
+            maxUsablePoints: number;
+            applyOrder: string;
             /** Format: int32 */
-            pointsUsed?: number;
+            pointsUsed: number;
             /** Format: double */
-            discountAmount?: number;
+            discountAmount: number;
         };
         CheckoutPaymentMethodDto: {
             /** Format: int32 */
-            paymentMethodId?: number;
-            name?: string | null;
-            code?: string | null;
-            isOnline?: boolean;
-            isCod?: boolean;
-            isAvailable?: boolean;
-            isDefault?: boolean;
-            unavailableReason?: string | null;
+            paymentMethodId: number;
+            name: string;
+            code: string;
+            isOnline: boolean;
+            isCod: boolean;
+            isAvailable: boolean;
+            isDefault: boolean;
+            unavailableReason: string | null;
         };
         CheckoutPromotionCache: {
             /** Format: int32 */
-            promotionId?: number;
-            promotionCode?: string | null;
-            promotionName?: string | null;
-            description?: string | null;
-            isActive?: boolean;
+            promotionId: number;
+            promotionCode: string;
+            promotionName: string;
+            description: string | null;
+            isActive: boolean;
             /** Format: date-time */
-            startDate?: string;
+            startDate: string;
             /** Format: date-time */
-            endDate?: string;
+            endDate: string;
             /** Format: int32 */
-            usageLimit?: number | null;
+            usageLimit: number | null;
             /** Format: int32 */
-            usedCount?: number;
+            usedCount: number;
             /** Format: int32 */
-            priority?: number;
-            isStackable?: boolean;
-            rules?: components["schemas"]["PromotionRuleSnapshotCache"][] | null;
-            rewards?: components["schemas"]["PromotionRewardSnapshotCache"][] | null;
-            targets?: components["schemas"]["PromotionTargetSnapshotCache"][] | null;
+            priority: number;
+            isStackable: boolean;
+            rules: components["schemas"]["PromotionRuleSnapshotCache"][];
+            rewards: components["schemas"]["PromotionRewardSnapshotCache"][];
+            targets: components["schemas"]["PromotionTargetSnapshotCache"][];
         };
         CheckoutResultDto: {
             /** Format: uuid */
-            checkoutSessionId?: string;
-            userAddress?: components["schemas"]["UserAddressResponseDto"];
-            fulfilmentMethod?: components["schemas"]["FulfilmentMethod"];
-            pickupStore?: components["schemas"]["PickupStoreSnapshot"];
-            pickupContactName?: string | null;
-            pickupContactPhone?: string | null;
-            deliveryUnavailableReason?: string | null;
-            checkoutItems?: components["schemas"]["CheckoutItem"][] | null;
-            shipments?: components["schemas"]["CheckoutShipmentCache"][] | null;
+            checkoutSessionId: string;
+            userAddress: components["schemas"]["UserAddressResponseDto"];
+            fulfilmentMethod: components["schemas"]["FulfilmentMethod"];
+            pickupStore: components["schemas"]["PickupStoreSnapshot"];
+            pickupContactName: string | null;
+            pickupContactPhone: string | null;
+            deliveryUnavailableReason: string | null;
+            checkoutItems: components["schemas"]["CheckoutItem"][];
+            shipments: components["schemas"]["CheckoutShipmentCache"][];
             /** Format: int32 */
-            paymentMethodId?: number;
-            paymentMethodName?: string | null;
+            paymentMethodId: number;
+            paymentMethodName: string;
             /** Format: double */
-            totalShippingFee?: number;
-            shippingInsuranceSelected?: boolean;
+            totalShippingFee: number;
+            shippingInsuranceSelected: boolean;
             /** Format: double */
-            insuredValue?: number;
+            insuredValue: number;
             /** Format: double */
-            discountShippingFee?: number;
+            discountShippingFee: number;
             /** Format: double */
-            discountOnTotal?: number;
-            promotions?: components["schemas"]["CheckoutPromotionCache"][] | null;
-            isFreeShipping?: boolean;
-            orderGifted?: components["schemas"]["GiftedItem"][] | null;
-            paymentMethods?: components["schemas"]["CheckoutPaymentMethodDto"][] | null;
+            discountOnTotal: number;
+            promotions: components["schemas"]["CheckoutPromotionCache"][];
+            isFreeShipping: boolean;
+            orderGifted: components["schemas"]["GiftedItem"][];
+            paymentMethods: components["schemas"]["CheckoutPaymentMethodDto"][];
             /** Format: double */
-            totalOrderSubtotal?: number;
+            totalOrderSubtotal: number;
             /** Format: double */
-            totalPromotionAppliedOrderPrice?: number;
+            totalPromotionAppliedOrderPrice: number;
             /** Format: int32 */
-            loyaltyPointsUsed?: number;
+            loyaltyPointsUsed: number;
             /** Format: double */
-            loyaltyDiscountAmount?: number;
-            loyalty?: components["schemas"]["CheckoutLoyaltyOptionsDto"];
-            customerNote?: string | null;
+            loyaltyDiscountAmount: number;
+            loyalty: components["schemas"]["CheckoutLoyaltyOptionsDto"];
+            customerNote: string | null;
             /** Format: double */
-            addOnAmount?: number;
+            addOnAmount: number;
             /** Format: double */
-            codFeeAmount?: number;
+            codFeeAmount: number;
         };
         CheckoutShipmentCache: {
             /** Format: int32 */
-            productVariantId?: number;
+            productVariantId: number;
             /** Format: int32 */
-            quantity?: number;
-            isSplitShipment?: boolean;
-            shipments?: components["schemas"]["ItemShipmentDto"][] | null;
-            shippingMethods?: components["schemas"]["ItemShippingMethodDto"][] | null;
+            quantity: number;
+            isSplitShipment: boolean;
+            shipments: components["schemas"]["ItemShipmentDto"][];
+            shippingMethods: components["schemas"]["ItemShippingMethodDto"][];
+        };
+        CheckoutShippingData: {
+            /** Format: int32 */
+            id: number;
+            shippingMethod: string;
+            shippingCarrier: string;
+            /** Format: int32 */
+            deliveryDays: number;
+        };
+        CheckoutShippingInfoDto: {
+            method: components["schemas"]["ShippingMethodType"];
+            carrier: string | null;
+            service: string | null;
+            /** Format: int32 */
+            deliveryDays: number | null;
+            /** Format: double */
+            rate: number;
+            currency: string | null;
+            deliveryDateGuaranteed: boolean | null;
+        };
+        CheckoutVoucherOptionDto: {
+            /** Format: int32 */
+            voucherId: number;
+            /** Format: int32 */
+            userVoucherId: number;
+            voucherName: string;
+            description: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            isApplied: boolean;
+            canApply: boolean;
+            reason: string | null;
+            /** Format: double */
+            estimatedSaving: number;
+            isBest: boolean;
+        };
+        ClaimDto: {
+            type: string;
+            value: string;
         };
         ClaimableVoucherDto: {
             /** Format: int32 */
-            voucherId?: number;
-            voucherName?: string | null;
-            description?: string | null;
-            promotionName?: string | null;
+            voucherId: number;
+            voucherName: string;
+            description: string | null;
+            promotionName: string | null;
             /** Format: date-time */
-            startedAt?: string;
+            startedAt: string;
             /** Format: date-time */
-            endedAt?: string | null;
+            endedAt: string | null;
             /** Format: date-span */
-            validTimeDays?: string | null;
+            validTimeDays: string | null;
             /** Format: int32 */
-            remaining?: number | null;
-            isClaimed?: boolean;
+            remaining: number | null;
+            isClaimed: boolean;
         };
         ClosePaymentNotPaidDto: {
-            reason?: string | null;
+            reason?: string;
         };
         ClosePaymentPaidDto: {
             /** Format: int32 */
             transactionId?: number;
-            providerTransactionNo?: string | null;
+            providerTransactionNo?: string;
             /** Format: double */
             amount?: number;
-            reason?: string | null;
+            reason?: string;
         };
         CodCustomerStatusDto: {
             /** Format: int32 */
-            userId?: number;
+            userId: number;
             /** Format: int32 */
-            refusals?: number;
+            refusals: number;
             /** Format: int32 */
-            refusalLimit?: number;
-            blocked?: boolean;
+            refusalLimit: number;
+            blocked: boolean;
         };
         CodManualConfirmRequest: {
             /** Format: double */
             amount?: number;
-            reference?: string | null;
-            reason?: string | null;
+            reference?: string;
+            reason?: string;
         };
         CodParcelDto: {
             /** Format: int32 */
-            parcelId?: number;
+            parcelId: number;
             /** Format: int32 */
-            orderId?: number;
-            trackingNumber?: string | null;
-            providerCode?: string | null;
+            orderId: number;
+            trackingNumber: string | null;
+            providerCode: string | null;
             /** Format: double */
-            codAmount?: number;
+            codAmount: number;
             /** Format: date-time */
-            collectedAt?: string | null;
+            collectedAt: string | null;
             /** Format: date-time */
-            transferredAt?: string | null;
+            transferredAt: string | null;
             /** Format: double */
-            transferredAmount?: number | null;
-            reviewReason?: string | null;
+            transferredAmount: number | null;
+            reviewReason: string | null;
         };
         /**
          * Format: int32
@@ -21807,74 +24560,131 @@ export interface components {
          */
         CodParcelState: 0 | 1 | 2;
         CodResetRequest: {
-            reason?: string | null;
+            reason?: string;
         };
         CommentDetailsResponseDto: {
             /** Format: int32 */
-            commentId?: number;
+            commentId: number;
             /** Format: int32 */
-            productId?: number;
-            productName?: string | null;
-            userName?: string | null;
-            isShopComment?: boolean;
-            isActive?: boolean;
-            content?: string | null;
+            productId: number;
+            productName: string;
+            userName: string;
+            isShopComment: boolean;
+            isActive: boolean;
+            content: string;
             /** Format: int32 */
-            likeCount?: number;
+            likeCount: number;
             /** Format: int32 */
-            imageCount?: number;
+            imageCount: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string | null;
-            images?: string[] | null;
+            updatedAt: string | null;
+            images: string[];
             /** Format: int32 */
-            parentCommentId?: number | null;
-            replies?: components["schemas"]["CommentResponseDto"][] | null;
+            parentCommentId: number | null;
+            replies: components["schemas"]["CommentResponseDto"][];
         };
         CommentResponseDto: {
             /** Format: int32 */
-            commentId?: number;
+            commentId: number;
             /** Format: int32 */
-            productId?: number;
-            productName?: string | null;
-            userName?: string | null;
-            isShopComment?: boolean;
-            isActive?: boolean;
-            content?: string | null;
+            productId: number;
+            productName: string;
+            userName: string;
+            isShopComment: boolean;
+            isActive: boolean;
+            content: string;
             /** Format: int32 */
-            likeCount?: number;
+            likeCount: number;
             /** Format: int32 */
-            imageCount?: number;
+            imageCount: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            updatedAt?: string | null;
+            updatedAt: string | null;
             /** Format: int32 */
-            parentCommentId?: number | null;
+            parentCommentId: number | null;
             /** Format: int32 */
-            replyCount?: number;
-            replies?: components["schemas"]["CommentResponseDto"][] | null;
+            replyCount: number;
+            replies: components["schemas"]["CommentResponseDto"][];
         };
         CompletePaymentRefundDto: {
-            providerReference?: string | null;
+            providerReference?: string;
             note?: string | null;
         };
+        Countries: {
+            /** Format: int32 */
+            id: number;
+            countryName: string;
+            countryCode: string;
+        };
+        CountryDto: {
+            /** Format: int32 */
+            countryId: number;
+            fullName: string;
+        };
+        CouponResponseDetailDto: {
+            /** Format: int32 */
+            promotionCouponId: number;
+            /** Format: int32 */
+            promotionId: number;
+            code: string;
+            /** Format: int32 */
+            usageLimit: number | null;
+            /** Format: int32 */
+            usedCount: number;
+            description: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string;
+            isActive: boolean;
+            users: components["schemas"]["UserCouponDto"][];
+        };
+        CouponResponseDto: {
+            /** Format: int32 */
+            promotionCouponId: number;
+            /** Format: int32 */
+            promotionId: number;
+            code: string;
+            /** Format: int32 */
+            usageLimit: number | null;
+            /** Format: int32 */
+            usedCount: number;
+            description: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string;
+            isActive: boolean;
+        };
+        CouponResponseDtoPagedResult: {
+            items: components["schemas"]["CouponResponseDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
         CreateAttributeDto: {
-            name?: string | null;
+            name?: string;
             unit?: string | null;
             dataType?: components["schemas"]["AttributeDataType"];
         };
         CreateBrandDto: {
-            name?: string | null;
+            name?: string;
             description?: string | null;
             logoUrl?: string | null;
             websiteUrl?: string | null;
         };
         CreateCampaignDto: {
-            title?: string | null;
+            title?: string;
             description?: string | null;
-            summaryContent?: string | null;
+            summaryContent?: string;
             isActive?: boolean;
             /** Format: date-time */
             startedAt?: string | null;
@@ -21883,12 +24693,12 @@ export interface components {
         };
         CreateCategoryDto: {
             categoryName: string;
-            categoryDescription?: string | null;
+            categoryDescription?: string;
         };
         CreateCouponDto: {
             /** Format: int32 */
             promotionId?: number;
-            code?: string | null;
+            code?: string;
             /** Format: int32 */
             usageLimit?: number | null;
             description?: string | null;
@@ -21899,11 +24709,11 @@ export interface components {
             isActive?: boolean;
         };
         CreateExchangeRateDto: {
-            fromCurrency?: string | null;
-            toCurrency?: string | null;
+            fromCurrency?: string;
+            toCurrency?: string;
             /** Format: double */
             rate?: number;
-            source?: string | null;
+            source?: string;
             /** Format: date-time */
             effectiveAt?: string | null;
             note?: string | null;
@@ -21912,7 +24722,7 @@ export interface components {
             idempotencyKey?: string | null;
             deliveryNoteNo?: string | null;
             note?: string | null;
-            lines?: components["schemas"]["GoodsReceiptLineInputDto"][] | null;
+            lines?: components["schemas"]["GoodsReceiptLineInputDto"][];
         };
         CreateOptionValueDto: {
             /** Format: int32 */
@@ -21930,7 +24740,7 @@ export interface components {
         CreateParcelRequest: {
             /** Format: int32 */
             orderWarehouseShipmentId?: number;
-            createParcelItems?: components["schemas"]["CreateParcelItem"][] | null;
+            createParcelItems?: components["schemas"]["CreateParcelItem"][];
         };
         CreateProductAttributeDto: {
             /** Format: int32 */
@@ -21944,7 +24754,7 @@ export interface components {
         };
         CreateProductDto: {
             productName: string;
-            description?: string | null;
+            description?: string;
             /** Format: int32 */
             categoryID?: number;
             /** Format: int32 */
@@ -21958,17 +24768,17 @@ export interface components {
             price?: number | null;
             sku?: string | null;
             barcode?: string | null;
-            initialStocks?: components["schemas"]["InitialStockDto"][] | null;
-            options?: components["schemas"]["CreateProductOptionDto"][] | null;
-            attributes?: components["schemas"]["CreateProductAttributeDto"][] | null;
-            variantAttributes?: components["schemas"]["CreateProductAttributeDto"][] | null;
+            initialStocks?: components["schemas"]["InitialStockDto"][];
+            options?: components["schemas"]["CreateProductOptionDto"][];
+            attributes?: components["schemas"]["CreateProductAttributeDto"][];
+            variantAttributes?: components["schemas"]["CreateProductAttributeDto"][];
         };
         CreateProductOptionDto: {
             name?: string | null;
             /** Format: int32 */
             templateId?: number | null;
-            templateValueIds?: number[] | null;
-            values?: string[] | null;
+            templateValueIds?: number[];
+            values?: string[];
             valueForExistingVariants?: string | null;
         };
         CreateProductVariantDto: {
@@ -21976,9 +24786,9 @@ export interface components {
             barcode?: string | null;
             /** Format: double */
             price: number;
-            optionValueIDs?: number[] | null;
-            initialStocks?: components["schemas"]["InitialStockDto"][] | null;
-            attributes?: components["schemas"]["CreateProductAttributeDto"][] | null;
+            optionValueIDs?: number[];
+            initialStocks?: components["schemas"]["InitialStockDto"][];
+            attributes?: components["schemas"]["CreateProductAttributeDto"][];
         };
         CreateProductVariantSpecificationDto: {
             /** Format: int32 */
@@ -22009,8 +24819,8 @@ export interface components {
             /** Format: date-time */
             endedAt?: string | null;
             promotionRules?: components["schemas"]["CreatePromotionRuleDto"][] | null;
-            promotionRewards?: components["schemas"]["CreatePromotionRewardDto"][] | null;
-            promotionTargets?: components["schemas"]["CreatePromotionTargetDto"][] | null;
+            promotionRewards?: components["schemas"]["CreatePromotionRewardDto"][];
+            promotionTargets?: components["schemas"]["CreatePromotionTargetDto"][];
         };
         CreatePromotionRewardDto: {
             promotionRewardTypes?: components["schemas"]["PromotionRewardTypes"];
@@ -22048,11 +24858,11 @@ export interface components {
             idempotencyKey: string;
             place?: string | null;
             note?: string | null;
-            lines?: components["schemas"]["QuickPurchaseLineInputDto"][] | null;
-            payments?: components["schemas"]["QuickPurchasePaymentInputDto"][] | null;
+            lines?: components["schemas"]["QuickPurchaseLineInputDto"][];
+            payments?: components["schemas"]["QuickPurchasePaymentInputDto"][];
         };
         CreateRankDto: {
-            rankName?: string | null;
+            rankName?: string;
             /** Format: int32 */
             requiredPoints?: number;
             /** Format: int32 */
@@ -22081,13 +24891,13 @@ export interface components {
             /** Format: int32 */
             shiftId?: number | null;
             note?: string | null;
-            idempotencyKey?: string | null;
+            idempotencyKey?: string;
         };
         CreateTagDto: {
-            tagCode?: string | null;
+            tagCode?: string;
             title?: string | null;
-            description?: string | null;
-            slug?: string | null;
+            description?: string;
+            slug?: string;
         };
         CreateUserAddressDto: {
             receiverName: string;
@@ -22152,25 +24962,148 @@ export interface components {
             isActive?: boolean;
             acceptsOnlineOrders?: boolean | null;
         };
+        CreatedReportDto: {
+            /** Format: int32 */
+            reportId: number;
+        };
+        CustomerInvoiceAdjustmentDto: {
+            kind: components["schemas"]["SalesInvoiceAdjustmentKind"];
+            invoiceNo: string;
+            series: string | null;
+            lookupCode: string | null;
+            /** Format: date-time */
+            issuedAt: string | null;
+            /** Format: double */
+            totalAmount: number;
+        };
+        CustomerInvoiceDto: {
+            /** Format: int32 */
+            orderId: number;
+            buyerType: components["schemas"]["InvoiceBuyerType"];
+            buyerName: string;
+            buyerTaxCode: string | null;
+            invoiceNo: string;
+            series: string | null;
+            lookupCode: string | null;
+            /** Format: date-time */
+            issuedAt: string | null;
+            /** Format: double */
+            totalAmount: number;
+            currency: string;
+            adjustments: components["schemas"]["CustomerInvoiceAdjustmentDto"][];
+        };
         CustomerNoteRequest: {
             note?: string | null;
         };
         CustomerRefundDto: {
             /** Format: int32 */
-            refundId?: number;
+            refundId: number;
             /** Format: int32 */
-            afterSaleId?: number | null;
+            afterSaleId: number | null;
             /** Format: double */
-            amount?: number;
-            currency?: string | null;
-            reason?: components["schemas"]["PaymentRefundReason"];
-            status?: components["schemas"]["PaymentRefundStatus"];
+            amount: number;
+            currency: string;
+            reason: components["schemas"]["PaymentRefundReason"];
+            status: components["schemas"]["PaymentRefundStatus"];
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            completedAt?: string | null;
-            needsBankAccount?: boolean;
-            recipientMasked?: string | null;
+            completedAt: string | null;
+            needsBankAccount: boolean;
+            recipientMasked: string | null;
+        };
+        DocumentDownloadLinkDto: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        EstimateParcel: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderId: number;
+            order: components["schemas"]["Order"];
+            /** Format: int32 */
+            warehouseId: number;
+            warehouse: components["schemas"]["Warehouse"];
+            /** Format: int32 */
+            estimatedShipmentId: number;
+            shipment: components["schemas"]["EstimatedShipment"];
+            estimateStatus: components["schemas"]["ParcelEstimateStatus"];
+            /** Format: double */
+            parcelWidth: number;
+            /** Format: double */
+            parcelLength: number;
+            /** Format: double */
+            parcelWeight: number;
+            /** Format: double */
+            parcelHeight: number;
+            classification: components["schemas"]["ParcelClassification"];
+            message: string;
+            estimatedItems: components["schemas"]["EstimateParcelItem"][];
+        };
+        EstimateParcelItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            productId: number;
+            product: components["schemas"]["Product"];
+            /** Format: int32 */
+            productVariantId: number;
+            productVariant: components["schemas"]["ProductVariants"];
+            /** Format: int32 */
+            quantity: number;
+            /** Format: double */
+            unitWeight: number;
+        };
+        EstimatedShipment: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            /** Format: int32 */
+            orderId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            order: components["schemas"]["Order"];
+            /** Format: int32 */
+            shippingMethodId: number;
+            shippingMethod: components["schemas"]["ShippingMethod"];
+            /** Format: int32 */
+            shipmentProviderId: number;
+            shipmentProvider: components["schemas"]["ShipmentProvider"];
+            /** Format: double */
+            shippingFee: number;
+            /** Format: int32 */
+            deliveryDays: number | null;
+            deliveryDateGuaranteed: boolean | null;
+            /** Format: date-time */
+            deliveryDate: string | null;
+            parcels: components["schemas"]["EstimateParcel"][];
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ExcessStatus: 0 | 1 | 2 | 3;
+        ExchangeRateDto: {
+            /** Format: int32 */
+            id: number;
+            fromCurrency: string;
+            toCurrency: string;
+            /** Format: double */
+            rate: number;
+            source: string;
+            /** Format: date-time */
+            effectiveAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            createdByUserId: number | null;
+            createdByUserName: string | null;
+            note: string | null;
         };
         /**
          * Format: int32
@@ -22181,6 +25114,71 @@ export interface components {
             idempotencyKey: string;
             reason: string;
         };
+        ExpenseAdvanceDto: {
+            /** Format: int32 */
+            expenseAdvanceId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            quickPurchaseId: number;
+            quickPurchaseCode: string;
+            /** Format: int32 */
+            advancerUserId: number | null;
+            advancerName: string | null;
+            currency: string;
+            /** Format: double */
+            amount: number;
+            /** Format: double */
+            reimbursedAmount: number;
+            /** Format: double */
+            capitalAmount: number;
+            /** Format: double */
+            outstandingAmount: number;
+            status: components["schemas"]["ExpenseAdvanceStatus"];
+            /** Format: int32 */
+            ageDays: number;
+            overdue: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            entries: components["schemas"]["ExpenseAdvanceEntryDto"][];
+        };
+        ExpenseAdvanceDtoPagedResult: {
+            items: components["schemas"]["ExpenseAdvanceDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
+        ExpenseAdvanceEntryDto: {
+            /** Format: int32 */
+            entryId: number;
+            kind: components["schemas"]["ExpenseAdvanceEntryKind"];
+            /** Format: double */
+            amount: number;
+            method: components["schemas"]["ExpenseAdvanceReimbursementMethod"];
+            /** Format: int32 */
+            shiftId: number | null;
+            /** Format: int32 */
+            cashMovementId: number | null;
+            reference: string | null;
+            note: string | null;
+            /** Format: int32 */
+            reversesEntryId: number | null;
+            reversed: boolean;
+            /** Format: int32 */
+            createdByUserId: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ExpenseAdvanceEntryKind: 0 | 1 | 2;
         /**
          * Format: int32
          * @enum {integer}
@@ -22196,6 +25194,18 @@ export interface components {
             extraDays?: number;
             note: string;
         };
+        FailedDeliveryActionDto: {
+            action: components["schemas"]["FailedDeliveryActionType"];
+            /** Format: int32 */
+            shipmentId: number | null;
+            reason: string | null;
+            /** Format: int32 */
+            userId: number;
+            userName: string | null;
+            /** Format: date-time */
+            at: string;
+            detail: string | null;
+        };
         /**
          * Format: int32
          * @enum {integer}
@@ -22205,11 +25215,37 @@ export interface components {
             action?: components["schemas"]["FailedDeliveryActionType"];
             reason?: string | null;
         };
+        FailedDeliveryDto: {
+            /** Format: int32 */
+            orderId: number;
+            orderStatus: components["schemas"]["OrderFulfillmentStatus"];
+            resolved: boolean;
+            shipments: components["schemas"]["FailedDeliveryShipmentDto"][];
+            actions: components["schemas"]["FailedDeliveryActionDto"][];
+            lastCarrierResults: components["schemas"]["CarrierActionResult"][];
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         FailedDeliveryFault: 0 | 1;
+        FailedDeliveryParcelDto: {
+            /** Format: int32 */
+            parcelId: number;
+            status: components["schemas"]["ParcelStatus"];
+            trackingCode: string | null;
+            items: components["schemas"]["FailedDeliveryParcelItemDto"][];
+        };
+        FailedDeliveryParcelItemDto: {
+            /** Format: int32 */
+            orderItemId: number;
+            /** Format: int32 */
+            good: number;
+            /** Format: int32 */
+            damaged: number;
+            productName: string | null;
+            sku: string | null;
+        };
         FailedDeliveryReceiptDto: {
             lines?: components["schemas"]["FailedDeliveryReceiptLine"][] | null;
             note?: string | null;
@@ -22226,6 +25262,28 @@ export interface components {
             fault?: components["schemas"]["FailedDeliveryFault"];
             note?: string | null;
         };
+        FailedDeliveryShipmentDto: {
+            /** Format: int32 */
+            shipmentId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            providerCode: string | null;
+            receivedBack: boolean;
+            parcels: components["schemas"]["FailedDeliveryParcelDto"][];
+        };
+        FailedUploadProductImageResDto: {
+            fileName: string;
+            message: string;
+        };
+        FailedUploadResDto: {
+            fileName: string;
+            message: string;
+        };
+        FirstUnitLocationDto: {
+            /** Format: int32 */
+            firstUnitLocationId: number;
+            firstUnitLocationName: string;
+        };
         ForgotPasswordDto: {
             /** Format: email */
             email: string;
@@ -22236,33 +25294,127 @@ export interface components {
          */
         FulfilmentMethod: 0 | 1;
         GenerateVariantsDto: {
-            optionValueIds?: number[] | null;
+            optionValueIds?: number[];
             /** Format: double */
             price?: number;
             skuPrefix?: string | null;
-            initialStocks?: components["schemas"]["InitialStockDto"][] | null;
-            attributes?: components["schemas"]["CreateProductAttributeDto"][] | null;
+            initialStocks?: components["schemas"]["InitialStockDto"][];
+            attributes?: components["schemas"]["CreateProductAttributeDto"][];
+        };
+        GenerateVariantsResultDto: {
+            created: components["schemas"]["GetProductVariantResponseDto"][];
+            /** Format: int32 */
+            skippedExisting: number;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        GeoCodingProvider: 1 | 2 | 3;
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        GeocodingAccuracy: 1 | 2 | 3 | 4 | 5;
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        GeocodingConfidence: 1 | 2 | 3 | 4;
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        GeocodingSource: 1 | 2;
+        GetProductVariantOptionValueResponseDto: {
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            /** Format: int32 */
+            totalAvailableQuantity: number;
+            optionValues: components["schemas"]["OptionValueDto"][];
+            specifications: components["schemas"]["ProductVariantSpecificationResponseDto"][];
+        };
+        GetProductVariantResponseDto: {
+            /** Format: int32 */
+            productVariantID: number;
+            /** Format: int32 */
+            productID: number;
+            sku: string;
+            barcode: string | null;
+            /** Format: double */
+            price: number;
+            /** Format: int32 */
+            soldQuantity: number;
+            isActive: boolean;
+            optionValues: number[];
+            onStock: boolean;
+            deliveryAvailable: boolean;
+            pickupAvailable: boolean;
         };
         /**
          * Format: int32
          * @enum {integer}
          */
         GiftMode: 0 | 1 | 2;
+        GiftSnapshotDto: {
+            /** Format: int32 */
+            productId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            productName: string;
+            sku: string;
+            /** Format: int32 */
+            quantity: number;
+            imageUrl: string | null;
+        };
         GiftedItem: {
             /** Format: int32 */
-            productId?: number;
+            productId: number;
             /** Format: int32 */
-            productVariantId?: number;
-            primaryImageUrl?: string | null;
+            productVariantId: number;
+            primaryImageUrl: string | null;
             /** Format: int32 */
-            quantity?: number;
-            productName?: string | null;
-            variantLabel?: string | null;
+            quantity: number;
+            productName: string | null;
+            variantLabel: string | null;
             /** Format: int32 */
-            promotionId?: number;
-            promotionName?: string | null;
-            isAvailable?: boolean;
-            note?: string | null;
+            promotionId: number;
+            promotionName: string | null;
+            isAvailable: boolean;
+            note: string | null;
+        };
+        GoodsReceiptDto: {
+            /** Format: int32 */
+            receiptId: number;
+            /** Format: int32 */
+            number: number;
+            deliveryNoteNo: string | null;
+            note: string | null;
+            /** Format: int32 */
+            receivedByUserId: number;
+            /** Format: date-time */
+            receivedAt: string;
+            lines: components["schemas"]["GoodsReceiptLineDto"][];
+        };
+        GoodsReceiptLineDto: {
+            /** Format: int32 */
+            receiptLineId: number;
+            /** Format: int32 */
+            purchaseOrderLineId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            /** Format: int32 */
+            deliveredQty: number;
+            /** Format: int32 */
+            acceptedQty: number;
+            /** Format: int32 */
+            rejectedQty: number;
+            rejectReason: string | null;
+            /** Format: int32 */
+            excessQty: number;
+            excessStatus: components["schemas"]["ExcessStatus"];
+            excessDecisionReason: string | null;
         };
         GoodsReceiptLineInputDto: {
             /** Format: int32 */
@@ -22277,6 +25429,16 @@ export interface components {
             rejectReasonTemplateId?: number | null;
             /** Format: date-time */
             expiresAt?: string | null;
+        };
+        IncomingStockDto: {
+            /** Format: int32 */
+            productVariantId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            incomingQty: number;
+            /** Format: date-time */
+            earliestExpectedAt: string | null;
         };
         InitialStockDto: {
             /** Format: int32 */
@@ -22296,11 +25458,28 @@ export interface components {
          * @enum {integer}
          */
         InspectionReason: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+        InspectionResultDto: {
+            status: components["schemas"]["InspectionStatus"];
+            reason: components["schemas"]["InspectionReason"];
+            note: string | null;
+            /** Format: date-time */
+            inspectedAt: string | null;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        InspectionStatus: 0 | 1 | 2;
         /**
          * Format: int32
          * @enum {integer}
          */
         InventorySourceType: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        InventoryTransactionType: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
         InvoiceBuyerDto: {
             buyerType?: components["schemas"]["InvoiceBuyerType"];
             name?: string | null;
@@ -22316,11 +25495,62 @@ export interface components {
         InvoiceIssuerDecisionDto: {
             note?: string | null;
         };
+        InvoiceIssuerDocumentDto: {
+            /** Format: int32 */
+            documentId: number;
+            /** Format: int32 */
+            profileId: number;
+            kind: components["schemas"]["InvoiceIssuerDocumentKind"];
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            note: string | null;
+            /** Format: int32 */
+            uploadedByUserId: number;
+            /** Format: date-time */
+            uploadedAt: string;
+            /** Format: date-time */
+            removedAt: string | null;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         InvoiceIssuerDocumentKind: 0 | 1 | 2;
+        InvoiceIssuerProfileDto: {
+            sellerName: string | null;
+            sellerTaxCode: string | null;
+            sellerAddress: string | null;
+            providerCode: string | null;
+            templateCode: string | null;
+            series: string | null;
+            kind: components["schemas"]["InvoiceKind"];
+            timing: components["schemas"]["IssueTiming"];
+            entityType: components["schemas"]["LegalEntityType"];
+            sellsDirectlyToConsumers: boolean;
+            annualRevenueAtLeastOneBillion: boolean;
+            taxMethod: components["schemas"]["TaxMethod"];
+            /** Format: int32 */
+            profileId: number;
+            /** Format: int32 */
+            storeId: number | null;
+            /** Format: date-time */
+            regimeConfirmedAt: string | null;
+            /** Format: int32 */
+            regimeConfirmedByUserId: number | null;
+            regimeConfirmedByUserName: string | null;
+            /** Format: int32 */
+            updatedByUserId: number | null;
+            updatedByUserName: string | null;
+            regimeRuleVersion: string;
+            requiredKind: components["schemas"]["InvoiceKind"];
+            allowedTimings: components["schemas"]["IssueTiming"][];
+            regimeBasis: string;
+            problems: string[];
+            hasTaxAuthorityAcceptance: boolean;
+            pendingRevision: components["schemas"]["InvoiceIssuerRevisionDto"];
+        };
         InvoiceIssuerProfileUpsertDto: {
             sellerName?: string | null;
             sellerTaxCode?: string | null;
@@ -22335,11 +25565,40 @@ export interface components {
             annualRevenueAtLeastOneBillion?: boolean;
             taxMethod?: components["schemas"]["TaxMethod"];
         };
+        InvoiceIssuerRevisionDto: {
+            /** Format: int32 */
+            revisionId: number;
+            proposed: components["schemas"]["InvoiceIssuerProfileUpsertDto"];
+            problems: string[];
+            status: components["schemas"]["InvoiceIssuerRevisionStatus"];
+            /** Format: int32 */
+            proposedByUserId: number;
+            proposedByUserName: string | null;
+            /** Format: date-time */
+            proposedAt: string;
+            /** Format: int32 */
+            decidedByUserId: number | null;
+            decidedByUserName: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionNote: string | null;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        InvoiceIssuerRevisionStatus: 0 | 1 | 2 | 3;
         /**
          * Format: int32
          * @enum {integer}
          */
         InvoiceKind: 0 | 1;
+        InvoiceRunDto: {
+            /** Format: int32 */
+            issued: number;
+            /** Format: int32 */
+            adjusted: number;
+        };
         /**
          * Format: int32
          * @enum {integer}
@@ -22347,33 +25606,38 @@ export interface components {
         IssueTiming: 0 | 1 | 2 | 3;
         ItemShipmentDto: {
             /** Format: uuid */
-            fulfillmentShipmentId?: string;
+            fulfillmentShipmentId: string;
             /** Format: int32 */
-            warehouseId?: number;
-            warehouseName?: string | null;
-            warehouseAddress?: components["schemas"]["AddressSnapshot"];
+            warehouseId: number;
+            warehouseName: string;
+            warehouseAddress: components["schemas"]["AddressSnapshot"];
             /** Format: int32 */
-            shipmentNumber?: number;
+            shipmentNumber: number;
             /** Format: int32 */
-            quantity?: number;
-            shippingResponse?: components["schemas"]["ShippingRateResponse"];
+            quantity: number;
+            shippingResponse: components["schemas"]["ShippingRateResponse"];
         };
         ItemShippingMethodDto: {
-            method?: components["schemas"]["ShippingMethodType"];
+            method: components["schemas"]["ShippingMethodType"];
             /** Format: double */
-            totalShippingFee?: number;
+            totalShippingFee: number;
             /** Format: double */
-            totalPromotionAppliedShippingFee?: number;
+            totalPromotionAppliedShippingFee: number;
             /** Format: double */
-            orderShippingDiscount?: number;
-            currency?: string | null;
+            orderShippingDiscount: number;
+            currency: string;
             /** Format: int32 */
-            maxDeliveryDays?: number | null;
+            maxDeliveryDays: number | null;
             /** Format: date-time */
-            deliveryDate?: string | null;
-            deliveryDateGuaranteed?: boolean;
-            isSelected?: boolean;
+            deliveryDate: string | null;
+            deliveryDateGuaranteed: boolean;
+            isSelected: boolean;
         };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        LabelPurchaseStatus: 0 | 1 | 2 | 3 | 4 | 5;
         /**
          * Format: int32
          * @enum {integer}
@@ -22388,9 +25652,48 @@ export interface components {
             username: string;
             password: string;
         };
+        LoginResponseDto: {
+            accessToken: string;
+            /** Format: date-time */
+            expiresAt: string;
+            tokenType: string;
+            refreshToken: string;
+            /** Format: date-time */
+            refreshExpiresAt: string;
+            deletionRequestCancelled: boolean;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        LogisticAddressType: 0 | 1;
+        LotExpiryCheckDto: {
+            /** Format: int32 */
+            alerted: number;
+        };
         LowStockAlertSettingDto: {
             enabled?: boolean;
             systemEnabled?: boolean;
+        };
+        LowStockItemDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseName: string;
+            /** Format: int32 */
+            productVariantId: number;
+            sku: string;
+            productName: string;
+            /** Format: int32 */
+            onHand: number;
+            /** Format: int32 */
+            reserved: number;
+            /** Format: int32 */
+            available: number;
+            /** Format: int32 */
+            minQuantity: number;
+            minSource: string;
+            /** Format: int32 */
+            incomingQuantity: number;
         };
         LoyaltyAdjustmentRequest: {
             /** Format: int32 */
@@ -22400,21 +25703,80 @@ export interface components {
             reasonTemplateId?: number | null;
             reason?: string | null;
         };
+        LoyaltyEntryDto: {
+            kind: components["schemas"]["LoyaltyEntryKind"];
+            /** Format: int32 */
+            orderId: number | null;
+            /** Format: int32 */
+            points: number;
+            /** Format: double */
+            basisAmount: number;
+            /** Format: date-time */
+            occurredAt: string;
+            countsForRank: boolean;
+            /** Format: date-time */
+            expiresAt: string | null;
+            note: string | null;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        LoyaltyEntryKind: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+        LoyaltyRunDto: {
+            /** Format: int32 */
+            processed: number;
+        };
+        LoyaltyStatusDto: {
+            /** Format: int32 */
+            userId: number;
+            /** Format: int32 */
+            rankId: number | null;
+            rankName: string | null;
+            /** Format: int32 */
+            points: number;
+            /** Format: date-time */
+            validUntil: string | null;
+            /** Format: int32 */
+            nextRankId: number | null;
+            nextRankName: string | null;
+            /** Format: int32 */
+            pointsToNextRank: number | null;
+            /** Format: int32 */
+            moneyPerPoint: number;
+            /** Format: int32 */
+            spendablePoints: number;
+            recentEntries: components["schemas"]["LoyaltyEntryDto"][];
+        };
         MarkReturnHandedOverDto: {
             /** Format: date-time */
             handedOverAt?: string;
             note: string;
         };
         MergeParcelRequest: {
-            parcelIds?: number[] | null;
+            parcelIds?: number[];
+        };
+        MessageDto: {
+            message: string;
+        };
+        ModifierGroupDto: {
+            /** Format: int32 */
+            modifierGroupId: number;
+            name: string;
+            /** Format: int32 */
+            minSelect: number;
+            /** Format: int32 */
+            maxSelect: number;
+            isActive: boolean;
+            options: components["schemas"]["ModifierOptionDto"][];
         };
         ModifierGroupUpsertDto: {
-            name?: string | null;
+            name?: string;
             /** Format: int32 */
             minSelect?: number;
             /** Format: int32 */
             maxSelect?: number;
-            options?: components["schemas"]["ModifierOptionUpsertDto"][] | null;
+            options?: components["schemas"]["ModifierOptionUpsertDto"][];
         };
         ModifierIngredientDto: {
             /** Format: int32 */
@@ -22422,140 +25784,464 @@ export interface components {
             /** Format: int32 */
             quantityDelta?: number;
         };
+        ModifierOption: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            modifierGroupId: number;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isDefault: boolean;
+            isActive: boolean;
+            ingredients: components["schemas"]["ModifierOptionIngredient"][];
+        };
+        ModifierOptionDto: {
+            /** Format: int32 */
+            optionId: number;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isDefault: boolean;
+            isActive: boolean;
+            ingredients: components["schemas"]["ModifierIngredientDto"][];
+        };
+        ModifierOptionIngredient: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            modifierOptionId: number;
+            /** Format: int32 */
+            ingredientVariantId: number;
+            /** Format: int32 */
+            quantityDelta: number;
+        };
         ModifierOptionUpsertDto: {
             /** Format: int32 */
             optionId?: number | null;
-            name?: string | null;
+            name?: string;
             isDefault?: boolean;
             isActive?: boolean;
-            ingredients?: components["schemas"]["ModifierIngredientDto"][] | null;
+            ingredients?: components["schemas"]["ModifierIngredientDto"][];
         };
+        MyVoucherDto: {
+            /** Format: int32 */
+            userVoucherId: number;
+            /** Format: int32 */
+            voucherId: number;
+            voucherCode: string;
+            voucherName: string;
+            description: string;
+            /** Format: int32 */
+            promotionId: number;
+            promotionName: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** Format: date-time */
+            expiredAt: string | null;
+            /** Format: date-time */
+            issuedAt: string;
+            isUsed: boolean;
+            /** Format: date-time */
+            usedAt: string | null;
+            isUsable: boolean;
+            unusableReason: string | null;
+        };
+        MyWarehouseDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseName: string;
+            isActive: boolean;
+        };
+        NotificationResponseDto: {
+            /** Format: int32 */
+            userNotificationId: number;
+            /** Format: int32 */
+            notificationId: number;
+            isRead: boolean;
+            notificationTitle: string;
+            notificationtype: components["schemas"]["NotificationTypes"];
+            data: string;
+            message: string;
+            /** Format: date-time */
+            sentAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        NotificationTypes: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 74;
         OfferConditionDto: {
-            type?: components["schemas"]["PromotionRuleType"];
-            operator?: components["schemas"]["PromotionOperator"];
+            type: components["schemas"]["PromotionRuleType"];
+            operator: components["schemas"]["PromotionOperator"];
             /** Format: double */
-            value?: number;
+            value: number;
         };
         OfferDto: {
             /** Format: int32 */
-            promotionId?: number;
-            name?: string | null;
+            promotionId: number;
+            name: string;
             /** Format: date-time */
-            endsAt?: string | null;
-            scope?: string | null;
-            variantIds?: number[] | null;
-            logic?: components["schemas"]["RuleLogicalOperator"];
-            conditions?: components["schemas"]["OfferConditionDto"][] | null;
-            rewards?: components["schemas"]["OfferRewardDto"][] | null;
+            endsAt: string | null;
+            scope: string;
+            variantIds: number[] | null;
+            logic: components["schemas"]["RuleLogicalOperator"];
+            conditions: components["schemas"]["OfferConditionDto"][];
+            rewards: components["schemas"]["OfferRewardDto"][];
         };
         OfferRewardDto: {
-            type?: components["schemas"]["PromotionRewardTypes"];
-            applicationScope?: components["schemas"]["RewardApplicationScope"];
+            type: components["schemas"]["PromotionRewardTypes"];
+            applicationScope: components["schemas"]["RewardApplicationScope"];
             /** Format: double */
-            value?: number | null;
+            value: number | null;
             /** Format: double */
-            maxDiscount?: number | null;
-            giftName?: string | null;
+            maxDiscount: number | null;
+            giftName: string | null;
             /** Format: int32 */
-            giftQuantity?: number | null;
-            giftMode?: components["schemas"]["GiftMode"];
-            giftRepeatPerMultiple?: boolean;
+            giftQuantity: number | null;
+            giftMode: components["schemas"]["GiftMode"];
+            giftRepeatPerMultiple: boolean;
+        };
+        OptionTemplateDto: {
+            /** Format: int32 */
+            templateId: number;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            values: components["schemas"]["OptionTemplateValueDto"][];
         };
         OptionTemplateUpsertDto: {
             name: string;
             /** Format: int32 */
             sortOrder?: number | null;
-            values?: string[] | null;
+            values?: string[];
+        };
+        OptionTemplateValueDto: {
+            /** Format: int32 */
+            templateValueId: number;
+            value: string;
+            /** Format: int32 */
+            sortOrder: number;
         };
         OptionTemplateValueUpsertDto: {
             value: string;
             /** Format: int32 */
             sortOrder?: number | null;
         };
+        OptionValue: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            productOptionID: number;
+            productOptions: components["schemas"]["ProductOptions"];
+            value: string;
+            /** Format: int32 */
+            sortOrder: number;
+            /** Format: int32 */
+            optionTemplateValueId: number | null;
+            productVariantValues: components["schemas"]["ProductVariantValue"][];
+        };
         OptionValueDto: {
             /** Format: int32 */
-            optionId?: number;
+            optionId: number;
             /** Format: int32 */
-            optionValueID?: number;
-            optionName?: string | null;
-            optionValueName?: string | null;
+            optionValueID: number;
+            optionName: string;
+            optionValueName: string;
         };
         OptionValueResponseDto: {
             /** Format: int32 */
-            optionValueID?: number;
+            optionValueID: number;
             /** Format: int32 */
-            productOptionID?: number;
-            productOptionName?: string | null;
-            value?: string | null;
+            productOptionID: number;
+            productOptionName: string;
+            value: string;
             /** Format: int32 */
-            sortOrder?: number;
+            sortOrder: number;
+        };
+        Order: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            userID: number | null;
+            user: components["schemas"]["User"];
+            orderFulfillmentStatus: components["schemas"]["OrderFulfillmentStatus"];
+            paymentStatus: components["schemas"]["PaymentStatus"];
+            salesChannel: components["schemas"]["SalesChannel"];
+            /** Format: int32 */
+            storeId: number | null;
+            fulfilmentMethod: components["schemas"]["FulfilmentMethod"];
+            /** Format: int32 */
+            pickupStoreId: number | null;
+            /** Format: int32 */
+            assistedByStoreId: number | null;
+            /** Format: int32 */
+            assistedByUserId: number | null;
+            orderReturnStatus: components["schemas"]["OrderReturnStatus"];
+            /** Format: double */
+            subTotal: number;
+            /** Format: double */
+            shippingFee: number;
+            shippingInsuranceSelected: boolean;
+            /** Format: double */
+            discountAmount: number;
+            /** Format: double */
+            totalAmount: number;
+            /** Format: int32 */
+            loyaltyPointsUsed: number;
+            /** Format: int32 */
+            loyaltyPointValue: number;
+            /** Format: double */
+            loyaltyDiscountAmount: number;
+            /** Format: double */
+            addOnAmount: number;
+            /** Format: int32 */
+            serviceChargePercent: number;
+            /** Format: double */
+            serviceChargeAmount: number;
+            /** Format: int32 */
+            holidaySurchargePercent: number;
+            /** Format: double */
+            holidaySurchargeAmount: number;
+            /** Format: double */
+            codFeeAmount: number;
+            /** Format: double */
+            codFeeFixedAmount: number;
+            /** Format: int32 */
+            codFeePerMille: number;
+            currency: string;
+            promotionEvaluationJson: string | null;
+            receiverName: string;
+            receiverPhone: string;
+            shippingAddress: string;
+            /** Format: int32 */
+            shippingMethodId: number;
+            /** Format: double */
+            userAddressLatitude: number | null;
+            /** Format: double */
+            userAddressLongitude: number | null;
+            /** Format: int32 */
+            shippingCountryId: number;
+            shippingStateProvince: string | null;
+            shippingCity: string | null;
+            shippingPostalCode: string | null;
+            shippingProvinceName: string | null;
+            shippingWardName: string | null;
+            shippingAddressDetail: string;
+            customerNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            paymentExpiresAt: string | null;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /** Format: date-time */
+            customerReceivedAt: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            orderItems: components["schemas"]["OrderItem"][];
+            orderWarehouses: components["schemas"]["OrderWarehouse"][];
+        };
+        OrderAuditEntryDto: {
+            /** Format: int32 */
+            id: number;
+            field: string;
+            before: string | null;
+            after: string | null;
+            /** Format: int32 */
+            actorUserId: number | null;
+            actorName: string | null;
+            reason: string | null;
+            /** Format: date-time */
+            createdAt: string;
         };
         OrderDetailDto: {
             /** Format: int32 */
-            orderID?: number;
-            orderFulfillmentStatus?: components["schemas"]["OrderFulfillmentStatus"];
-            paymentState?: components["schemas"]["PaymentStatus"];
-            salesChannel?: components["schemas"]["SalesChannel"];
+            orderID: number;
+            orderFulfillmentStatus: components["schemas"]["OrderFulfillmentStatus"];
+            paymentState: components["schemas"]["PaymentStatus"];
+            salesChannel: components["schemas"]["SalesChannel"];
             /** Format: int32 */
-            storeId?: number | null;
-            warehouseName?: string | null;
+            storeId: number | null;
+            warehouseName: string;
             /** Format: double */
-            subTotal?: number;
+            subTotal: number;
             /** Format: double */
-            shippingFee?: number;
-            shippingInsuranceSelected?: boolean;
+            shippingFee: number;
+            shippingInsuranceSelected: boolean;
             /** Format: double */
-            discountAmount?: number;
+            discountAmount: number;
             /** Format: double */
-            totalAmount?: number;
+            totalAmount: number;
             /** Format: int32 */
-            loyaltyPointsUsed?: number;
+            loyaltyPointsUsed: number;
             /** Format: double */
-            loyaltyDiscountAmount?: number;
+            loyaltyDiscountAmount: number;
             /** Format: double */
-            codFeeAmount?: number;
+            codFeeAmount: number;
             /** Format: double */
-            addOnAmount?: number;
-            receiverName?: string | null;
-            receiverPhone?: string | null;
-            shippingAddress?: string | null;
-            customerNote?: string | null;
-            orderItems?: components["schemas"]["OrderItemResponseDto"][] | null;
-            currency?: string | null;
+            addOnAmount: number;
+            receiverName: string;
+            receiverPhone: string;
+            shippingAddress: string;
+            customerNote: string | null;
+            orderItems: components["schemas"]["OrderItemResponseDto"][];
+            currency: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            paymentExpiresAt?: string | null;
+            paymentExpiresAt: string | null;
             /** Format: date-time */
-            deliveredAt?: string | null;
+            deliveredAt: string | null;
             /** Format: date-time */
-            customerReceivedAt?: string | null;
+            customerReceivedAt: string | null;
             /** Format: date-time */
-            completedAt?: string | null;
+            completedAt: string | null;
             /** Format: int32 */
-            userId?: number;
-            payment?: components["schemas"]["OrderPaymentSummaryDto"];
-            shipments?: components["schemas"]["OrderShipmentSummaryDto"][] | null;
+            userId: number;
+            payment: components["schemas"]["OrderPaymentSummaryDto"];
+            shipments: components["schemas"]["OrderShipmentSummaryDto"][];
         };
         /**
          * Format: int32
          * @enum {integer}
          */
         OrderFulfillmentStatus: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+        OrderItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderID: number;
+            order: components["schemas"]["Order"];
+            /** Format: int32 */
+            productVariantID: number;
+            productVariants: components["schemas"]["ProductVariants"];
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouse: components["schemas"]["Warehouse"];
+            /** Format: double */
+            unitPrice: number;
+            /** Format: double */
+            readonly totalPrice: number;
+            /** Format: double */
+            productDiscountAmount: number;
+            /** Format: double */
+            orderProductDiscountAmount: number;
+            /** Format: double */
+            loyaltyDiscountAmount: number;
+            /** Format: double */
+            shippingFeeAmount: number;
+            /** Format: double */
+            serviceChargeAmount: number;
+            /** Format: double */
+            holidaySurchargeAmount: number;
+            /** Format: double */
+            codFeeAmount: number;
+            /** Format: double */
+            shippingDiscountAmount: number;
+            /** Format: double */
+            orderShippingDiscountAmount: number;
+            isGift: boolean;
+            /** Format: int32 */
+            giftPromotionId: number | null;
+            isAddOnMaterial: boolean;
+            /** Format: int32 */
+            addOnParentOrderItemId: number | null;
+            addOnParent: components["schemas"]["OrderItem"];
+            readonly isFreeLine: boolean;
+            addOns: components["schemas"]["OrderItemAddOn"][];
+            receiptStatus: components["schemas"]["OrderItemReceiptStatus"];
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /** Format: date-time */
+            afterSalesDeadline: string | null;
+            /** Format: date-time */
+            receiptConfirmedAt: string | null;
+            /** Format: int32 */
+            returnedQuantity: number;
+            /** Format: int32 */
+            cancelledQuantity: number;
+            productNameSnapshot: string | null;
+            skuSnapshot: string | null;
+            optionsSnapshotJson: string | null;
+            customerNote: string | null;
+            stockTracking: components["schemas"]["ProductStockTracking"];
+            ingredients: components["schemas"]["OrderItemIngredient"][];
+            modifiers: components["schemas"]["OrderItemModifier"][];
+        };
+        OrderItemAddOn: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderItemId: number;
+            /** Format: int32 */
+            addOnId: number;
+            /** Format: int32 */
+            choiceId: number | null;
+            name: string;
+            choiceLabel: string | null;
+            text: string | null;
+            /** Format: double */
+            unitPrice: number;
+            /** Format: int32 */
+            chargeQuantity: number;
+            /** Format: double */
+            amount: number;
+            /** Format: double */
+            loyaltyDiscountAmount: number;
+            isRefundable: boolean;
+            isPersonalised: boolean;
+            /** Format: int32 */
+            materialVariantId: number | null;
+            /** Format: int32 */
+            materialQuantity: number;
+        };
         OrderItemAddOnResponseDto: {
             /** Format: int32 */
-            addOnId?: number;
-            name?: string | null;
-            choiceLabel?: string | null;
-            text?: string | null;
+            addOnId: number;
+            name: string;
+            choiceLabel: string | null;
+            text: string | null;
             /** Format: double */
-            unitPrice?: number;
+            unitPrice: number;
             /** Format: int32 */
-            chargeQuantity?: number;
+            chargeQuantity: number;
             /** Format: double */
-            amount?: number;
-            isRefundable?: boolean;
-            isPersonalised?: boolean;
+            amount: number;
+            isRefundable: boolean;
+            isPersonalised: boolean;
+        };
+        OrderItemIngredient: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderItemId: number;
+            orderItem: components["schemas"]["OrderItem"];
+            /** Format: int32 */
+            ingredientVariantId: number;
+            ingredientVariant: components["schemas"]["ProductVariants"];
+            /** Format: int32 */
+            quantity: number;
+        };
+        OrderItemModifier: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderItemId: number;
+            orderItem: components["schemas"]["OrderItem"];
+            /** Format: int32 */
+            modifierOptionId: number;
+            option: components["schemas"]["ModifierOption"];
+            groupName: string;
+            optionName: string;
         };
         OrderItemNoteRequest: {
             /** Format: int32 */
@@ -22569,60 +26255,316 @@ export interface components {
         OrderItemReceiptStatus: 0 | 1 | 2 | 3 | 4;
         OrderItemResponseDto: {
             /** Format: int32 */
-            orderItemID?: number;
+            orderItemID: number;
             /** Format: int32 */
-            productVariantID?: number;
+            productVariantID: number;
             /** Format: int32 */
-            productId?: number;
-            productName?: string | null;
-            sku?: string | null;
+            productId: number;
+            productName: string;
+            sku: string;
             /** Format: int32 */
-            quantity?: number;
+            quantity: number;
             /** Format: double */
-            unitPrice?: number;
+            unitPrice: number;
             /** Format: double */
-            totalPrice?: number;
-            optionValues?: components["schemas"]["OptionValueResponseDto"][] | null;
-            imageUrl?: string | null;
-            isGift?: boolean;
-            customerNote?: string | null;
-            addOns?: components["schemas"]["OrderItemAddOnResponseDto"][] | null;
-            modifiers?: string[] | null;
-            isAddOnMaterial?: boolean;
+            totalPrice: number;
+            optionValues: components["schemas"]["OptionValueResponseDto"][];
+            imageUrl: string | null;
+            isGift: boolean;
+            customerNote: string | null;
+            addOns: components["schemas"]["OrderItemAddOnResponseDto"][];
+            modifiers: string[];
+            isAddOnMaterial: boolean;
             /** Format: int32 */
-            addOnParentOrderItemId?: number | null;
-            receiptStatus?: components["schemas"]["OrderItemReceiptStatus"];
+            addOnParentOrderItemId: number | null;
+            receiptStatus: components["schemas"]["OrderItemReceiptStatus"];
             /** Format: date-time */
-            deliveredAt?: string | null;
+            deliveredAt: string | null;
             /** Format: date-time */
-            afterSalesDeadline?: string | null;
+            afterSalesDeadline: string | null;
             /** Format: int32 */
-            returnedQuantity?: number;
+            returnedQuantity: number;
         };
         OrderPaymentSummaryDto: {
-            paymentMethodCode?: string | null;
-            paymentMethodName?: string | null;
-            isOnline?: boolean;
-            status?: components["schemas"]["PaymentStatus"];
+            paymentMethodCode: string;
+            paymentMethodName: string;
+            isOnline: boolean;
+            status: components["schemas"]["PaymentStatus"];
             /** Format: double */
-            amount?: number;
+            amount: number;
             /** Format: date-time */
-            paidAt?: string | null;
+            paidAt: string | null;
         };
+        OrderPromotionEvaluateResultDto: {
+            /** Format: double */
+            originalAmount: number;
+            /** Format: double */
+            discountAmount: number;
+            /** Format: double */
+            finalAmount: number;
+            promotions: components["schemas"]["PromotionResultDto"][];
+        };
+        OrderReceivedDto: {
+            /** Format: int32 */
+            orderId: number;
+            orderFulfillmentStatus: components["schemas"]["OrderFulfillmentStatus"];
+        };
+        OrderReconcileDto: {
+            /** Format: int32 */
+            orderId: number;
+            cancelled: boolean;
+            unresolved: components["schemas"]["PaymentReconciliationItemDto"];
+        };
+        OrderResponseDto: {
+            /** Format: int32 */
+            orderID: number;
+            orderFulfillmentStatus: components["schemas"]["OrderFulfillmentStatus"];
+            paymentState: components["schemas"]["PaymentStatus"];
+            salesChannel: components["schemas"]["SalesChannel"];
+            /** Format: int32 */
+            storeId: number | null;
+            warehouseName: string;
+            /** Format: double */
+            subTotal: number;
+            /** Format: double */
+            shippingFee: number;
+            shippingInsuranceSelected: boolean;
+            /** Format: double */
+            discountAmount: number;
+            /** Format: double */
+            totalAmount: number;
+            /** Format: int32 */
+            loyaltyPointsUsed: number;
+            /** Format: double */
+            loyaltyDiscountAmount: number;
+            /** Format: double */
+            codFeeAmount: number;
+            /** Format: double */
+            addOnAmount: number;
+            receiverName: string;
+            receiverPhone: string;
+            shippingAddress: string;
+            customerNote: string | null;
+            orderItems: components["schemas"]["OrderItemResponseDto"][];
+            currency: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            paymentExpiresAt: string | null;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /** Format: date-time */
+            customerReceivedAt: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+        };
+        OrderResponseDtoPagedResult: {
+            items: components["schemas"]["OrderResponseDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        OrderReturnStatus: 0 | 1 | 2 | 3;
         OrderShipmentSummaryDto: {
             /** Format: int32 */
-            shipmentId?: number;
+            shipmentId: number;
             /** Format: int32 */
-            warehouseId?: number;
-            warehouseName?: string | null;
-            status?: components["schemas"]["OrderWarehouseShipmentStatus"];
-            shippingMethodName?: string | null;
-            carrier?: string | null;
-            trackingCode?: string | null;
+            warehouseId: number;
+            warehouseName: string | null;
+            status: components["schemas"]["OrderWarehouseShipmentStatus"];
+            shippingMethodName: string | null;
+            carrier: string | null;
+            trackingCode: string | null;
             /** Format: date-time */
-            labelPurchasedAt?: string | null;
+            labelPurchasedAt: string | null;
             /** Format: int32 */
-            parcelCount?: number;
+            parcelCount: number;
+        };
+        OrderWarehouse: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderId: number;
+            order: components["schemas"]["Order"];
+            /** Format: int32 */
+            warehouseId: number;
+            warehouse: components["schemas"]["Warehouse"];
+            /** Format: int32 */
+            totalQuantity: number;
+            status: components["schemas"]["OrderWarehouseStatus"];
+            /** Format: double */
+            checkoutShippingCost: number;
+            /** Format: double */
+            actualShippingCost: number;
+            /** Format: int32 */
+            shipmentCount: number;
+            /** Format: int32 */
+            parcelCount: number;
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt: string | null;
+            items: components["schemas"]["OrderWarehouseItem"][];
+            shipments: components["schemas"]["OrderWarehouseShipment"][];
+        };
+        OrderWarehouseItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderWarehouseId: number;
+            orderWarehouse: components["schemas"]["OrderWarehouse"];
+            /** Format: int32 */
+            orderItemId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            orderItem: components["schemas"]["OrderItem"];
+            /** Format: int32 */
+            checkoutShippingDataId: number;
+            checkoutShippingData: components["schemas"]["CheckoutShippingData"];
+            /** Format: double */
+            checkoutShippingRatePerUnit: number;
+            /** Format: double */
+            checkoutShippingFee: number;
+            /** Format: double */
+            checkoutShippingDiscount: number;
+            checkoutShippingType: components["schemas"]["ShippingMethodType"];
+            /** Format: int32 */
+            quantity: number;
+            type: components["schemas"]["OrderWarehouseItemType"];
+            /** Format: int32 */
+            parentOrderWarehouseItemId: number | null;
+            parentOrderWarehouseItem: components["schemas"]["OrderWarehouseItem"];
+        };
+        OrderWarehouseItemDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderItemId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            /** Format: int32 */
+            quantity: number;
+            type: components["schemas"]["OrderWarehouseItemType"];
+            /** Format: int32 */
+            parentOrderWarehouseItemId: number | null;
+            customerNote: string | null;
+            addOns: components["schemas"]["PackingAddOnDto"][];
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        OrderWarehouseItemType: 0 | 1 | 2;
+        OrderWarehouseShipment: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderWarehouseId: number;
+            /** Format: int32 */
+            shipmentNumber: number;
+            shippingType: components["schemas"]["ShippingType"];
+            status: components["schemas"]["OrderWarehouseShipmentStatus"];
+            /** Format: double */
+            checkoutShippingCost: number;
+            /** Format: double */
+            checkoutShippingRate: number | null;
+            /** Format: double */
+            checkoutOriginalShippingRate: number | null;
+            checkoutOriginalShippingCurrency: string | null;
+            /** Format: double */
+            checkoutExchangeRate: number | null;
+            checkoutExchangeRateSource: string | null;
+            /** Format: date-time */
+            checkoutExchangeRateEffectiveAt: string | null;
+            /** Format: int32 */
+            checkoutExchangeRateId: number | null;
+            checkoutShippingMethod: components["schemas"]["ShippingMethodType"];
+            checkoutShippingMethodName: string | null;
+            checkoutCarrier: string | null;
+            checkoutService: string | null;
+            /** Format: int32 */
+            checkoutDeliveryDays: number | null;
+            checkoutShippingCurrency: string | null;
+            checkoutDeliveryDateGuaranteed: boolean | null;
+            selectedShippingMethod: components["schemas"]["ShippingMethodType"];
+            selectedCarrier: string | null;
+            /** Format: double */
+            actualShippingRate: number | null;
+            actualShippingCurrency: string | null;
+            /** Format: int32 */
+            actualDeliveryDays: number | null;
+            actualDeliveryDateGuaranteed: boolean | null;
+            /** Format: date-time */
+            rateSelectedAt: string | null;
+            fulfillmentShippingMethodName: string | null;
+            labelPurchaseStatus: components["schemas"]["LabelPurchaseStatus"];
+            shippingProviderCode: string | null;
+            /** Format: int32 */
+            aftersaleId: number | null;
+            aftersale: components["schemas"]["AfterSales"];
+            afterSalePurpose: components["schemas"]["AfterSaleShipmentPurpose"];
+            shipmentPackingStatus: components["schemas"]["ShipmentPackingStatus"];
+            carrier: string | null;
+            service: string | null;
+            trackingCode: string | null;
+            labelUrl: string | null;
+            /** Format: date-time */
+            labelPurchasedAt: string | null;
+            /** Format: date-time */
+            pickupDelayAlertedAt: string | null;
+            /** Format: date-time */
+            failedDeliveryRemindedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            isManuallyAdjusted: boolean;
+            /** Format: int32 */
+            sourceEstimateShipmentId: number | null;
+            sourceEstimateShipment: components["schemas"]["EstimatedShipment"];
+            orderWarehouse: components["schemas"]["OrderWarehouse"];
+            parcels: components["schemas"]["Parcel"][];
+            providerMappings: components["schemas"]["OrderWarehouseShipmentProvider"][];
+        };
+        OrderWarehouseShipmentParcelProvider: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderWarehouseShipmentProviderId: number;
+            /** Format: int32 */
+            orderWarehouseShipmentParcelId: number;
+            externalShipmentId: string;
+            externalRateId: string | null;
+            /** Format: double */
+            actualRate: number | null;
+            currency: string | null;
+            carrier: string | null;
+            service: string | null;
+            trackingNumber: string | null;
+            trackingUrl: string | null;
+            labelUrl: string | null;
+            orderWarehouseShipmentProvider: components["schemas"]["OrderWarehouseShipmentProvider"];
+            parcel: components["schemas"]["Parcel"];
+        };
+        OrderWarehouseShipmentProvider: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderWarehouseShipmentId: number;
+            orderWarehouseShipment: components["schemas"]["OrderWarehouseShipment"];
+            provider: string;
+            externalOrderId: string | null;
+            parcels: components["schemas"]["OrderWarehouseShipmentParcelProvider"][];
         };
         /**
          * Format: int32
@@ -22634,6 +26576,10 @@ export interface components {
          * @enum {integer}
          */
         OrderWarehouseStatus: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+        OtpSentDto: {
+            /** Format: date-time */
+            expiresAt: string;
+        };
         OversizedLimitsDto: {
             /** Format: double */
             oversizedMaxWeight?: number;
@@ -22646,50 +26592,213 @@ export interface components {
             /** Format: double */
             oversizedMaxDimensionSum?: number;
         };
+        PackagingResponseDto: {
+            /** Format: int32 */
+            packagingId: number;
+            /** Format: int32 */
+            productId: number | null;
+            /** Format: int32 */
+            productVariantId: number | null;
+            /** Format: double */
+            weight: number;
+            /** Format: double */
+            width: number;
+            /** Format: double */
+            length: number;
+            /** Format: double */
+            height: number;
+            imageUrl: string | null;
+            description: string | null;
+        };
         PackagingSnapshot: {
             /** Format: int32 */
-            packagingSpecId?: number;
+            packagingSpecId: number;
             /** Format: double */
-            weight?: number;
+            weight: number;
             /** Format: double */
-            length?: number;
+            length: number;
             /** Format: double */
-            width?: number;
+            width: number;
             /** Format: double */
-            height?: number;
+            height: number;
         };
+        PackagingSpec: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            productId: number | null;
+            product: components["schemas"]["Product"];
+            /** Format: int32 */
+            productVariantId: number | null;
+            productVariant: components["schemas"]["ProductVariants"];
+            /** Format: double */
+            weight: number;
+            /** Format: double */
+            width: number;
+            /** Format: double */
+            length: number;
+            /** Format: double */
+            height: number;
+            isActive: boolean;
+            /** Format: int32 */
+            quantity: number;
+            imageUrl: string | null;
+            publicId: string | null;
+            description: string | null;
+            /** Format: int32 */
+            maxUnitsPerParcel: number | null;
+        };
+        PackingAddOnDto: {
+            name: string;
+            choiceLabel: string | null;
+            text: string | null;
+            /** Format: int32 */
+            chargeQuantity: number;
+            isPersonalised: boolean;
+        };
+        PackingDetailDto: {
+            /** Format: int32 */
+            orderWarehouseId: number;
+            /** Format: int32 */
+            orderId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseName: string;
+            /** Format: int32 */
+            totalQuantity: number;
+            /** Format: double */
+            checkoutShippingCost: number;
+            /** Format: double */
+            actualShippingCost: number;
+            /** Format: int32 */
+            shipmentCount: number;
+            /** Format: int32 */
+            parcelCount: number;
+            note: string | null;
+            customerNote: string | null;
+            status: components["schemas"]["OrderWarehouseStatus"];
+            allocatedItems: components["schemas"]["OrderWarehouseItemDto"][];
+            packedItems: components["schemas"]["PackingItemDto"][];
+            remainingItems: components["schemas"]["OrderWarehouseItemDto"][];
+            shipments: components["schemas"]["ShipmentSummaryDto"][];
+        };
+        PackingItemDto: {
+            /** Format: int32 */
+            productId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            sku: string;
+            productName: string;
+            imageUrl: string | null;
+            optionValues: components["schemas"]["OptionValueDto"][];
+            /** Format: double */
+            promotionUnitPrice: number;
+            /** Format: int32 */
+            allocatedQuantity: number;
+            /** Format: int32 */
+            packedQuantity: number;
+            /** Format: int32 */
+            remainingQuantity: number;
+            shippingPreference: string;
+            customerNote: string | null;
+            addOns: components["schemas"]["PackingAddOnDto"][];
+            autoPromotions: components["schemas"]["PromotionSnapshotDto"][];
+            userAppliedPromotions: components["schemas"]["PromotionSnapshotDto"][];
+            gifts: components["schemas"]["GiftSnapshotDto"][];
+        };
+        Parcel: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderWarehouseShipmentId: number;
+            orderWarehouseShipment: components["schemas"]["OrderWarehouseShipment"];
+            parcelEstimationStatus: components["schemas"]["ParcelEstimateStatus"];
+            message: string | null;
+            /** Format: double */
+            parcelWidth: number;
+            /** Format: double */
+            parcelLength: number;
+            /** Format: double */
+            parcelWeight: number;
+            /** Format: double */
+            parcelHeight: number;
+            isOverSized: boolean;
+            isManuallyAdjusted: boolean;
+            status: components["schemas"]["ParcelStatus"];
+            /** Format: double */
+            codAmount: number | null;
+            /** Format: date-time */
+            codCollectedAt: string | null;
+            /** Format: date-time */
+            codTransferredAt: string | null;
+            /** Format: double */
+            codTransferredAmount: number | null;
+            codReviewReason: string | null;
+            /** Format: date-time */
+            codNextCheckAt: string | null;
+            /** Format: int32 */
+            codConfirmedByUserId: number | null;
+            codConfirmNote: string | null;
+            parcelItems: components["schemas"]["ParcelItem"][];
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ParcelClassification: 0 | 1;
         ParcelDto: {
             /** Format: int32 */
-            parcelId?: number;
+            parcelId: number;
             /** Format: int32 */
-            parcelNumber?: number;
-            calculatedSpec?: components["schemas"]["ParcelSpecDto"];
-            finalSpec?: components["schemas"]["ParcelSpecDto"];
-            isManuallyAdjusted?: boolean;
-            isOversized?: boolean;
+            parcelNumber: number;
+            calculatedSpec: components["schemas"]["ParcelSpecDto"];
+            finalSpec: components["schemas"]["ParcelSpecDto"];
+            isManuallyAdjusted: boolean;
+            isOversized: boolean;
             /** Format: double */
-            currentShippingRate?: number | null;
-            currency?: string | null;
+            currentShippingRate: number | null;
+            currency: string | null;
             /** Format: int32 */
-            totalItemQuantity?: number;
-            scanComplete?: boolean;
+            totalItemQuantity: number;
+            scanComplete: boolean;
             /** Format: double */
-            codAmount?: number | null;
-            warnings?: components["schemas"]["ParcelWarningDto"][] | null;
-            items?: components["schemas"]["ParcelItemDto"][] | null;
+            codAmount: number | null;
+            warnings: components["schemas"]["ParcelWarningDto"][];
+            items: components["schemas"]["ParcelItemDto"][];
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ParcelEstimateStatus: 0 | 1 | 2 | 3;
+        ParcelItem: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderItemId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            productVariant: components["schemas"]["ProductVariants"];
+            /** Format: int32 */
+            orderWarehouseItemId: number;
+            orderWarehouseItem: components["schemas"]["OrderWarehouseItem"];
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            scannedQuantity: number;
         };
         ParcelItemDto: {
             /** Format: int32 */
-            orderItemId?: number;
+            orderItemId: number;
             /** Format: int32 */
-            productVariantId?: number;
+            productVariantId: number;
             /** Format: int32 */
-            quantity?: number;
+            quantity: number;
             /** Format: int32 */
-            scannedQuantity?: number;
-            barcode?: string | null;
-            sku?: string | null;
-            productName?: string | null;
+            scannedQuantity: number;
+            barcode: string | null;
+            sku: string | null;
+            productName: string | null;
         };
         ParcelLimitsDto: {
             /** Format: double */
@@ -22705,20 +26814,97 @@ export interface components {
         };
         ParcelSpecDto: {
             /** Format: double */
-            totalWeight?: number;
+            totalWeight: number;
             /** Format: double */
-            height?: number;
+            height: number;
             /** Format: double */
-            width?: number;
+            width: number;
             /** Format: double */
-            length?: number;
+            length: number;
             /** Format: double */
-            declaredValue?: number | null;
+            declaredValue: number | null;
         };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ParcelStatus: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
         ParcelWarningDto: {
-            code?: string | null;
-            message?: string | null;
-            severity?: string | null;
+            code: string;
+            message: string;
+            severity: string;
+        };
+        PartnerDto: {
+            code: string;
+            name: string;
+            partnerType: components["schemas"]["PartnerType"];
+            taxCode: string | null;
+            contactName: string | null;
+            phone: string | null;
+            /** Format: email */
+            email: string | null;
+            address: string | null;
+            /** Format: int32 */
+            paymentTermsDays: number | null;
+            bankAccount: string | null;
+            note: string | null;
+            /** Format: int32 */
+            partnerId: number;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PartnerDtoPagedResult: {
+            items: components["schemas"]["PartnerDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
+        PartnerPayableLineDto: {
+            /** Format: int32 */
+            purchaseOrderId: number;
+            code: string;
+            status: components["schemas"]["PurchaseOrderStatus"];
+            /** Format: double */
+            amountDue: number;
+            /** Format: double */
+            receivedValue: number;
+            /** Format: double */
+            amountPaid: number;
+            /** Format: double */
+            payableBalance: number;
+            paymentState: components["schemas"]["PartnerPaymentState"];
+        };
+        PartnerPayablesDto: {
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            currency: string;
+            /** Format: double */
+            totalPayable: number;
+            purchaseOrders: components["schemas"]["PartnerPayableLineDto"][];
+        };
+        PartnerPaymentDto: {
+            /** Format: int32 */
+            paymentId: number;
+            kind: components["schemas"]["PartnerPaymentKind"];
+            /** Format: double */
+            amount: number;
+            /** Format: date-time */
+            paidAt: string;
+            method: string | null;
+            reference: string | null;
+            note: string | null;
+            /** Format: int32 */
+            createdByUserId: number;
+            /** Format: date-time */
+            voidedAt: string | null;
+            voidReason: string | null;
         };
         PartnerPaymentInputDto: {
             kind?: components["schemas"]["PartnerPaymentKind"];
@@ -22739,6 +26925,11 @@ export interface components {
          * Format: int32
          * @enum {integer}
          */
+        PartnerPaymentState: 0 | 1 | 2 | 3 | 4;
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
         PartnerType: 1 | 2;
         PartnerUpsertDto: {
             code: string;
@@ -22755,6 +26946,147 @@ export interface components {
             bankAccount?: string | null;
             note?: string | null;
         };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        PaymentManualOutcome: 0 | 1;
+        PaymentManualResolutionDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            paymentId: number;
+            outcome: components["schemas"]["PaymentManualOutcome"];
+            /** Format: int32 */
+            transactionId: number | null;
+            providerTransactionNo: string | null;
+            /** Format: double */
+            amount: number | null;
+            reason: string;
+            statusBefore: components["schemas"]["PaymentStatus"];
+            statusAfter: components["schemas"]["PaymentStatus"];
+            actorName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PaymentMethodAdminDto: {
+            /** Format: int32 */
+            paymentMethodId: number;
+            name: string;
+            code: string;
+            type: components["schemas"]["PaymentMethodType"];
+            isActive: boolean;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        PaymentMethodType: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        PaymentPurpose: 0 | 1 | 2 | 3 | 4 | 5;
+        PaymentReconciliationItemDto: {
+            /** Format: int32 */
+            orderId: number;
+            /** Format: int32 */
+            paymentId: number;
+            /** Format: int32 */
+            afterSaleId: number | null;
+            purpose: components["schemas"]["PaymentPurpose"];
+            providerCode: string | null;
+            /** Format: double */
+            amount: number;
+            /** Format: date-time */
+            paymentExpiresAt: string | null;
+            /** Format: int32 */
+            reconcileAttempts: number;
+            lastReconcileResult: string | null;
+            /** Format: date-time */
+            nextReconcileAt: string | null;
+            /** Format: date-time */
+            reconcileReviewRequiredAt: string | null;
+            pendingTransactionIds: number[];
+        };
+        PaymentRefundDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            paymentId: number;
+            /** Format: int32 */
+            orderId: number;
+            /** Format: int32 */
+            paymentTransactionId: number | null;
+            /** Format: int32 */
+            afterSaleId: number | null;
+            /** Format: int32 */
+            orderItemId: number | null;
+            /** Format: int32 */
+            refundedQuantity: number | null;
+            /** Format: double */
+            amount: number;
+            /** Format: double */
+            productAmount: number;
+            /** Format: double */
+            shippingAmount: number;
+            /** Format: double */
+            otherAmount: number;
+            currency: string;
+            reason: components["schemas"]["PaymentRefundReason"];
+            status: components["schemas"]["PaymentRefundStatus"];
+            providerReference: string | null;
+            note: string | null;
+            failureReason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            approvedAt: string | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            providerAcceptedAt: string | null;
+            /** Format: date-time */
+            failedAt: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            /** Format: int32 */
+            completedByUserId: number | null;
+            providerCode: string | null;
+            providerRequestId: string | null;
+            /** Format: int32 */
+            sourceTransactionId: number | null;
+            /** Format: int32 */
+            providerCheckAttempts: number;
+            /** Format: date-time */
+            nextProviderCheckAt: string | null;
+            recipientBankName: string | null;
+            recipientAccountNumber: string | null;
+            recipientAccountName: string | null;
+            /** Format: date-time */
+            payoutBlockedAt: string | null;
+            payoutBlockedReason: string | null;
+            lastProviderResult: string | null;
+            /** Format: date-time */
+            reviewRequiredAt: string | null;
+        };
+        PaymentRefundEventDto: {
+            /** Format: int32 */
+            id: number;
+            fromStatus: components["schemas"]["PaymentRefundStatus"];
+            toStatus: components["schemas"]["PaymentRefundStatus"];
+            /** Format: double */
+            amount: number;
+            currency: string;
+            providerReference: string | null;
+            note: string | null;
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            recordedAt: string;
+            /** Format: int32 */
+            actorUserId: number | null;
+        };
         PaymentRefundNoteDto: {
             note?: string | null;
         };
@@ -22768,11 +27100,59 @@ export interface components {
          * @enum {integer}
          */
         PaymentRefundStatus: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+        PaymentResultDto: {
+            /** Format: int32 */
+            paymentId: number;
+            /** Format: int32 */
+            paymentMethodId: number;
+            paymentMethodName: string;
+            providerTransactionId: string | null;
+            paymentStatus: components["schemas"]["PaymentStatus"];
+            /** Format: int32 */
+            orderId: number;
+            /** Format: double */
+            amount: number;
+            /** Format: date-time */
+            paidAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PaymentResultDtoPagedResult: {
+            items: components["schemas"]["PaymentResultDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         PaymentStatus: 0 | 1 | 2 | 3 | 4 | 5;
+        PaymentTransactionResultDto: {
+            /** Format: int32 */
+            paymentTransactionId: number;
+            /** Format: int32 */
+            paymentId: number;
+            /** Format: int32 */
+            orderId: number;
+            paymentStatus: components["schemas"]["PaymentStatus"];
+            /** Format: int32 */
+            paymentMethodId: number;
+            paymentMethodName: string;
+            /** Format: double */
+            amount: number;
+            providerTransactionId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PaymentUrlDto: {
+            paymentUrl: string;
+        };
         PhoneLoginDto: {
             phone?: string | null;
             code?: string | null;
@@ -22782,30 +27162,39 @@ export interface components {
         };
         PickupStoreSnapshot: {
             /** Format: int32 */
-            storeId?: number;
-            code?: string | null;
-            name?: string | null;
-            address?: string | null;
-            phone?: string | null;
-            openingHours?: string | null;
+            storeId: number;
+            code: string;
+            name: string;
+            address: string;
+            phone: string | null;
+            openingHours: string | null;
             /** Format: int32 */
-            warehouseId?: number;
+            warehouseId: number;
             /** Format: int32 */
-            countryId?: number;
-            countryName?: string | null;
-            addressDetail?: string | null;
-            provinceName?: string | null;
-            wardName?: string | null;
-            city?: string | null;
-            stateProvince?: string | null;
-            postalCode?: string | null;
+            countryId: number;
+            countryName: string | null;
+            addressDetail: string;
+            provinceName: string | null;
+            wardName: string | null;
+            city: string | null;
+            stateProvince: string | null;
+            postalCode: string | null;
             /** Format: double */
-            latitude?: number | null;
+            latitude: number | null;
             /** Format: double */
-            longitude?: number | null;
+            longitude: number | null;
         };
         PlaceOrderRequestDto: {
-            checkoutSessionId?: string | null;
+            checkoutSessionId?: string;
+        };
+        PlaceOrderResultDto: {
+            /** Format: int32 */
+            orderId: number;
+            /** Format: double */
+            totalAmount: number;
+            paymentMethodCode: string;
+            paymentUrl: string | null;
+            notes: string[];
         };
         PreviewAddressDto: {
             /** Format: int32 */
@@ -22837,6 +27226,46 @@ export interface components {
             /** Format: int32 */
             quantity?: number;
         };
+        Product: {
+            /** Format: int32 */
+            id: number;
+            productName: string;
+            description: string;
+            /** Format: int32 */
+            categoryID: number;
+            /** Format: int32 */
+            taxCategoryId: number | null;
+            category: components["schemas"]["Category"];
+            /** Format: int32 */
+            brandId: number | null;
+            brand: components["schemas"]["Brand"];
+            isActive: boolean;
+            productType: components["schemas"]["ProductType"];
+            stockTracking: components["schemas"]["ProductStockTracking"];
+            changeOfMindReturnable: boolean;
+            packagingSpec: components["schemas"]["PackagingSpec"];
+            productVariants: components["schemas"]["ProductVariants"][];
+            productImages: components["schemas"]["ProductImage"][];
+            productAttributes: components["schemas"]["ProductAttribute"][];
+            productTags: components["schemas"]["ProductTag"][];
+        };
+        ProductAddOnChoiceDto: {
+            /** Format: int32 */
+            choiceId: number;
+            label: string;
+            /** Format: double */
+            price: number;
+            isActive: boolean;
+            /** Format: int32 */
+            sortOrder: number;
+        };
+        ProductAddOnChoiceOptionDto: {
+            /** Format: int32 */
+            choiceId: number;
+            label: string;
+            /** Format: double */
+            price: number;
+        };
         ProductAddOnChoiceUpsertDto: {
             /** Format: int32 */
             choiceId?: number | null;
@@ -22846,6 +27275,67 @@ export interface components {
             isActive?: boolean;
             /** Format: int32 */
             sortOrder?: number | null;
+        };
+        ProductAddOnDto: {
+            /** Format: int32 */
+            addOnId: number;
+            /** Format: int32 */
+            productId: number | null;
+            productName: string | null;
+            /** Format: int32 */
+            categoryId: number | null;
+            name: string;
+            description: string | null;
+            /** Format: double */
+            price: number;
+            inputType: components["schemas"]["AddOnInputType"];
+            /** Format: int32 */
+            maxTextLength: number | null;
+            pricingBasis: components["schemas"]["AddOnPricingBasis"];
+            isRefundable: boolean;
+            isPersonalised: boolean;
+            /** Format: int32 */
+            materialVariantId: number | null;
+            materialSku: string | null;
+            /** Format: int32 */
+            materialQuantity: number;
+            packagingEffect: components["schemas"]["AddOnPackagingEffect"];
+            /** Format: double */
+            packagingWeight: number;
+            /** Format: double */
+            packagingLength: number;
+            /** Format: double */
+            packagingWidth: number;
+            /** Format: double */
+            packagingHeight: number;
+            /** Format: int32 */
+            maxUnitsPerParcel: number | null;
+            isActive: boolean;
+            /** Format: int32 */
+            sortOrder: number;
+            choices: components["schemas"]["ProductAddOnChoiceDto"][];
+        };
+        ProductAddOnExclusionDto: {
+            /** Format: int32 */
+            addOnId: number;
+            name: string;
+        };
+        ProductAddOnOptionDto: {
+            /** Format: int32 */
+            addOnId: number;
+            name: string;
+            description: string | null;
+            /** Format: double */
+            price: number;
+            inputType: components["schemas"]["AddOnInputType"];
+            /** Format: int32 */
+            maxTextLength: number | null;
+            pricingBasis: components["schemas"]["AddOnPricingBasis"];
+            isRefundable: boolean;
+            isPersonalised: boolean;
+            packagingEffect: components["schemas"]["AddOnPackagingEffect"];
+            available: boolean;
+            choices: components["schemas"]["ProductAddOnChoiceOptionDto"][];
         };
         ProductAddOnUpsertDto: {
             /** Format: int32 */
@@ -22880,23 +27370,237 @@ export interface components {
             isActive?: boolean;
             /** Format: int32 */
             sortOrder?: number | null;
-            choices?: components["schemas"]["ProductAddOnChoiceUpsertDto"][] | null;
+            choices?: components["schemas"]["ProductAddOnChoiceUpsertDto"][];
+        };
+        ProductAttribute: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            /** Format: int32 */
+            productId: number;
+            product: components["schemas"]["Product"];
+            /** Format: int32 */
+            attributeId: number;
+            attribute: components["schemas"]["Attribute"];
+            valueString: string | null;
+            /** Format: double */
+            valueDecimal: number | null;
+            valueBool: boolean | null;
+            /** Format: int32 */
+            valueInt: number | null;
+        };
+        ProductAttributeResponseDto: {
+            /** Format: int32 */
+            productAttributeId: number;
+            /** Format: int32 */
+            productId: number;
+            /** Format: int32 */
+            attributeId: number;
+            attributeName: string;
+            unit: string | null;
+            dataType: components["schemas"]["AttributeDataType"];
+            valueString: string | null;
+            /** Format: double */
+            valueDecimal: number | null;
+            valueBool: boolean | null;
+            /** Format: int32 */
+            valueInt: number | null;
+            displayValue: string;
+        };
+        ProductImage: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            productID: number;
+            product: components["schemas"]["Product"];
+            /** Format: int32 */
+            productVariantID: number | null;
+            productVariants: components["schemas"]["ProductVariants"];
+            imageUrl: string;
+            publicId: string | null;
+            isPrimary: boolean;
+            /** Format: int32 */
+            displayOrder: number;
+        };
+        ProductImageDto: {
+            /** Format: int32 */
+            productImageId: number;
+            /** Format: int32 */
+            productVariantId: number | null;
+            url: string;
+            publicId: string;
+            isPrimary: boolean;
+            /** Format: int32 */
+            displayOrder: number;
         };
         ProductOfferDto: {
             /** Format: int32 */
-            productId?: number;
-            offers?: components["schemas"]["OfferDto"][] | null;
+            productId: number;
+            offers: components["schemas"]["OfferDto"][];
+        };
+        ProductOptionResponseDto: {
+            /** Format: int32 */
+            productOptionID: number;
+            /** Format: int32 */
+            productID: number;
+            name: string;
+            /** Format: int32 */
+            sortOrder: number;
+            /** Format: int32 */
+            templateId: number | null;
+            values: components["schemas"]["OptionValueResponseDto"][];
+        };
+        ProductOptions: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            productID: number;
+            product: components["schemas"]["Product"];
+            optionName: string;
+            /** Format: int32 */
+            sortOrder: number;
+            /** Format: int32 */
+            optionTemplateId: number | null;
+            optionValues: components["schemas"]["OptionValue"][];
+        };
+        ProductResponseDto: {
+            /** Format: int32 */
+            productID: number;
+            primaryImageUrl: string | null;
+            /** Format: double */
+            maxPrice: number;
+            /** Format: double */
+            minPrice: number;
+            productName: string;
+            /** Format: int32 */
+            categoryID: number;
+            /** Format: int32 */
+            brandId: number | null;
+            description: string;
+            /** Format: int32 */
+            soldQuantity: number;
+            onStock: boolean;
+            isActive: boolean;
+            productType: components["schemas"]["ProductType"];
+            stockTracking: components["schemas"]["ProductStockTracking"];
+            changeOfMindReturnable: boolean;
+            /** Format: int32 */
+            defaultVariantId: number | null;
+            attributes: components["schemas"]["ProductAttributeResponseDto"][] | null;
+        };
+        ProductResponseDtoPagedResult: {
+            items: components["schemas"]["ProductResponseDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
         };
         /**
          * Format: int32
          * @enum {integer}
          */
         ProductStockTracking: 0 | 1 | 2;
+        ProductTag: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            productId: number;
+            product: components["schemas"]["Product"];
+            /** Format: int32 */
+            tagId: number;
+            tag: components["schemas"]["Tag"];
+        };
+        ProductTagResponseDto: {
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            /** Format: double */
+            productMinPrice: number;
+            /** Format: double */
+            productMaxPrice: number;
+            productDescription: string;
+            primaryImage: string | null;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         ProductType: 0 | 1 | 2;
+        ProductVariantSpecificationResponseDto: {
+            /** Format: int32 */
+            productVariantAttributeId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            /** Format: int32 */
+            attributeId: number;
+            attributeName: string;
+            unit: string | null;
+            dataType: components["schemas"]["AttributeDataType"];
+            valueString: string | null;
+            /** Format: double */
+            valueDecimal: number | null;
+            valueBool: boolean | null;
+            /** Format: int32 */
+            valueInt: number | null;
+            displayValue: string;
+        };
+        ProductVariantValue: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            productVariantID: number;
+            productVariant: components["schemas"]["ProductVariants"];
+            /** Format: int32 */
+            optionValueID: number;
+            optionValue: components["schemas"]["OptionValue"];
+        };
+        ProductVariants: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            productID: number;
+            product: components["schemas"]["Product"];
+            sku: string;
+            barcode: string | null;
+            /** Format: double */
+            price: number;
+            /** Format: int32 */
+            soldQuantity: number;
+            isRequiredSeparateParcel: boolean;
+            isActive: boolean;
+            packagingSpec: components["schemas"]["PackagingSpec"];
+            productVariantValues: components["schemas"]["ProductVariantValue"][];
+            productImages: components["schemas"]["ProductImage"][];
+            stock: components["schemas"]["Stock"][];
+        };
+        ProductionRecipeDto: {
+            /** Format: int32 */
+            outputVariantId: number;
+            sku: string;
+            name: string;
+            /** Format: int32 */
+            batchYield: number;
+            /** Format: int32 */
+            version: number;
+            /** Format: date-time */
+            updatedAt: string;
+            lines: components["schemas"]["ProductionRecipeLineDto"][];
+        };
+        ProductionRecipeLineDto: {
+            /** Format: int32 */
+            inputVariantId: number;
+            sku: string;
+            name: string;
+            /** Format: int32 */
+            quantity: number;
+        };
         ProductionRecipeLineInputDto: {
             /** Format: int32 */
             inputVariantId?: number;
@@ -22908,13 +27612,77 @@ export interface components {
             batchYield?: number;
             /** Format: int32 */
             version?: number | null;
-            lines?: components["schemas"]["ProductionRecipeLineInputDto"][] | null;
+            lines?: components["schemas"]["ProductionRecipeLineInputDto"][];
+        };
+        ProfitReportDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            currency: string;
+            /** Format: double */
+            netRevenue: number;
+            /** Format: double */
+            costOfGoodsSold: number;
+            /** Format: double */
+            grossProfit: number;
+            /** Format: double */
+            grossMarginPercent: number | null;
+            /** Format: int32 */
+            unitsSold: number;
+            /** Format: int32 */
+            unitsReturnedToStock: number;
+            /** Format: int32 */
+            unitsSoldWithoutCost: number;
+            /** Format: double */
+            inventoryValue: number;
+            /** Format: int32 */
+            unitsInStockWithoutCost: number;
         };
         /**
          * Format: int32
          * @enum {integer}
          */
         PromotionChannels: 1 | 2 | 3;
+        PromotionDetailResponseDto: {
+            /** Format: int32 */
+            promotionId: number;
+            promotionCode: string;
+            promotionName: string;
+            description: string | null;
+            /** Format: int32 */
+            usageLimit: number | null;
+            logicalOperator: components["schemas"]["RuleLogicalOperator"];
+            /** Format: int32 */
+            priority: number;
+            isStackable: boolean;
+            channels: components["schemas"]["PromotionChannels"];
+            isActive: boolean;
+            /** Format: int32 */
+            voucherCount: number;
+            /** Format: int32 */
+            voucherUsedCount: number;
+            /** Format: int32 */
+            couponCount: number;
+            /** Format: int32 */
+            couponUsedCount: number;
+            unlimitedTimeDays: boolean;
+            isUserAppliedPromotion: boolean;
+            needsActiveCode: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            vouchers: components["schemas"]["VoucherResponseDto"][];
+            coupons: components["schemas"]["CouponResponseDto"][];
+            promotionTargets: components["schemas"]["PromotionTargetResponseDto"][];
+            promotionRules: components["schemas"]["PromotionRuleResponseDto"][];
+            promotionRewards: components["schemas"]["PromotionRewardResponseDto"][];
+        };
         PromotionImplementation: {
             /** Format: int32 */
             voucherId?: number | null;
@@ -22922,77 +27690,228 @@ export interface components {
             couponId?: number | null;
             couponCode?: string | null;
         };
+        PromotionItemEvaluateResultDto: {
+            /** Format: int32 */
+            productVariantId: number;
+            /** Format: double */
+            originalAmount: number;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: double */
+            discountAmount: number;
+            /** Format: double */
+            finalAmount: number;
+            promotions: components["schemas"]["PromotionResultDto"][];
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         PromotionOperator: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+        PromotionResponseDto: {
+            /** Format: int32 */
+            promotionId: number;
+            promotionCode: string;
+            promotionName: string;
+            description: string | null;
+            /** Format: int32 */
+            usedCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            isActive: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** Format: int32 */
+            priority: number;
+            isStackable: boolean;
+            isUserAppliedPromotion: boolean;
+            needsActiveCode: boolean;
+            channels: components["schemas"]["PromotionChannels"];
+            /** Format: int32 */
+            usageLimit: number | null;
+        };
+        PromotionResponseDtoPagedResult: {
+            items: components["schemas"]["PromotionResponseDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
         PromotionResultDto: {
             /** Format: int32 */
-            promotionId?: number;
-            promotionName?: string | null;
+            promotionId: number;
+            promotionName: string;
             /** Format: double */
-            discountAmount?: number;
-            rewards?: components["schemas"]["PromotionRewardResultDto"][] | null;
+            discountAmount: number;
+            rewards: components["schemas"]["PromotionRewardResultDto"][];
+        };
+        PromotionRewardResponseDto: {
+            /** Format: int32 */
+            promotionRewardId: number;
+            promotionRewardTypes: components["schemas"]["PromotionRewardTypes"];
+            /** Format: double */
+            value: number | null;
+            /** Format: double */
+            maxDiscountAmount: number | null;
+            rewardApplicationScope: components["schemas"]["RewardApplicationScope"];
+            /** Format: int32 */
+            productVariantId: number | null;
+            /** Format: int32 */
+            productId: number | null;
+            productName: string | null;
+            /** Format: int32 */
+            productQuantity: number | null;
+            giftMode: components["schemas"]["GiftMode"];
+            giftRepeatPerMultiple: boolean;
         };
         PromotionRewardResultDto: {
             /** Format: int32 */
-            promotionRewardId?: number;
-            rewardType?: components["schemas"]["PromotionRewardTypes"];
+            promotionRewardId: number;
+            rewardType: components["schemas"]["PromotionRewardTypes"];
             /** Format: double */
-            discountAmount?: number;
-            shippingPromotion?: components["schemas"]["ShippingPromotion"];
-            gift?: components["schemas"]["RewardResultDto"];
+            discountAmount: number;
+            shippingPromotion: components["schemas"]["ShippingPromotion"];
+            gift: components["schemas"]["RewardResultDto"];
         };
         PromotionRewardSnapshotCache: {
             /** Format: int32 */
-            rewardId?: number;
-            type?: components["schemas"]["PromotionRewardTypes"];
+            rewardId: number;
+            type: components["schemas"]["PromotionRewardTypes"];
             /** Format: double */
-            value?: number;
+            value: number;
             /** Format: double */
-            maxDiscountAmount?: number | null;
-            scope?: components["schemas"]["RewardApplicationScope"];
+            maxDiscountAmount: number | null;
+            scope: components["schemas"]["RewardApplicationScope"];
             /** Format: int32 */
-            giftProductVariantId?: number | null;
+            giftProductVariantId: number | null;
         };
         /**
          * Format: int32
          * @enum {integer}
          */
         PromotionRewardTypes: 0 | 1 | 2 | 3 | 4 | 5;
+        PromotionRuleResponseDto: {
+            /** Format: int32 */
+            promotionRuleId: number;
+            promotionRuleType: components["schemas"]["PromotionRuleType"];
+            promotionOperator: components["schemas"]["PromotionOperator"];
+            value: string;
+        };
         PromotionRuleSnapshotCache: {
             /** Format: int32 */
-            ruleId?: number;
-            type?: components["schemas"]["PromotionRuleType"];
-            operator?: string | null;
+            ruleId: number;
+            type: components["schemas"]["PromotionRuleType"];
+            operator: string;
             /** Format: double */
-            value?: number | null;
-            stringValue?: string | null;
+            value: number | null;
+            stringValue: string | null;
         };
         /**
          * Format: int32
          * @enum {integer}
          */
         PromotionRuleType: 0 | 1 | 2 | 3;
+        PromotionSnapshotDto: {
+            /** Format: int32 */
+            promotionId: number;
+            promotionName: string;
+            target: unknown;
+            rule: unknown;
+            reward: unknown;
+        };
+        PromotionTargetResponseDto: {
+            /** Format: int32 */
+            promotionTargetId: number;
+            targetType: components["schemas"]["PromotionTargetType"];
+            /** Format: int32 */
+            productVariantId: number | null;
+            /** Format: int32 */
+            productId: number | null;
+            productName: string | null;
+            /** Format: int32 */
+            categoryId: number | null;
+            categoryName: string | null;
+            /** Format: int32 */
+            tagId: number | null;
+            tagName: string | null;
+        };
         PromotionTargetSnapshotCache: {
             /** Format: int32 */
-            targetId?: number;
-            type?: components["schemas"]["PromotionTargetType"];
+            targetId: number;
+            type: components["schemas"]["PromotionTargetType"];
             /** Format: int32 */
-            productId?: number | null;
+            productId: number | null;
             /** Format: int32 */
-            productVariantId?: number | null;
+            productVariantId: number | null;
             /** Format: int32 */
-            categoryId?: number | null;
+            categoryId: number | null;
             /** Format: int32 */
-            tagId?: number | null;
+            tagId: number | null;
         };
         /**
          * Format: int32
          * @enum {integer}
          */
         PromotionTargetType: 1 | 2 | 3 | 4;
+        Province: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            countryId: number;
+            countries: components["schemas"]["Countries"];
+            fullName: string;
+            wards: components["schemas"]["Ward"][];
+        };
+        PurchaseDocumentDto: {
+            /** Format: int32 */
+            documentId: number;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            /** Format: int32 */
+            purchaseOrderId: number | null;
+            purchaseOrderCode: string | null;
+            kind: components["schemas"]["PurchaseDocumentKind"];
+            series: string;
+            number: string | null;
+            /** Format: date-time */
+            issuedAt: string | null;
+            currency: string | null;
+            /** Format: double */
+            amountBeforeTax: number | null;
+            /** Format: double */
+            taxAmount: number | null;
+            note: string | null;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: int32 */
+            uploadedByUserId: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            voidedAt: string | null;
+            voidReason: string | null;
+            fileAvailable: boolean;
+        };
+        PurchaseDocumentDtoPagedResult: {
+            items: components["schemas"]["PurchaseDocumentDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
         PurchaseDocumentInfoDto: {
             /** Format: int32 */
             partnerId?: number | null;
@@ -23014,11 +27933,157 @@ export interface components {
          * @enum {integer}
          */
         PurchaseDocumentKind: 0 | 1 | 2 | 3 | 4;
+        PurchaseFundingReportDto: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: int32 */
+            warehouseId: number | null;
+            currency: string;
+            /** Format: int32 */
+            slipCount: number;
+            /** Format: double */
+            totalSpent: number;
+            /** Format: double */
+            fromDrawer: number;
+            /** Format: double */
+            byTransfer: number;
+            /** Format: double */
+            advanced: number;
+            /** Format: double */
+            advanceReimbursedFromDrawer: number;
+            /** Format: double */
+            advanceReimbursedByTransfer: number;
+            /** Format: double */
+            advanceConvertedToCapital: number;
+            /** Format: double */
+            advanceOutstanding: number;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         PurchaseKind: 0 | 1;
+        PurchaseOrderDispatchDto: {
+            /** Format: int32 */
+            dispatchId: number;
+            /** Format: int32 */
+            purchaseOrderId: number;
+            to: string;
+            subject: string;
+            /** Format: int32 */
+            purchaseOrderVersion: number;
+            status: components["schemas"]["PurchaseOrderDispatchStatus"];
+            error: string | null;
+            /** Format: int32 */
+            sentByUserId: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt: string | null;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        PurchaseOrderDispatchStatus: 0 | 1 | 2;
+        PurchaseOrderDto: {
+            /** Format: int32 */
+            purchaseOrderId: number;
+            code: string;
+            /** Format: int32 */
+            partnerId: number;
+            partnerName: string;
+            kind: components["schemas"]["PurchaseKind"];
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            replenishmentRequestId: number | null;
+            status: components["schemas"]["PurchaseOrderStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            issuedAt: string | null;
+            /** Format: date-time */
+            expectedAt: string | null;
+            currency: string;
+            paymentTerms: string | null;
+            note: string | null;
+            closeReason: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            /** Format: double */
+            subTotal: number | null;
+            /** Format: double */
+            discountTotal: number | null;
+            /** Format: double */
+            taxTotal: number | null;
+            /** Format: double */
+            otherCosts: number | null;
+            /** Format: double */
+            grandTotal: number | null;
+            hasPendingExcess: boolean;
+            lines: components["schemas"]["PurchaseOrderLineDto"][];
+            receipts: components["schemas"]["GoodsReceiptDto"][];
+            /** Format: double */
+            amountPaid: number | null;
+            /** Format: double */
+            receivedValue: number | null;
+            /** Format: double */
+            amountDue: number | null;
+            /** Format: double */
+            payableBalance: number | null;
+            paymentState: components["schemas"]["PartnerPaymentState"];
+            payments: components["schemas"]["PartnerPaymentDto"][];
+        };
+        PurchaseOrderDtoPagedResult: {
+            items: components["schemas"]["PurchaseOrderDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
+        PurchaseOrderLineDto: {
+            /** Format: int32 */
+            lineId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            sku: string;
+            barcode: string | null;
+            productName: string;
+            supplierSku: string | null;
+            description: string | null;
+            /** Format: int32 */
+            orderedQty: number;
+            /** Format: int32 */
+            receivedQty: number;
+            /** Format: int32 */
+            rejectedQty: number;
+            /** Format: int32 */
+            remainingQty: number;
+            /** Format: int32 */
+            purchaseUnitId: number | null;
+            purchaseUnitName: string | null;
+            /** Format: int32 */
+            purchaseUnitFactor: number | null;
+            /** Format: int32 */
+            purchaseQty: number | null;
+            /** Format: double */
+            purchaseUnitPrice: number | null;
+            /** Format: double */
+            unitPrice: number | null;
+            /** Format: double */
+            discountAmount: number | null;
+            /** Format: double */
+            taxRate: number | null;
+            /** Format: double */
+            lineTotal: number | null;
+        };
         PurchaseOrderLineInputDto: {
             /** Format: int32 */
             productVariantId?: number;
@@ -23056,12 +28121,104 @@ export interface components {
             note?: string | null;
             /** Format: double */
             otherCosts?: number;
-            lines?: components["schemas"]["PurchaseOrderLineInputDto"][] | null;
+            lines?: components["schemas"]["PurchaseOrderLineInputDto"][];
+        };
+        PurchaseUnitDto: {
+            /** Format: int32 */
+            purchaseUnitId: number;
+            name: string;
+            /** Format: int32 */
+            factor: number;
+            isActive: boolean;
         };
         PurchaseUnitUpsertDto: {
-            name?: string | null;
+            name?: string;
             /** Format: int32 */
             factor?: number;
+        };
+        PurchasedParcelRateDto: {
+            /** Format: int32 */
+            parcelId: number;
+            externalShipmentId: string;
+            externalRateId: string;
+            /** Format: double */
+            rate: number;
+            currency: string;
+            carrier: string;
+            service: string;
+            trackingNumber: string | null;
+            trackingUrl: string | null;
+            labelUrl: string | null;
+        };
+        PurchasedShippingRateDto: {
+            externalOrderId: string | null;
+            method: components["schemas"]["ShippingMethodType"];
+            service: string;
+            carrier: string;
+            /** Format: double */
+            rate: number;
+            currency: string;
+            /** Format: int32 */
+            deliveryDays: number | null;
+            deliveryDateGuaranteed: boolean;
+            parcels: components["schemas"]["PurchasedParcelRateDto"][];
+        };
+        QuickPurchaseDto: {
+            /** Format: int32 */
+            quickPurchaseId: number;
+            code: string;
+            /** Format: int32 */
+            warehouseId: number;
+            place: string | null;
+            note: string | null;
+            currency: string;
+            /** Format: double */
+            totalAmount: number;
+            status: components["schemas"]["QuickPurchaseStatus"];
+            /** Format: double */
+            reviewThreshold: number;
+            /** Format: int32 */
+            createdByUserId: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            reviewedByUserId: number | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            reviewNote: string | null;
+            lines: components["schemas"]["QuickPurchaseLineDto"][];
+            payments: components["schemas"]["QuickPurchasePaymentDto"][];
+        };
+        QuickPurchaseDtoPagedResult: {
+            items: components["schemas"]["QuickPurchaseDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
+        QuickPurchaseLineDto: {
+            /** Format: int32 */
+            lineId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            sku: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            purchaseUnitId: number | null;
+            purchaseUnitName: string | null;
+            /** Format: int32 */
+            purchaseUnitFactor: number | null;
+            /** Format: int32 */
+            purchaseQty: number | null;
+            /** Format: double */
+            amount: number;
+            /** Format: double */
+            unitCost: number;
         };
         QuickPurchaseLineInputDto: {
             /** Format: int32 */
@@ -23076,6 +28233,23 @@ export interface components {
             amount?: number;
             /** Format: date-time */
             expiresAt?: string | null;
+        };
+        QuickPurchasePaymentDto: {
+            /** Format: int32 */
+            paymentId: number;
+            source: components["schemas"]["QuickPurchasePaymentSource"];
+            /** Format: double */
+            amount: number;
+            /** Format: int32 */
+            shiftId: number | null;
+            /** Format: int32 */
+            cashMovementId: number | null;
+            reference: string | null;
+            /** Format: int32 */
+            advancerUserId: number | null;
+            advancerName: string | null;
+            /** Format: int32 */
+            expenseAdvanceId: number | null;
         };
         QuickPurchasePaymentInputDto: {
             source?: components["schemas"]["QuickPurchasePaymentSource"];
@@ -23098,8 +28272,40 @@ export interface components {
          * @enum {integer}
          */
         QuickPurchaseStatus: 0 | 1 | 2 | 3;
+        RankResponseDto: {
+            /** Format: int32 */
+            rankId: number;
+            rankName: string;
+            /** Format: int32 */
+            requiredPoints: number;
+            /** Format: int32 */
+            expirationDays: number | null;
+            isActive: boolean;
+        };
+        RatingResponseDto: {
+            /** Format: int32 */
+            ratingID: number;
+            /** Format: int32 */
+            productID: number;
+            /** Format: int32 */
+            score: number;
+            username: string;
+            avatarUrl: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
         ReasonDto: {
             reason: string;
+        };
+        ReasonOptionDto: {
+            /** Format: int32 */
+            code: number;
+            name: string;
+            label: string;
+            requiresNote: boolean;
+            outcome: string | null;
         };
         /**
          * Format: int32
@@ -23110,6 +28316,17 @@ export interface components {
             /** Format: int32 */
             reasonTemplateId?: number | null;
             reason?: string | null;
+        };
+        ReasonTemplateDto: {
+            /** Format: int32 */
+            reasonTemplateId: number;
+            purpose: components["schemas"]["ReasonPurpose"];
+            purposeLabel: string;
+            title: string;
+            text: string;
+            /** Format: int32 */
+            sortOrder: number;
+            isActive: boolean;
         };
         ReceiveInventoryDto: {
             /** Format: int32 */
@@ -23130,21 +28347,27 @@ export interface components {
             unitCost?: number | null;
         };
         RecordStocktakeCountsDto: {
-            lines?: components["schemas"]["StocktakeCountDto"][] | null;
+            lines?: components["schemas"]["StocktakeCountDto"][];
         };
         RefreshSessionRequestDto: {
-            refreshToken?: string | null;
+            refreshToken?: string;
         };
         RefundRecipientRequest: {
-            bankName?: string | null;
-            accountNumber?: string | null;
-            accountName?: string | null;
+            bankName?: string;
+            accountNumber?: string;
+            accountName?: string;
         };
         RegisterRequestDto: {
             username: string;
             password: string;
             /** Format: email */
-            email?: string | null;
+            email?: string;
+        };
+        RegisterResponseDto: {
+            /** Format: int32 */
+            id: number;
+            username: string;
+            email: string;
         };
         ReimburseExpenseAdvanceDto: {
             idempotencyKey: string;
@@ -23161,11 +28384,28 @@ export interface components {
             note?: string | null;
         };
         RejectStocktakeDto: {
-            note?: string | null;
+            note?: string;
         };
         RemoveCartItemRequest: {
-            selectedCartItemIds?: number[] | null;
-            implementations?: components["schemas"]["PromotionImplementation"][] | null;
+            selectedCartItemIds?: number[];
+            implementations?: components["schemas"]["PromotionImplementation"][];
+        };
+        ReorderPointDto: {
+            /** Format: int32 */
+            reorderPointId: number;
+            /** Format: int32 */
+            warehouseId: number | null;
+            /** Format: int32 */
+            productVariantId: number | null;
+            /** Format: int32 */
+            productId: number | null;
+            /** Format: int32 */
+            minQuantity: number;
+            /** Format: date-time */
+            updatedAt: string;
+            warehouseName: string | null;
+            productName: string | null;
+            sku: string | null;
         };
         ReorderPointUpsertDto: {
             /** Format: int32 */
@@ -23182,10 +28422,50 @@ export interface components {
             warehouseId?: number;
             reason?: components["schemas"]["ReplenishmentReason"];
             note?: string | null;
-            lines?: components["schemas"]["ReplenishmentLineInputDto"][] | null;
+            lines?: components["schemas"]["ReplenishmentLineInputDto"][];
         };
         ReplenishmentDecisionDto: {
             note?: string | null;
+        };
+        ReplenishmentDto: {
+            /** Format: int32 */
+            requestId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseName: string;
+            status: components["schemas"]["ReplenishmentStatus"];
+            reason: components["schemas"]["ReplenishmentReason"];
+            fulfillment: components["schemas"]["ReplenishmentFulfillment"];
+            note: string | null;
+            /** Format: int32 */
+            requestedByUserId: number;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionNote: string | null;
+            lines: components["schemas"]["ReplenishmentLineDto"][];
+            purchaseOrderIds: number[];
+            transferIds: number[];
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ReplenishmentFulfillment: 0 | 1 | 2;
+        ReplenishmentLineDto: {
+            /** Format: int32 */
+            productVariantId: number;
+            sku: string;
+            productName: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            receivedQuantity: number;
+            /** Format: int32 */
+            incomingQuantity: number;
+            /** Format: int32 */
+            currentAvailable: number;
         };
         ReplenishmentLineInputDto: {
             /** Format: int32 */
@@ -23203,6 +28483,60 @@ export interface components {
          * @enum {integer}
          */
         ReplenishmentStatus: 0 | 1 | 2 | 3 | 4;
+        ReplenishmentSuggestionDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            /** Format: int32 */
+            suggestedQuantity: number;
+            reason: components["schemas"]["ReplenishmentReason"];
+            detail: string;
+            sku: string;
+            productName: string;
+        };
+        ReportReasonTemplateResponseDto: {
+            /** Format: int32 */
+            reportReasonTemplateId: number;
+            /** Format: int32 */
+            reportTargetId: number;
+            reportTargetName: string;
+            reportTitle: string;
+            message: string;
+            isActive: boolean;
+            /** Format: int32 */
+            sortOrder: number;
+        };
+        ReportResponseDto: {
+            /** Format: int32 */
+            reportId: number;
+            targetType: components["schemas"]["ReportTargetType"];
+            /** Format: int32 */
+            targetId: number;
+            status: components["schemas"]["ReportStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            reporterCount: number;
+            reporters: components["schemas"]["ReporterDto"][];
+            /** Format: date-time */
+            resolvedAt: string | null;
+            /** Format: int32 */
+            resolvedByUserId: number | null;
+            resolvedByUserName: string | null;
+            resolutionNote: string | null;
+        };
+        ReportResponseDtoPagedResult: {
+            items: components["schemas"]["ReportResponseDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
         /**
          * Format: int32
          * @enum {integer}
@@ -23213,13 +28547,25 @@ export interface components {
          * @enum {integer}
          */
         ReportTargetType: 1 | 2 | 3;
+        ReporterDto: {
+            /** Format: int32 */
+            userId: number;
+            userName: string;
+            avatarUrl: string | null;
+            /** Format: int32 */
+            reportReasonTemplateId: number | null;
+            reasonTitle: string | null;
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
         RequestEmailChangeDto: {
             currentPassword: string;
             /** Format: email */
             newEmail: string;
         };
         RequestReplacementDto: {
-            reason?: string | null;
+            reason?: string;
             buyer?: components["schemas"]["InvoiceBuyerDto"];
         };
         ResetPasswordDto: {
@@ -23227,7 +28573,7 @@ export interface components {
             newPassword: string;
         };
         ResolveAdjustmentDto: {
-            invoiceNo?: string | null;
+            invoiceNo?: string;
             note?: string | null;
         };
         ResolveReportDto: {
@@ -23243,6 +28589,49 @@ export interface components {
          * @enum {integer}
          */
         ReturnReason: 0 | 1 | 2 | 3;
+        RevenueBreakdownDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            currency: string;
+            /** Format: int32 */
+            paidOrders: number;
+            /** Format: double */
+            grossSales: number;
+            /** Format: double */
+            promotionDiscounts: number;
+            /** Format: double */
+            loyaltyDiscounts: number;
+            /** Format: double */
+            manualDiscounts: number;
+            /** Format: double */
+            afterSaleRevenue: number;
+            afterSaleByPurpose: components["schemas"]["RevenueBreakdownLineDto"][];
+            /** Format: double */
+            refunds: number;
+            refundsByReason: components["schemas"]["RevenueBreakdownLineDto"][];
+            /** Format: double */
+            netRevenue: number;
+            /** Format: int32 */
+            cancelledPaidOrders: number;
+            /** Format: double */
+            cancelledPaidValue: number;
+            /** Format: int32 */
+            cancelledUnpaidOrders: number;
+            /** Format: double */
+            cancelledUnpaidValue: number;
+            adjustments: components["schemas"]["RevenueBreakdownLineDto"][];
+        };
+        RevenueBreakdownLineDto: {
+            code: string;
+            label: string;
+            kind: string | null;
+            /** Format: int32 */
+            count: number;
+            /** Format: double */
+            amount: number;
+        };
         ReverseProductionDto: {
             reason: string;
         };
@@ -23257,15 +28646,25 @@ export interface components {
         RewardApplicationScope: 0 | 1;
         RewardResultDto: {
             /** Format: int32 */
-            productId?: number;
+            productId: number;
             /** Format: int32 */
-            productVariantId?: number;
-            primaryImageUrl?: string | null;
+            productVariantId: number;
+            primaryImageUrl: string | null;
             /** Format: int32 */
-            quantity?: number;
-            productName?: string | null;
-            variantLabel?: string | null;
-            allowSubstitute?: boolean;
+            quantity: number;
+            productName: string | null;
+            variantLabel: string | null;
+            allowSubstitute: boolean;
+        };
+        Role: {
+            /** Format: int32 */
+            id: number;
+            roleName: string;
+        };
+        RoleResponseDto: {
+            /** Format: int32 */
+            roleID: number;
+            roleName: string;
         };
         /**
          * Format: int32
@@ -23277,11 +28676,156 @@ export interface components {
          * @enum {integer}
          */
         SalesChannel: 0 | 1;
+        SalesInvoiceAdjustmentDto: {
+            /** Format: int32 */
+            adjustmentId: number;
+            /** Format: int32 */
+            salesInvoiceId: number;
+            kind: components["schemas"]["SalesInvoiceAdjustmentKind"];
+            /** Format: int32 */
+            refundId: number | null;
+            reference: string;
+            reason: string;
+            status: components["schemas"]["SalesInvoiceAdjustmentStatus"];
+            /** Format: double */
+            totalAmount: number;
+            /** Format: double */
+            amountBeforeTax: number;
+            /** Format: double */
+            taxAmount: number;
+            lines: components["schemas"]["SalesInvoiceLine"][];
+            /** Format: int32 */
+            attempts: number;
+            lastError: string | null;
+            invoiceNo: string | null;
+            /** Format: date-time */
+            issuedAt: string | null;
+            /** Format: date-time */
+            manualRequiredAt: string | null;
+            /** Format: int32 */
+            reminderCount: number;
+            /** Format: date-time */
+            manualResolvedAt: string | null;
+            manualNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        SalesInvoiceAdjustmentKind: 0 | 1;
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        SalesInvoiceAdjustmentStatus: 0 | 1 | 2 | 3 | 4 | 5;
+        SalesInvoiceDto: {
+            /** Format: int32 */
+            invoiceId: number;
+            /** Format: int32 */
+            orderId: number;
+            reference: string;
+            status: components["schemas"]["SalesInvoiceStatus"];
+            providerCode: string | null;
+            invoiceNo: string | null;
+            series: string | null;
+            lookupCode: string | null;
+            /** Format: date-time */
+            issuedAt: string | null;
+            currency: string;
+            /** Format: double */
+            totalAmount: number;
+            /** Format: double */
+            amountBeforeTax: number;
+            /** Format: double */
+            taxAmount: number;
+            /** Format: double */
+            vatRatePercent: number | null;
+            kind: components["schemas"]["InvoiceKind"];
+            /** Format: int32 */
+            issuerProfileId: number | null;
+            buyerType: components["schemas"]["InvoiceBuyerType"];
+            buyerName: string;
+            buyerTaxCode: string | null;
+            buyerAddress: string | null;
+            buyerEmail: string | null;
+            lines: components["schemas"]["SalesInvoiceLine"][];
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            nextAttemptAt: string | null;
+            lastError: string | null;
+            /** Format: date-time */
+            reviewRequiredAt: string | null;
+            /** Format: date-time */
+            adjustmentRequiredAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            cancelReason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SalesInvoiceDtoPagedResult: {
+            items: components["schemas"]["SalesInvoiceDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
+        SalesInvoiceLine: {
+            name: string;
+            sku: string | null;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: double */
+            amount: number;
+            isGift: boolean;
+            /** Format: double */
+            vatRatePercent: number;
+            notSubjectToVat: boolean;
+            /** Format: double */
+            amountBeforeTax: number;
+            /** Format: double */
+            taxAmount: number;
+            taxCode: string | null;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         SalesInvoiceStatus: 0 | 1 | 2 | 3 | 4;
+        SalesPointDto: {
+            /** Format: date */
+            periodStart: string;
+            /** Format: int32 */
+            orders: number;
+            /** Format: int32 */
+            cancelledOrders: number;
+            /** Format: int32 */
+            paidOrders: number;
+            /** Format: double */
+            grossRevenue: number;
+            /** Format: double */
+            afterSaleRevenue: number;
+            /** Format: double */
+            refunds: number;
+            /** Format: double */
+            netRevenue: number;
+        };
+        SalesSeriesDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            groupBy: string;
+            currency: string;
+            points: components["schemas"]["SalesPointDto"][];
+        };
         SaveReasonTemplateDto: {
             purpose?: components["schemas"]["ReasonPurpose"];
             title: string;
@@ -23304,12 +28848,17 @@ export interface components {
             /** Format: int32 */
             quantity?: number;
         };
+        SecondUnitLocationDto: {
+            /** Format: int32 */
+            secondUnitLocationId: number;
+            secondUnitLocationName: string;
+        };
         SelectCartItemsRequest: {
-            cartItemIds?: number[] | null;
-            implementations?: components["schemas"]["PromotionImplementation"][] | null;
+            cartItemIds?: number[];
+            implementations?: components["schemas"]["PromotionImplementation"][];
         };
         SelectShippingRateRequest: {
-            rateId?: string | null;
+            rateId?: string;
         };
         SelfShipSubmitDto: {
             carrier?: string | null;
@@ -23327,57 +28876,238 @@ export interface components {
             isEnabled?: boolean;
             externalShopId?: string | null;
         };
+        ShipmentDto: {
+            /** Format: int32 */
+            shipmentId: number;
+            /** Format: int32 */
+            shipmentNumber: number;
+            /** Format: date-time */
+            createdAt: string;
+            status: components["schemas"]["OrderWarehouseShipmentStatus"];
+            packingStatus: components["schemas"]["ShipmentPackingStatus"];
+            labelPurchaseStatus: components["schemas"]["LabelPurchaseStatus"];
+            checkoutShippingMethod: string;
+            /** Format: double */
+            checkoutShippingRate: number;
+            checkoutCurrency: string;
+            fulfillmentShippingMethod: string | null;
+            /** Format: double */
+            fulfillmentShippingRate: number | null;
+            fulfillmentCurrency: string | null;
+            isShippingPreferenceOverridden: boolean;
+            shippingOverrideReason: string | null;
+            shippingProvider: string | null;
+            providerShipmentId: string | null;
+            trackingNumber: string | null;
+            labelUrl: string | null;
+            /** Format: date-time */
+            labelPurchasedAt: string | null;
+            /** Format: int32 */
+            parcelCount: number;
+            /** Format: int32 */
+            totalItemQuantity: number;
+            /** Format: double */
+            totalWeight: number;
+            scanRequired: boolean;
+            parcels: components["schemas"]["ParcelDto"][];
+        };
+        ShipmentManagementModelData: {
+            /** Format: int32 */
+            orderWarehouseId: number;
+            /** Format: int32 */
+            shipmentId: number;
+            trackingNumber: string | null;
+            labelUrl: string | null;
+            isManuallyAdjusted: boolean;
+            availableRates: components["schemas"]["ShippingRateResponse"];
+            purchasedRate: components["schemas"]["PurchasedShippingRateDto"];
+            checkoutRate: components["schemas"]["CheckoutShippingInfoDto"];
+            warehouseName: string | null;
+            shippingAddress: string | null;
+            parcels: components["schemas"]["ParcelDto"][];
+            /** Format: date-time */
+            labelPurchasedAt: string | null;
+            shippingStatus: components["schemas"]["OrderWarehouseShipmentStatus"];
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ShipmentPackingStatus: 0 | 1;
+        ShipmentProvider: {
+            /** Format: int32 */
+            id: number;
+            shipmentProviderCode: string;
+            shipmentProviderName: string;
+            isActive: boolean;
+        };
+        ShipmentProviderResponseDto: {
+            /** Format: int32 */
+            shipmentProviderId: number;
+            shipmentProviderCode: string;
+            shipmentProviderName: string;
+            isActive: boolean;
+        };
+        ShipmentReplacementDto: {
+            /** Format: int32 */
+            orderId: number;
+            /** Format: int32 */
+            orderWarehouseId: number;
+            /** Format: int32 */
+            shipmentId: number;
+            warehouseName: string | null;
+            shippingProvider: string | null;
+            labelPurchaseStatus: components["schemas"]["LabelPurchaseStatus"];
+            reason: string | null;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ShipmentStatus: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+        ShipmentSummaryDto: {
+            /** Format: int32 */
+            id: number;
+            status: components["schemas"]["OrderWarehouseShipmentStatus"];
+            shippingMethod: string | null;
+            /** Format: double */
+            checkoutShippingCost: number;
+            /** Format: double */
+            actualShippingCost: number;
+            /** Format: int32 */
+            parcelCount: number;
+            /** Format: int32 */
+            itemQuantity: number;
+        };
+        ShipmentTrackingEvent: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            orderWarehouseShipmentId: number;
+            orderWarehouseShipment: components["schemas"]["OrderWarehouseShipment"];
+            status: components["schemas"]["ShipmentStatus"];
+            description: string | null;
+            /** Format: date-time */
+            occuredAt: string;
+            trackingCode: string | null;
+        };
+        ShipmentTrackingEventDto: {
+            /** Format: int32 */
+            id: number;
+            status: components["schemas"]["ShipmentStatus"];
+            description: string | null;
+            /** Format: date-time */
+            occuredAt: string;
+            trackingCode: string | null;
+        };
+        ShippingLimitsResponseDto: {
+            parcelLimits: components["schemas"]["ParcelLimitsDto"];
+            /** Format: date-time */
+            parcelLimitsUpdatedAt: string | null;
+            oversizedLimits: components["schemas"]["OversizedLimitsDto"];
+            /** Format: date-time */
+            oversizedLimitsUpdatedAt: string | null;
+        };
+        ShippingMethod: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            description: string;
+            shipmentMethodType: components["schemas"]["ShippingMethodType"];
+            /** Format: int32 */
+            maxDeliveryDates: number | null;
+            /** Format: int32 */
+            maxDistance: number | null;
+            isActive: boolean;
+            isDefault: boolean;
+        };
+        ShippingMethodResponseDto: {
+            /** Format: int32 */
+            shipmentMethodId: number;
+            name: string;
+            description: string;
+            /** Format: double */
+            baseFee: number;
+            /** Format: int32 */
+            estimatedMinDays: number;
+            /** Format: int32 */
+            estimatedMaxDays: number;
+            isActive: boolean;
+        };
         /**
          * Format: int32
          * @enum {integer}
          */
         ShippingMethodType: 0 | 1 | 2 | 3 | 4 | 5;
         ShippingPromotion: {
-            isFreeShipping?: boolean;
+            isFreeShipping: boolean;
             /** Format: double */
-            shippingFee?: number | null;
+            shippingFee: number | null;
             /** Format: double */
-            discountOnShippingFee?: number | null;
+            discountOnShippingFee: number | null;
             /** Format: double */
-            maxDiscountShippingFee?: number | null;
+            maxDiscountShippingFee: number | null;
             /** Format: double */
-            calculatedShippingFee?: number | null;
+            calculatedShippingFee: number | null;
         };
         ShippingRateResponse: {
-            externalOrderId?: string | null;
-            externalProviderCode?: string | null;
-            shipments?: components["schemas"]["ShippingRateShipmentResult"][] | null;
-            rates?: components["schemas"]["ShippingRateResultClassified"][] | null;
-            addressRejected?: boolean;
+            externalOrderId: string | null;
+            externalProviderCode: string | null;
+            shipments: components["schemas"]["ShippingRateShipmentResult"][];
+            rates: components["schemas"]["ShippingRateResultClassified"][];
+            addressRejected: boolean;
         };
         ShippingRateResultClassified: {
-            rateId?: string | null;
-            providerCode?: string | null;
-            method?: components["schemas"]["ShippingMethodType"];
-            service?: string | null;
-            serviceCode?: string | null;
-            carrier?: string | null;
+            rateId: string;
+            providerCode: string | null;
+            method: components["schemas"]["ShippingMethodType"];
+            service: string;
+            serviceCode: string | null;
+            carrier: string;
             /** Format: double */
-            rate?: number;
-            currency?: string | null;
+            rate: number;
+            currency: string;
             /** Format: int32 */
-            deliveryDays?: number | null;
-            deliveryDateGuaranteed?: boolean;
+            deliveryDays: number | null;
+            deliveryDateGuaranteed: boolean;
             /** Format: double */
-            originalRate?: number | null;
-            originalCurrency?: string | null;
+            originalRate: number | null;
+            originalCurrency: string | null;
             /** Format: double */
-            exchangeRate?: number | null;
-            exchangeRateSource?: string | null;
+            exchangeRate: number | null;
+            exchangeRateSource: string | null;
             /** Format: date-time */
-            exchangeRateEffectiveAt?: string | null;
+            exchangeRateEffectiveAt: string | null;
             /** Format: int32 */
-            exchangeRateId?: number | null;
+            exchangeRateId: number | null;
         };
         ShippingRateShipmentResult: {
             /** Format: int32 */
-            parcelId?: number;
-            shipmentId?: string | null;
+            parcelId: number;
+            shipmentId: string;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ShippingType: 0 | 1;
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        ShippingVarianceKind: 1 | 2;
+        ShippingVarianceReportDto: {
+            /** Format: int32 */
+            settledCount: number;
+            /** Format: double */
+            charged: number;
+            /** Format: double */
+            actual: number;
+            /** Format: double */
+            variance: number;
+            /** Format: int32 */
+            approvedCount: number;
+            rows: components["schemas"]["AfterSaleShippingVarianceDto"][];
         };
         SplitParcelItemRequest: {
             /** Format: int32 */
@@ -23386,10 +29116,10 @@ export interface components {
             quantity?: number;
         };
         SplitParcelRequest: {
-            parcelItems?: components["schemas"]["SplitParcelItemRequest"][] | null;
+            parcelItems?: components["schemas"]["SplitParcelItemRequest"][];
         };
         SplitShipmentDto: {
-            parcels?: components["schemas"]["SplitShipmentParcelDto"][] | null;
+            parcels?: components["schemas"]["SplitShipmentParcelDto"][];
         };
         SplitShipmentItemDto: {
             /** Format: int32 */
@@ -23400,7 +29130,61 @@ export interface components {
         SplitShipmentParcelDto: {
             /** Format: int32 */
             parcelId?: number;
-            items?: components["schemas"]["SplitShipmentItemDto"][] | null;
+            items?: components["schemas"]["SplitShipmentItemDto"][];
+        };
+        StatisticsOverviewDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            currency: string;
+            /** Format: int32 */
+            orders: number;
+            ordersByStatus: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            cancelledOrders: number;
+            /** Format: int32 */
+            paidOrders: number;
+            /** Format: double */
+            grossRevenue: number;
+            /** Format: double */
+            afterSaleRevenue: number;
+            /** Format: double */
+            refunds: number;
+            /** Format: double */
+            netRevenue: number;
+            /** Format: double */
+            averageOrderValue: number;
+            /** Format: double */
+            shippingFeesCollected: number;
+            /** Format: double */
+            discountsGiven: number;
+            /** Format: int32 */
+            newCustomers: number;
+            /** Format: int32 */
+            buyingCustomers: number;
+        };
+        Stock: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            /** Format: int32 */
+            productVariantID: number;
+            productVariants: components["schemas"]["ProductVariants"];
+            /** Format: int32 */
+            warehouseID: number;
+            warehouse: components["schemas"]["Warehouse"];
+            /** Format: int32 */
+            onHand: number;
+            /** Format: int32 */
+            reservedQuantity: number;
+            /** Format: int32 */
+            readonly available: number;
         };
         StockConversionCreateDto: {
             /** Format: int32 */
@@ -23415,11 +29199,164 @@ export interface components {
             extraUnitCost?: number | null;
             reason?: string | null;
         };
+        StockConversionDto: {
+            /** Format: int32 */
+            conversionId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            fromVariantId: number;
+            /** Format: int32 */
+            toVariantId: number;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: double */
+            sourceUnitCost: number | null;
+            /** Format: double */
+            extraUnitCost: number | null;
+            reason: string;
+            /** Format: int32 */
+            createdByUserId: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StockLotDto: {
+            /** Format: int32 */
+            lotId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            sku: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            expired: boolean;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            remaining: number;
+            /** Format: date-time */
+            originalExpiresAt: string | null;
+            /** Format: date-time */
+            expiryChangedAt: string | null;
+            /** Format: int32 */
+            expiryChangedByUserId: number | null;
+            expiryChangeReason: string | null;
+        };
+        StockLotExpiryChangeDto: {
+            /** Format: int32 */
+            changeId: number;
+            /** Format: date-time */
+            previousExpiresAt: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: int32 */
+            changedByUserId: number;
+            reason: string;
+        };
         StockLotProductDto: {
             tracksExpiry?: boolean;
             /** Format: int32 */
             shelfLifeMinutes?: number | null;
         };
+        StockMovementDto: {
+            /** Format: int32 */
+            id: number;
+            type: components["schemas"]["InventoryTransactionType"];
+            /** Format: int32 */
+            quantity: number;
+            reason: string | null;
+            /** Format: int32 */
+            orderId: number | null;
+            sourceType: components["schemas"]["InventorySourceType"];
+            /** Format: double */
+            unitCost: number | null;
+            /** Format: int32 */
+            stockTransferId: number | null;
+            /** Format: int32 */
+            stocktakeId: number | null;
+            /** Format: int32 */
+            stockWriteOffId: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StockProductionDto: {
+            /** Format: int32 */
+            productionId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            outputVariantId: number;
+            outputSku: string;
+            /** Format: int32 */
+            batches: number;
+            /** Format: int32 */
+            plannedYield: number;
+            /** Format: int32 */
+            actualYield: number;
+            /** Format: int32 */
+            recipeVersion: number;
+            /** Format: double */
+            inputCost: number;
+            /** Format: double */
+            unitCost: number | null;
+            note: string | null;
+            /** Format: int32 */
+            createdByUserId: number;
+            /** Format: date-time */
+            createdAt: string;
+            reversed: boolean;
+            /** Format: int32 */
+            reversedByUserId: number | null;
+            /** Format: date-time */
+            reversedAt: string | null;
+            reverseReason: string | null;
+            lines: components["schemas"]["StockProductionLineDto"][];
+        };
+        StockProductionLineDto: {
+            /** Format: int32 */
+            inputVariantId: number;
+            sku: string;
+            /** Format: int32 */
+            plannedQuantity: number;
+            /** Format: int32 */
+            actualQuantity: number;
+            /** Format: double */
+            unitCost: number | null;
+        };
+        StockResponseDto: {
+            /** Format: int32 */
+            stockID: number;
+            /** Format: int32 */
+            productVariantID: number;
+            productVariantName: string;
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            variantLabel: string | null;
+            /** Format: int32 */
+            warehouseID: number;
+            warehouseName: string;
+            /** Format: int32 */
+            onHand: number;
+            /** Format: int32 */
+            reservedQuantity: number;
+            /** Format: int32 */
+            readonly available: number;
+            /** Format: int32 */
+            expired: number;
+            /** Format: int32 */
+            usableAvailable: number;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        StockTransferAction: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
         StockTransferCreateDto: {
             /** Format: int32 */
             fromWarehouseId?: number;
@@ -23428,7 +29365,63 @@ export interface components {
             reason?: string | null;
             /** Format: int32 */
             replenishmentRequestId?: number | null;
-            lines?: components["schemas"]["StockTransferLineInputDto"][] | null;
+            lines?: components["schemas"]["StockTransferLineInputDto"][];
+        };
+        StockTransferDto: {
+            /** Format: int32 */
+            transferId: number;
+            code: string;
+            /** Format: int32 */
+            fromWarehouseId: number;
+            fromWarehouseName: string;
+            /** Format: int32 */
+            toWarehouseId: number;
+            toWarehouseName: string;
+            status: components["schemas"]["StockTransferStatus"];
+            reason: string | null;
+            /** Format: int32 */
+            replenishmentRequestId: number | null;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            approvedAt: string | null;
+            /** Format: date-time */
+            shippedAt: string | null;
+            shippingNote: string | null;
+            shippingMode: components["schemas"]["TransferShippingMode"];
+            /** Format: date-time */
+            completedAt: string | null;
+            closeReason: string | null;
+            canOperateFrom: boolean;
+            canOperateTo: boolean;
+            lines: components["schemas"]["StockTransferLineDto"][];
+            events: components["schemas"]["StockTransferEventDto"][];
+        };
+        StockTransferEventDto: {
+            action: components["schemas"]["StockTransferAction"];
+            /** Format: int32 */
+            userId: number;
+            userName: string;
+            /** Format: date-time */
+            at: string;
+            note: string | null;
+        };
+        StockTransferLineDto: {
+            /** Format: int32 */
+            productVariantId: number;
+            sku: string;
+            productName: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int32 */
+            shippedQuantity: number;
+            /** Format: int32 */
+            receivedQuantity: number;
+            /** Format: int32 */
+            lostQuantity: number;
+            /** Format: int32 */
+            inTransitQuantity: number;
+            note: string | null;
         };
         StockTransferLineInputDto: {
             /** Format: int32 */
@@ -23441,12 +29434,12 @@ export interface components {
             note?: string | null;
         };
         StockTransferReceiveDto: {
-            lines?: components["schemas"]["StockTransferShipLineDto"][] | null;
+            lines?: components["schemas"]["StockTransferShipLineDto"][];
             final?: boolean;
             note?: string | null;
         };
         StockTransferResolveDto: {
-            lines?: components["schemas"]["StockTransferResolveLineDto"][] | null;
+            lines?: components["schemas"]["StockTransferResolveLineDto"][];
             reason?: string | null;
         };
         StockTransferResolveLineDto: {
@@ -23479,6 +29472,89 @@ export interface components {
             expiresAt?: string | null;
             lots?: components["schemas"]["StocktakeLotCountInputDto"][] | null;
         };
+        StocktakeCountableLotDto: {
+            /** Format: int32 */
+            stockLotId: number;
+            /** Format: date-time */
+            expiresAt: string | null;
+        };
+        StocktakeDto: {
+            /** Format: int32 */
+            stocktakeId: number;
+            code: string;
+            /** Format: int32 */
+            warehouseId: number;
+            status: components["schemas"]["StocktakeStatus"];
+            /** Format: int32 */
+            shiftId: number | null;
+            note: string | null;
+            /** Format: int32 */
+            createdByUserId: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            submittedByUserId: number | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: double */
+            varianceValue: number | null;
+            /** Format: double */
+            approvalThreshold: number | null;
+            requiresAdmin: boolean;
+            /** Format: int32 */
+            reviewedByUserId: number | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            reviewNote: string | null;
+            /** Format: double */
+            lossValue: number;
+            /** Format: double */
+            gainValue: number;
+            /** Format: int32 */
+            totalLines: number;
+            /** Format: int32 */
+            countedLines: number;
+            lines: components["schemas"]["StocktakeLineDto"][];
+        };
+        StocktakeLineDto: {
+            /** Format: int32 */
+            productVariantId: number;
+            sku: string;
+            productName: string;
+            tracksExpiry: boolean;
+            /** Format: int32 */
+            countedQuantity: number | null;
+            /** Format: date-time */
+            countedAt: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: int32 */
+            bookQuantity: number | null;
+            /** Format: int32 */
+            variance: number | null;
+            /** Format: double */
+            unitCost: number | null;
+            /** Format: double */
+            varianceValue: number | null;
+            /** Format: int32 */
+            postedDelta: number | null;
+            /** Format: int32 */
+            supersededByStocktakeId: number | null;
+            lots: components["schemas"]["StocktakeLotCountDto"][];
+            countableLots: components["schemas"]["StocktakeCountableLotDto"][];
+        };
+        StocktakeLotCountDto: {
+            /** Format: int32 */
+            stockLotId: number | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: int32 */
+            countedQuantity: number;
+            /** Format: int32 */
+            bookQuantity: number | null;
+            /** Format: int32 */
+            variance: number | null;
+        };
         StocktakeLotCountInputDto: {
             /** Format: int32 */
             stockLotId?: number | null;
@@ -23492,6 +29568,16 @@ export interface components {
             productId?: number;
             countEveryShift?: boolean;
         };
+        StocktakeShiftStatusDto: {
+            /** Format: int32 */
+            shiftId: number;
+            required: boolean;
+            done: boolean;
+            /** Format: int32 */
+            stocktakeId: number | null;
+            status: components["schemas"]["StocktakeStatus"];
+            missingSkus: string[];
+        };
         /**
          * Format: int32
          * @enum {integer}
@@ -23503,13 +29589,96 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
         };
+        StocktakeVarianceReportRowDto: {
+            /** Format: int32 */
+            productVariantId: number;
+            sku: string;
+            productName: string;
+            /** Format: int32 */
+            lossQuantity: number;
+            /** Format: double */
+            lossValue: number;
+            /** Format: int32 */
+            gainQuantity: number;
+            /** Format: double */
+            gainValue: number;
+            /** Format: int32 */
+            writeOffQuantity: number;
+            /** Format: double */
+            writeOffValue: number;
+            /** Format: double */
+            netLossValue: number;
+        };
+        SuccessUploadProductImageResDto: {
+            /** Format: int32 */
+            productImageID: number;
+            /** Format: int32 */
+            productVariantId: number | null;
+            imageUrl: string;
+            isPrimary: boolean;
+        };
+        SuccessUploadResDto: {
+            /** Format: int32 */
+            commentImageId: number;
+            imageUrl: string;
+            publicId: string;
+        };
+        Tag: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            tagCode: string;
+            title: string | null;
+            description: string;
+            slug: string;
+            isActive: boolean;
+            productTags: components["schemas"]["ProductTag"][];
+        };
+        TagDetailsResponseDto: {
+            /** Format: int32 */
+            tagId: number;
+            tagCode: string;
+            title: string | null;
+            description: string;
+            slug: string;
+            /** Format: int32 */
+            productCounts: number;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            products: components["schemas"]["ProductTagResponseDto"][];
+        };
+        TagResponseDto: {
+            /** Format: int32 */
+            tagId: number;
+            tagCode: string;
+            title: string | null;
+            description: string;
+            slug: string;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
         TaxAssignmentDto: {
             /** Format: int32 */
             taxCategoryId?: number | null;
         };
+        TaxCategoryDto: {
+            /** Format: int32 */
+            taxCategoryId: number;
+            code: string;
+            name: string;
+            /** Format: double */
+            ratePercent: number;
+            notSubjectToVat: boolean;
+            isActive: boolean;
+        };
         TaxCategoryUpsertDto: {
-            code?: string | null;
-            name?: string | null;
+            code?: string;
+            name?: string;
             /** Format: double */
             ratePercent?: number;
             notSubjectToVat?: boolean;
@@ -23520,8 +29689,45 @@ export interface components {
          * @enum {integer}
          */
         TaxMethod: 0 | 1;
+        TopProductDto: {
+            /** Format: int32 */
+            productVariantId: number;
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            sku: string;
+            /** Format: int32 */
+            quantitySold: number;
+            /** Format: int32 */
+            quantityReturned: number;
+            /** Format: double */
+            revenue: number;
+        };
         TransferBuyLabelDto: {
-            rateId?: string | null;
+            rateId?: string;
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        TransferLabelStatus: 0 | 1 | 2 | 3 | 4 | 5;
+        TransferParcelDto: {
+            /** Format: int32 */
+            parcelId: number;
+            /** Format: double */
+            weight: number;
+            /** Format: double */
+            length: number;
+            /** Format: double */
+            width: number;
+            /** Format: double */
+            height: number;
+            /** Format: double */
+            declaredValue: number;
+            status: components["schemas"]["TransferParcelStatus"];
+            trackingCode: string | null;
+            trackingUrl: string | null;
+            labelUrl: string | null;
         };
         TransferParcelInputDto: {
             /** Format: double */
@@ -23533,11 +29739,59 @@ export interface components {
             /** Format: double */
             height?: number;
         };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        TransferParcelStatus: 0 | 1 | 2 | 3 | 4 | 5;
+        TransferRateDto: {
+            rateId: string;
+            providerCode: string | null;
+            carrier: string;
+            service: string;
+            /** Format: double */
+            rate: number;
+            currency: string;
+            /** Format: int32 */
+            deliveryDays: number | null;
+        };
         TransferRatesRequestDto: {
             parcels?: components["schemas"]["TransferParcelInputDto"][] | null;
         };
+        TransferShippingDto: {
+            /** Format: int32 */
+            transferId: number;
+            mode: components["schemas"]["TransferShippingMode"];
+            labelStatus: components["schemas"]["TransferLabelStatus"];
+            providerCode: string | null;
+            carrier: string | null;
+            service: string | null;
+            /** Format: double */
+            rate: number | null;
+            currency: string | null;
+            /** Format: date-time */
+            quotedAt: string | null;
+            /** Format: date-time */
+            purchasedAt: string | null;
+            /** Format: date-time */
+            pickedUpAt: string | null;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            lastError: string | null;
+            rates: components["schemas"]["TransferRateDto"][];
+            parcels: components["schemas"]["TransferParcelDto"][];
+        };
+        /**
+         * Format: int32
+         * @enum {integer}
+         */
+        TransferShippingMode: 0 | 1;
+        UnreadCountDto: {
+            /** Format: int32 */
+            unread: number;
+        };
         UpdateAttributeDto: {
-            name?: string | null;
+            name?: string;
             unit?: string | null;
             dataType?: components["schemas"]["AttributeDataType"];
         };
@@ -23550,7 +29804,7 @@ export interface components {
             valueInt?: number | null;
         };
         UpdateBrandDto: {
-            name?: string | null;
+            name?: string;
             description?: string | null;
             logoUrl?: string | null;
             websiteUrl?: string | null;
@@ -23563,9 +29817,9 @@ export interface components {
         UpdateCampaignDto: {
             /** Format: int32 */
             campaignId?: number;
-            title?: string | null;
+            title?: string;
             description?: string | null;
-            summaryContent?: string | null;
+            summaryContent?: string;
             /** Format: date-time */
             startedAt?: string | null;
             /** Format: date-time */
@@ -23574,19 +29828,19 @@ export interface components {
         UpdateCartItemQuantityRequest: {
             /** Format: int32 */
             quantity?: number;
-            implementations?: components["schemas"]["PromotionImplementation"][] | null;
-            selectedCartItemIds?: number[] | null;
+            implementations?: components["schemas"]["PromotionImplementation"][];
+            selectedCartItemIds?: number[];
         };
         UpdateCategoryDto: {
             categoryName: string;
-            categoryDescription?: string | null;
+            categoryDescription?: string;
         };
         UpdateCouponDto: {
             /** Format: int32 */
             promotionCouponId?: number;
             /** Format: int32 */
             promotionId?: number;
-            code?: string | null;
+            code?: string;
             /** Format: int32 */
             usageLimit?: number | null;
             description?: string | null;
@@ -23609,7 +29863,7 @@ export interface components {
             /** Format: tel */
             receiverPhone: string;
             shippingAddress: string;
-            countryName?: string | null;
+            countryName?: string;
             stateProvince?: string | null;
             city?: string | null;
             postalCode?: string | null;
@@ -23622,7 +29876,7 @@ export interface components {
         };
         UpdateOrderNotesRequest: {
             note?: string | null;
-            items?: components["schemas"]["OrderItemNoteRequest"][] | null;
+            items?: components["schemas"]["OrderItemNoteRequest"][];
         };
         UpdateParcelItem: {
             /** Format: int32 */
@@ -23635,7 +29889,7 @@ export interface components {
             orderWarehouseShipmentId?: number;
             /** Format: int32 */
             parcelId?: number;
-            updateParcelItem?: components["schemas"]["UpdateParcelItem"][] | null;
+            updateParcelItem?: components["schemas"]["UpdateParcelItem"][];
         };
         UpdateParcelSpecRequest: {
             /** Format: double */
@@ -23651,7 +29905,7 @@ export interface components {
             productName: string;
             /** Format: int32 */
             categoryID?: number;
-            description?: string | null;
+            description?: string;
             /** Format: int32 */
             brandId?: number | null;
             productType?: components["schemas"]["ProductType"];
@@ -23669,11 +29923,11 @@ export interface components {
             barcode?: string | null;
             /** Format: double */
             price: number;
-            optionValueIDs?: number[] | null;
+            optionValueIDs?: number[];
         };
         UpdatePromotionDto: {
-            promotionCode?: string | null;
-            promotionName?: string | null;
+            promotionCode?: string;
+            promotionName?: string;
             description?: string | null;
             logicalOperator?: components["schemas"]["RuleLogicalOperator"];
             /** Format: int32 */
@@ -23689,11 +29943,11 @@ export interface components {
             /** Format: date-time */
             endedAt?: string | null;
             promotionRules?: components["schemas"]["CreatePromotionRuleDto"][] | null;
-            promotionRewards?: components["schemas"]["CreatePromotionRewardDto"][] | null;
-            promotionTargets?: components["schemas"]["CreatePromotionTargetDto"][] | null;
+            promotionRewards?: components["schemas"]["CreatePromotionRewardDto"][];
+            promotionTargets?: components["schemas"]["CreatePromotionTargetDto"][];
         };
         UpdateRankDto: {
-            rankName?: string | null;
+            rankName?: string;
             /** Format: int32 */
             requiredPoints?: number;
             /** Format: int32 */
@@ -23720,10 +29974,10 @@ export interface components {
         UpdateTagDto: {
             /** Format: int32 */
             tagId?: number;
-            tagCode?: string | null;
+            tagCode?: string;
             title?: string | null;
-            description?: string | null;
-            slug?: string | null;
+            description?: string;
+            slug?: string;
         };
         UpdateUserAddressDto: {
             receiverName: string;
@@ -23748,9 +30002,9 @@ export interface components {
             previewToken?: string | null;
         };
         UpdateUserDto: {
-            userName?: string | null;
+            userName?: string;
             /** Format: email */
-            email?: string | null;
+            email?: string;
             /** Format: int32 */
             roleID?: number;
         };
@@ -23791,40 +30045,479 @@ export interface components {
             isActive?: boolean;
             acceptsOnlineOrders?: boolean | null;
         };
+        UploadImagesResponseDto: {
+            /** Format: int32 */
+            commentId: number | null;
+            uploaded: components["schemas"]["SuccessUploadResDto"][];
+            failed: components["schemas"]["FailedUploadResDto"][];
+        };
         UploadProductImageDto: {
             isPrimary?: boolean;
             /** Format: int32 */
             productVariantId?: number | null;
             /** Format: binary */
-            image?: string | null;
+            image?: string;
+        };
+        UploadProductImagesResponseDto: {
+            uploaded: components["schemas"]["SuccessUploadProductImageResDto"][];
+            failed: components["schemas"]["FailedUploadProductImageResDto"][];
+        };
+        User: {
+            /** Format: int32 */
+            id: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            userName: string;
+            email: string | null;
+            phoneNumber: string | null;
+            /** Format: date-time */
+            phoneVerifiedAt: string | null;
+            fullName: string | null;
+            hashedPassword: string;
+            avatarUrl: string | null;
+            avatarPublicId: string | null;
+            /** Format: int32 */
+            roleID: number;
+            role: components["schemas"]["Role"];
+            securityStamp: string | null;
+            /** Format: date-time */
+            emailConfirmedAt: string | null;
+            pendingEmail: string | null;
+            /** Format: date-time */
+            lockedAt: string | null;
+            lockReason: string | null;
+            /** Format: int32 */
+            lockedByUserId: number | null;
+            /** Format: date-time */
+            deletedAt: string | null;
+            /** Format: date-time */
+            deletionRequestedAt: string | null;
+            /** Format: date-time */
+            deletionScheduledAt: string | null;
+            deletionReason: string | null;
+            /** Format: date-time */
+            deletionBlockedNotifiedAt: string | null;
+            /** Format: date-time */
+            deletionReminderSentAt: string | null;
+            userAddresses: components["schemas"]["UserAddress"][];
+        };
+        UserAddress: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            userId: number;
+            user: components["schemas"]["User"];
+            receiverName: string;
+            receiverPhone: string;
+            /** Format: int32 */
+            countryId: number;
+            country: components["schemas"]["Countries"];
+            stateProvince: string | null;
+            city: string | null;
+            postalCode: string | null;
+            provinceName: string;
+            wardName: string;
+            /** Format: int32 */
+            provinceId: number | null;
+            /** Format: int32 */
+            wardId: number | null;
+            addressDetail: string;
+            isDefault: boolean;
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+            /** Format: date-time */
+            geocodedAt: string | null;
+            geocodingProvider: components["schemas"]["GeoCodingProvider"];
+            geocodingConfidence: components["schemas"]["GeocodingConfidence"];
+            geocodingAccuracy: components["schemas"]["GeocodingAccuracy"];
+            geocodingSource: components["schemas"]["GeocodingSource"];
         };
         UserAddressResponseDto: {
-            receiverName?: string | null;
-            receiverPhone?: string | null;
+            receiverName: string;
+            receiverPhone: string;
             /** Format: int32 */
-            addressID?: number;
-            countryName?: string | null;
+            addressID: number;
+            countryName: string;
             /** Format: int32 */
-            countryId?: number;
+            countryId: number;
             /** Format: int32 */
-            provinceId?: number | null;
+            provinceId: number | null;
             /** Format: int32 */
-            wardId?: number | null;
-            stateProvince?: string | null;
-            city?: string | null;
-            firstUnitName?: string | null;
-            secondUnitName?: string | null;
-            addressDetail?: string | null;
-            postalCode?: string | null;
-            isDefault?: boolean;
+            wardId: number | null;
+            stateProvince: string | null;
+            city: string | null;
+            firstUnitName: string | null;
+            secondUnitName: string | null;
+            addressDetail: string;
+            postalCode: string | null;
+            isDefault: boolean;
+        };
+        UserCouponDto: {
+            /** Format: int32 */
+            userId: number;
+            /** Format: int32 */
+            username: number;
+            avatarUrl: string;
+        };
+        UserRankResponseDto: {
+            /** Format: int32 */
+            userRankId: number;
+            /** Format: int32 */
+            userId: number;
+            username: string;
+            /** Format: int32 */
+            rankId: number;
+            rankName: string;
+            /** Format: int32 */
+            currentPoints: number;
+            /** Format: date-time */
+            recentUpRankAt: string | null;
+            /** Format: date-time */
+            recentDownRankAt: string | null;
+            /** Format: date-time */
+            expireAt: string;
+        };
+        UserReportResponseDto: {
+            /** Format: int32 */
+            userId: number;
+            userName: string;
+            avatarUrl: string | null;
+            reports: components["schemas"]["ReportResponseDto"][];
+        };
+        UserResponseDto: {
+            /** Format: int32 */
+            userID: number;
+            userName: string;
+            email: string | null;
+            phoneNumber: string | null;
+            /** Format: date-time */
+            phoneVerifiedAt: string | null;
+            fullName: string | null;
+            /** Format: int32 */
+            roleID: number;
+            roleName: string;
+            roles: string[];
+            avatarUrl: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            emailConfirmedAt: string | null;
+            /** Format: date-time */
+            lockedAt: string | null;
+            lockReason: string | null;
+            /** Format: date-time */
+            deletedAt: string | null;
+            /** Format: date-time */
+            deletionRequestedAt: string | null;
+            /** Format: date-time */
+            deletionScheduledAt: string | null;
+            deletionReason: string | null;
+        };
+        UserResponseDtoPagedResult: {
+            items: components["schemas"]["UserResponseDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
+        UserRolesDto: {
+            /** Format: int32 */
+            userId: number;
+            primaryRole: string;
+            roles: string[];
+        };
+        UserVoucherResponseDto: {
+            /** Format: int32 */
+            userVoucherId: number;
+            /** Format: int32 */
+            promotionVoucherId: number;
+            /** Format: int32 */
+            userId: number;
+            username: string;
+            avatarUrl: string | null;
+            /** Format: date-time */
+            issuedAt: string;
+            /** Format: date-time */
+            expiredAt: string | null;
+            /** Format: date-time */
+            usedAt: string | null;
+            isUsed: boolean;
+        };
+        VariantBarcodeDto: {
+            /** Format: int32 */
+            barcodeId: number;
+            /** Format: int32 */
+            productVariantId: number;
+            code: string;
+            source: components["schemas"]["VariantBarcodeSource"];
+            /** Format: int32 */
+            partnerId: number | null;
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
         };
         /**
          * Format: int32
          * @enum {integer}
          */
         VariantBarcodeSource: 0 | 1 | 2 | 3;
+        VariantLookupDto: {
+            /** Format: int32 */
+            productVariantId: number;
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            sku: string;
+            barcode: string | null;
+            matchedBy: string;
+            isActive: boolean;
+            optionValues: components["schemas"]["OptionValueDto"][];
+        };
         VerifyEmailDto: {
             token: string;
+        };
+        VnPayReturnResultDto: {
+            isSignatureValid: boolean;
+            /** Format: int32 */
+            orderId: number | null;
+            /** Format: int32 */
+            afterSaleId: number | null;
+            paymentStatus: components["schemas"]["PaymentStatus"];
+            vnPayResponseCode: string | null;
+        };
+        VoidShippingPurchaseItemResult: {
+            /** Format: int32 */
+            shipmentId: number;
+            success: boolean;
+            errorMessage: string | null;
+        };
+        VoidShippingPurchasesResult: {
+            success: boolean;
+            results: components["schemas"]["VoidShippingPurchaseItemResult"][];
+        };
+        VoucherDetailResponseDto: {
+            /** Format: int32 */
+            promotionVoucherId: number;
+            /** Format: int32 */
+            promotionId: number;
+            voucherName: string;
+            voucherCode: string;
+            description: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** Format: date-span */
+            validTimeDays: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            isActive: boolean;
+            /** Format: int32 */
+            usedCount: number;
+            /** Format: int32 */
+            assignedCount: number;
+            users: components["schemas"]["UserVoucherResponseDto"][];
+        };
+        VoucherResponseDto: {
+            /** Format: int32 */
+            promotionVoucherId: number;
+            /** Format: int32 */
+            promotionId: number;
+            voucherName: string;
+            voucherCode: string;
+            description: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            /** Format: date-span */
+            validTimeDays: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            isActive: boolean;
+            /** Format: int32 */
+            usedCount: number;
+            /** Format: int32 */
+            assignedCount: number;
+            /** Format: int32 */
+            usageLimit: number;
+            isClaimable: boolean;
+            /** Format: int32 */
+            claimLimit: number;
+            /** Format: int32 */
+            claimedCount: number;
+        };
+        VoucherResponseDtoPagedResult: {
+            items: components["schemas"]["VoucherResponseDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
+        Ward: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            provinceId: number;
+            province: components["schemas"]["Province"];
+            fullName: string;
+        };
+        Warehouse: {
+            /** Format: int32 */
+            id: number;
+            warehouseName: string;
+            addressDetail: string;
+            contactPhone: string | null;
+            stateProvince: string | null;
+            city: string | null;
+            postalCode: string | null;
+            /** Format: int32 */
+            provinceId: number | null;
+            province: components["schemas"]["Province"];
+            /** Format: int32 */
+            wardId: number | null;
+            ward: components["schemas"]["Ward"];
+            /** Format: int32 */
+            countryId: number;
+            country: components["schemas"]["Countries"];
+            isActive: boolean;
+            acceptsOnlineOrders: boolean;
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+            /** Format: date-time */
+            geocodedAt: string | null;
+            geocodingProvider: components["schemas"]["GeoCodingProvider"];
+            geocodingConfidence: components["schemas"]["GeocodingConfidence"];
+            geocodingAccuracy: components["schemas"]["GeocodingAccuracy"];
+            geocodingSource: components["schemas"]["GeocodingSource"];
+        };
+        WarehouseOrderQueueItemDto: {
+            /** Format: int32 */
+            orderWarehouseId: number;
+            /** Format: int32 */
+            orderId: number;
+            /** Format: int32 */
+            warehouseId: number;
+            warehouseName: string;
+            status: components["schemas"]["OrderWarehouseStatus"];
+            orderStatus: components["schemas"]["OrderFulfillmentStatus"];
+            /** Format: date-time */
+            orderCreatedAt: string;
+            receiverName: string;
+            shippingProvinceName: string | null;
+            /** Format: int32 */
+            totalQuantity: number;
+            /** Format: int32 */
+            shipmentCount: number;
+            /** Format: int32 */
+            shipmentsWithoutLabel: number;
+            /** Format: int32 */
+            shipmentsNeedingReplacement: number;
+        };
+        WarehouseOrderQueueItemDtoPagedResult: {
+            items: components["schemas"]["WarehouseOrderQueueItemDto"][];
+            /** Format: int32 */
+            totalPages: number;
+            /** Format: int32 */
+            currentPage: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+        };
+        WarehouseResponseDto: {
+            /** Format: int32 */
+            warehouseID: number;
+            warehouseName: string;
+            addressDetail: string;
+            contactPhone: string | null;
+            stateProvince: string | null;
+            city: string | null;
+            postalCode: string | null;
+            /** Format: int32 */
+            provinceId: number | null;
+            provinceName: string | null;
+            /** Format: int32 */
+            wardId: number | null;
+            wardName: string | null;
+            /** Format: int32 */
+            countryId: number;
+            countryName: string | null;
+            countryCode: string | null;
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+            isActive: boolean;
+            acceptsOnlineOrders: boolean;
+        };
+        WarehouseShippingMethodDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: int32 */
+            shippingMethodId: number;
+            shippingMethodName: string;
+            shipmentMethodType: components["schemas"]["ShippingMethodType"];
+            isActive: boolean;
+            hasWarehouseSetting: boolean;
+        };
+        WarehouseShippingProviderDto: {
+            /** Format: int32 */
+            warehouseId: number;
+            providerCode: string;
+            providerName: string;
+            isProviderActive: boolean;
+            hasAdapter: boolean;
+            isConfigured: boolean;
+            isEnabled: boolean;
+            externalShopId: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        WarehouseStaffDto: {
+            /** Format: int32 */
+            userId: number;
+            userName: string;
+            /** Format: int32 */
+            warehouseId: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WishlistCountDto: {
+            /** Format: int32 */
+            productId: number;
+            /** Format: int32 */
+            count: number;
+        };
+        WishlistItemResponseDto: {
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            primaryImage: string;
+            /** Format: double */
+            minPrice: number;
+            /** Format: double */
+            maxPrice: number;
+            description: string;
+        };
+        WishlistResponseDto: {
+            /** Format: int32 */
+            userId: number;
+            items: components["schemas"]["WishlistItemResponseDto"][];
         };
     };
     responses: never;

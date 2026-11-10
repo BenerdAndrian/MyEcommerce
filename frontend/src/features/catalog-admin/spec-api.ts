@@ -48,7 +48,7 @@ const productAttributesKey = (productId: number) => ["admin-product-attributes",
 export function useAttributes() {
   return useQuery({
     queryKey: ATTRIBUTES_KEY,
-    queryFn: async () => (await api.GET("/api/attributes")).data as unknown as Attribute[],
+    queryFn: async () => (await api.GET("/api/attributes")).data! satisfies Attribute[],
   });
 }
 
@@ -59,7 +59,7 @@ export function useAttributeMutations() {
     save: useMutation({
       mutationFn: async ({ id, input }: { id: number | null; input: Omit<Attribute, "attributeId"> }) => {
         // Tạo mới trả về thông số vừa tạo (form sản phẩm thêm luôn vào danh sách)
-        if (id === null) return (await api.POST("/api/attributes", { body: input })).data as unknown as Attribute;
+        if (id === null) return (await api.POST("/api/attributes", { body: input })).data! satisfies Attribute;
         await api.PUT("/api/attributes/{id}", { params: { path: { id } }, body: input });
       },
       onSuccess: refresh,
@@ -76,7 +76,7 @@ export function useAttributeMutations() {
 export function useOptionTemplates() {
   return useQuery({
     queryKey: TEMPLATES_KEY,
-    queryFn: async () => (await api.GET("/api/admin/option-templates")).data as unknown as OptionTemplate[],
+    queryFn: async () => (await api.GET("/api/admin/option-templates")).data! satisfies OptionTemplate[],
   });
 }
 
@@ -124,7 +124,7 @@ export function useCategoryTemplateDetail(categoryId: number) {
     queryKey: categoryTemplatesKey(categoryId),
     queryFn: async () =>
       (await api.GET("/api/admin/categories/{categoryId}/templates", { params: { path: { categoryId } } }))
-        .data as unknown as CategoryTemplates,
+        .data! satisfies CategoryTemplates,
   });
 }
 
@@ -141,7 +141,7 @@ export function useCategoryTemplateMutations(categoryId: number) {
             params: { path: { categoryId } },
             body: templateIds,
           })
-        ).data as unknown as CategoryTemplates,
+        ).data! satisfies CategoryTemplates,
       onSuccess: write,
     }),
     // Thứ tự trong danh sách = thứ tự hiển thị
@@ -152,7 +152,7 @@ export function useCategoryTemplateMutations(categoryId: number) {
             params: { path: { categoryId } },
             body: attributes,
           })
-        ).data as unknown as CategoryTemplates,
+        ).data! satisfies CategoryTemplates,
       onSuccess: write,
     }),
   };
@@ -163,7 +163,7 @@ export function useProductAttributes(productId: number) {
     queryKey: productAttributesKey(productId),
     queryFn: async () =>
       ((await api.GET("/api/products/{productId}/attributes", { params: { path: { productId } } })).data ??
-        []) as unknown as ProductAttribute[],
+        []) satisfies ProductAttribute[],
   });
 }
 
@@ -221,7 +221,7 @@ export function useVariantAttributes(variantId: number | null) {
         await api.GET("/api/product-variants/{productVariantId}/specifications", {
           params: { path: { productVariantId: variantId! } },
         })
-      ).data ?? []) as unknown as VariantAttribute[],
+      ).data ?? []) satisfies VariantAttribute[],
   });
 }
 

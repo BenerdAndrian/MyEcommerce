@@ -48,7 +48,7 @@ export function PaymentResult() {
     staleTime: Infinity,
     queryFn: async () => {
       const query = Object.fromEntries(searchParams.entries());
-      return (await api.GET("/api/payments/vnpay/return", { params: { query } as never })).data as unknown as {
+      return (await api.GET("/api/payments/vnpay/return", { params: { query } as never })).data! satisfies {
         isSignatureValid: boolean;
         orderId: number | null;
         vnPayResponseCode: string | null;
@@ -62,7 +62,7 @@ export function PaymentResult() {
     enabled: orderId !== null,
     queryFn: async () =>
       (await api.GET("/api/Order/me/{orderId}", { params: { path: { orderId: orderId! } } }))
-        .data as unknown as OrderPayment,
+        .data! satisfies OrderPayment,
     refetchInterval: (query) => {
       const data = query.state.data;
       return data && shouldKeepWaiting(data.paymentState, Date.now() - startedAt, MAX_WAIT_MS)
@@ -74,7 +74,7 @@ export function PaymentResult() {
   const retry = useMutation({
     mutationFn: async (id: number) =>
       (await api.POST("/api/payments/vnpay/{orderId}/payment-url", { params: { path: { orderId: id } } }))
-        .data as unknown as { paymentUrl: string },
+        .data! satisfies { paymentUrl: string },
     onSuccess: (result) => window.location.assign(result.paymentUrl),
   });
 

@@ -38,7 +38,7 @@ function useSpec(target: Target) {
             : await api.GET("/api/packaging-specs/variants/{productVariantId}", {
                 params: { path: { productVariantId: target.id } },
               });
-        return response.data as unknown as Spec;
+        return response.data! satisfies Spec;
       } catch (error) {
         // 404 = chưa có quy cách (không phải lỗi)
         if (error instanceof ApiError && error.status === 404) return null;
