@@ -368,31 +368,38 @@ public class ExpenseAdvanceController(IExpenseAdvanceService service) : Controll
 {
     [Authorize(Roles = "Admin,Warehouse,StoreManager")]
     [HttpGet("api/expense-advances")]
+    [ProducesResponseType<PagedResult<ExpenseAdvanceDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Query([FromQuery] ExpenseAdvanceQueryDto query, CancellationToken ct) => Ok(await service.QueryAsync(query, ct));
 
     [Authorize]
     [HttpGet("api/expense-advances/mine")]
+    [ProducesResponseType<List<ExpenseAdvanceDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Mine(CancellationToken ct) => Ok(await service.MineAsync(ct));
 
     [Authorize]
     [HttpGet("api/expense-advances/{id:int}")]
+    [ProducesResponseType<ExpenseAdvanceDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Ok(await service.GetAsync(id, ct));
 
     // Két: quản lý cửa hàng của kho; chuyển khoản: Admin (kiểm trong service)
     [Authorize(Roles = "Admin,StoreManager")]
     [HttpPost("api/expense-advances/{id:int}/reimbursements")]
+    [ProducesResponseType<ExpenseAdvanceDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Reimburse(int id, ReimburseExpenseAdvanceDto dto, CancellationToken ct) => Ok(await service.ReimburseAsync(id, dto, ct));
 
     [Authorize(Roles = "Admin")]
     [HttpPost("api/admin/expense-advances/{id:int}/convert-to-capital")]
+    [ProducesResponseType<ExpenseAdvanceDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ConvertToCapital(int id, ExpenseAdvanceDecisionDto dto, CancellationToken ct) => Ok(await service.ConvertToCapitalAsync(id, dto, ct));
 
     [Authorize(Roles = "Admin")]
     [HttpPost("api/admin/expense-advances/{id:int}/entries/{entryId:int}/reverse")]
+    [ProducesResponseType<ExpenseAdvanceDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Reverse(int id, int entryId, ExpenseAdvanceDecisionDto dto, CancellationToken ct) => Ok(await service.ReverseAsync(id, entryId, dto, ct));
 
     [Authorize(Roles = "Admin")]
     [HttpGet("api/admin/reports/purchase-funding")]
+    [ProducesResponseType<PurchaseFundingReportDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Funding([FromQuery] DateTime from, [FromQuery] DateTime to, [FromQuery] int? warehouseId, CancellationToken ct) =>
         Ok(await service.FundingReportAsync(from, to, warehouseId, ct));
 }

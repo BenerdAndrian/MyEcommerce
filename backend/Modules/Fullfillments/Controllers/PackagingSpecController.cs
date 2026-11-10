@@ -21,6 +21,7 @@ namespace es.Controllers
         // ==========================================
 
         [HttpGet("products/{productId:int}")]
+        [ProducesResponseType<PackagingResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetProductPackagingSpec(
             int productId)
         {
@@ -36,6 +37,7 @@ namespace es.Controllers
         // ==========================================
 
         [HttpGet("variants/{productVariantId:int}")]
+        [ProducesResponseType<PackagingResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetProductVariantPackagingSpec(
             int productVariantId)
         {
@@ -51,6 +53,7 @@ namespace es.Controllers
         // ==========================================
 
         [HttpGet]
+        [ProducesResponseType<List<PackagingResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllPackagingSpecsAsync()
         {
             var packagingSpecs =
@@ -65,6 +68,7 @@ namespace es.Controllers
         // ==========================================
 
         [HttpPut("variants/{productVariantId:int}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult>
             UpdateProductVariantPackagingSpecs(
                 int productVariantId, UpdatePackagingSpecDto dto)
@@ -81,6 +85,7 @@ namespace es.Controllers
         // ==========================================
 
         [HttpPut("products/{id:int}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult>
             UpdateProductPackagingSpecs(
                 int id, UpdatePackagingSpecDto dto)
@@ -93,6 +98,7 @@ namespace es.Controllers
         }
 
         [HttpPost("products/{productId:int}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult>
            CreateProductPackagingSpecs(
                int productId, CreatePackagingSpecDto dto)
@@ -105,6 +111,7 @@ namespace es.Controllers
         }
 
         [HttpPost("productVariants/{productVariantId:int}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult>
                   CreateProductVariantPackagingSpecs(
                       int productVariantId, CreatePackagingSpecDto dto)

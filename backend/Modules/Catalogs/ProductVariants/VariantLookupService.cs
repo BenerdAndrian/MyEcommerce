@@ -76,5 +76,6 @@ public class VariantLookupService(IProductVariantRepository variants) : IVariant
 public class VariantLookupController(IVariantLookupService lookup) : ControllerBase
 {
     [HttpGet("lookup")]
+    [ProducesResponseType<VariantLookupDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Lookup([FromQuery] string? code, CancellationToken ct) => Ok(await lookup.LookupAsync(code, ct));
 }

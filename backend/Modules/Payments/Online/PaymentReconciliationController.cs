@@ -22,6 +22,7 @@ public class PaymentReconciliationController : ControllerBase
 
     // reviewOnly = chỉ đơn đã vượt ngưỡng số lần thử (Orders:UnpaidOnline:ReconcileReviewAfterAttempts)
     [HttpGet]
+    [ProducesResponseType<List<PaymentReconciliationItemDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetQueueAsync([FromQuery] bool reviewOnly, CancellationToken cancellationToken)
     {
         return Ok(await _payments.GetReconciliationQueueAsync(reviewOnly, cancellationToken));
@@ -29,24 +30,27 @@ public class PaymentReconciliationController : ControllerBase
 
     // Khoản thu after-sale: chạy QueryDR ngay (đã trả → ghi nhận; chưa trả → đóng giao dịch; chưa rõ → giữ)
     [HttpPost("after-sale-payments/{paymentId:int}")]
+    [ProducesResponseType<AfterSalePaymentReconcileDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ReconcileAfterSalePaymentAsync(int paymentId, CancellationToken cancellationToken)
     {
         var result = await _payments.ReconcileAfterSalePaymentAsync(paymentId, DateTime.UtcNow, cancellationToken);
-        return Ok(new { PaymentId = paymentId, Outcome = result.Outcome.ToString(), result.Reason });
+        return Ok(new AfterSalePaymentReconcileDto(paymentId, result.Outcome.ToString(), result.Reason));
     }
 
     // Chạy lại QueryDR + hủy theo luật quá hạn cho 1 đơn: đã trả → ghi nhận; chưa trả → hủy; chưa rõ → giữ nguyên
     [HttpPost("{orderId:int}")]
+    [ProducesResponseType<OrderReconcileDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ReconcileNowAsync(int orderId, CancellationToken cancellationToken)
     {
         var cancelled = await _orderService.ExpireUnpaidOrderAsync(orderId, cancellationToken);
         var queue = await _payments.GetReconciliationQueueAsync(false, cancellationToken);
 
-        return Ok(new
-        {
-            OrderId = orderId,
-            Cancelled = cancelled,
-            Unresolved = queue.FirstOrDefault(x => x.OrderId == orderId)
-        });
+        return Ok(new OrderReconcileDto(orderId, cancelled, queue.FirstOrDefault(x => x.OrderId == orderId)));
     }
 }
+
+// Kết quả đối soát ngay một khoản thu sau bán: Outcome = tên PaymentReconcileOutcome
+public sealed record AfterSalePaymentReconcileDto(int PaymentId, string Outcome, string Reason);
+
+// Kết quả đối soát ngay một đơn: đã hủy vì quá hạn chưa; còn trong hàng chờ thì kèm dòng đó
+public sealed record OrderReconcileDto(int OrderId, bool Cancelled, PaymentReconciliationItemDto? Unresolved);

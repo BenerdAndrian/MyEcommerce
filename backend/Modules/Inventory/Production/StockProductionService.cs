@@ -249,31 +249,38 @@ public class StockProductionController(IStockProductionService service) : Contro
 
     [Authorize(Roles = Operators)]
     [HttpGet("api/production-recipes")]
+    [ProducesResponseType<List<ProductionRecipeDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Recipes(CancellationToken ct) => Ok(await service.GetRecipesAsync(ct));
 
     [Authorize(Roles = Operators)]
     [HttpGet("api/production-recipes/{outputVariantId:int}")]
+    [ProducesResponseType<ProductionRecipeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Recipe(int outputVariantId, CancellationToken ct) => Ok(await service.GetRecipeAsync(outputVariantId, ct));
 
     [Authorize(Roles = "Admin")]
     [HttpPut("api/admin/production-recipes/{outputVariantId:int}")]
+    [ProducesResponseType<ProductionRecipeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetRecipe(int outputVariantId, ProductionRecipeUpsertDto dto, CancellationToken ct) =>
         Ok(await service.SetRecipeAsync(outputVariantId, dto, ct));
 
     [Authorize(Roles = Operators)]
     [HttpPost("api/warehouses/{warehouseId:int}/productions")]
+    [ProducesResponseType<StockProductionDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Produce(int warehouseId, ProduceDto dto, CancellationToken ct) => Ok(await service.ProduceAsync(warehouseId, dto, ct));
 
     [Authorize(Roles = Operators)]
     [HttpGet("api/warehouses/{warehouseId:int}/productions")]
+    [ProducesResponseType<List<StockProductionDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(int warehouseId, [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct) =>
         Ok(await service.ListAsync(warehouseId, from, to, ct));
 
     [Authorize(Roles = Operators)]
     [HttpGet("api/productions/{productionId:int}")]
+    [ProducesResponseType<StockProductionDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int productionId, CancellationToken ct) => Ok(await service.GetAsync(productionId, ct));
 
     [Authorize(Roles = Operators)]
     [HttpPost("api/productions/{productionId:int}/reverse")]
+    [ProducesResponseType<StockProductionDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Reverse(int productionId, ReverseProductionDto dto, CancellationToken ct) => Ok(await service.ReverseAsync(productionId, dto, ct));
 }

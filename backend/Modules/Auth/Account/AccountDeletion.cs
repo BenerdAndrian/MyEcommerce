@@ -299,14 +299,19 @@ public class AccountDeletionController(IAccountDeletionService deletions) : Cont
     // Mẫu lý do khách chọn khi xóa tài khoản (không bắt buộc)
     [Authorize]
     [HttpGet("api/Auth/deletion-reasons")]
+    [ProducesResponseType<List<AccountDeletionReasonDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Reasons(CancellationToken ct) => Ok(await deletions.GetReasonsAsync(ct));
 
     // Admin chạy ngay việc của AccountDeletionWorker (khi worker nền tắt): đóng tài khoản đến hạn + gửi email nhắc; idempotent
     [Authorize(Roles = "Admin")]
     [HttpPost("api/admin/accounts/deletions/process")]
+    [ProducesResponseType<AccountDeletionRunDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Process(CancellationToken ct)
     {
         var closed = await deletions.ProcessDueAsync(cancellationToken: ct);
-        return Ok(new { closed, reminded = await deletions.SendRemindersAsync(cancellationToken: ct) });
+        return Ok(new AccountDeletionRunDto(closed, await deletions.SendRemindersAsync(cancellationToken: ct)));
     }
 }
+
+// Một lượt chạy tay: số tài khoản đã đóng + số email nhắc đã gửi
+public sealed record AccountDeletionRunDto(int Closed, int Reminded);

@@ -28,6 +28,7 @@ public class ShipmentController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpGet("{orderId}")]
+    [ProducesResponseType<List<ShipmentSummaryDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetOrderShipmentsAsync(int orderId)
     {
         var Shipments = await _shipmentService.GetOrderShipmentsAsync(orderId);
@@ -36,6 +37,7 @@ public class ShipmentController : ControllerBase
 
 
     [HttpGet("shippingMethods")]
+    [ProducesResponseType<List<ShippingMethodResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAllShippingMethods()
     {
         var shippingMethods = await _shippingMethodService.GetAllShippingMethodsAsync();
@@ -44,6 +46,7 @@ public class ShipmentController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPatch("shippingMethod/{shippingMethodId}/active")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateShippingMethodActive(int shippingMethodId)
     {
         await _shippingMethodService.UpdateShippingMethodActiveAsync(shippingMethodId);
@@ -51,6 +54,7 @@ public class ShipmentController : ControllerBase
     }
     [Authorize(Roles = "Admin")]
     [HttpPatch("shippingMethod/{shippingMethodId}/deactive")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateShippingMethodDeActive(int shippingMethodId)
     {
         await _shippingMethodService.UpdateShippingMethodDeActiveAsync(shippingMethodId);
@@ -59,6 +63,7 @@ public class ShipmentController : ControllerBase
 
 
     [HttpGet("shippingProviders")]
+    [ProducesResponseType<List<ShipmentProviderResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAllSupportedShippingProvider()
     {
         var shippingProviders = await _shippingProviderService.GetAllShippingProvidersAsync();
@@ -68,6 +73,7 @@ public class ShipmentController : ControllerBase
     // Công tắc toàn cục của hãng: tắt → không kho nào báo giá qua hãng này (ShippingProviderAvailability)
     [Authorize(Roles = "Admin")]
     [HttpPatch("shippingProviders/{shippingProviderId}/active")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateShippingProviderActive(int shippingProviderId)
     {
         await _shippingProviderService.UpdateShippingProviderActiveAsync(shippingProviderId);
@@ -75,6 +81,7 @@ public class ShipmentController : ControllerBase
     }
     [Authorize(Roles = "Admin")]
     [HttpPatch("shippingProviders/{shippingProviderId}/deactive")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateShippingProviderDeActive(int shippingProviderId)
     {
         await _shippingProviderService.UpdateShippingProviderDeActiveAsync(shippingProviderId);
@@ -83,6 +90,7 @@ public class ShipmentController : ControllerBase
 
     [Authorize(Roles = "Customer,Admin")]
     [HttpGet("ShipmentTrackingEvents/{orderID}")]
+    [ProducesResponseType<List<ShipmentTrackingEvent>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetShipmentTrackingEventsByOrderID(int orderID)
     {
         var shipmenTrackingEvents = await _shipmentTrackingService.GetOrderTrackingEventsAsync(orderID);

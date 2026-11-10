@@ -287,18 +287,23 @@ public class OptionTemplateService(StoreDbContext db) : IOptionTemplateService
 public class OptionTemplatesController(IOptionTemplateService templates) : ControllerBase
 {
     [HttpGet("api/admin/option-templates")]
+    [ProducesResponseType<List<OptionTemplateDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken ct) => Ok(await templates.GetAllAsync(ct));
 
     [HttpGet("api/admin/option-templates/{id:int}")]
+    [ProducesResponseType<OptionTemplateDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Ok(await templates.GetAsync(id, ct));
 
     [HttpPost("api/admin/option-templates")]
+    [ProducesResponseType<OptionTemplateDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Create(OptionTemplateUpsertDto dto, CancellationToken ct) => Ok(await templates.CreateAsync(dto, ct));
 
     [HttpPut("api/admin/option-templates/{id:int}")]
+    [ProducesResponseType<OptionTemplateDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(int id, OptionTemplateUpsertDto dto, CancellationToken ct) => Ok(await templates.UpdateAsync(id, dto, ct));
 
     [HttpDelete("api/admin/option-templates/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         await templates.DeleteAsync(id, ct);
@@ -306,22 +311,28 @@ public class OptionTemplatesController(IOptionTemplateService templates) : Contr
     }
 
     [HttpPost("api/admin/option-templates/{id:int}/values")]
+    [ProducesResponseType<OptionTemplateDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> AddValue(int id, OptionTemplateValueUpsertDto dto, CancellationToken ct) => Ok(await templates.AddValueAsync(id, dto, ct));
 
     [HttpPut("api/admin/option-template-values/{valueId:int}")]
+    [ProducesResponseType<OptionTemplateDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateValue(int valueId, OptionTemplateValueUpsertDto dto, CancellationToken ct) => Ok(await templates.UpdateValueAsync(valueId, dto, ct));
 
     [HttpDelete("api/admin/option-template-values/{valueId:int}")]
+    [ProducesResponseType<OptionTemplateDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteValue(int valueId, CancellationToken ct) => Ok(await templates.DeleteValueAsync(valueId, ct));
 
     [HttpGet("api/admin/categories/{categoryId:int}/templates")]
+    [ProducesResponseType<CategoryTemplatesDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CategoryTemplates(int categoryId, CancellationToken ct) => Ok(await templates.GetCategoryTemplatesAsync(categoryId, ct));
 
     [HttpPut("api/admin/categories/{categoryId:int}/option-templates")]
+    [ProducesResponseType<CategoryTemplatesDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetCategoryOptions(int categoryId, List<int> templateIds, CancellationToken ct) =>
         Ok(await templates.SetCategoryOptionTemplatesAsync(categoryId, templateIds, ct));
 
     [HttpPut("api/admin/categories/{categoryId:int}/attributes")]
+    [ProducesResponseType<CategoryTemplatesDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetCategoryAttributes(int categoryId, List<CategoryAttributeInputDto> attributes, CancellationToken ct) =>
         Ok(await templates.SetCategoryAttributesAsync(categoryId, attributes, ct));
 }

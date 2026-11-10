@@ -217,14 +217,17 @@ public class BusinessSettingsController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<List<BusinessSettingDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken) =>
         Ok(await _service.GetAllAsync(cancellationToken));
 
     [HttpGet("{key}/history")]
+    [ProducesResponseType<List<BusinessSettingChangeDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetHistory(string key, CancellationToken cancellationToken) =>
         Ok(await _service.GetHistoryAsync(key, cancellationToken));
 
     [HttpPut("{key}")]
+    [ProducesResponseType<BusinessSettingDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(string key, [FromBody] UpdateBusinessSettingDto dto, CancellationToken cancellationToken) =>
         Ok(await _service.UpdateAsync(key, dto.Value!.Value, dto.Reason, cancellationToken));
 }

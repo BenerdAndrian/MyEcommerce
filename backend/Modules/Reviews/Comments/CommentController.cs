@@ -37,6 +37,7 @@ namespace es.Controllers
 
         // GET /api/products/{productId}/comments
         [HttpGet("/api/products/{productId}/comments")]
+        [ProducesResponseType<IEnumerable<CommentResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetCommentsByProductId(int productId)
         {
             var comments =
@@ -47,6 +48,7 @@ namespace es.Controllers
 
         // GET /api/users/{userId}/comments
         [HttpGet("/api/users/{userId}/comments")]
+        [ProducesResponseType<IEnumerable<CommentResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetCommentsByUserId(int userId)
         {
             var comments =
@@ -59,6 +61,7 @@ namespace es.Controllers
         // kèm ảnh tuỳ chọn
         [Authorize(Roles = "Customer,Admin")]
         [HttpPost("/api/products/{productId}/comments")]
+        [ProducesResponseType<UploadImagesResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> CreateComment(
             int productId,
             CreateCommentDto dto)
@@ -71,6 +74,7 @@ namespace es.Controllers
         // Khách đã mua sản phẩm hoặc Admin (shop); tác giả bình luận gốc nhận thông báo.
         [Authorize(Roles = "Customer,Admin")]
         [HttpPost("{id:int}/replies")]
+        [ProducesResponseType<UploadImagesResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> ReplyToComment(int id, [FromForm] CreateCommentDto dto)
         {
             return Ok(await _commentService.ReplyToComment(id, dto));
@@ -80,6 +84,7 @@ namespace es.Controllers
         // Tác giả (khách hoặc shop/Admin) — kiểm tra chủ sở hữu trong service
         [Authorize(Roles = "Customer,Admin")]
         [HttpPatch("{id}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> UpdateComment(
             int id,
             UpdateCommentDto dto)
@@ -93,6 +98,7 @@ namespace es.Controllers
         // Tác giả (khách hoặc shop/Admin) — kiểm tra chủ sở hữu trong service
         [Authorize(Roles = "Customer,Admin")]
         [HttpPost("Images/{id}")]
+        [ProducesResponseType<UploadImagesResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> addCommentImages(int id,
             AddCommentImagesDto dto)
         {
@@ -103,6 +109,7 @@ namespace es.Controllers
         // Tác giả (khách hoặc shop/Admin) — kiểm tra chủ sở hữu trong service
         [Authorize(Roles = "Customer,Admin")]
         [HttpDelete("Images/{CommentImageId}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> DeleteCommentImages(
             int CommentImageId)
         {
@@ -114,6 +121,7 @@ namespace es.Controllers
         // DELETE /api/comments/{id}
         [Authorize]
         [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteComment(int id)
         {
             await _commentService.DeleteComment(id);
@@ -125,6 +133,7 @@ namespace es.Controllers
         // PATCH /api/comments/{id}/activate
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/activate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> ActivateComment(int id)
         {
             await _commentService.ActivateComment(id);
@@ -135,6 +144,7 @@ namespace es.Controllers
         // PATCH /api/comments/{id}/deactivate
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/deactivate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeactivateComment(int id)
         {
             await _commentService.DeactivateComment(id);
@@ -145,6 +155,7 @@ namespace es.Controllers
         // POST /api/comments/{id}/like
         [Authorize]
         [HttpPost("{id}/like")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> LikeComment(int id)
         {
             await _commentService.LikeComment(id);
@@ -155,6 +166,7 @@ namespace es.Controllers
         // DELETE /api/comments/{id}/like
         [Authorize]
         [HttpDelete("{id}/like")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> UnlikeComment(int id)
         {
             await _commentService.UnlikeComment(id);

@@ -22,6 +22,7 @@ public class InventoryController : ControllerBase
 
     [Authorize(Roles = "Admin,Warehouse")]
     [HttpGet]
+    [ProducesResponseType<List<StockResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll()
     {
         var inventory = await _inventoryService.GetAllAsync();
@@ -32,6 +33,7 @@ public class InventoryController : ControllerBase
     // Lấy Stock theo StockID
     [Authorize(Roles = "Admin,Warehouse")]
     [HttpGet("{id:int}")]
+    [ProducesResponseType<StockResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetById(int id)
     {
         var inventory = await _inventoryService.GetByIdAsync(id);
@@ -43,6 +45,7 @@ public class InventoryController : ControllerBase
     // GET /api/inventory/12/movements?take=50
     [Authorize(Roles = "Admin,Warehouse")]
     [HttpGet("{id:int}/movements")]
+    [ProducesResponseType<List<StockMovementDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMovements(int id, [FromQuery] int take = 50)
     {
         return Ok(await _inventoryService.GetMovementsAsync(id, take));
@@ -52,6 +55,7 @@ public class InventoryController : ControllerBase
     // GET /api/inventory/variants/5
     [Authorize(Roles = "Admin,Warehouse")]
     [HttpGet("variants/{variantId:int}")]
+    [ProducesResponseType<List<StockResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByProductVariantId(int variantId)
     {
         var inventory =
@@ -65,6 +69,7 @@ public class InventoryController : ControllerBase
     // GET /api/inventory/warehouses/2
     [Authorize(Roles = "Admin,Warehouse")]
     [HttpGet("warehouses/{warehouseId:int}")]
+    [ProducesResponseType<List<StockResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByWarehouseId(int warehouseId)
     {
         var inventory =
@@ -91,6 +96,7 @@ public class InventoryController : ControllerBase
     // }
     [Authorize(Roles = "Admin")]
     [HttpPost("receive")]
+    [ProducesResponseType<StockResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Receive(
         ReceiveInventoryDto dto)
     {
@@ -120,6 +126,7 @@ public class InventoryController : ControllerBase
     // }
     [Authorize(Roles = "Admin")]
     [HttpPost("adjust")]
+    [ProducesResponseType<StockResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Adjust(
         AdjustInventoryDto dto)
     {

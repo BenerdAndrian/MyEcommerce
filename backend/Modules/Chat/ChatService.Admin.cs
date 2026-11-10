@@ -60,23 +60,21 @@ public sealed partial class ChatService
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<object> MetricsAsync(DateTime? from, DateTime? to, CancellationToken ct = default)
+    public async Task<ChatMetricsDto> MetricsAsync(DateTime? from, DateTime? to, CancellationToken ct = default)
     {
         access.Admin();
         var start = from ?? Now.AddDays(-30); var end = to ?? Now;
         if (end < start || end - start > TimeSpan.FromDays(366)) throw new BadRequestException("Khoảng báo cáo tối đa 366 ngày.");
         var closed = await db.Set<ChatResolution>().Where(x => x.ClosedAt >= start && x.ClosedAt <= end)
-            .GroupBy(x => x.StaffUserId).Select(g => new
-            {
-                staffUserId = g.Key,
+            .GroupBy(x => x.StaffUserId).Select(g => new ChatStaffMetricsDto(
+                g.Key,
                 // Tên đăng nhập để bảng số liệu đọc được (trước chỉ hiện "#id")
-                staffUserName = db.Set<es.User>().Where(u => u.Id == g.Key).Select(u => u.UserName).FirstOrDefault(),
-                closedCount = g.Count(),
-                averageFirstResponseSeconds = g.Average(x => (double?)x.FirstResponseSeconds),
-                averageResolutionSeconds = g.Average(x => (double)x.ResolutionSeconds)
-            }).ToListAsync(ct);
+                db.Set<es.User>().Where(u => u.Id == g.Key).Select(u => u.UserName).FirstOrDefault(),
+                g.Count(),
+                g.Average(x => (double?)x.FirstResponseSeconds),
+                g.Average(x => (double)x.ResolutionSeconds))).ToListAsync(ct);
         var assigned = await db.Set<ChatConversation>().Where(x => x.CustomerUserId != null && x.Status != ChatStatus.Closed)
-            .GroupBy(x => x.AssignedUserId).Select(g => new { staffUserId = g.Key, count = g.Count() }).ToListAsync(ct);
-        return new { from = start, to = end, closed, active = assigned };
+            .GroupBy(x => x.AssignedUserId).Select(g => new ChatStaffLoadDto(g.Key, g.Count())).ToListAsync(ct);
+        return new ChatMetricsDto(start, end, closed, assigned);
     }
 }

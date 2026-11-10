@@ -613,46 +613,58 @@ public sealed class StocktakeService(
 public class StocktakesController(IStocktakeService service) : ControllerBase
 {
     [HttpPost("api/inventory/stocktakes")]
+    [ProducesResponseType<StocktakeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Create(CreateStocktakeDto dto, CancellationToken ct) => Ok(await service.CreateAsync(dto, ct));
 
     [HttpGet("api/inventory/stocktakes")]
+    [ProducesResponseType<List<StocktakeDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] int warehouseId, [FromQuery] StocktakeStatus? status, CancellationToken ct) =>
         Ok(await service.ListAsync(warehouseId, status, ct));
 
     // KK6: hao hụt kiểm kê + hủy hàng theo kỳ của một kho
     [HttpGet("api/inventory/stocktakes/variance-report")]
+    [ProducesResponseType<List<StocktakeVarianceReportRowDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> VarianceReport([FromQuery] int warehouseId, [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct) =>
         Ok(await service.VarianceReportAsync(warehouseId, from, to, ct));
 
     // 3c: hàng "đếm mỗi ca" (Admin bật / tắt theo sản phẩm)
     [HttpGet("api/inventory/stocktakes/shift-products")]
+    [ProducesResponseType<List<StocktakeShiftProductDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ShiftProducts(CancellationToken ct) => Ok(await service.ListShiftProductsAsync(ct));
 
     [Authorize(Roles = "Admin")]
     [HttpPut("api/inventory/stocktakes/shift-products/{productId:int}")]
+    [ProducesResponseType<StocktakeShiftProductDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetShiftProduct(int productId, StocktakeShiftProductDto dto, CancellationToken ct) =>
         Ok(await service.SetShiftProductAsync(productId, dto, ct));
 
     // 3c: ca này có phải nộp phiếu cuối ca không / đã đủ chưa (màn hình đóng ca)
     [HttpGet("api/inventory/stocktakes/shift-status/{shiftId:int}")]
+    [ProducesResponseType<StocktakeShiftStatusDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ShiftStatus(int shiftId, CancellationToken ct) => Ok(await service.ShiftStatusAsync(shiftId, ct));
 
     [HttpGet("api/inventory/stocktakes/{id:int}")]
+    [ProducesResponseType<StocktakeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Ok(await service.GetAsync(id, ct));
 
     [HttpPut("api/inventory/stocktakes/{id:int}/counts")]
+    [ProducesResponseType<StocktakeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> RecordCounts(int id, RecordStocktakeCountsDto dto, CancellationToken ct) => Ok(await service.RecordCountsAsync(id, dto, ct));
 
     [HttpPost("api/inventory/stocktakes/{id:int}/submit")]
+    [ProducesResponseType<StocktakeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Submit(int id, CancellationToken ct) => Ok(await service.SubmitAsync(id, ct));
 
     [HttpPost("api/inventory/stocktakes/{id:int}/approve")]
+    [ProducesResponseType<StocktakeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Approve(int id, ApproveStocktakeDto dto, CancellationToken ct) => Ok(await service.ApproveAsync(id, dto, ct));
 
     [HttpPost("api/inventory/stocktakes/{id:int}/reject")]
+    [ProducesResponseType<StocktakeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Reject(int id, RejectStocktakeDto dto, CancellationToken ct) => Ok(await service.RejectAsync(id, dto, ct));
 
     [HttpPost("api/inventory/stocktakes/{id:int}/cancel")]
+    [ProducesResponseType<StocktakeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Cancel(int id, CancellationToken ct) => Ok(await service.CancelAsync(id, ct));
 }
 

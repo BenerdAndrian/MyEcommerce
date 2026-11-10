@@ -18,6 +18,7 @@ public class ProductImageController : ControllerBase
     [Authorize(Roles = "Admin")]
     [HttpPost("{productID}")]
     // multipart: productImageDto[0].Image, productImageDto[0].IsPrimary, ... (thiếu [FromForm] → [ApiController] bind JSON → 415)
+    [ProducesResponseType<UploadProductImagesResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UploadProductImages(int productID, [FromForm] List<UploadProductImageDto> productImageDto)
     {
         var uploadImgDto = await _imageService.UploadProductImagesAsync(productID,productImageDto,"products");
@@ -25,6 +26,7 @@ public class ProductImageController : ControllerBase
     }
     
     [HttpGet("{productID}")]
+    [ProducesResponseType<List<ProductImageDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetProductImages(int productID)
     {
         var productImages = await _imageService.GetProductImagesAsync(productID);
@@ -32,6 +34,7 @@ public class ProductImageController : ControllerBase
     }
     [Authorize(Roles = "Admin")]
     [HttpPatch("{productID}/{productImageID}/primary")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ChangePrimaryImg(int productID, int productImageID)
     {
         // Tham số đặt tên: hàm nhận (ảnh, sản phẩm); trước đây truyền ngược → "Không tìm thấy ảnh sản phẩm"
@@ -40,6 +43,7 @@ public class ProductImageController : ControllerBase
     }
     [Authorize(Roles = "Admin")]
     [HttpDelete("{productImageID}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteProductImage(int productImageID)
     {
         await _imageService.DeleteProductImageAsync(productImageID);

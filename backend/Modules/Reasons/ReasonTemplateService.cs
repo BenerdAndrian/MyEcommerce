@@ -150,19 +150,24 @@ public class ReasonTemplateService(StoreDbContext db, IUnitOfWork unitOfWork, Ti
 public class ReasonTemplateAdminController(IReasonTemplateService service) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<List<ReasonTemplateDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Query([FromQuery] ReasonPurpose? purpose, [FromQuery] bool activeOnly = false) =>
         Ok(await service.QueryAsync(purpose, activeOnly));
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType<ReasonTemplateDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int id) => Ok(await service.GetAsync(id));
 
     [HttpPost]
+    [ProducesResponseType<ReasonTemplateDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Create(SaveReasonTemplateDto dto) => Ok(await service.CreateAsync(dto));
 
     [HttpPut("{id:int}")]
+    [ProducesResponseType<ReasonTemplateDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(int id, SaveReasonTemplateDto dto) => Ok(await service.UpdateAsync(id, dto));
 
     [HttpPatch("{id:int}/activate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Activate(int id)
     {
         await service.SetActiveAsync(id, true);
@@ -170,6 +175,7 @@ public class ReasonTemplateAdminController(IReasonTemplateService service) : Con
     }
 
     [HttpPatch("{id:int}/deactivate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Deactivate(int id)
     {
         await service.SetActiveAsync(id, false);
@@ -177,6 +183,7 @@ public class ReasonTemplateAdminController(IReasonTemplateService service) : Con
     }
 
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(int id)
     {
         await service.DeleteAsync(id);
@@ -191,6 +198,7 @@ public class ReasonTemplateAdminController(IReasonTemplateService service) : Con
 public class ReasonTemplateController(IReasonTemplateService service) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<List<ReasonTemplateDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Query([FromQuery] ReasonPurpose purpose) =>
         Ok(await service.QueryAsync(purpose, activeOnly: true));
 }

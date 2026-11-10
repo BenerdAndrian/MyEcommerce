@@ -156,12 +156,15 @@ public class VariantBarcodeService(
 public class VariantBarcodesController(IVariantBarcodeService barcodes) : ControllerBase
 {
     [HttpGet("{variantId:int}/barcodes")]
+    [ProducesResponseType<List<VariantBarcodeDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(int variantId, CancellationToken ct) => Ok(await barcodes.ListExtraAsync(variantId, ct));
 
     [HttpPost("{variantId:int}/barcodes")]
+    [ProducesResponseType<VariantBarcodeDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Add(int variantId, AddVariantBarcodeDto dto, CancellationToken ct) => Ok(await barcodes.AddExtraAsync(variantId, dto, ct));
 
     [HttpDelete("{variantId:int}/barcodes/{barcodeId:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Remove(int variantId, int barcodeId, CancellationToken ct)
     {
         await barcodes.RemoveExtraAsync(variantId, barcodeId, ct);
@@ -169,5 +172,9 @@ public class VariantBarcodesController(IVariantBarcodeService barcodes) : Contro
     }
 
     [HttpPost("barcodes/generate-missing")]
-    public async Task<IActionResult> GenerateMissing(CancellationToken ct) => Ok(new { generated = await barcodes.GenerateMissingAsync(ct) });
+    [ProducesResponseType<BarcodeGenerationDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GenerateMissing(CancellationToken ct) => Ok(new BarcodeGenerationDto(await barcodes.GenerateMissingAsync(ct)));
 }
+
+// Số phiên bản vừa được sinh mã vạch nội bộ
+public sealed record BarcodeGenerationDto(int Generated);

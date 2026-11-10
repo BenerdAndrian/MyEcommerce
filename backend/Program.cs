@@ -45,25 +45,8 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(
     ConnectionMultiplexer.Connect(options));
 
 builder.Services.AddSingleton<IRedisService, RedisService>();
-//cấu hình swagger nhận token để test api cần authorize
-builder.Services.AddSwaggerGen(options =>
-{
-    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
-    {
-        Name = "Authorization",
-        Type = SecuritySchemeType.Http,
-        Scheme = "bearer",
-        BearerFormat = "JWT",
-        In = ParameterLocation.Header,
-        Description = "JWT Authorization header using the Bearer scheme."
-    });
-
-    options.AddSecurityRequirement(document =>
-        new OpenApiSecurityRequirement
-        {
-            [new OpenApiSecuritySchemeReference("Bearer", document)] = []
-        });
-});
+// Swagger / OpenAPI: hợp đồng frontend sinh kiểu (Infrastructure/Web/ApiDocumentation.cs)
+builder.Services.AddApiDocumentation();
 
 //khai báo db connection, defaultConnection lấy trong appSetting
 builder.Services.AddDbContext<StoreDbContext>((sp, options) =>

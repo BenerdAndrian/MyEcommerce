@@ -94,10 +94,10 @@ public partial class ChatWorkflowTests
 
         // Số liệu theo nhân viên có tên đăng nhập (màn cấu hình chat không chỉ hiện "#id") — 2026-11-07
         app.ActAs(1, "Admin");
-        var metrics = System.Text.Json.JsonSerializer.SerializeToElement(await app.RunAsync(sp => Chat(sp).MetricsAsync(null, null)));
-        var row = Assert.Single(metrics.GetProperty("closed").EnumerateArray());
-        Assert.Equal(1, row.GetProperty("staffUserId").GetInt32());
-        Assert.Equal((await db.Set<es.User>().SingleAsync(x => x.Id == 1)).UserName, row.GetProperty("staffUserName").GetString());
+        var metrics = await app.RunAsync(sp => Chat(sp).MetricsAsync(null, null));
+        var row = Assert.Single(metrics.Closed);
+        Assert.Equal(1, row.StaffUserId);
+        Assert.Equal((await db.Set<es.User>().SingleAsync(x => x.Id == 1)).UserName, row.StaffUserName);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public partial class ChatWorkflowTests
         Assert.Single(app.Documents.Stored);
         Assert.Equal(message.Id, (await app.RunAsync(sp => Chat(sp).SendMineAsync(request))).Id);
         Assert.Single(app.Documents.Stored);
-        Assert.Contains("expires", System.Text.Json.JsonSerializer.Serialize(await app.RunAsync(sp => Chat(sp).DownloadAsync(fileId))));
+        Assert.True((await app.RunAsync(sp => Chat(sp).DownloadAsync(fileId))).ExpiresAt > DateTime.UtcNow);
         app.ActAs(s.Other, "Customer");
         await Assert.ThrowsAsync<NotFoundException>(() => app.RunAsync(sp => Chat(sp).DownloadAsync(fileId)));
     }

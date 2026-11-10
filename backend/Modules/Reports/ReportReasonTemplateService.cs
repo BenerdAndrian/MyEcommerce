@@ -98,19 +98,24 @@ public class ReportReasonTemplateService(
 public class ReportReasonTemplateAdminController(IReportReasonTemplateService service) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<List<ReportReasonTemplateResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Query([FromQuery] int? targetId, [FromQuery] bool activeOnly = false) =>
         Ok(await service.QueryAsync(targetId, activeOnly));
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType<ReportReasonTemplateResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int id) => Ok(await service.GetAsync(id));
 
     [HttpPost]
+    [ProducesResponseType<ReportReasonTemplateResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Create(SaveReportReasonTemplateDto dto) => Ok(await service.CreateAsync(dto));
 
     [HttpPut("{id:int}")]
+    [ProducesResponseType<ReportReasonTemplateResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(int id, SaveReportReasonTemplateDto dto) => Ok(await service.UpdateAsync(id, dto));
 
     [HttpPatch("{id:int}/activate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Activate(int id)
     {
         await service.SetActiveAsync(id, true);
@@ -118,6 +123,7 @@ public class ReportReasonTemplateAdminController(IReportReasonTemplateService se
     }
 
     [HttpPatch("{id:int}/deactivate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Deactivate(int id)
     {
         await service.SetActiveAsync(id, false);
@@ -125,6 +131,7 @@ public class ReportReasonTemplateAdminController(IReportReasonTemplateService se
     }
 
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(int id)
     {
         await service.DeleteAsync(id);

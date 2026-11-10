@@ -25,18 +25,22 @@ public class VnPayController : ControllerBase
     [Authorize(Roles = "Customer")]
     [HttpPost("{orderId:int}/payment-url")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.PaymentLink)]
+    [ProducesResponseType<PaymentUrlDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CreatePaymentUrlAsync(int orderId)
     {
         var url = await _onlinePayments.CreatePaymentUrlAsync(
             orderId,
             HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty);
 
-        return Ok(new { paymentUrl = url });
+        return Ok(new PaymentUrlDto(url));
     }
 
     // IPN server-to-server (cấu hình URL này trong merchant VNPay)
     [AllowAnonymous]
     [HttpGet("ipn")]
+    // Chỉ VNPay gọi (JSON RspCode/Message giữ PascalCase): không đưa vào hợp đồng frontend
+    [ApiExplorerSettings(IgnoreApi = true)]
+    [ProducesResponseType<VnPayIpnResult>(StatusCodes.Status200OK)]
     public async Task<IActionResult> IpnAsync()
     {
         var result = await _vnPayService.HandleIpnAsync(ToPairs());
@@ -47,6 +51,7 @@ public class VnPayController : ControllerBase
     // Trình duyệt quay về: chỉ trả trạng thái hiện tại trong DB
     [AllowAnonymous]
     [HttpGet("return")]
+    [ProducesResponseType<VnPayReturnResultDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ReturnAsync()
     {
         return Ok(await _vnPayService.GetReturnStatusAsync(ToPairs()));

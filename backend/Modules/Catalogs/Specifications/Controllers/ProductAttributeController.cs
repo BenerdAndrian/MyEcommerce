@@ -15,6 +15,7 @@ public class ProductAttributeController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPost]
+    [ProducesResponseType<ProductAttributeResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Create(
         int productId,
         CreateProductAttributeDto dto)
@@ -26,6 +27,7 @@ public class ProductAttributeController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<List<ProductAttributeResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(
         int productId)
     {
@@ -36,6 +38,7 @@ public class ProductAttributeController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType<ProductAttributeResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetById(
         int productId,
         int id)
@@ -48,6 +51,7 @@ public class ProductAttributeController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
+    [ProducesResponseType<ProductAttributeResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(
         int productId,
         int id,
@@ -58,6 +62,7 @@ public class ProductAttributeController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(
         int productId,
         int id)

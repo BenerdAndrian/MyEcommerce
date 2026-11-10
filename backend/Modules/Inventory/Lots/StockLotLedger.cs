@@ -315,28 +315,33 @@ public class StockLotsController(IStockLotService lots) : ControllerBase
     // Đánh dấu sản phẩm theo hạn sử dụng (+ thời gian dùng cho bán thành phẩm) — Admin
     [Authorize(Roles = "Admin")]
     [HttpPut("api/inventory/lots/products/{productId:int}")]
+    [ProducesResponseType<StockLotProductDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetProduct(int productId, StockLotProductDto dto, CancellationToken ct) => Ok(await lots.SetProductAsync(productId, dto, ct));
 
     // 3a-2: quét hạn ngay (worker chạy mỗi giờ) → { alerted }
     [Authorize(Roles = "Admin")]
     [HttpPost("api/inventory/lots/expiry-check")]
+    [ProducesResponseType<LotExpiryCheckDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ExpiryCheck([FromServices] IStockLotAlertService alerts, CancellationToken ct) =>
-        Ok(new { alerted = await alerts.CheckAsync(ct) });
+        Ok(new LotExpiryCheckDto(await alerts.CheckAsync(ct)));
 
     // 3a-2 LT5: người thao tác kho / quản lý cửa hàng của kho đổi hạn một lô (lý do bắt buộc, giữ hạn gốc)
     [Authorize]
     [HttpPost("api/inventory/lots/{lotId:int}/expiry")]
+    [ProducesResponseType<StockLotDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ChangeExpiry(int lotId, ChangeStockLotExpiryDto dto, [FromServices] IStockLotAlertService alerts, CancellationToken ct) =>
         Ok(await alerts.ChangeExpiryAsync(lotId, dto, ct));
 
     [Authorize]
     [HttpGet("api/inventory/lots/{lotId:int}/expiry-history")]
+    [ProducesResponseType<List<StockLotExpiryChangeDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ExpiryHistory(int lotId, [FromServices] IStockLotAlertService alerts, CancellationToken ct) =>
         Ok(await alerts.HistoryAsync(lotId, ct));
 
     // Lô còn hàng của một kho (FEFO); expiringWithinDays = sắp / đã hết hạn trong N ngày
     [Authorize]
     [HttpGet("api/inventory/lots")]
+    [ProducesResponseType<List<StockLotDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] int warehouseId, [FromQuery] int? productVariantId, [FromQuery] int? expiringWithinDays, CancellationToken ct) =>
         Ok(await lots.ListAsync(warehouseId, productVariantId, expiringWithinDays, ct));
 }
@@ -353,3 +358,6 @@ public static class StockLotsModule
         return services;
     }
 }
+
+// Số lô vừa được cảnh báo sắp / đã hết hạn
+public sealed record LotExpiryCheckDto(int Alerted);

@@ -18,6 +18,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<List<WarehouseResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll()
     {
         var warehouses =
@@ -27,6 +28,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType<WarehouseResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetById(int id)
     {
         var warehouse =
@@ -37,6 +39,7 @@ public class WarehouseController : ControllerBase
 
     // Geocode địa chỉ warehouse, trả về preview token dùng khi Create/Update
     [HttpPost("preview")]
+    [ProducesResponseType<AddressGeocodingPreviewDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Preview(
         [FromBody] PreviewAddressDto dto,
         CancellationToken cancellationToken)
@@ -48,6 +51,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpPost]
+    [ProducesResponseType<WarehouseResponseDto>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Create(
         [FromBody] CreateWarehouseDto dto)
     {
@@ -61,6 +65,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [ProducesResponseType<WarehouseResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(
         int id,
         [FromBody] UpdateWarehouseDto dto)
@@ -74,6 +79,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(int id)
     {
         await _warehouseService.DeleteAsync(id);

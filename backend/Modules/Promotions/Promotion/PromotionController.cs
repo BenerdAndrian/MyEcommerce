@@ -20,6 +20,7 @@ namespace es.Controllers
         // Lấy tất cả promotions
         // =========================================================
         [HttpGet]
+        [ProducesResponseType<PagedResult<PromotionResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllPromotions([FromQuery] QueryPromotionDto dto)
         {
             var promotions = await _promotionService.GetAllPromotions(dto);
@@ -33,6 +34,7 @@ namespace es.Controllers
         // Lấy promotion theo Id
         // =========================================================
         [HttpGet("{id}")]
+        [ProducesResponseType<PromotionDetailResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetPromotionById(int id)
         {
             var promotion = await _promotionService.GetPromotionById(id);
@@ -47,6 +49,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost]
+        [ProducesResponseType<PromotionResponseDto>(StatusCodes.Status201Created)]
         public async Task<IActionResult> CreatePromotion(
             CreatePromotionDto dto)
         {
@@ -65,6 +68,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
+        [ProducesResponseType<PromotionResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> UpdatePromotion(
             int id,
             UpdatePromotionDto dto)
@@ -82,6 +86,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeletePromotion(int id)
         {
             await _promotionService.DeletePromotion(id);
@@ -96,6 +101,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/activate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> ActivatePromotion(int id)
         {
             await _promotionService.ActivatePromotion(id);
@@ -110,6 +116,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/deactivate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeactivatePromotion(int id)
         {
             await _promotionService.DeactivatePromotion(id);
@@ -124,6 +131,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpGet("{id}/orders")]
+        [ProducesResponseType<IEnumerable<OrderResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetPromotionOrders(int id)
         {
             var orders =
@@ -139,6 +147,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpGet("{id}/vouchers")]
+        [ProducesResponseType<IEnumerable<VoucherResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetPromotionVouchers(int id)
         {
             var vouchers =
@@ -154,6 +163,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpGet("{id}/coupons")]
+        [ProducesResponseType<IEnumerable<CouponResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetPromotionCoupons(int id)
         {
             var coupons =

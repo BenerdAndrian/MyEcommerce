@@ -234,10 +234,12 @@ public class AfterSaleAddOnService(
 public class AfterSaleAddOnController(IAfterSaleAddOnService addOns) : ControllerBase
 {
     [HttpGet("api/after-sales/{afterSaleId:int}/addon-refunds")]
+    [ProducesResponseType<List<AddOnRefundOptionDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Options(int afterSaleId, CancellationToken ct) => Ok(await addOns.GetRefundOptionsAsync(afterSaleId, ct));
 
     // Body: { items: [{ orderItemAddOnId, amount? }], reasonTemplateId?, reason? } → nghĩa vụ hoàn (duyệt / hoàn ở api/admin/payment-refunds)
     [HttpPost("api/after-sales/{afterSaleId:int}/addon-refunds")]
+    [ProducesResponseType<List<PaymentRefundDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Refund(int afterSaleId, AddOnRefundRequest request, CancellationToken ct) =>
         Ok(await addOns.RefundAsync(afterSaleId, request, ct));
 }

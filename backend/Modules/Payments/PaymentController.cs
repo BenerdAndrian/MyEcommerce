@@ -21,6 +21,7 @@ public class PaymentController : ControllerBase
     // Phân trang (s15t): { items, totalItems, currentPage, pageSize, totalPages }; lọc status / paymentMethodId / orderId / from / to
     [Authorize(Roles = "Admin")]
     [HttpGet]
+    [ProducesResponseType<PagedResult<PaymentResultDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPaymentsAsync([FromQuery] PaymentQueryDto request)
     {
         return Ok(await _PaymentService.GetPaymentsAsync(request));
@@ -29,12 +30,14 @@ public class PaymentController : ControllerBase
     // s15t: mọi phương thức thanh toán kể cả đang tắt (bật / tắt bằng PATCH {id}/active | deactive)
     [Authorize(Roles = "Admin")]
     [HttpGet("methods")]
+    [ProducesResponseType<List<PaymentMethodAdminDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPaymentMethodsAsync()
     {
         return Ok(await _PaymentService.GetPaymentMethodsAsync());
     }
     [Authorize(Roles = "Admin")]
     [HttpPatch("{paymentMethodId}/active")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdatePaymentMethodStatusActive(int paymentMethodId)
     {
         await _PaymentService.SwitchPaymentMethodStatusActive(paymentMethodId);
@@ -42,6 +45,7 @@ public class PaymentController : ControllerBase
     }
     [Authorize(Roles = "Admin")]
      [HttpPatch("{paymentMethodId}/deactive")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdatePaymentMethodStatusDeActive(int paymentMethodId)
     {
         await _PaymentService.SwitchPaymentMethodStatusDeActive(paymentMethodId);
@@ -49,6 +53,7 @@ public class PaymentController : ControllerBase
     }
     [Authorize(Roles = "Admin")]
      [HttpGet("{paymentId}/transactions")]
+    [ProducesResponseType<List<PaymentTransactionResultDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPaymentTransactions(int paymentId)
     {
         // s15m: trước đây bỏ kết quả và trả 200 rỗng

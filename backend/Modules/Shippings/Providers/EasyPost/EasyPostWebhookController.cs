@@ -31,6 +31,8 @@ public class EasyPostWebhookController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> ReceiveAsync(CancellationToken cancellationToken)
     {
         var secret = _configuration["EasyPost:WebhookSecret"];

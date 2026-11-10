@@ -20,6 +20,7 @@ namespace es.Controllers
         // Lấy tất cả ratings
         // =========================================================
         [HttpGet]
+        [ProducesResponseType<IEnumerable<RatingResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllRatings()
         {
             var ratings = await _ratingService.GetAllRatings();
@@ -33,6 +34,7 @@ namespace es.Controllers
         // Lấy rating theo Id
         // =========================================================
         [HttpGet("{id}")]
+        [ProducesResponseType<RatingResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetRatingById(int id)
         {
             var rating = await _ratingService.GetRatingById(id);
@@ -46,6 +48,7 @@ namespace es.Controllers
         // Lấy ratings của product
         // =========================================================
         [HttpGet("/api/products/{productId}/ratings")]
+        [ProducesResponseType<IEnumerable<RatingResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetRatingsByProductId(int productId)
         {
             var ratings =
@@ -60,6 +63,7 @@ namespace es.Controllers
         // Lấy ratings của user
         // =========================================================
         [HttpGet("/api/users/{userId}/ratings")]
+        [ProducesResponseType<IEnumerable<RatingResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetRatingsByUserId(int userId)
         {
             var ratings =
@@ -75,6 +79,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize]
         [HttpPost("/api/products/{productId}/ratings")]
+        [ProducesResponseType<RatingResponseDto>(StatusCodes.Status201Created)]
         public async Task<IActionResult> CreateRating(
             int productId,
             CreateRatingDto dto)
@@ -97,6 +102,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize]
         [HttpPatch("{id}")]
+        [ProducesResponseType<RatingResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> UpdateRating(
             int id,
             UpdateRatingDto dto)
@@ -116,6 +122,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize]
         [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteRating(int id)
         {
             await _ratingService.DeleteRating(id);

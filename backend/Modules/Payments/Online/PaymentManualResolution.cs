@@ -246,13 +246,16 @@ public sealed class PaymentManualResolutionService(
 public class PaymentManualResolutionController(IPaymentManualResolutionService service) : ControllerBase
 {
     [HttpPost("close-not-paid")]
+    [ProducesResponseType<PaymentManualResolutionDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CloseNotPaid(int paymentId, ClosePaymentNotPaidDto dto, CancellationToken ct) =>
         Ok(await service.CloseNotPaidAsync(paymentId, dto, ct));
 
     [HttpPost("close-paid")]
+    [ProducesResponseType<PaymentManualResolutionDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ClosePaid(int paymentId, ClosePaymentPaidDto dto, CancellationToken ct) =>
         Ok(await service.ClosePaidAsync(paymentId, dto, ct));
 
     [HttpGet("manual-resolutions")]
+    [ProducesResponseType<List<PaymentManualResolutionDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> History(int paymentId, CancellationToken ct) => Ok(await service.HistoryAsync(paymentId, ct));
 }

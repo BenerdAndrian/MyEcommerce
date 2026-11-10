@@ -20,6 +20,7 @@ public class CategoryController : ControllerBase
 
 
     [HttpGet]
+    [ProducesResponseType<List<CategoryResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCategories()
     {
         var categories = await _CategoryService.GetAllCategories();
@@ -27,6 +28,7 @@ public class CategoryController : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [ProducesResponseType<CategoryResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCategoryById(int id)
     {
         var category = await _CategoryService.GetCategoryById(id);
@@ -35,6 +37,7 @@ public class CategoryController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPost]
+    [ProducesResponseType<CategoryResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CreateNewCategory(CreateCategoryDto createCategoryDto)
     {
         var newCategory = await _CategoryService.CreateCategory(createCategoryDto);
@@ -43,6 +46,7 @@ public class CategoryController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPut("{id}")]
+    [ProducesResponseType<CategoryResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateCategory(int id, UpdateCategoryDto updateCategoryDto)
     {
         var category =await _CategoryService.UpdateCategory(id, updateCategoryDto);
@@ -51,6 +55,7 @@ public class CategoryController : ControllerBase
     
     [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteCategoryById(int id)
     {
         await _CategoryService.DeleteCategoryById(id);

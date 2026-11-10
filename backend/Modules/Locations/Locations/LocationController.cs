@@ -15,6 +15,7 @@ public class LocationController : ControllerBase
     // Đọc dữ liệu nhưng lịch sử là POST (frontend đang dùng) → thêm GET, giữ POST để không vỡ client
     [HttpGet("countries")]
     [HttpPost("countries")]
+    [ProducesResponseType<List<CountryDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAllCountriesAsync()
     {
         var countries = await _locationService.GetAllCountriesAsync();
@@ -22,6 +23,7 @@ public class LocationController : ControllerBase
     }
     
     [HttpGet("{countryId}/1stUnit")]
+    [ProducesResponseType<List<FirstUnitLocationDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get1stLocations(int countryId)
     {
         var Locations = await _locationService.Get1stLocations(countryId);
@@ -29,6 +31,7 @@ public class LocationController : ControllerBase
     }
     
      [HttpGet("{countryId}/{firstUnitId}/2ndUnit")]
+     [ProducesResponseType<List<SecondUnitLocationDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get2ndLocations(int countryId,int firstUnitId)
     {
         var Locations = await _locationService.Get2ndLocations(countryId,firstUnitId);

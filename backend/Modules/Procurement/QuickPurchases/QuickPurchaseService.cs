@@ -272,18 +272,22 @@ public class QuickPurchaseController(IQuickPurchaseService service) : Controller
 {
     [Authorize(Roles = "Admin,Warehouse,StoreManager")]
     [HttpPost("api/warehouses/{warehouseId:int}/quick-purchases")]
+    [ProducesResponseType<QuickPurchaseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Create(int warehouseId, CreateQuickPurchaseDto dto, CancellationToken ct) =>
         Ok(await service.CreateAsync(warehouseId, dto, ct));
 
     [Authorize(Roles = "Admin,Warehouse,StoreManager")]
     [HttpGet("api/quick-purchases")]
+    [ProducesResponseType<PagedResult<QuickPurchaseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Query([FromQuery] QuickPurchaseQueryDto query, CancellationToken ct) => Ok(await service.QueryAsync(query, ct));
 
     [Authorize(Roles = "Admin,Warehouse,StoreManager")]
     [HttpGet("api/quick-purchases/{id:int}")]
+    [ProducesResponseType<QuickPurchaseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Ok(await service.GetAsync(id, ct));
 
     [Authorize(Roles = "Admin")]
     [HttpPost("api/admin/quick-purchases/{id:int}/review")]
+    [ProducesResponseType<QuickPurchaseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Review(int id, ReviewQuickPurchaseDto dto, CancellationToken ct) => Ok(await service.ReviewAsync(id, dto, ct));
 }

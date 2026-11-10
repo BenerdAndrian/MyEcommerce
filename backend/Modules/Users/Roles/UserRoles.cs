@@ -226,12 +226,15 @@ public class UserRolesController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<UserRolesDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int userId) => Ok(await _service.GetAsync(userId));
 
     [HttpPut("{roleName}")]
+    [ProducesResponseType<UserRolesDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Add(int userId, string roleName) => Ok(await _service.AddAsync(userId, roleName));
 
     [HttpDelete("{roleName}")]
+    [ProducesResponseType<UserRolesDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Remove(int userId, string roleName) => Ok(await _service.RemoveAsync(userId, roleName));
 }
 

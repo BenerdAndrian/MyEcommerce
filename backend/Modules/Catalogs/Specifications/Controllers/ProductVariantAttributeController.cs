@@ -17,6 +17,7 @@ public class ProductVariantSpecificationController
     [Authorize(Roles = "Admin")]
     [HttpPost(
         "product-variants/{productVariantId:int}/specifications")]
+    [ProducesResponseType<ProductVariantSpecificationResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Create(
         int productVariantId,
         CreateProductVariantSpecificationDto dto)
@@ -31,6 +32,7 @@ public class ProductVariantSpecificationController
 
     [HttpGet(
         "product-variants/{productVariantId:int}/specifications")]
+    [ProducesResponseType<List<ProductVariantSpecificationResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(
         int productVariantId)
     {
@@ -43,6 +45,7 @@ public class ProductVariantSpecificationController
 
     [HttpGet(
         "product-variant-specifications/{id:int}")]
+    [ProducesResponseType<ProductVariantSpecificationResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetById(int id)
     {
         var result =
@@ -54,6 +57,7 @@ public class ProductVariantSpecificationController
     [Authorize(Roles = "Admin")]
     [HttpPut(
         "product-variant-specifications/{id:int}")]
+    [ProducesResponseType<ProductVariantSpecificationResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(
         int id,
         UpdateAttributeValueDto dto)
@@ -64,6 +68,7 @@ public class ProductVariantSpecificationController
     [Authorize(Roles = "Admin")]
     [HttpDelete(
         "product-variant-specifications/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(int id)
     {
         await _service.DeleteAsync(id);

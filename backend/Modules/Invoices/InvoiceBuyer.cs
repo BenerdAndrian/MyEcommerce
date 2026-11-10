@@ -222,20 +222,27 @@ public class InvoiceBuyerService(StoreDbContext db, ICurrentUserService currentU
 public class InvoiceBuyerController(IInvoiceBuyerService buyers) : ControllerBase
 {
     [HttpGet("api/Order/me/{orderId:int}/invoice-info")]
+    [ProducesResponseType<InvoiceBuyerDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> GetForOrder(int orderId, CancellationToken ct) =>
         await buyers.GetForMyOrderAsync(orderId, ct) is { } info ? Ok(info) : NoContent();
 
     [HttpPut("api/Order/me/{orderId:int}/invoice-info")]
+    [ProducesResponseType<InvoiceBuyerDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetForOrder(int orderId, InvoiceBuyerDto dto, CancellationToken ct) => Ok(await buyers.SetForMyOrderAsync(orderId, dto, ct));
 
     [HttpGet("api/users/me/invoice-profile")]
+    [ProducesResponseType<InvoiceBuyerDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> GetProfile(CancellationToken ct) =>
         await buyers.GetMyProfileAsync(ct) is { } profile ? Ok(profile) : NoContent();
 
     [HttpPut("api/users/me/invoice-profile")]
+    [ProducesResponseType<InvoiceBuyerDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetProfile(InvoiceBuyerDto dto, CancellationToken ct) => Ok(await buyers.SetMyProfileAsync(dto, ct));
 
     [HttpDelete("api/users/me/invoice-profile")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteProfile(CancellationToken ct)
     {
         await buyers.DeleteMyProfileAsync(ct);

@@ -82,6 +82,7 @@ public static class ReasonCatalog
 public class ReasonOptionsController : ControllerBase
 {
     [HttpGet("{kind}")]
+    [ProducesResponseType<List<ReasonOptionDto>>(StatusCodes.Status200OK)]
     public IActionResult Get(string kind) =>
         ReasonCatalog.Options(kind) is { } options
             ? Ok(options)

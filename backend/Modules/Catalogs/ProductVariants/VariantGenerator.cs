@@ -149,6 +149,7 @@ public class VariantGeneratorController(IVariantGeneratorService generator) : Co
 {
     // POST api/products/{productId}/variants/generate — tổ hợp đã có được bỏ qua (gọi lại an toàn)
     [HttpPost("api/products/{productId:int}/variants/generate")]
+    [ProducesResponseType<GenerateVariantsResultDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Generate(int productId, GenerateVariantsDto dto, CancellationToken ct) =>
         Ok(await generator.GenerateAsync(productId, dto, ct));
 }

@@ -20,6 +20,7 @@ namespace es.Controllers
         // Lấy tất cả vouchers co filter
         // =========================================================
         [HttpGet]
+        [ProducesResponseType<PagedResult<VoucherResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllVouchers([FromQuery] QueryVoucherDto dto)
         {
             var vouchers = await _voucherService.GetAllVouchers(dto);
@@ -34,6 +35,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize]
         [HttpGet("me")]
+        [ProducesResponseType<List<MyVoucherDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetMyVouchers([FromQuery] bool usableOnly = false)
         {
             return Ok(await _voucherService.GetMyVouchersAsync(usableOnly));
@@ -44,6 +46,7 @@ namespace es.Controllers
         // Lấy voucher theo Id
         // =========================================================
         [HttpGet("{id}")]
+        [ProducesResponseType<VoucherDetailResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetVoucherById(int id)
         {
             var voucher = await _voucherService.GetVoucherById(id);
@@ -58,6 +61,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpGet("{id}/orders")]
+        [ProducesResponseType<IEnumerable<OrderResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetVoucherOrders(int id)
         {
             var orders = await _voucherService.GetVoucherOrders(id);
@@ -72,6 +76,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpGet("{id}/users")]
+        [ProducesResponseType<IEnumerable<UserVoucherResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetVoucherUsers(int id)
         {
             var users = await _voucherService.GetVoucherUsers(id);
@@ -86,6 +91,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost]
+        [ProducesResponseType<VoucherResponseDto>(StatusCodes.Status201Created)]
         public async Task<IActionResult> CreateVoucher(
             CreateVoucherDto dto)
         {
@@ -104,6 +110,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
+        [ProducesResponseType<VoucherResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> UpdateVoucher(
             int id,
             UpdateVoucherDto dto)
@@ -121,6 +128,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteVoucher(int id)
         {
             await _voucherService.DeleteVoucher(id);
@@ -135,6 +143,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost("/api/users/{userId}/vouchers/{voucherId}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> AssignVoucherToUser(
             int userId,
             int voucherId)
@@ -153,6 +162,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("/api/users/{userId}/vouchers/{voucherId}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> RemoveVoucherFromUser(
             int userId,
             int voucherId)

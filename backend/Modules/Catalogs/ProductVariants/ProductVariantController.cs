@@ -15,6 +15,7 @@ public class ProductVariantController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPost("products/{productId}/variants")]
+    [ProducesResponseType<GetProductVariantResponseDto>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Create(
         int productId,
         CreateProductVariantDto dto)
@@ -29,6 +30,7 @@ public class ProductVariantController : ControllerBase
     }
     
     [HttpGet("products/productVariant/{productId}")]
+    [ProducesResponseType<List<GetProductVariantResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByProductId(
         int productId)
     {
@@ -39,6 +41,7 @@ public class ProductVariantController : ControllerBase
     }
 
     [HttpGet("product-variants/{productVariantId}")]
+    [ProducesResponseType<GetProductVariantOptionValueResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetProductVariantDetailByProductId(int productVariantId)
     {
         var result = await _productVariantService.GetProductVariantDetailByProductId(productVariantId);
@@ -48,6 +51,7 @@ public class ProductVariantController : ControllerBase
     
     [Authorize(Roles = "Admin")]
     [HttpPut("product-variants/{id}")]
+    [ProducesResponseType<GetProductVariantResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(
         int id,
         UpdateProductVariantDto dto)
@@ -61,6 +65,7 @@ public class ProductVariantController : ControllerBase
     
     [Authorize(Roles = "Admin")]
     [HttpPatch("product-variants/{id:int}/activate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Activate(int id)
     {
         await _productVariantService.SetActiveAsync(id, true);
@@ -69,6 +74,7 @@ public class ProductVariantController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPatch("product-variants/{id:int}/deactivate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Deactivate(int id)
     {
         await _productVariantService.SetActiveAsync(id, false);
@@ -77,6 +83,7 @@ public class ProductVariantController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpDelete("product-variants/{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(int id)
     {
         await _productVariantService.DeleteAsync(id);

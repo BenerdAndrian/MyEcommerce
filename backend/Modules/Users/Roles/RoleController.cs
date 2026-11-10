@@ -14,6 +14,7 @@ public class RoleController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpGet]
+    [ProducesResponseType<List<RoleResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRoles()
     {
         var roles = await _roleService.GetRoles();
@@ -22,6 +23,7 @@ public class RoleController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpGet("{id}")]
+    [ProducesResponseType<RoleResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRoleById(int id)
     {
         var role = await _roleService.GetRoleById(id);

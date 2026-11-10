@@ -20,6 +20,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost]
+        [ProducesResponseType<AttributeResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> CreateAttributeAsync(
             [FromBody] CreateAttributeDto dto)
         {
@@ -34,6 +35,7 @@ namespace es.Controllers
         // Lấy tất cả attributes
         // =========================================================
         [HttpGet]
+        [ProducesResponseType<List<AttributeResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllAttributesAsync()
         {
             var attributes =
@@ -47,6 +49,7 @@ namespace es.Controllers
         // Lấy một attribute
         // =========================================================
         [HttpGet("{id:int}")]
+        [ProducesResponseType<AttributeResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAttributeByIdAsync(int id)
         {
             var attribute =
@@ -61,6 +64,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPut("{id:int}")]
+        [ProducesResponseType<AttributeResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> UpdateAttributeAsync(
             int id,
             [FromBody] UpdateAttributeDto dto)
@@ -77,6 +81,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id:int}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteAttributeAsync(int id)
         {
             await _attributeService.DeleteAttributeAsync(id);

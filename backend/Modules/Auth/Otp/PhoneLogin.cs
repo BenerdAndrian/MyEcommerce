@@ -106,25 +106,29 @@ public class PhoneLoginController(IPhoneLoginService phoneLogin) : ControllerBas
 {
     [HttpPost("otp")]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType<MessageDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> RequestCode(PhoneOtpRequestDto dto, CancellationToken ct)
     {
         await phoneLogin.RequestCodeAsync(dto.Phone, ct);
-        return Ok(new { message = PhoneLoginService.RequestedMessage });
+        return Ok(new MessageDto(PhoneLoginService.RequestedMessage));
     }
 
     [HttpPost("login")]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType<LoginResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Login(PhoneLoginDto dto, CancellationToken ct) => Ok(await phoneLogin.LoginAsync(dto, ct));
 
     // T4: tài khoản đang đăng nhập gắn SĐT (OTP)
     [Microsoft.AspNetCore.Authorization.Authorize]
     [HttpPost("link/otp")]
     [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType<OtpSentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> RequestLinkCode(PhoneOtpRequestDto dto, CancellationToken ct) =>
-        Ok(new { expiresAt = await phoneLogin.RequestLinkCodeAsync(dto.Phone, ct) });
+        Ok(new OtpSentDto(await phoneLogin.RequestLinkCodeAsync(dto.Phone, ct)));
 
     [Microsoft.AspNetCore.Authorization.Authorize]
     [HttpPost("link")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Link(PhoneLoginDto dto, CancellationToken ct)
     {
         await phoneLogin.LinkAsync(dto, ct);

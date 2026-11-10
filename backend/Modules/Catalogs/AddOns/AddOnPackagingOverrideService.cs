@@ -100,17 +100,21 @@ public class AddOnPackagingOverrideService(StoreDbContext db) : IAddOnPackagingO
 public class AddOnPackagingOverrideController(IAddOnPackagingOverrideService overrides) : ControllerBase
 {
     [HttpGet("api/admin/addons/{addOnId:int}/packaging-overrides")]
+    [ProducesResponseType<List<AddOnPackagingOverrideDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int addOnId, CancellationToken ct) => Ok(await overrides.GetAsync(addOnId, ct));
 
     [HttpPut("api/admin/addons/{addOnId:int}/packaging-overrides/products/{productId:int}")]
+    [ProducesResponseType<AddOnPackagingOverrideDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetForProduct(int addOnId, int productId, AddOnPackagingOverrideInput input, CancellationToken ct) =>
         Ok(await overrides.SetAsync(addOnId, productId, null, input, ct));
 
     [HttpPut("api/admin/addons/{addOnId:int}/packaging-overrides/variants/{productVariantId:int}")]
+    [ProducesResponseType<AddOnPackagingOverrideDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetForVariant(int addOnId, int productVariantId, AddOnPackagingOverrideInput input, CancellationToken ct) =>
         Ok(await overrides.SetAsync(addOnId, null, productVariantId, input, ct));
 
     [HttpDelete("api/admin/addons/{addOnId:int}/packaging-overrides/products/{productId:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteForProduct(int addOnId, int productId, CancellationToken ct)
     {
         await overrides.DeleteAsync(addOnId, productId, null, ct);
@@ -118,6 +122,7 @@ public class AddOnPackagingOverrideController(IAddOnPackagingOverrideService ove
     }
 
     [HttpDelete("api/admin/addons/{addOnId:int}/packaging-overrides/variants/{productVariantId:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteForVariant(int addOnId, int productVariantId, CancellationToken ct)
     {
         await overrides.DeleteAsync(addOnId, null, productVariantId, ct);

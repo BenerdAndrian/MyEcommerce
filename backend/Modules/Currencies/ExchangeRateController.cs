@@ -14,6 +14,7 @@ public class ExchangeRateController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<List<ExchangeRateDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetHistory(
         [FromQuery] string? fromCurrency,
         [FromQuery] string? toCurrency,
@@ -28,6 +29,7 @@ public class ExchangeRateController : ControllerBase
     }
 
     [HttpPost]
+    [ProducesResponseType<ExchangeRateDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Create(
         [FromBody] CreateExchangeRateDto dto,
         CancellationToken cancellationToken)

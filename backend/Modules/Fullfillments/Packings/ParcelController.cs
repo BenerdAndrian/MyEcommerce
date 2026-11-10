@@ -26,6 +26,7 @@ public class WarehousePackingController : ControllerBase
     // =========================================================
 
     [HttpGet]
+    [ProducesResponseType<PackingDetailDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPackingDetail(
         int orderId,
         int warehouseId,
@@ -46,6 +47,7 @@ public class WarehousePackingController : ControllerBase
     // =========================================================
 
     [HttpGet("shipments")]
+    [ProducesResponseType<List<ShipmentDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetShipments(
         int orderId,
         int warehouseId,
@@ -62,6 +64,7 @@ public class WarehousePackingController : ControllerBase
 
     // Shipment của warehouse cần mua lại label
     [HttpGet("shipments/need-replacement")]
+    [ProducesResponseType<List<ShipmentReplacementDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetShipmentsNeedReplacement(
         int warehouseId,
         CancellationToken cancellationToken)
@@ -75,6 +78,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpGet("shipments/{shipmentId:int}")]
+    [ProducesResponseType<ShipmentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetShipment(
         int orderId,
         int warehouseId,
@@ -95,6 +99,7 @@ public class WarehousePackingController : ControllerBase
     // Hành trình hãng vận chuyển của một kiện giao (webhook / đối soát ghi vào), mới nhất trước. Nhân viên kho xem được
     // kho mình (kể cả dòng sự cố của hãng, khách không thấy dòng đó).
     [HttpGet("shipments/{shipmentId:int}/tracking")]
+    [ProducesResponseType<List<ShipmentTrackingEventDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetShipmentTracking(
         int orderId,
         int warehouseId,
@@ -113,6 +118,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpPost("shipments")]
+    [ProducesResponseType<ShipmentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CreateShipment(
         int orderId,
         int warehouseId,
@@ -128,6 +134,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpPut("shipments/{shipmentId:int}")]
+    [ProducesResponseType<ShipmentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateShipment(
         int orderId,
         int warehouseId,
@@ -148,6 +155,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpDelete("shipments/{shipmentId:int}")]
+    [ProducesResponseType<bool>(StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteShipment(
         int orderId,
         int warehouseId,
@@ -166,6 +174,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpPost("shipments/{shipmentId:int}/split")]
+    [ProducesResponseType<List<ShipmentDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SplitShipment(
         int orderId,
         int warehouseId,
@@ -187,6 +196,7 @@ public class WarehousePackingController : ControllerBase
 
     // Xác nhận đóng gói xong → shipment bị khóa, chuyển sang mua label
     [HttpPost("shipments/{shipmentId:int}/confirm-packing")]
+    [ProducesResponseType<ShipmentManagementModelData>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ConfirmPacking(
         int orderId,
         int warehouseId,
@@ -210,6 +220,7 @@ public class WarehousePackingController : ControllerBase
     // =========================================================
 
     [HttpGet("shipments/{shipmentId:int}/parcels")]
+    [ProducesResponseType<List<ParcelDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetParcels(
         int orderId,
         int warehouseId,
@@ -228,6 +239,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpGet("shipments/{shipmentId:int}/parcels/{parcelId:int}")]
+    [ProducesResponseType<ParcelDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetParcel(
         int orderId,
         int warehouseId,
@@ -248,6 +260,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpPost("shipments/{shipmentId:int}/parcels")]
+    [ProducesResponseType<ParcelDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CreateParcel(
         int orderId,
         int warehouseId,
@@ -268,6 +281,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpPut("shipments/{shipmentId:int}/parcels/{parcelId:int}")]
+    [ProducesResponseType<ParcelDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateParcel(
         int orderId,
         int warehouseId,
@@ -290,6 +304,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpDelete("shipments/{shipmentId:int}/parcels/{parcelId:int}")]
+    [ProducesResponseType<bool>(StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteParcel(
         int orderId,
         int warehouseId,
@@ -315,6 +330,7 @@ public class WarehousePackingController : ControllerBase
     // =========================================================
 
     [HttpGet("shipments/{shipmentId:int}/parcels/{parcelId:int}/items")]
+    [ProducesResponseType<List<ParcelItemDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetParcelItems(
         int orderId,
         int warehouseId,
@@ -340,6 +356,7 @@ public class WarehousePackingController : ControllerBase
     // =========================================================
 
     [HttpPost("shipments/{shipmentId:int}/parcels/{parcelId:int}/split")]
+    [ProducesResponseType<List<ParcelDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SplitParcel(
         int orderId,
         int warehouseId,
@@ -363,6 +380,7 @@ public class WarehousePackingController : ControllerBase
 
     // P4: quét mã (mã vạch hoặc SKU) của 1 sản phẩm bỏ vào kiện; sai hàng / quét dư → 400
     [HttpPost("shipments/{shipmentId:int}/parcels/{parcelId:int}/scan")]
+    [ProducesResponseType<ParcelDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ScanParcelItem(
         int orderId,
         int warehouseId,
@@ -378,6 +396,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpDelete("shipments/{shipmentId:int}/parcels/{parcelId:int}/scan")]
+    [ProducesResponseType<ParcelDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ResetParcelScans(
         int orderId,
         int warehouseId,
@@ -392,6 +411,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpPost("shipments/{shipmentId:int}/parcels/merge")]
+    [ProducesResponseType<List<ParcelDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> MergeParcels(
         int orderId,
         int warehouseId,
@@ -417,6 +437,7 @@ public class WarehousePackingController : ControllerBase
     // =========================================================
 
     [HttpPut("shipments/{shipmentId:int}/parcels/{parcelId:int}/spec")]
+    [ProducesResponseType<ParcelDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateParcelSpec(
         int orderId,
         int warehouseId,
@@ -459,6 +480,7 @@ public class WarehousePackingController : ControllerBase
     // =========================================================
 
     [HttpPost("shipments/{shipmentId:int}/rates")]
+    [ProducesResponseType<ShipmentManagementModelData>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRates(
         int orderId,
         int warehouseId,
@@ -478,6 +500,7 @@ public class WarehousePackingController : ControllerBase
 
     // admin kho chọn rate để mua label
     [HttpPut("shipments/{shipmentId:int}/select-rate")]
+    [ProducesResponseType<ShipmentManagementModelData>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SelectShippingRate(
         int orderId,
         int warehouseId,
@@ -498,6 +521,7 @@ public class WarehousePackingController : ControllerBase
     }
 
     [HttpPost("shipments/{shipmentId:int}/buy-label")]
+    [ProducesResponseType<ShipmentManagementModelData>(StatusCodes.Status200OK)]
     public async Task<IActionResult> BuyLabel(
         int orderId,
         int warehouseId,
@@ -520,6 +544,7 @@ public class WarehousePackingController : ControllerBase
     // Shipment PurchaseInProgress (mua label không rõ kết quả / lưu thất bại): hỏi provider (chỉ đọc)
     // rồi ghi nhận label hoặc trả quyền mua. Không mua label.
     [HttpPost("shipments/{shipmentId:int}/reconcile-label")]
+    [ProducesResponseType<ShipmentManagementModelData>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ReconcileLabel(
         int orderId,
         int warehouseId,
@@ -539,6 +564,7 @@ public class WarehousePackingController : ControllerBase
 
     // Hủy nhãn khi hãng chưa lấy hàng (đặt nhầm, hãng không có tài xế, đổi hãng): kiện về "đã đóng gói" để mua lại
     [HttpPost("shipments/{shipmentId:int}/void-label")]
+    [ProducesResponseType<ShipmentManagementModelData>(StatusCodes.Status200OK)]
     public async Task<IActionResult> VoidLabel(
         int orderId,
         int warehouseId,

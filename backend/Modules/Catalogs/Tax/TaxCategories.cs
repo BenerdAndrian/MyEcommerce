@@ -171,15 +171,19 @@ public class TaxCategoryService(StoreDbContext db) : ITaxCategoryService
 public class TaxCategoryController(ITaxCategoryService taxes) : ControllerBase
 {
     [HttpGet("api/admin/tax-categories")]
+    [ProducesResponseType<List<TaxCategoryDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken ct) => Ok(await taxes.GetAllAsync(ct));
 
     [HttpPost("api/admin/tax-categories")]
+    [ProducesResponseType<TaxCategoryDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Create(TaxCategoryUpsertDto dto, CancellationToken ct) => Ok(await taxes.CreateAsync(dto, ct));
 
     [HttpPut("api/admin/tax-categories/{id:int}")]
+    [ProducesResponseType<TaxCategoryDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(int id, TaxCategoryUpsertDto dto, CancellationToken ct) => Ok(await taxes.UpdateAsync(id, dto, ct));
 
     [HttpPut("api/admin/categories/{categoryId:int}/tax-category")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> AssignCategory(int categoryId, TaxAssignmentDto dto, CancellationToken ct)
     {
         await taxes.AssignToCategoryAsync(categoryId, dto.TaxCategoryId, ct);
@@ -187,6 +191,7 @@ public class TaxCategoryController(ITaxCategoryService taxes) : ControllerBase
     }
 
     [HttpPut("api/admin/products/{productId:int}/tax-category")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> AssignProduct(int productId, TaxAssignmentDto dto, CancellationToken ct)
     {
         await taxes.AssignToProductAsync(productId, dto.TaxCategoryId, ct);

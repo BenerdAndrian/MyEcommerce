@@ -14,6 +14,7 @@ public class OptionValueController : ControllerBase
     
     [Authorize(Roles = "Admin")]
     [HttpPost("product-options/{productOptionId}/values")]
+    [ProducesResponseType<OptionValueResponseDto>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Create(
         int productOptionId,
         CreateOptionValueDto dto)
@@ -29,6 +30,7 @@ public class OptionValueController : ControllerBase
     }
     
     [HttpGet("product-options/{productOptionId}/values")]
+    [ProducesResponseType<List<OptionValueResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByProductOptionId(
         int productOptionId)
     {
@@ -39,6 +41,7 @@ public class OptionValueController : ControllerBase
     }
 
     [HttpGet("option-values/{id}")]
+    [ProducesResponseType<OptionValueResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetById(int id)
     {
         var result = await _OptionValueService.GetByIdAsync(id);
@@ -48,6 +51,7 @@ public class OptionValueController : ControllerBase
     
     [Authorize(Roles = "Admin")]
     [HttpPut("option-values/{id}")]
+    [ProducesResponseType<OptionValueResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(
         int id,
         UpdateOptionValueDto dto)
@@ -59,6 +63,7 @@ public class OptionValueController : ControllerBase
     
     [Authorize(Roles = "Admin")]
     [HttpDelete("option-values/{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(int id)
     {
         await _OptionValueService.DeleteAsync(id);

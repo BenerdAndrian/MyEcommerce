@@ -160,8 +160,10 @@ public sealed class StockConversionService(
 public class StockConversionController(IStockConversionService conversions) : ControllerBase
 {
     [HttpPost("api/inventory/conversions")]
+    [ProducesResponseType<StockConversionDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Convert(StockConversionCreateDto dto, CancellationToken ct) => Ok(await conversions.ConvertAsync(dto, ct));
 
     [HttpGet("api/inventory/warehouses/{warehouseId:int}/conversions")]
+    [ProducesResponseType<List<StockConversionDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(int warehouseId, CancellationToken ct) => Ok(await conversions.GetByWarehouseAsync(warehouseId, ct));
 }

@@ -237,6 +237,8 @@ public class SePayWebhookController(
 
     [AllowAnonymous]
     [HttpPost("api/webhooks/sepay")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Receive(CancellationToken ct)
     {
         var config = options.Value;
@@ -282,14 +284,22 @@ public class BankTransferNotificationsController(IBankTransferNotificationServic
 {
     // Đối soát ngay (không chờ worker): hỏi các nguồn giao dịch đã cấu hình → { added } (chỉ đọc phía nhà cung cấp)
     [HttpPost("api/admin/bank-transfers/poll")]
+    [ProducesResponseType<BankTransferPollDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Poll([FromServices] IBankTransferReconciler reconciler, CancellationToken ct) =>
-        Ok(new { added = await reconciler.PollAsync(ct) });
+        Ok(new BankTransferPollDto(await reconciler.PollAsync(ct)));
 
     [HttpGet("api/admin/bank-transfers")]
+    [ProducesResponseType<List<BankTransferNotificationDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get([FromQuery] BankTransferStatus? status, [FromQuery] int take = 50, CancellationToken ct = default) =>
-        Ok((await notifications.GetAsync(status, take, ct)).Select(x => new
-        {
+        Ok((await notifications.GetAsync(status, take, ct)).Select(x => new BankTransferNotificationDto(
             x.Id, x.Provider, x.ProviderTransactionId, x.Gateway, x.AccountNumber, x.TransferType, x.Amount, x.Content, x.Code,
-            x.ReferenceCode, x.TransactionDate, x.Status, x.MatchedOrderId, x.ReceivedAt
-        }));
+            x.ReferenceCode, x.TransactionDate, x.Status, x.MatchedOrderId, x.ReceivedAt)).ToList());
 }
+
+// Số giao dịch mới vừa lấy về từ nguồn đối soát
+public sealed record BankTransferPollDto(int Added);
+
+// Giao dịch chuyển khoản nhận được (màn đối soát của Admin; không kèm RawJson)
+public sealed record BankTransferNotificationDto(int Id, string Provider, long ProviderTransactionId, string? Gateway, string? AccountNumber,
+    string TransferType, decimal Amount, string? Content, string? Code, string? ReferenceCode, string? TransactionDate,
+    BankTransferStatus Status, int? MatchedOrderId, DateTime ReceivedAt);

@@ -21,6 +21,7 @@ namespace es.Controllers
         // Lấy tất cả Campaigns
         // =========================================================
         [HttpGet]
+        [ProducesResponseType<PagedResult<CampaignResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllCampaigns([FromQuery] QueryCampaignDto dto)
         {
             var Campaigns = await _CampaignService.GetAllCampaigns(dto);
@@ -34,6 +35,7 @@ namespace es.Controllers
         // Lấy Campaign theo Id
         // =========================================================
         [HttpGet("{id}")]
+        [ProducesResponseType<CampaignDetailResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetCampaignById(int id)
         {
             var Campaign = await _CampaignService.GetCampaignById(id);
@@ -48,6 +50,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost]
+        [ProducesResponseType<CampaignResponseDto>(StatusCodes.Status201Created)]
         public async Task<IActionResult> CreateCampaign(
             CreateCampaignDto dto)
         {
@@ -66,6 +69,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
+        [ProducesResponseType<CampaignResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> UpdateCampaign(
             int id,
             UpdateCampaignDto dto)
@@ -82,6 +86,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteCampaign(int id)
         {
             await _CampaignService.DeleteCampaign(id);
@@ -96,6 +101,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/activate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> ActivateCampaign(int id)
         {
             await _CampaignService.ActivateCampaign(id);
@@ -110,6 +116,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/deactivate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeactivateCampaign(int id)
         {
             await _CampaignService.DeactivateCampaign(id);
@@ -124,6 +131,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost("{id}/images")]
+        [ProducesResponseType<UploadImagesResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> AddCampaignImage(
             int id,
             AddCampaignImageDto dto)
@@ -138,6 +146,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id}/images/{imageId}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteCampaignImage(
             int id,
             int imageId)
@@ -153,6 +162,7 @@ namespace es.Controllers
         // Lấy promotions thuộc Campaign
         // =========================================================
         [HttpGet("{id}/promotions")]
+        [ProducesResponseType<IEnumerable<PromotionResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetCampaignPromotions(int id)
         {
             var promotions =
@@ -168,6 +178,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost("{id}/promotions/{promotionId}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> AddPromotionToCampaign(
             int id,
             int promotionId)
@@ -186,6 +197,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id}/promotions/{promotionId}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> RemovePromotionFromCampaign(
             int id,
             int promotionId)

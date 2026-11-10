@@ -197,5 +197,6 @@ public sealed class NoStores : IStoreDirectory
 public class OrderAuditController(IOrderAuditService audit) : ControllerBase
 {
     [HttpGet("api/orders/{orderId:int}/audit")]
+    [ProducesResponseType<List<OrderAuditEntryDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ForOrder(int orderId, CancellationToken ct) => Ok(await audit.ForOrderAsync(orderId, ct));
 }

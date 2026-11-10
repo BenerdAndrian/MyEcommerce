@@ -20,6 +20,7 @@ namespace es.Controllers
         // Lấy tất cả coupons
         // =========================================================
         [HttpGet]
+        [ProducesResponseType<PagedResult<CouponResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllCoupons([FromQuery] QueryCouponDto dto)
         {
             var coupons = await _couponService.GetAllCoupons(dto);
@@ -33,6 +34,7 @@ namespace es.Controllers
         // Lấy coupon theo Id
         // =========================================================
         [HttpGet("{id}")]
+        [ProducesResponseType<CouponResponseDetailDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetCouponById(int id)
         {
             var coupon = await _couponService.GetCouponById(id);
@@ -47,6 +49,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpGet("{id}/orders")]
+        [ProducesResponseType<IEnumerable<OrderResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetCouponOrders(int id)
         {
             var orders = await _couponService.GetCouponOrders(id);
@@ -61,6 +64,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost]
+        [ProducesResponseType<CouponResponseDto>(StatusCodes.Status201Created)]
         public async Task<IActionResult> CreateCoupon(
             CreateCouponDto dto)
         {
@@ -79,6 +83,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
+        [ProducesResponseType<CouponResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> UpdateCoupon(
             int id,
             UpdateCouponDto dto)
@@ -96,6 +101,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteCoupon(int id)
         {
             await _couponService.DeleteCoupon(id);
@@ -107,6 +113,7 @@ namespace es.Controllers
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/activate")]
         [HttpDelete("{id}/activate")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> ActivateCoupon(int id)
         {
             await _couponService.ActivateCoupon(id);
@@ -117,6 +124,7 @@ namespace es.Controllers
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/deactivate")]
         [HttpDelete("{id}/deActivate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeActivateCoupon(int id)
         {
             await _couponService.DeActivateCoupon(id);

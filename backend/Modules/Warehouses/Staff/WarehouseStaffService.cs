@@ -145,14 +145,17 @@ public class WarehouseStaffController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<List<WarehouseStaffDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get([FromQuery] int? warehouseId, [FromQuery] int? userId) =>
         Ok(await _service.GetAsync(warehouseId, userId));
 
     [HttpPut("users/{userId:int}/warehouses/{warehouseId:int}")]
+    [ProducesResponseType<WarehouseStaffDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Assign(int userId, int warehouseId) =>
         Ok(await _service.AssignAsync(userId, warehouseId));
 
     [HttpDelete("users/{userId:int}/warehouses/{warehouseId:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Unassign(int userId, int warehouseId)
     {
         await _service.UnassignAsync(userId, warehouseId);
@@ -167,5 +170,6 @@ public class WarehouseStaffController : ControllerBase
 public class MyWarehousesController(IWarehouseStaffService service) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<List<MyWarehouseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken) => Ok(await service.GetMineAsync(cancellationToken));
 }

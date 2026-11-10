@@ -15,6 +15,7 @@ public class NotificationController : ControllerBase
     //Get api/notifications/me
     [Authorize]
     [HttpGet("me")]
+    [ProducesResponseType<List<NotificationResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyNotifications()
     {
         var myNotifications = await _notificationService.GetMyNotificationsAsync();
@@ -24,14 +25,16 @@ public class NotificationController : ControllerBase
     // GET api/Notification/me/unread-count: số thông báo chưa đọc (badge); realtime qua /hubs/notifications
     [Authorize]
     [HttpGet("me/unread-count")]
+    [ProducesResponseType<UnreadCountDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyUnreadCount()
     {
-        return Ok(new { unread = await _notificationService.CountMyUnreadAsync() });
+        return Ok(new UnreadCountDto(await _notificationService.CountMyUnreadAsync()));
     }
 
     //Patch api/notification/{notificationId}/Read
     [Authorize]
     [HttpPatch("{notificationId}/Read")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ReadNotification(int notificationId)
     {
         await _notificationService.ReadAsync(notificationId);
@@ -40,6 +43,7 @@ public class NotificationController : ControllerBase
     //Patch api/notification/{notificationId}/ReadAll
     [Authorize]
     [HttpPatch("ReadAll")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ReadAllNotification()
     {
         await _notificationService.ReadAllAsync();
@@ -48,6 +52,7 @@ public class NotificationController : ControllerBase
     //delete api/notification/{notificationId}
     [Authorize]
     [HttpDelete("myNotification/{UserNotificationId}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteMyNotification(int UserNotificationId)
     {
         await _notificationService.DeleteMyNotificationByIdAsync(UserNotificationId);
@@ -56,9 +61,13 @@ public class NotificationController : ControllerBase
     //delete api/notification/me : clear thong bao
     [Authorize]
     [HttpDelete("clear")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ClearNotifications()
     {
         await _notificationService.ClearAsync();
         return Ok();
     }
 }
+
+// Số thông báo chưa đọc của người gọi (badge chuông)
+public sealed record UnreadCountDto(int Unread);

@@ -25,6 +25,7 @@ public class AuthController : ControllerBase
     [Authorize]
     [HttpPost("delete-account")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType<AccountDeletionStatusDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteAccount(AccountDeletionRequestDto dto, CancellationToken cancellationToken) =>
         Ok(await _accountDeletionService.RequestAsync(dto, cancellationToken));
 
@@ -34,6 +35,7 @@ public class AuthController : ControllerBase
     [Authorize]
     [HttpPost("change-password")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ChangePassword(ChangePasswordDto dto, CancellationToken cancellationToken)
     {
         await _accountService.ChangePasswordAsync(dto, cancellationToken);
@@ -43,6 +45,7 @@ public class AuthController : ControllerBase
     // Luôn 202 dù email có tồn tại hay không (không dò được tài khoản); link đặt lại gửi qua email
     [HttpPost("forgot-password")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordDto dto, CancellationToken cancellationToken)
     {
         await _accountService.RequestPasswordResetAsync(dto.Email, cancellationToken);
@@ -51,6 +54,7 @@ public class AuthController : ControllerBase
 
     [HttpPost("reset-password")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ResetPassword(ResetPasswordDto dto, CancellationToken cancellationToken)
     {
         await _accountService.ResetPasswordAsync(dto, cancellationToken);
@@ -59,6 +63,7 @@ public class AuthController : ControllerBase
 
     [HttpPost("verify-email")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> VerifyEmail(VerifyEmailDto dto, CancellationToken cancellationToken)
     {
         await _accountService.VerifyEmailAsync(dto.Token, cancellationToken);
@@ -69,6 +74,7 @@ public class AuthController : ControllerBase
     [Authorize]
     [HttpPost("change-email")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> RequestEmailChange(RequestEmailChangeDto dto, CancellationToken cancellationToken)
     {
         await _accountService.RequestEmailChangeAsync(dto, cancellationToken);
@@ -78,6 +84,7 @@ public class AuthController : ControllerBase
     // Link trong email mới (có thể mở trên thiết bị chưa đăng nhập)
     [HttpPost("confirm-email-change")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ConfirmEmailChange(VerifyEmailDto dto, CancellationToken cancellationToken)
     {
         await _accountService.ConfirmEmailChangeAsync(dto.Token, cancellationToken);
@@ -87,6 +94,7 @@ public class AuthController : ControllerBase
     // Link trong email cũ: "không phải tôi" → hủy + đăng xuất mọi phiên
     [HttpPost("cancel-email-change")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> CancelEmailChange(VerifyEmailDto dto, CancellationToken cancellationToken)
     {
         await _accountService.CancelEmailChangeAsync(dto.Token, cancellationToken);
@@ -96,6 +104,7 @@ public class AuthController : ControllerBase
     [Authorize]
     [HttpPost("resend-verification")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> ResendVerification([FromServices] ICurrentUserService currentUser, CancellationToken cancellationToken)
     {
         await _accountService.SendEmailVerificationAsync(currentUser.UserId, cancellationToken);
@@ -103,13 +112,10 @@ public class AuthController : ControllerBase
     }
     [Authorize]
     [HttpGet("debug")]
+    [ProducesResponseType<List<ClaimDto>>(StatusCodes.Status200OK)]
     public IActionResult Debug()
     {
-        return Ok(User.Claims.Select(c => new
-        {
-            c.Type,
-            c.Value
-        }));
+        return Ok(User.Claims.Select(c => new ClaimDto(c.Type, c.Value)).ToList());
     }
 
     // [HttpPost("admin/CreateAccount")]
@@ -123,6 +129,7 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
 
+    [ProducesResponseType<LoginResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Login(LoginRequestDto loginRequestDto)
     {
         var token = await _authService.LoginAsync(loginRequestDto);
@@ -132,11 +139,13 @@ public class AuthController : ControllerBase
     // Gia hạn phiên: không cần access token (đã hết hạn là chuyện bình thường). Không dùng giới hạn theo IP của nhóm Auth:
     // mọi request đi qua BFF cùng một IP; token 256 bit ngẫu nhiên nên không dò được.
     [HttpPost("refresh")]
+    [ProducesResponseType<LoginResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Refresh(RefreshSessionRequestDto dto, CancellationToken cancellationToken) =>
         Ok(await _authService.RefreshAsync(dto.RefreshToken, cancellationToken));
 
     // Đăng xuất: thu hồi refresh token của phiên (access token còn sống tới khi hết hạn ngắn)
     [HttpPost("logout")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Logout(RefreshSessionRequestDto dto, CancellationToken cancellationToken)
     {
         await _authService.LogoutAsync(dto.RefreshToken, cancellationToken);
@@ -145,9 +154,13 @@ public class AuthController : ControllerBase
 
     [HttpPost("register")]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType<RegisterResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Register(RegisterRequestDto registerRequestDto)
     {
         var user = await _authService.RegisterAsync(registerRequestDto);
         return Ok(user);
     }
 }
+
+// Claim trong token của người gọi (endpoint debug)
+public sealed record ClaimDto(string Type, string Value);

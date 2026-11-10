@@ -343,24 +343,28 @@ public class FailedDeliveryController(IFailedDeliveryService failedDeliveries) :
 {
     [HttpGet]
     [Authorize(Roles = "Admin,Warehouse")]
+    [ProducesResponseType<FailedDeliveryDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int orderId, CancellationToken cancellationToken) =>
         Ok(await failedDeliveries.GetAsync(orderId, cancellationToken));
 
     // DF1: { action: 0 Redeliver | 1 ReturnToSender, reason }
     [HttpPost("shipments/{shipmentId:int}/carrier-action")]
     [Authorize(Roles = "Admin,Warehouse")]
+    [ProducesResponseType<FailedDeliveryDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CarrierAction(int orderId, int shipmentId, [FromBody] FailedDeliveryCarrierActionDto dto, CancellationToken cancellationToken) =>
         Ok(await failedDeliveries.RequestCarrierActionAsync(orderId, shipmentId, dto, cancellationToken));
 
     // DF2: { lines: [{ orderItemId, good, damaged }], note }
     [HttpPost("shipments/{shipmentId:int}/receive")]
     [Authorize(Roles = "Admin,Warehouse")]
+    [ProducesResponseType<FailedDeliveryDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Receive(int orderId, int shipmentId, [FromBody] FailedDeliveryReceiptDto dto, CancellationToken cancellationToken) =>
         Ok(await failedDeliveries.ReceiveReturnedAsync(orderId, shipmentId, dto, cancellationToken));
 
     // DF3/DF4: { fault: 0 ShopOrCarrier | 1 Customer, note }
     [HttpPost("resolve")]
     [Authorize(Roles = "Admin")]
+    [ProducesResponseType<FailedDeliveryDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Resolve(int orderId, [FromBody] FailedDeliveryResolveDto dto, CancellationToken cancellationToken) =>
         Ok(await failedDeliveries.ResolveAsync(orderId, dto, cancellationToken));
 }

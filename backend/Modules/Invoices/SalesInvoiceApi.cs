@@ -137,30 +137,37 @@ public sealed class SalesInvoiceWorker(IServiceScopeFactory scopeFactory, Micros
 public class SalesInvoicesController(ISalesInvoiceService invoices, ISalesInvoiceAdjustmentService adjustments) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<PagedResult<SalesInvoiceDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Query([FromQuery] SalesInvoiceQueryDto query, CancellationToken ct) => Ok(await invoices.QueryAsync(query, ct));
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType<SalesInvoiceDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Ok(await invoices.GetAsync(id, ct));
 
     // Tạo + phát hành tay cho đơn đã tới thời điểm lập (sự kiện bị sót, đơn trước P6)
     [HttpPost("orders/{orderId:int}")]
+    [ProducesResponseType<SalesInvoiceDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CreateForOrder(int orderId, CancellationToken ct) => Ok(await invoices.CreateForOrderAsync(orderId, ct));
 
     [HttpPost("{id:int}/retry")]
+    [ProducesResponseType<SalesInvoiceDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Retry(int id, CancellationToken ct) => Ok(await invoices.RetryAsync(id, ct));
 
     [HttpPut("{id:int}/buyer")]
+    [ProducesResponseType<SalesInvoiceDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateBuyer(int id, InvoiceBuyerDto dto, CancellationToken ct) => Ok(await invoices.UpdateBuyerAsync(id, dto, ct));
 
     [HttpPost("{id:int}/cancel")]
+    [ProducesResponseType<SalesInvoiceDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Cancel(int id, CancelSalesInvoiceDto dto, CancellationToken ct) => Ok(await invoices.CancelAsync(id, new ReasonInput(dto.ReasonTemplateId, dto.Reason), ct));
 
     // Chạy ngay việc của worker (khi BackgroundWorkers:Enabled = false)
     [HttpPost("process")]
+    [ProducesResponseType<InvoiceRunDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Process(CancellationToken ct)
     {
         var issued = await invoices.ProcessDueAsync(ct);
-        return Ok(new { issued, adjusted = await adjustments.ProcessDueAsync(ct) });
+        return Ok(new InvoiceRunDto(issued, await adjustments.ProcessDueAsync(ct)));
     }
 }
 
@@ -169,5 +176,9 @@ public class SalesInvoicesController(ISalesInvoiceService invoices, ISalesInvoic
 public class MyInvoiceController(ISalesInvoiceService invoices) : ControllerBase
 {
     [HttpGet("api/Order/me/{orderId:int}/invoice")]
+    [ProducesResponseType<CustomerInvoiceDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int orderId, CancellationToken ct) => Ok(await invoices.GetForMyOrderAsync(orderId, ct));
 }
+
+// Một lượt chạy tay: số hóa đơn đã phát hành + số hóa đơn điều chỉnh đã xử lý
+public sealed record InvoiceRunDto(int Issued, int Adjusted);

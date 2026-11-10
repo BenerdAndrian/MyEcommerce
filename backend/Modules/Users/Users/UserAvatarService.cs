@@ -98,9 +98,11 @@ public class UserAvatarController(IUserAvatarService avatars) : ControllerBase
     // multipart/form-data, trường "file"
     // Kích thước tối đa: UserAvatar:MaxBytes (mặc định 2 MB), không đặt cứng ở đây
     [HttpPut("api/User/me/avatar")]
+    [ProducesResponseType<UserResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Set(IFormFile file) => Ok(await avatars.SetMineAsync(file));
 
     [HttpDelete("api/User/me/avatar")]
+    [ProducesResponseType<UserResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Remove() => Ok(await avatars.RemoveMineAsync());
 }
 

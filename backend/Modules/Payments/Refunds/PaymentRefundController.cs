@@ -18,6 +18,7 @@ public class PaymentRefundController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<List<PaymentRefundDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(
         [FromQuery] PaymentRefundStatus? status,
         [FromQuery] int take = 50,
@@ -29,6 +30,7 @@ public class PaymentRefundController : ControllerBase
 
     // Lịch sử sự kiện (audit/đối soát)
     [HttpGet("{refundId:int}/events")]
+    [ProducesResponseType<List<PaymentRefundEventDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetEvents(int refundId)
     {
         return Ok(await _paymentRefundService.GetEventsAsync(refundId));
@@ -36,11 +38,13 @@ public class PaymentRefundController : ControllerBase
 
     // Admin nhập tài khoản nhận hoàn (khách báo qua điện thoại / chat) cho khoản phải chuyển khoản
     [HttpPut("{refundId:int}/recipient")]
+    [ProducesResponseType<PaymentRefundDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SetRecipient(int refundId, [FromBody] RefundRecipientRequest request, CancellationToken cancellationToken) =>
         Ok(await _paymentRefundService.SetRecipientByAdminAsync(refundId,
             RefundRecipientRules.Normalize(request.BankName, request.AccountNumber, request.AccountName), cancellationToken));
 
     [HttpPost("{refundId:int}/approve")]
+    [ProducesResponseType<PaymentRefundDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Approve(
         int refundId,
         [FromBody] PaymentRefundNoteDto? dto,
@@ -51,6 +55,7 @@ public class PaymentRefundController : ControllerBase
 
     // Tiền đã hoàn ở cổng merchant/provider: ghi mã tham chiếu, chốt Completed
     [HttpPost("{refundId:int}/complete")]
+    [ProducesResponseType<PaymentRefundDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Complete(
         int refundId,
         [FromBody] CompletePaymentRefundDto dto,
@@ -63,6 +68,7 @@ public class PaymentRefundController : ControllerBase
     // SubmittedToProvider và đối soát (worker / reconcile), không bao giờ tự gửi lại.
     [HttpPost("{refundId:int}/submit")]
     [EnableRateLimiting(RateLimitPolicies.ProviderAction)]
+    [ProducesResponseType<PaymentRefundDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Submit(int refundId, CancellationToken cancellationToken)
     {
         return Ok(await _paymentRefundService.SubmitToProviderAsync(refundId, cancellationToken));
@@ -71,6 +77,7 @@ public class PaymentRefundController : ControllerBase
     // Hỏi cổng kết quả lệnh hoàn đã gửi (chỉ đọc)
     [HttpPost("{refundId:int}/reconcile")]
     [EnableRateLimiting(RateLimitPolicies.ProviderAction)]
+    [ProducesResponseType<PaymentRefundDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Reconcile(int refundId, CancellationToken cancellationToken)
     {
         return Ok(await _paymentRefundService.ReconcileWithProviderAsync(refundId, cancellationToken));
@@ -78,6 +85,7 @@ public class PaymentRefundController : ControllerBase
 
     // Hủy nghĩa vụ ghi nhầm (chỉ trước khi gửi provider)
     [HttpPost("{refundId:int}/cancel")]
+    [ProducesResponseType<PaymentRefundDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Cancel(
         int refundId,
         [FromBody] PaymentRefundNoteDto dto,

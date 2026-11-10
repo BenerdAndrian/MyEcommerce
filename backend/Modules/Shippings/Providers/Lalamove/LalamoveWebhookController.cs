@@ -22,6 +22,8 @@ public class LalamoveWebhookController(
 
     [AllowAnonymous]
     [HttpPost]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> ReceiveAsync(CancellationToken cancellationToken)
     {
         if (!options.Value.IsConfigured)

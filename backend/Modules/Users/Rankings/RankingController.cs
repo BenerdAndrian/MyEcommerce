@@ -20,6 +20,7 @@ namespace es.Controllers
         // Lấy tất cả ranks
         // =========================================================
         [HttpGet]
+        [ProducesResponseType<IEnumerable<RankResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllRanks()
         {
             var ranks = await _rankService.GetAllRanks();
@@ -33,6 +34,7 @@ namespace es.Controllers
         // Lấy rank theo Id
         // =========================================================
         [HttpGet("{id}")]
+        [ProducesResponseType<RankResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetRankById(int id)
         {
             var rank = await _rankService.GetRankById(id);
@@ -47,6 +49,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpGet("{id}/users")]
+        [ProducesResponseType<IEnumerable<UserResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetUsersByRankId(int id)
         {
             var users = await _rankService.GetUsersByRankId(id);
@@ -61,6 +64,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost]
+        [ProducesResponseType<RankResponseDto>(StatusCodes.Status201Created)]
         public async Task<IActionResult> CreateRank(
             CreateRankDto dto)
         {
@@ -79,6 +83,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
+        [ProducesResponseType<RankResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> UpdateRank(
             int id,
             UpdateRankDto dto)
@@ -95,6 +100,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteRank(int id)
         {
             await _rankService.DeleteRank(id);
@@ -109,6 +115,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/activate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> ActivateRank(int id)
         {
             await _rankService.ActivateRank(id);
@@ -123,6 +130,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/deactivate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeactivateRank(int id)
         {
             await _rankService.DeactivateRank(id);
@@ -137,6 +145,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpGet("/api/user-ranks")]
+        [ProducesResponseType<IEnumerable<UserRankResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllUserRanks()
         {
             var userRanks = await _rankService.GetAllUserRanks();
@@ -150,6 +159,7 @@ namespace es.Controllers
         // Lấy rank hiện tại của user
         // =========================================================
         [HttpGet("/api/users/{userId}/rank")]
+        [ProducesResponseType<RankResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetCurrentUserRank(int userId)
         {
             var rank = await _rankService.GetCurrentUserRank(userId);
@@ -165,6 +175,7 @@ namespace es.Controllers
         // Riêng tư (s15): chủ tài khoản hoặc Admin (hạng hiện tại vẫn công khai: huy hiệu cạnh bình luận)
         [Authorize]
         [HttpGet("/api/users/{userId}/rank-history")]
+        [ProducesResponseType<IEnumerable<UserRankResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetUserRankHistory(int userId)
         {
             var history = await _rankService.GetUserRankHistory(userId);

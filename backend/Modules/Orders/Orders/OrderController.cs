@@ -33,6 +33,7 @@ public class OrderController : ControllerBase
     // Trả tổng tiền mới và URL thanh toán mới (VNPay, chưa thanh toán).
     [Authorize(Roles = "Customer")]
     [HttpPut("{orderId:int}/shipping-address/{userAddressId:int}")]
+    [ProducesResponseType<PlaceOrderResultDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ChangeShippingAddressAsync(int orderId, int userAddressId)
     {
         return Ok(await _OrderService.ChangeShippingAddressAsync(orderId, userAddressId));
@@ -42,6 +43,7 @@ public class OrderController : ControllerBase
     // lượt promotion áp lên sản phẩm được chốt khi mọi sản phẩm liên quan đã chốt
     [Authorize(Roles = "Customer")]
     [HttpPost("{orderId:int}/items/{orderItemId:int}/confirm-receipt")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ConfirmReceiptAsync(int orderId, int orderItemId)
     {
         await _orderItemLifecycleService.ConfirmReceiptAsync(orderId, orderItemId);
@@ -52,14 +54,16 @@ public class OrderController : ControllerBase
     // Trả về trạng thái đơn sau xác nhận: CustomerReceived, hoặc Completed nếu mọi item đã chốt.
     [Authorize(Roles = "Customer")]
     [HttpPost("{orderId:int}/confirm-received")]
+    [ProducesResponseType<OrderReceivedDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ConfirmOrderReceivedAsync(int orderId)
     {
         var status = await _orderItemLifecycleService.ConfirmOrderReceivedAsync(orderId);
-        return Ok(new { orderId, orderFulfillmentStatus = status });
+        return Ok(new OrderReceivedDto(orderId, status));
     }
     // Đặt hàng từ checkout session của user hiện tại
     [Authorize(Roles = "Customer")]
     [HttpPost]
+    [ProducesResponseType<PlaceOrderResultDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> PlaceOrderAsync([FromBody] PlaceOrderRequestDto dto)
     {
         var result = await _OrderService.PlaceOrderAsync(dto.CheckoutSessionId);
@@ -68,6 +72,7 @@ public class OrderController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpGet]
+    [ProducesResponseType<PagedResult<OrderResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetOrderesAsync([FromQuery] OrderQueryDto request)
     {
         // Phân trang (s15): { items, totalItems, currentPage, pageSize, totalPages }
@@ -76,6 +81,7 @@ public class OrderController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpGet("me")]
+    [ProducesResponseType<List<OrderResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyOrdersAsync()
     {
         var Orderes = await _OrderService.GetMyOrdersAsync();
@@ -95,6 +101,7 @@ public class OrderController : ControllerBase
     // note thay ghi chú cả đơn (null/rỗng = xóa); items chỉ đổi các dòng được gửi. Đơn của người khác 404.
     [Authorize(Roles = "Customer")]
     [HttpPut("me/{orderId:int}/notes")]
+    [ProducesResponseType<OrderDetailDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateMyOrderNotesAsync(int orderId, UpdateOrderNotesRequest request)
     {
         return Ok(await _OrderService.UpdateMyOrderNotesAsync(orderId, request));
@@ -108,6 +115,7 @@ public class OrderController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpGet("{userId}")]
+    [ProducesResponseType<List<OrderResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetOrdersByUserIdAsync(int userId)
     {
         var Orderes = await _OrderService.GetOrdersByUserIdAsync(userId);
@@ -117,6 +125,7 @@ public class OrderController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPost("{orderId}/Confirmed")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ConfirmOrderAsync(int orderId)
     {
         await _OrderService.ConfirmOrderAsync(orderId);
@@ -143,6 +152,7 @@ public class OrderController : ControllerBase
     [Authorize(Roles = "Customer")]
     [HttpPut("{orderId}")]
 
+    [ProducesResponseType<string>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateOrderByIdAsync(int orderId, UpdateOrderDto dto)
     {
         await _OrderService.UpdateOrderByIdAsync(orderId, dto);
@@ -152,6 +162,7 @@ public class OrderController : ControllerBase
     [Authorize(Roles = "Customer")]
     [HttpDelete("{orderId}")]
 
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteOrderByIdAsync(int orderId)
     {
         await _OrderService.DeleteOrderByIdAsync(orderId);
@@ -160,6 +171,7 @@ public class OrderController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpDelete("order/{orderId}/{orderItemId}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteOrderItemByOrderItemIdAsync(int orderId, int orderItemId)
     {
         await _OrderService.DeleteOrderItemByOrderItemIdAsync(orderId, orderItemId);
@@ -167,6 +179,7 @@ public class OrderController : ControllerBase
     }
     [Authorize(Roles = "Customer")]
     [HttpPut("order/{orderId}/{orderItemId}/{quantity}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateOrderItemQuantityByOrderItemIdAsync(int orderId, int orderItemId, int quantity)
     {
         await _OrderService.UpdateOrderItemQuantityByOrderItemIdAsync(orderId, orderItemId, quantity);
@@ -175,3 +188,6 @@ public class OrderController : ControllerBase
 
 
 }
+
+// Trạng thái đơn sau khi khách xác nhận đã nhận hàng
+public sealed record OrderReceivedDto(int OrderId, OrderFulfillmentStatus OrderFulfillmentStatus);

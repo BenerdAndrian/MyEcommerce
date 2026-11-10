@@ -373,24 +373,30 @@ public class InvoiceIssuerProfileService(StoreDbContext db, ICurrentUserService 
 public class InvoiceIssuerProfileController(IInvoiceIssuerProfileService profiles) : ControllerBase
 {
     [HttpGet("api/admin/invoice-issuers")]
+    [ProducesResponseType<List<InvoiceIssuerProfileDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(CancellationToken ct) => Ok(await profiles.GetAllAsync(ct));
 
     [Authorize(Roles = "Admin")]
     [HttpPut("api/admin/invoice-issuers/default")]
+    [ProducesResponseType<InvoiceIssuerProfileDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpsertDefault(InvoiceIssuerProfileUpsertDto dto, CancellationToken ct) => Ok(await profiles.UpsertAsync(null, dto, ct));
 
     [Authorize(Roles = "Admin")]
     [HttpPut("api/admin/invoice-issuers/stores/{storeId:int}")]
+    [ProducesResponseType<InvoiceIssuerProfileDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpsertStore(int storeId, InvoiceIssuerProfileUpsertDto dto, CancellationToken ct) => Ok(await profiles.UpsertAsync(storeId, dto, ct));
 
     [Authorize(Roles = InvoiceSeriesRules.AccountantRole)]
     [HttpPost("api/admin/invoice-issuers/{profileId:int}/approve")]
+    [ProducesResponseType<InvoiceIssuerProfileDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Approve(int profileId, InvoiceIssuerDecisionDto dto, CancellationToken ct) => Ok(await profiles.ApproveAsync(profileId, dto, ct));
 
     [Authorize(Roles = InvoiceSeriesRules.AccountantRole)]
     [HttpPost("api/admin/invoice-issuers/{profileId:int}/reject-revision")]
+    [ProducesResponseType<InvoiceIssuerProfileDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> RejectRevision(int profileId, InvoiceIssuerDecisionDto dto, CancellationToken ct) => Ok(await profiles.RejectRevisionAsync(profileId, dto, ct));
 
     [HttpGet("api/admin/invoice-issuers/{profileId:int}/revisions")]
+    [ProducesResponseType<List<InvoiceIssuerRevisionDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Revisions(int profileId, CancellationToken ct) => Ok(await profiles.GetRevisionsAsync(profileId, ct));
 }

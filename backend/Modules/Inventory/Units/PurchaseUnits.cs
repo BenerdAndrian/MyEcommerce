@@ -164,14 +164,17 @@ public class PurchaseUnitController(IPurchaseUnitService units) : ControllerBase
 {
     [Authorize(Roles = "Admin,StoreManager,Warehouse")]
     [HttpGet("api/variants/{productVariantId:int}/purchase-units")]
+    [ProducesResponseType<List<PurchaseUnitDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(int productVariantId, CancellationToken ct) => Ok(await units.GetAsync(productVariantId, activeOnly: true, ct));
 
     [Authorize(Roles = "Admin")]
     [HttpGet("api/admin/variants/{productVariantId:int}/purchase-units")]
+    [ProducesResponseType<List<PurchaseUnitDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(int productVariantId, CancellationToken ct) => Ok(await units.GetAsync(productVariantId, activeOnly: false, ct));
 
     [Authorize(Roles = "Admin")]
     [HttpPut("api/admin/variants/{productVariantId:int}/purchase-units")]
+    [ProducesResponseType<List<PurchaseUnitDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Set(int productVariantId, List<PurchaseUnitUpsertDto> body, CancellationToken ct) =>
         Ok(await units.SetAsync(productVariantId, body, ct));
 }

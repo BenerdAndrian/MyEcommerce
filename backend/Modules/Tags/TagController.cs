@@ -20,6 +20,7 @@ namespace es.Controllers
         // Lấy tất cả tags
         // =========================================================
         [HttpGet]
+        [ProducesResponseType<IEnumerable<TagResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllTags()
         {
             var tags = await _tagService.GetAllTags();
@@ -33,6 +34,7 @@ namespace es.Controllers
         // Lấy tag theo Id
         // =========================================================
         [HttpGet("{id}")]
+        [ProducesResponseType<TagDetailsResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetTagById(int id)
         {
             var tag = await _tagService.GetTagById(id);
@@ -46,6 +48,7 @@ namespace es.Controllers
         // Lấy tất cả tags của product
         // =========================================================
         [HttpGet("/api/products/{productId}/tags")]
+        [ProducesResponseType<IEnumerable<TagResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetTagsByProductId(int productId)
         {
             var tags = await _tagService.GetTagsByProductId(productId);
@@ -60,6 +63,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> CreateTag(CreateTagDto dto)
         {
             await _tagService.CreateTag(dto);
@@ -74,6 +78,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> UpdateTag(
             int id,
             UpdateTagDto dto)
@@ -90,6 +95,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteTag(int id)
         {
             await _tagService.DeleteTag(id);
@@ -104,6 +110,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/activate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> ActivateTag(int id)
         {
             await _tagService.ActivateTag(id);
@@ -118,6 +125,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/deactivate")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeactivateTag(int id)
         {
             await _tagService.DeactivateTag(id);
@@ -132,6 +140,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpPost("/api/products/{productId}/tags/{tagId}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> AddTagToProduct(
             int productId,
             int tagId)
@@ -148,6 +157,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize(Roles = "Admin")]
         [HttpDelete("/api/products/{productId}/tags/{tagId}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> RemoveTagFromProduct(
             int productId,
             int tagId)

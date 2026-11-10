@@ -20,6 +20,7 @@ public class ProductController : ControllerBase
 
     [HttpGet]
     // Phân trang + lọc (s15): { items, totalItems, currentPage, pageSize, totalPages }. Khách chỉ thấy sản phẩm đang bán.
+    [ProducesResponseType<PagedResult<ProductResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetProducts([FromQuery] ProductQueryDto request)
     {
         return Ok(await _ProductService.GetProductsAsync(request));
@@ -27,6 +28,7 @@ public class ProductController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPatch("{id:int}/activate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Activate(int id)
     {
         await _ProductService.SetProductActiveAsync(id, true);
@@ -35,6 +37,7 @@ public class ProductController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPatch("{id:int}/deactivate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Deactivate(int id)
     {
         await _ProductService.SetProductActiveAsync(id, false);
@@ -42,6 +45,7 @@ public class ProductController : ControllerBase
     }
 
     [HttpGet("{id}")]
+    [ProducesResponseType<ProductResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetProductById(int id)
     {
         var product = await _ProductService.GetProductById(id);
@@ -49,6 +53,7 @@ public class ProductController : ControllerBase
     }
     [Authorize(Roles = "Admin")]
     [HttpPost]
+    [ProducesResponseType<ProductResponseDto>(StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateNewProduct(CreateProductDto createProductDto)
     {
         var newProduct = await _ProductService.CreateProduct(createProductDto);
@@ -61,6 +66,7 @@ public class ProductController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpPut("{id}")]
+    [ProducesResponseType<ProductResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateProduct(int id, UpdateProductDto updateProductDto)
     {
         var category = await _ProductService.UpdateProduct(id, updateProductDto);
@@ -68,6 +74,7 @@ public class ProductController : ControllerBase
     }
     [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteProductById(int id)
     {
         await _ProductService.DeleteProductById(id);

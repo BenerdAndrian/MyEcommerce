@@ -19,6 +19,7 @@ public class WarehouseOrdersController : ControllerBase
     }
 
     [HttpGet]
+    [ProducesResponseType<PagedResult<WarehouseOrderQueueItemDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetQueue([FromQuery] WarehouseOrderQueryDto request, CancellationToken cancellationToken)
     {
         return Ok(await _packingService.GetWarehouseOrdersAsync(request, cancellationToken));

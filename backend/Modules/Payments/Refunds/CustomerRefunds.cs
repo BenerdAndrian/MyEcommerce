@@ -31,6 +31,7 @@ public class RefundRecipientRequest
 public class CustomerRefundController(IPaymentRefundService refunds) : ControllerBase
 {
     [HttpGet("api/Order/me/{orderId:int}/refunds")]
+    [ProducesResponseType<List<CustomerRefundDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetForMyOrder(int orderId) => Ok(await refunds.GetForMyOrderAsync(orderId));
 
     // Khách nhập tài khoản nhận hoàn cho khoản phải chuyển khoản (đơn COD…)

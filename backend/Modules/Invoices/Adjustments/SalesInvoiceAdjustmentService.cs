@@ -364,15 +364,19 @@ public class SalesInvoiceAdjustmentService(
 public class SalesInvoiceAdjustmentsController(ISalesInvoiceAdjustmentService adjustments) : ControllerBase
 {
     [HttpGet("adjustments")]
+    [ProducesResponseType<List<SalesInvoiceAdjustmentDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Get([FromQuery] int? invoiceId, [FromQuery] bool manualOnly = false, CancellationToken ct = default) =>
         Ok(await adjustments.GetAsync(invoiceId, manualOnly, ct));
 
     [HttpPost("{id:int}/replace")]
+    [ProducesResponseType<SalesInvoiceAdjustmentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Replace(int id, RequestReplacementDto dto, CancellationToken ct) => Ok(await adjustments.RequestReplacementAsync(id, dto, ct));
 
     [HttpPost("adjustments/{id:int}/retry")]
+    [ProducesResponseType<SalesInvoiceAdjustmentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Retry(int id, CancellationToken ct) => Ok(await adjustments.RetryAsync(id, ct));
 
     [HttpPost("adjustments/{id:int}/resolve")]
+    [ProducesResponseType<SalesInvoiceAdjustmentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Resolve(int id, ResolveAdjustmentDto dto, CancellationToken ct) => Ok(await adjustments.ResolveManuallyAsync(id, dto, ct));
 }

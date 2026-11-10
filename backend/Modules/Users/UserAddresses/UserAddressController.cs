@@ -26,6 +26,7 @@ public class UserAddressController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpGet]
+    [ProducesResponseType<List<UserAddressResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyAddressesAsync()
     {
         var userAddresses = await _userAddressService.GetMyAddresses();
@@ -34,6 +35,7 @@ public class UserAddressController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpGet("{userId:int}")]
+    [ProducesResponseType<List<UserAddressResponseDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUserAddressesByUserIdAsync(int userId)
     {
         var userAddresses = await _userAddressService.GetUserAddressesByUserIdAsync(userId);
@@ -42,6 +44,7 @@ public class UserAddressController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpPatch("{addressId:int}/default")]
+    [ProducesResponseType<string>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ToggleUserAddressDefaultAsync(int addressId)
     {
         await _userAddressService.ToggleUserAddressDefaultAsync(addressId);
@@ -50,6 +53,7 @@ public class UserAddressController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpDelete("{addressId:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> DeleteUserAddressAsync(int addressId)
     {
         await _userAddressService.DeleteUserAddressByIdAsync(addressId);
@@ -58,6 +62,7 @@ public class UserAddressController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpPost("preview")]
+    [ProducesResponseType<AddressGeocodingPreviewDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Preview(
         [FromBody] PreviewAddressDto dto,
         CancellationToken cancellationToken)
@@ -69,6 +74,7 @@ public class UserAddressController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpPost]
+    [ProducesResponseType<UserAddressResponseDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Create(
         [FromBody] CreateUserAddressDto dto,
         CancellationToken cancellationToken)
@@ -80,6 +86,7 @@ public class UserAddressController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpPut("{addressId:int}")]
+    [ProducesResponseType<bool>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(
         int addressId,
         [FromBody] UpdateUserAddressDto dto,

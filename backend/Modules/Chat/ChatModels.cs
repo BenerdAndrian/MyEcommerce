@@ -200,6 +200,13 @@ public class ChatTransferDto { public int? StoreId { get; set; } public int? Use
 public class ChatReadDto { public int MessageId { get; set; } }
 public class ChatBlockDto { public bool Blocked { get; set; } [StringLength(500)] public string? Reason { get; set; } }
 // Một dòng danh sách quyền xem chat: quyền cấp cho một người kèm tên đăng nhập (null = cấp theo vai trò / người dùng không còn)
+// Số liệu chat theo nhân viên trong khoảng [From, To]: đã đóng (thời gian phản hồi / xử lý) + đang nhận
+public sealed record ChatStaffMetricsDto(int StaffUserId, string? StaffUserName, int ClosedCount, double? AverageFirstResponseSeconds, double AverageResolutionSeconds);
+public sealed record ChatStaffLoadDto(int? StaffUserId, int Count);
+public sealed record ChatMetricsDto(DateTime From, DateTime To, List<ChatStaffMetricsDto> Closed, List<ChatStaffLoadDto> Active);
+// Link tải ảnh chat có hạn
+public sealed record ChatDownloadLinkDto(string Url, DateTime ExpiresAt);
+public sealed record ChatRetentionRunDto(int Erased);
 public sealed record ChatGrantRowDto(int Id, int? UserId, string? UserName, string? RoleName, int? StoreId, int GrantedByUserId, DateTime CreatedAt);
 public class ChatGrantDto { public int? UserId { get; set; } [StringLength(100)] public string? RoleName { get; set; } public int? StoreId { get; set; } }
 public class ChatScheduleDto

@@ -21,6 +21,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize]
         [HttpGet]
+        [ProducesResponseType<List<WishlistItemResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetMyWishlist()
         {
             var wishlist = await _wishlistService.GetMyWishlist();
@@ -35,6 +36,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize]
         [HttpPost("items")]
+        [ProducesResponseType<WishlistItemResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> AddProductToWishlist(
             AddWishlistItemDto dto)
         {
@@ -50,6 +52,7 @@ namespace es.Controllers
         // =========================================================
         [Authorize]
         [HttpDelete("items/{productId}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> RemoveProductFromWishlist(
             int productId)
         {
@@ -66,6 +69,7 @@ namespace es.Controllers
         // Riêng tư (s15): chủ tài khoản hoặc Admin
         [Authorize]
         [HttpGet("/api/users/{userId}/wishlist")]
+        [ProducesResponseType<WishlistResponseDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetWishlistByUserId(
             int userId)
         {
@@ -82,6 +86,7 @@ namespace es.Controllers
         // Riêng tư (s15): chỉ Admin biết ai thích sản phẩm; công khai chỉ số lượng (wishlist-count)
         [Authorize(Roles = "Admin")]
         [HttpGet("/api/products/{productId}/wishlist-users")]
+        [ProducesResponseType<IEnumerable<UserResponseDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetUsersByProductId(
             int productId)
         {
@@ -93,9 +98,13 @@ namespace es.Controllers
 
         // GET /api/products/{productId}/wishlist-count: số lượt thêm vào wishlist (công khai)
         [HttpGet("/api/products/{productId}/wishlist-count")]
+        [ProducesResponseType<WishlistCountDto>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetWishlistCount(int productId)
         {
-            return Ok(new { productId, count = await _wishlistService.CountByProductIdAsync(productId) });
+            return Ok(new WishlistCountDto(productId, await _wishlistService.CountByProductIdAsync(productId)));
         }
     }
 }
+
+// Số lượt thêm sản phẩm vào wishlist (công khai)
+public sealed record WishlistCountDto(int ProductId, int Count);

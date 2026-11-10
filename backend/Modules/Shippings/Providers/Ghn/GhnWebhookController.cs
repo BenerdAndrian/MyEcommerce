@@ -39,6 +39,8 @@ public class GhnWebhookController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> ReceiveAsync(CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(_options.WebhookToken) || !_options.IsConfigured)

@@ -177,7 +177,7 @@ public sealed partial class ChatService
             catch (Exception ex) { logger.LogError(ex, "Unable to persist chat attachment cleanup jobs."); }
     }
 
-    public async Task<object> DownloadAsync(int attachmentId, CancellationToken ct = default)
+    public async Task<ChatDownloadLinkDto> DownloadAsync(int attachmentId, CancellationToken ct = default)
     {
         await access.EnabledAsync(ct);
         var visible = access.Visible().Select(x => x.Id);
@@ -185,7 +185,7 @@ public sealed partial class ChatService
             x.Message != null && !x.Message.IsHidden && x.Message.ErasedAt == null && visible.Contains(x.Message.ConversationId))
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Không tìm thấy ảnh chat.");
         var expires = Now.AddMinutes(await settings.GetIntAsync(BusinessSettingKeys.ChatDownloadMinutes, ct));
-        return new { url = storage.CreateDownloadUrl(new(file.PublicId, file.ResourceType, file.DeliveryType), "chat-image", expires), expiresAt = expires };
+        return new ChatDownloadLinkDto(storage.CreateDownloadUrl(new(file.PublicId, file.ResourceType, file.DeliveryType), "chat-image", expires), expires);
     }
 }
 

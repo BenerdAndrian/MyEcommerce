@@ -140,16 +140,20 @@ public sealed class InvoiceIssuerDocumentService(
 public class InvoiceIssuerDocumentController(IInvoiceIssuerDocumentService documents) : ControllerBase
 {
     [HttpGet("api/admin/invoice-issuers/{profileId:int}/documents")]
+    [ProducesResponseType<List<InvoiceIssuerDocumentDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(int profileId, CancellationToken ct) => Ok(await documents.GetAsync(profileId, ct));
 
     [HttpPost("api/admin/invoice-issuers/{profileId:int}/documents")]
     [RequestSizeLimit(12 * 1024 * 1024)]
+    [ProducesResponseType<InvoiceIssuerDocumentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Upload(int profileId, [FromForm] InvoiceIssuerDocumentUploadDto dto, CancellationToken ct) =>
         Ok(await documents.UploadAsync(profileId, dto, ct));
 
     [HttpGet("api/admin/invoice-issuer-documents/{documentId:int}/download-link")]
+    [ProducesResponseType<DocumentDownloadLinkDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Link(int documentId, CancellationToken ct) => Ok(await documents.CreateDownloadLinkAsync(documentId, ct));
 
     [HttpDelete("api/admin/invoice-issuer-documents/{documentId:int}")]
+    [ProducesResponseType<InvoiceIssuerDocumentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Remove(int documentId, CancellationToken ct) => Ok(await documents.RemoveAsync(documentId, ct));
 }
