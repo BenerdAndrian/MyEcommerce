@@ -12,7 +12,7 @@ public class PromotionDetailResponseDto
     public bool IsActive { set; get; }
     public int VoucherCount{set;get;}
     public int VoucherUsedCount{set;get;}
-    public int? CouponCount{set;get;}
+    public int CouponCount{set;get;}
     public int CouponUsedCount{set;get;}
     public bool unlimitedTimeDays{set;get;}
     public bool IsUserAppliedPromotion{set;get;}

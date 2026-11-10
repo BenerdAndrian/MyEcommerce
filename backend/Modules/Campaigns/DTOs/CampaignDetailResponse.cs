@@ -11,7 +11,7 @@ public class CampaignDetailResponseDto
         public DateTime? StartedAt { set; get; }
         public DateTime? EndedAt { set; get; }
 
-        public List<PromotionResponseDto>? Promotions{set;get;}
+        public List<PromotionResponseDto> Promotions{set;get;} = [];
         public List<string>? ImageUrls{set;get;}
         // s15s: ảnh của chiến dịch (id để Admin xóa: DELETE api/Campaigns/{id}/images/{imageId})
         public List<CampaignImageDto> Images{set;get;} = [];
