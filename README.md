@@ -76,6 +76,30 @@ Design notes worth reading in the code:
 
 More detail: [docs/architecture.md](docs/architecture.md) and the design notes in [docs/design](docs/design).
 
+### Where to start reading
+
+| To see… | Read |
+|---|---|
+| How an order total is computed and re-checked when the order is placed | [`CheckoutPricing`](backend/Modules/Checkout/CheckoutPricing.cs), [`PromotionEngine`](backend/Modules/Promotions/Promotion/PromotionEngine.cs), [tests](backend.Tests/Pricing/CheckoutPricingTests.cs) |
+| How an online payment is confirmed (signed IPN, QueryDR reconciliation, never the browser redirect) | [`VnPayService`](backend/Modules/Payments/VnPay/VnPayService.cs), [tests](backend.Tests/Payments/VnPayTests.cs), [failure paths](backend.Tests/Payments/OnlinePaymentFailurePathTests.cs) |
+| How side effects are committed with the change that caused them | [`DomainEventOutboxInterceptor`](backend/Common/Events/DomainEventOutboxInterceptor.cs), [`DomainEventOutbox`](backend/Common/Events/DomainEventOutbox.cs) |
+| How a carrier plugs in | [`IShippingProvider`](backend/Modules/Shippings/IShippingProvider.cs) and its adapters in [`Providers/`](backend/Modules/Shippings/Providers) (GHN, Lalamove, EasyPost) |
+| A whole flow tested end to end (order → parcel → delivery → cash remittance) | [`CodWorkflowTests`](backend.Tests/Payments/CodWorkflowTests.cs) |
+| How the browser talks to the API without seeing the JWT | [`bff/[...path]/route.ts`](frontend/src/app/bff/[...path]/route.ts) |
+
+## How this project was built
+
+I built this project with an AI coding assistant (Claude Code) as a pair programmer; commits it helped write carry a
+`Co-Authored-By` line. My part was deciding what the shop must do and how the system is shaped:
+
+- the scope and the business rules — for example, money is never edited in place (corrections are compensating
+  entries with who / when / why), every mixed payment option is a shop setting that can be switched off, and
+  business values such as timeouts and fees are admin-editable and snapshotted onto the records they affect;
+- the architecture — one module per business area, extension points instead of switches, side effects through an
+  outbox, a backend-for-frontend so tokens never reach the browser;
+- reviewing and testing the changes, including runs against the VNPay sandbox and the GHN / Lalamove test
+  environments.
+
 ## Running locally
 
 Requirements: .NET 10 SDK, Node.js 24+, Docker.
@@ -125,7 +149,7 @@ method: VNPay sandbox, or cash on delivery once `Payments:Cod` is enabled for th
 
 ```bash
 dotnet test backend.Tests             # 1,203 backend tests (unit + end-to-end workflows on SQLite)
-cd frontend && npm test               # 316 frontend tests (Vitest + Testing Library)
+cd frontend && npm test               # 303 frontend tests (Vitest + Testing Library)
 npm run typecheck && npm run lint
 ```
 
