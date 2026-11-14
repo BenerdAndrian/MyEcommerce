@@ -21,6 +21,34 @@ and refunds — with the business rules a real shop needs (money trail, idempote
 | **Customer features** | Accounts with email verification, OTP phone change, session renewal, address book with geocoding, wishlist, reviews and comments, loyalty ranks, voucher wallet, in-app notifications and chat (SignalR). |
 | **Back office** | Products / variants / option templates / add-ons, campaigns, promotions, inventory, purchasing, e-invoices, reports, moderation, business settings with change history. |
 
+## Screenshots
+
+The interface is in Vietnamese (the shop sells in Vietnam). Captured from a local run with the seeded demo data.
+
+**Storefront**
+
+| Home | Catalogue |
+|---|---|
+| ![Storefront home](docs/screenshots/storefront-home.png) | ![Catalogue with category filter and sorting](docs/screenshots/storefront-catalogue.png) |
+
+| Product detail (variants, stock, add to cart) | Customer order (status timeline, COD payment) |
+|---|---|
+| ![Product detail](docs/screenshots/product-detail.png) | ![Customer order detail](docs/screenshots/customer-order.png) |
+
+**Back office**
+
+| Orders | Order detail (promotion, VNPay payment) |
+|---|---|
+| ![Admin order list](docs/screenshots/admin-orders.png) | ![Admin order detail](docs/screenshots/admin-order-detail.png) |
+
+| Inventory per warehouse | Shipping configuration (parcel limits, carriers) |
+|---|---|
+| ![Inventory](docs/screenshots/admin-inventory.png) | ![Shipping configuration](docs/screenshots/admin-shipping.png) |
+
+| Business settings with change history | Mobile |
+|---|---|
+| ![Business settings](docs/screenshots/admin-settings.png) | <img src="docs/screenshots/mobile-home.png" alt="Storefront on mobile" width="260"> |
+
 ## Architecture
 
 ```
@@ -62,7 +90,7 @@ cd backend
 cp appsettings.Example.json appsettings.json
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=Ecommerce;User ID=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True"
 dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>"
-dotnet user-secrets set "CloudinarySettings:CloudName" "<cloud name>"   # + ApiKey / ApiSecret for image upload
+dotnet user-secrets set "CloudinarySettings:CloudName" "<cloud name>"   # required: the development seeder needs it; ApiKey / ApiSecret only for upload
 dotnet tool install --global dotnet-ef
 dotnet ef database update
 dotnet run --launch-profile http
