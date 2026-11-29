@@ -8,6 +8,11 @@ and refunds — with the business rules a real shop needs (money trail, idempote
 > Development / sandbox project: payments use the VNPay sandbox, shipping uses the GHN staging, Lalamove sandbox and
 > EasyPost test environments. No real money or goods move.
 
+> **Online-sales edition.** This repository is the online-sales part of a larger commerce platform I am building, which
+> also has in-store modules (point of sale, store pickup, food & beverage). Those modules are developed in a private
+> repository and are not included here; the core reaches them only through interfaces with "not used" defaults
+> (`InStoreModules.cs`), so this edition runs with none of them installed. Code comments may still mention them.
+
 ## Highlights
 
 | Area | What it does |
@@ -144,6 +149,11 @@ dotnet user-secrets set "DevSeed:DemoUserPassword" "<a password you choose>"
 
 Placing an order needs at least one carrier that can quote the route (GHN staging is free to sign up for) and a payment
 method: VNPay sandbox, or cash on delivery once `Payments:Cod` is enabled for that carrier.
+
+## Deployment
+
+- Free public demo (Vercel + Render + Azure SQL free offer + Redis Cloud): [docs/deploy-free.md](docs/deploy-free.md).
+- Container image for the API: [backend/Dockerfile](backend/Dockerfile) (configuration through environment variables).
 
 ## Tests
 

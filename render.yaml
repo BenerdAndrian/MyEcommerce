@@ -1,0 +1,45 @@
+# Render Blueprint for the backend API (free plan). Render → New → Blueprint → pick this repository.
+# Secrets are marked sync: false: Render asks for their values when the Blueprint is created; they are never stored here.
+# Full walkthrough: docs/deploy-free.md
+services:
+  - type: web
+    name: ecommerce-api
+    runtime: docker
+    plan: free
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health/live
+    autoDeploy: false
+    envVars:
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: Jwt__Key
+        sync: false
+      - key: RedisSettings__Host
+        sync: false
+      - key: RedisSettings__Port
+        sync: false
+      - key: RedisSettings__Password
+        sync: false
+      - key: Cors__AllowedOrigins__0
+        sync: false
+      - key: Email__FrontendBaseUrl
+        sync: false
+      # Log: verification / reset links go to the service log instead of a mailbox (set Smtp + Smtp__* to send real mail)
+      - key: Email__Provider
+        value: Log
+      - key: CloudinarySettings__CloudName
+        sync: false
+      - key: CloudinarySettings__ApiKey
+        sync: false
+      - key: CloudinarySettings__ApiSecret
+        sync: false
+      - key: Bootstrap__Admin__UserName
+        sync: false
+      - key: Bootstrap__Admin__Email
+        sync: false
+      - key: Bootstrap__Admin__Password
+        sync: false
+      # Demo database built from the first migration (demo catalogue + demo accounts): see docs/deploy-free.md step 4
+      - key: DemoData__AllowOutsideDevelopment
+        value: "true"
