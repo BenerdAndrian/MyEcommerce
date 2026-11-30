@@ -144,6 +144,16 @@ using (var scope = app.Services.CreateScope())
             app.Configuration.GetSection(DevelopmentShippingConfigSeeder.SectionName).Get<DevSeedShippingOptions>(),
             app.Environment.IsDevelopment());
         app.Logger.LogInformation("DevSeed:Shipping: {Report}.", shippingSeed);
+
+        // Danh mục + ảnh cho bản demo công khai (Data/Seed/demo-catalog.json); chỉ chạy khi DevSeed:DemoCatalog:Enabled = true
+        if (app.Configuration.GetValue<bool>(DemoCatalogSeeder.EnabledKey))
+        {
+            var demoCatalog = await DemoCatalogSeeder.SeedAsync(
+                scope.ServiceProvider,
+                Path.Combine(app.Environment.ContentRootPath, "Data", "Seed", "demo-catalog.json"),
+                app.Logger);
+            app.Logger.LogInformation("DevSeed:DemoCatalog: {Report}.", demoCatalog);
+        }
     }
 }
 

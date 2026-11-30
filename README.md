@@ -13,6 +13,18 @@ and refunds — with the business rules a real shop needs (money trail, idempote
 > repository and are not included here; the core reaches them only through interfaces with "not used" defaults
 > (`InStoreModules.cs`), so this edition runs with none of them installed. Code comments may still mention them.
 
+## Live demo
+
+**https://my-ecommerce-nine-delta.vercel.app** — storefront and back office on free hosting (Vercel, Render, Azure SQL,
+Redis Cloud); the first request after a quiet period can take about a minute while the API and the database wake up.
+
+- Demo customer account: `minh` (the password is in my CV).
+- A 3-minute walk-through: browse a category → open a product → add it to the cart → check out with **cash on
+  delivery** (orders above 5,000,000 ₫ must be paid online — a shop rule against refused COD parcels) or the
+  **VNPay sandbox** (test card from the VNPay sandbox documentation) → open *My orders* to follow the order.
+- Shipping fees at checkout are live quotes from the GHN staging API; payments only use sandboxes, nothing is charged.
+- The warehouse side (packing, carrier labels, delivery updates, returns and refunds) is shown in the screenshots below.
+
 ## Highlights
 
 | Area | What it does |
@@ -150,6 +162,9 @@ dotnet user-secrets set "DevSeed:DemoUserPassword" "<a password you choose>"
 Placing an order needs at least one carrier that can quote the route (GHN staging is free to sign up for) and a payment
 method: VNPay sandbox, or cash on delivery once `Payments:Cod` is enabled for that carrier.
 
+A larger demo catalogue (31 products in 9 categories, 2–3 photos each) can be added with
+`DevSeed:DemoCatalog:Enabled=true` and Cloudinary credentials: see [docs/deploy-free.md](docs/deploy-free.md), step 4.
+
 ## Deployment
 
 - Free public demo (Vercel + Render + Azure SQL free offer + Redis Cloud): [docs/deploy-free.md](docs/deploy-free.md).
@@ -173,3 +188,10 @@ npm run typecheck && npm run lint
 | `frontend/src/app` | routes: storefront `(shop)`, auth `(auth)`, back office `admin`, `bff` proxy |
 | `frontend/src/features` | one folder per feature (API hooks, rules, components) |
 | `frontend/docs` | frontend architecture and screen plan |
+
+## Credits
+
+Demo product photos are CC0 / public-domain images found through [Openverse](https://openverse.org) (mostly from
+StockSnap, also Flickr, Wikimedia Commons and rawpixel); each photo's source page is listed in
+[`backend/Data/Seed/demo-catalog.json`](backend/Data/Seed/demo-catalog.json). Product names, prices and descriptions are
+made up for the demo.

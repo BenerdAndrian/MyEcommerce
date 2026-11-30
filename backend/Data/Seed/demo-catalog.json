@@ -1,0 +1,1239 @@
+{
+  "_comment": "Demo catalogue for the public demo (Development only, DevSeed:DemoCatalog:Enabled). Product photos: CC0 / public domain via Openverse; Source = original page.",
+  "CloudinaryFolder": "demo-catalog",
+  "HideSkuPrefixes": [
+    "DEV-"
+  ],
+  "Products": [
+    {
+      "Sku": "DRK-COFFEE-500",
+      "ProductName": "Cà phê hạt Arabica rang mộc 500g",
+      "Category": "Đồ uống",
+      "Price": 185000,
+      "Description": "Hạt Arabica Cầu Đất rang mộc vừa, hương socola và caramel, phù hợp pha phin hoặc máy.",
+      "PackagingSpec": {
+        "Weight": 560,
+        "Length": 22,
+        "Width": 14,
+        "Height": 8
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 120
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 60
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/LQ33FE82WJ.jpg",
+          "Source": "https://stocksnap.io/photo/coffee-beans-LQ33FE82WJ",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/OTQJFKY0L7.jpg",
+          "Source": "https://stocksnap.io/photo/coffee-beans-OTQJFKY0L7",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/PM0QDTADIN.jpg",
+          "Source": "https://stocksnap.io/photo/coffee-beans-PM0QDTADIN",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "DRK-MATCHA-100",
+      "ProductName": "Bột trà xanh Matcha Uji 100g",
+      "Category": "Đồ uống",
+      "Price": 245000,
+      "Description": "Matcha nguyên chất từ Uji (Nhật Bản), màu xanh tươi, dùng pha latte hoặc làm bánh.",
+      "PackagingSpec": {
+        "Weight": 180,
+        "Length": 12,
+        "Width": 10,
+        "Height": 8
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 80
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://api.openverse.org/v1/images/d8b8f002-34e6-4818-ab11-2f7ad9e33f86/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/76696276@N00/18423353446",
+          "License": "cc0",
+          "File": "demo-catalog-images/drk-matcha-100-1.jpg"
+        },
+        {
+          "Url": "https://api.openverse.org/v1/images/6844e9ce-a4fb-4ee3-9f1d-f6250f4e0362/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/76696276@N00/32479994420",
+          "License": "cc0",
+          "File": "demo-catalog-images/drk-matcha-100-2.jpg"
+        }
+      ]
+    },
+    {
+      "Sku": "DRK-ORANGE-1L",
+      "ProductName": "Nước ép cam nguyên chất 1L",
+      "Category": "Đồ uống",
+      "Price": 45000,
+      "Description": "Ép từ cam sành tươi, không thêm đường, đóng chai thuỷ tinh 1 lít.",
+      "PackagingSpec": {
+        "Weight": 1150,
+        "Length": 26,
+        "Width": 10,
+        "Height": 10
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 200
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 100
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/VWZSB0VCZ8.jpg",
+          "Source": "https://stocksnap.io/photo/lemon-juice-VWZSB0VCZ8",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/UR1JSQIAUN.jpg",
+          "Source": "https://stocksnap.io/photo/apple-orange-UR1JSQIAUN",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/F6TBSCOKEI.jpg",
+          "Source": "https://stocksnap.io/photo/sliced-oranges-F6TBSCOKEI",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "DRK-TEA-25",
+      "ProductName": "Trà thảo mộc hoa cúc túi lọc (25 túi)",
+      "Category": "Đồ uống",
+      "Price": 69000,
+      "Description": "Trà hoa cúc kết hợp cam thảo, dịu nhẹ, giúp thư giãn buổi tối.",
+      "PackagingSpec": {
+        "Weight": 120,
+        "Length": 16,
+        "Width": 8,
+        "Height": 8
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 150
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/0ZS74TCOME.jpg",
+          "Source": "https://stocksnap.io/photo/tea-cup-0ZS74TCOME",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/WWTGXASFHS.jpg",
+          "Source": "https://stocksnap.io/photo/tea-cup-WWTGXASFHS",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/YGNEZY5VY9.jpg",
+          "Source": "https://stocksnap.io/photo/tea-cup-YGNEZY5VY9",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "FOO-HONEY-500",
+      "ProductName": "Mật ong rừng nguyên chất 500ml",
+      "Category": "Thực phẩm",
+      "Price": 220000,
+      "Description": "Mật ong rừng Tây Nguyên, sánh đặc, đóng hũ thuỷ tinh nắp gài.",
+      "PackagingSpec": {
+        "Weight": 850,
+        "Length": 12,
+        "Width": 12,
+        "Height": 14
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 90
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 40
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/97LJAKWL36.jpg",
+          "Source": "https://stocksnap.io/photo/honey-jars-97LJAKWL36",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/TPZVAKR2HA.jpg",
+          "Source": "https://stocksnap.io/photo/food-honey-TPZVAKR2HA",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/54F76699E9.jpg",
+          "Source": "https://stocksnap.io/photo/honey-dipper-54F76699E9",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "FOO-NUTS-500",
+      "ProductName": "Hạt dinh dưỡng mix điều, hạnh nhân 500g",
+      "Category": "Thực phẩm",
+      "Price": 175000,
+      "Description": "Hỗn hợp hạt điều Bình Phước, hạnh nhân và óc chó rang mộc, không muối.",
+      "PackagingSpec": {
+        "Weight": 560,
+        "Length": 20,
+        "Width": 14,
+        "Height": 6
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 110
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/HWP9X99UM3.jpg",
+          "Source": "https://stocksnap.io/photo/cashew-nuts-HWP9X99UM3",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://api.openverse.org/v1/images/8a427994-b236-4a80-a62c-50cc5f58a7d0/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/155753322@N06/43712542021",
+          "License": "cc0",
+          "File": "demo-catalog-images/foo-nuts-500-2.jpg"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/B5YN5OPOU5.jpg",
+          "Source": "https://stocksnap.io/photo/tea-pot-B5YN5OPOU5",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "FOO-PASTA-500",
+      "ProductName": "Mì Ý Spaghetti số 5 nhập khẩu 500g",
+      "Category": "Thực phẩm",
+      "Price": 39000,
+      "Description": "Mì Ý làm từ lúa mì cứng Durum, giữ độ dai sau khi luộc 9 phút.",
+      "PackagingSpec": {
+        "Weight": 540,
+        "Length": 30,
+        "Width": 8,
+        "Height": 4
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 300
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 150
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/A06F9A9896.jpg",
+          "Source": "https://stocksnap.io/photo/spaghetti-pasta-A06F9A9896",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/J7I8CZIT2K.jpg",
+          "Source": "https://stocksnap.io/photo/spaghetti-pasta-J7I8CZIT2K",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/NXL6EIMMXW.jpg",
+          "Source": "https://stocksnap.io/photo/pasta-spinach-NXL6EIMMXW",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "FOO-OLIVE-750",
+      "ProductName": "Dầu ô liu Extra Virgin 750ml",
+      "Category": "Thực phẩm",
+      "Price": 289000,
+      "Description": "Dầu ô liu ép lạnh lần đầu từ Tây Ban Nha, dùng trộn salad và áp chảo.",
+      "PackagingSpec": {
+        "Weight": 1350,
+        "Length": 30,
+        "Width": 9,
+        "Height": 9
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 70
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvZmY1ODkwLWltYWdlLWt3dnlpdXMyLmpwZw.jpg",
+          "Source": "https://www.rawpixel.com/image/5927777/photo-image-background-public-domain-black",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvZnJmb29kX29saXZlX29pbF9saXF1aWRfMC1pbWFnZS1reWJkbXZ4eC5qcGc.jpg",
+          "Source": "https://www.rawpixel.com/image/6037430/photo-image-public-domain-free-olive",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL3B4NjExODgyLWltYWdlLWt6MmUyeHhwLmpwZw.jpg",
+          "Source": "https://www.rawpixel.com/image/6112104/photo-image-public-domain-free",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "CDY-CHOCO-70",
+      "ProductName": "Socola đen 70% cacao thanh 100g",
+      "Category": "Bánh kẹo",
+      "Price": 59000,
+      "Description": "Socola đen Bến Tre 70% cacao, vị đắng nhẹ, ít ngọt.",
+      "PackagingSpec": {
+        "Weight": 130,
+        "Length": 18,
+        "Width": 9,
+        "Height": 2
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 250
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 120
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/Z7A3GBMGOX.jpg",
+          "Source": "https://stocksnap.io/photo/dark-chocolate-Z7A3GBMGOX",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/ICYU9IFGSZ.jpg",
+          "Source": "https://stocksnap.io/photo/dark-chocolate-ICYU9IFGSZ",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "CDY-COOKIE-454",
+      "ProductName": "Bánh quy bơ hộp thiếc 454g",
+      "Category": "Bánh kẹo",
+      "Price": 135000,
+      "Description": "Bánh quy bơ giòn tan nhiều hình, hộp thiếc tiện làm quà Tết.",
+      "PackagingSpec": {
+        "Weight": 650,
+        "Length": 22,
+        "Width": 22,
+        "Height": 9
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 140
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 60
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://api.openverse.org/v1/images/f42daf14-5469-4281-8513-f7b86c6b702c/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/25802865@N08/55576030709",
+          "License": "pdm",
+          "File": "demo-catalog-images/cdy-cookie-454-1.jpg"
+        },
+        {
+          "Url": "https://api.openverse.org/v1/images/af47d0e9-4033-482a-98c7-19cc6c68136e/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/25802865@N08/55178699964",
+          "License": "pdm",
+          "File": "demo-catalog-images/cdy-cookie-454-2.jpg"
+        },
+        {
+          "Url": "https://api.openverse.org/v1/images/0ff33fed-2c49-472b-a330-0aad6fb2ba09/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/25802865@N08/55172718115",
+          "License": "pdm",
+          "File": "demo-catalog-images/cdy-cookie-454-3.jpg"
+        }
+      ]
+    },
+    {
+      "Sku": "CDY-GUMMY-200",
+      "ProductName": "Kẹo dẻo trái cây hỗn hợp 200g",
+      "Category": "Bánh kẹo",
+      "Price": 29000,
+      "Description": "Kẹo dẻo vị dâu, dưa hấu, đào, làm từ nước ép trái cây.",
+      "PackagingSpec": {
+        "Weight": 230,
+        "Length": 18,
+        "Width": 12,
+        "Height": 4
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 400
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/FFPKDZ8JJJ.jpg",
+          "Source": "https://stocksnap.io/photo/gummy-candy-FFPKDZ8JJJ",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://pd.w.org/2025/03/93367d72764959799.37892801-1536x2048.jpg",
+          "Source": "https://wordpress.org/photos/photo/93367d7276/",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://pd.w.org/2025/03/70967d7302d5c3ed5.40363177-1536x2048.jpg",
+          "Source": "https://wordpress.org/photos/photo/70967d7302/",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "CDY-MACARON-12",
+      "ProductName": "Hộp bánh Macaron Pháp 12 chiếc",
+      "Category": "Bánh kẹo",
+      "Price": 199000,
+      "Description": "12 chiếc macaron 6 vị: vani, dâu, chanh, pistachio, socola, việt quất.",
+      "PackagingSpec": {
+        "Weight": 420,
+        "Length": 26,
+        "Width": 12,
+        "Height": 7
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 60
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/SOYZBHL7J3.jpg",
+          "Source": "https://stocksnap.io/photo/cookies-dessert-SOYZBHL7J3",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/WHQK1DZAUF.jpg",
+          "Source": "https://stocksnap.io/photo/food-gourmet-WHQK1DZAUF",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/TZD4LXNHKS.jpg",
+          "Source": "https://stocksnap.io/photo/macaroon-cookies-TZD4LXNHKS",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "TOY-BLOCKS-100",
+      "ProductName": "Bộ xếp hình gỗ nhiều màu 100 chi tiết",
+      "Category": "Đồ chơi",
+      "Price": 249000,
+      "Description": "Khối gỗ thông sơn gốc nước an toàn cho bé từ 3 tuổi, kèm túi đựng.",
+      "PackagingSpec": {
+        "Weight": 1600,
+        "Length": 32,
+        "Width": 22,
+        "Height": 12
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 50
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 30
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHg1NTczNDgtaW1hZ2Uta3d5cDhkOWcuanBn.jpg",
+          "Source": "https://www.rawpixel.com/image/5949752/free-public-domain-cc0-photo",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHgxMTI0ODgzLWltYWdlLWt3eXI1cXM4LmpwZw.jpg",
+          "Source": "https://www.rawpixel.com/image/5961623/free-public-domain-cc0-photo",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL2Zyd29vZGVuX3RveXNfYnVpbGRpbmdfYmxvY2tzXzAtaW1hZ2Uta3liYTZxeWkuanBn.jpg",
+          "Source": "https://www.rawpixel.com/image/6016004/photo-image-public-domain-kids-wooden",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "TOY-TEDDY-40",
+      "ProductName": "Gấu bông Teddy lông mềm 40cm",
+      "Category": "Đồ chơi",
+      "Price": 189000,
+      "Description": "Gấu bông Teddy nhồi bông gòn, đường may chắc chắn, giặt máy được.",
+      "PackagingSpec": {
+        "Weight": 450,
+        "Length": 40,
+        "Width": 28,
+        "Height": 18
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 80
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://api.openverse.org/v1/images/840c0d88-0cae-4a7e-bc9e-3d68700472e6/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/151415985@N06/37388489996",
+          "License": "cc0",
+          "File": "demo-catalog-images/toy-teddy-40-1.jpg"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/GV5GIEXDBA.jpg",
+          "Source": "https://stocksnap.io/photo/child-homework-GV5GIEXDBA",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "TOY-CAR-118",
+      "ProductName": "Xe mô hình Beetle cổ điển tỉ lệ 1:18",
+      "Category": "Đồ chơi",
+      "Price": 459000,
+      "Description": "Mô hình xe Beetle hợp kim, cửa và nắp capo mở được, bánh cao su.",
+      "PackagingSpec": {
+        "Weight": 900,
+        "Length": 30,
+        "Width": 15,
+        "Height": 14
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 35
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/2F0K9XM0NX.jpg",
+          "Source": "https://stocksnap.io/photo/toy-car-2F0K9XM0NX",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/X31PJL2IGS.jpg",
+          "Source": "https://stocksnap.io/photo/red-vw-X31PJL2IGS",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/JR08U5K9JT.jpg",
+          "Source": "https://stocksnap.io/photo/crafts-hobby-JR08U5K9JT",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "TOY-CHESS-WOOD",
+      "ProductName": "Bộ cờ vua gỗ gấp gọn 39cm",
+      "Category": "Đồ chơi",
+      "Price": 329000,
+      "Description": "Bàn cờ gỗ óc chó gấp gọn, quân cờ gỗ thông có lót nỉ.",
+      "PackagingSpec": {
+        "Weight": 1300,
+        "Length": 40,
+        "Width": 21,
+        "Height": 6
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 40
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 20
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://api.openverse.org/v1/images/65b3e98d-b8da-483a-89c5-afc366bd6633/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/37996646802@N01/4797958605",
+          "License": "cc0",
+          "File": "demo-catalog-images/toy-chess-wood-1.jpg"
+        },
+        {
+          "Url": "https://api.openverse.org/v1/images/d4a55117-2185-4ac9-be49-d29f1b8dd9c4/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/37996646802@N01/4163089889",
+          "License": "cc0",
+          "File": "demo-catalog-images/toy-chess-wood-2.jpg"
+        },
+        {
+          "Url": "https://api.openverse.org/v1/images/cda0d830-3ed9-4fb2-acdf-0c5f80f10f05/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/101561334@N08/19653668839",
+          "License": "cc0",
+          "File": "demo-catalog-images/toy-chess-wood-3.jpg"
+        }
+      ]
+    },
+    {
+      "Sku": "SHO-SNEAKER-WHT",
+      "ProductName": "Giày sneaker trắng unisex",
+      "Category": "Giày dép",
+      "Price": 890000,
+      "Description": "Sneaker da tổng hợp trắng, đế cao su chống trượt, size 36–44.",
+      "PackagingSpec": {
+        "Weight": 950,
+        "Length": 34,
+        "Width": 22,
+        "Height": 13
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 60
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 40
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/U20YIXFQBC.jpg",
+          "Source": "https://stocksnap.io/photo/sneakers-shoes-U20YIXFQBC",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/1UNA2YHNKP.jpg",
+          "Source": "https://stocksnap.io/photo/adidas-white-1UNA2YHNKP",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/SLQUL1BR5B.jpg",
+          "Source": "https://stocksnap.io/photo/white-sneakers-SLQUL1BR5B",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "SHO-RUN-PRO",
+      "ProductName": "Giày chạy bộ đệm khí",
+      "Category": "Giày dép",
+      "Price": 1590000,
+      "Description": "Đế đệm khí giảm chấn, upper vải dệt thoáng khí, phù hợp chạy 5–21km.",
+      "PackagingSpec": {
+        "Weight": 900,
+        "Length": 34,
+        "Width": 22,
+        "Height": 13
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 45
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/BVJ82E1ILO.jpg",
+          "Source": "https://stocksnap.io/photo/shoes-sneakers-BVJ82E1ILO",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/645GI8G1W4.jpg",
+          "Source": "https://stocksnap.io/photo/running-shoes-645GI8G1W4",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/RUFNMXXX2F.jpg",
+          "Source": "https://stocksnap.io/photo/footwear-shoe-RUFNMXXX2F",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "SHO-OXFORD-BRN",
+      "ProductName": "Giày da Oxford nam màu nâu",
+      "Category": "Giày dép",
+      "Price": 1290000,
+      "Description": "Da bò thật, đế cao su đúc, kiểu Oxford công sở thanh lịch.",
+      "PackagingSpec": {
+        "Weight": 1200,
+        "Length": 34,
+        "Width": 22,
+        "Height": 13
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 30
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/3WTQ3M15W8.jpg",
+          "Source": "https://stocksnap.io/photo/fashion-clothes-3WTQ3M15W8",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/DC246EC89C.jpg",
+          "Source": "https://stocksnap.io/photo/leather-shoes-DC246EC89C",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/I1GV6WICCT.jpg",
+          "Source": "https://stocksnap.io/photo/leather-shoes-I1GV6WICCT",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "SHO-SANDAL",
+      "ProductName": "Dép kẹp quai mảnh đi biển",
+      "Category": "Giày dép",
+      "Price": 290000,
+      "Description": "Dép quai mảnh đế EVA êm nhẹ, chống nước, nhiều màu.",
+      "PackagingSpec": {
+        "Weight": 350,
+        "Length": 30,
+        "Width": 12,
+        "Height": 5
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 150
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 80
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/E8YTH7HKLM.jpg",
+          "Source": "https://stocksnap.io/photo/travel-kit-E8YTH7HKLM",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/EB50522D23.jpg",
+          "Source": "https://stocksnap.io/photo/sandals-flipflops-EB50522D23",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "FAS-HOODIE",
+      "ProductName": "Áo hoodie nỉ bông unisex",
+      "Category": "Thời trang & Phụ kiện",
+      "Price": 420000,
+      "Description": "Nỉ bông 2 lớp dày dặn, mũ trùm có dây rút, form rộng.",
+      "PackagingSpec": {
+        "Weight": 600,
+        "Length": 30,
+        "Width": 25,
+        "Height": 6
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 100
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 50
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/EU4KRTXEQH.jpg",
+          "Source": "https://stocksnap.io/photo/people-hoodie-EU4KRTXEQH",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/018JCKYVRZ.jpg",
+          "Source": "https://stocksnap.io/photo/lyingdown-hoodie-018JCKYVRZ",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/0D9BF61E08.jpg",
+          "Source": "https://stocksnap.io/photo/hitchhiker-thumb-0D9BF61E08",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "FAS-BACKPACK",
+      "ProductName": "Balo canvas chống nước 20L",
+      "Category": "Thời trang & Phụ kiện",
+      "Price": 650000,
+      "Description": "Canvas phủ sáp chống nước, ngăn laptop 15.6 inch, quai đệm thoáng khí.",
+      "PackagingSpec": {
+        "Weight": 950,
+        "Length": 42,
+        "Width": 30,
+        "Height": 12
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 55
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/LE23HHZVIF.jpg",
+          "Source": "https://stocksnap.io/photo/yellow-backpack-LE23HHZVIF",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/KTEGIF3PEA.jpg",
+          "Source": "https://stocksnap.io/photo/backpacking-trip-KTEGIF3PEA",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/40ZTQ6FVOF.jpg",
+          "Source": "https://stocksnap.io/photo/backpacking-hiking-40ZTQ6FVOF",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "FAS-SMARTWATCH",
+      "ProductName": "Đồng hồ thông minh thể thao GPS",
+      "Category": "Thời trang & Phụ kiện",
+      "Price": 3490000,
+      "Description": "Đo nhịp tim, SpO2, GPS độc lập, pin 10 ngày, chống nước 5ATM.",
+      "PackagingSpec": {
+        "Weight": 420,
+        "Length": 16,
+        "Width": 12,
+        "Height": 9
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 25
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 15
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/XYKQTOJVAL.jpg",
+          "Source": "https://stocksnap.io/photo/applewatch-texture-XYKQTOJVAL",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/XW2IM1GSYM.jpg",
+          "Source": "https://stocksnap.io/photo/smartwatch-gps-XW2IM1GSYM",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/6D8ZSERTAR.jpg",
+          "Source": "https://stocksnap.io/photo/watch-hand-6D8ZSERTAR",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "FAS-SUNGLASS",
+      "ProductName": "Kính râm phân cực chống UV400",
+      "Category": "Thời trang & Phụ kiện",
+      "Price": 450000,
+      "Description": "Tròng phân cực chống chói, gọng nhựa dẻo nhẹ, kèm hộp cứng.",
+      "PackagingSpec": {
+        "Weight": 220,
+        "Length": 18,
+        "Width": 8,
+        "Height": 6
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 90
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/EVAARS1W4M.jpg",
+          "Source": "https://stocksnap.io/photo/sunglasses-summer-EVAARS1W4M",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/9F346TUOAQ.jpg",
+          "Source": "https://stocksnap.io/photo/sunglasses-summer-9F346TUOAQ",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/1V4XONID9H.jpg",
+          "Source": "https://stocksnap.io/photo/sunglasses-summer-1V4XONID9H",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "HOM-GLASS-750",
+      "ProductName": "Bình nước thuỷ tinh có lõi lọc trà 750ml",
+      "Category": "Nhà cửa & Đời sống",
+      "Price": 220000,
+      "Description": "Thuỷ tinh borosilicate chịu nhiệt, lõi lọc inox, nắp tre tự nhiên.",
+      "PackagingSpec": {
+        "Weight": 700,
+        "Length": 28,
+        "Width": 10,
+        "Height": 10
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 100
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 50
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/8IMO0Q1QFL.jpg",
+          "Source": "https://stocksnap.io/photo/dieting-glass-8IMO0Q1QFL",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/EBUJNKRBLV.jpg",
+          "Source": "https://stocksnap.io/photo/water-bottle-EBUJNKRBLV",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "HOM-MUGS-4",
+      "ProductName": "Bộ 4 cốc sứ trắng 350ml",
+      "Category": "Nhà cửa & Đời sống",
+      "Price": 180000,
+      "Description": "Sứ Bát Tràng tráng men trắng, dùng được lò vi sóng và máy rửa bát.",
+      "PackagingSpec": {
+        "Weight": 1800,
+        "Length": 30,
+        "Width": 22,
+        "Height": 12
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 60
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/MVYHPT6H7C.jpg",
+          "Source": "https://stocksnap.io/photo/mug-cup-MVYHPT6H7C",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/O67JKLLU8G.jpg",
+          "Source": "https://stocksnap.io/photo/teacup-saucer-O67JKLLU8G",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/PSIN6IIQTI.jpg",
+          "Source": "https://stocksnap.io/photo/teacup-saucer-PSIN6IIQTI",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "HOM-ESPRESSO",
+      "ProductName": "Máy pha cà phê Espresso bán tự động",
+      "Category": "Nhà cửa & Đời sống",
+      "Price": 5990000,
+      "Description": "Áp suất 15 bar, vòi đánh sữa, bình nước 1.5L — pha espresso, cappuccino tại nhà.",
+      "PackagingSpec": {
+        "Weight": 6500,
+        "Length": 40,
+        "Width": 32,
+        "Height": 36
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 12
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/T2DS9PUWRZ.jpg",
+          "Source": "https://stocksnap.io/photo/espresso-coffee-T2DS9PUWRZ",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/RKVW9F72PL.jpg",
+          "Source": "https://stocksnap.io/photo/espresso-coffee-RKVW9F72PL",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/FJXYCIFWNK.jpg",
+          "Source": "https://stocksnap.io/photo/cafe-bar-FJXYCIFWNK",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "HOM-LAMP-LED",
+      "ProductName": "Đèn bàn LED chống cận 3 chế độ",
+      "Category": "Nhà cửa & Đời sống",
+      "Price": 390000,
+      "Description": "Ánh sáng không nhấp nháy, 3 mức nhiệt màu, cần đèn xoay linh hoạt.",
+      "PackagingSpec": {
+        "Weight": 1100,
+        "Length": 45,
+        "Width": 18,
+        "Height": 12
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 70
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 30
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/DPZPTWJ07T.jpg",
+          "Source": "https://stocksnap.io/photo/macbook-laptop-DPZPTWJ07T",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/WVKCUPH3RC.jpg",
+          "Source": "https://stocksnap.io/photo/desk-office-WVKCUPH3RC",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/VXFA58HGJ1.jpg",
+          "Source": "https://stocksnap.io/photo/macbook-laptop-VXFA58HGJ1",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "BEA-CANDLE",
+      "ProductName": "Nến thơm sáp đậu nành 200g",
+      "Category": "Làm đẹp & Hương thơm",
+      "Price": 149000,
+      "Description": "Sáp đậu nành tự nhiên, tinh dầu oải hương, cháy sạch 40 giờ.",
+      "PackagingSpec": {
+        "Weight": 380,
+        "Length": 12,
+        "Width": 12,
+        "Height": 12
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 120
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://api.openverse.org/v1/images/c4216bb9-1840-4431-821b-a400767a07a5/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/187774441@N04/49736503367",
+          "License": "pdm",
+          "File": "demo-catalog-images/bea-candle-1.jpg"
+        },
+        {
+          "Url": "https://api.openverse.org/v1/images/f42c0413-2b4e-419b-a0a3-54ec89a12602/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/187774441@N04/49735632003",
+          "License": "pdm",
+          "File": "demo-catalog-images/bea-candle-2.jpg"
+        },
+        {
+          "Url": "https://api.openverse.org/v1/images/33df4772-a06e-41e2-b902-e18d0f35e7a5/thumb/?full_size=true",
+          "Source": "https://www.flickr.com/photos/187774441@N04/49735632028",
+          "License": "pdm",
+          "File": "demo-catalog-images/bea-candle-3.jpg"
+        }
+      ]
+    },
+    {
+      "Sku": "BEA-PERFUME-50",
+      "ProductName": "Nước hoa nữ hương hoa cỏ 50ml",
+      "Category": "Làm đẹp & Hương thơm",
+      "Price": 1350000,
+      "Description": "Hương hoa hồng, nhài và xạ hương nhẹ, lưu hương 6–8 giờ.",
+      "PackagingSpec": {
+        "Weight": 380,
+        "Length": 14,
+        "Width": 10,
+        "Height": 8
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 40
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 20
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/0BZ1W3NNQK.jpg",
+          "Source": "https://stocksnap.io/photo/perfume-bottle-0BZ1W3NNQK",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/KFMR70XLYS.jpg",
+          "Source": "https://stocksnap.io/photo/chanel-perfume-KFMR70XLYS",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/CV6AI5T3K5.jpg",
+          "Source": "https://stocksnap.io/photo/bottle-perfume-CV6AI5T3K5",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "Sku": "AUD-HEADPHONE",
+      "ProductName": "Tai nghe chụp tai không dây chống ồn",
+      "Category": "Tai nghe",
+      "Price": 2190000,
+      "Description": "Chống ồn chủ động, pin 30 giờ, kết nối Bluetooth 5.3 đa điểm.",
+      "PackagingSpec": {
+        "Weight": 650,
+        "Length": 24,
+        "Width": 20,
+        "Height": 10
+      },
+      "Stocks": [
+        {
+          "WarehouseId": 1,
+          "OnHand": 45
+        },
+        {
+          "WarehouseId": 2,
+          "OnHand": 25
+        }
+      ],
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/16FDCF0DFC.jpg",
+          "Source": "https://stocksnap.io/photo/headphones-audio-16FDCF0DFC",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/1Y69ONYCCZ.jpg",
+          "Source": "https://stocksnap.io/photo/headphones-audio-1Y69ONYCCZ",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/WM2HLLDW0K.jpg",
+          "Source": "https://stocksnap.io/photo/headphones-audio-WM2HLLDW0K",
+          "License": "cc0"
+        }
+      ]
+    }
+  ],
+  "ExistingProducts": [
+    {
+      "ProductId": 1,
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/XMVLGZZTW3.jpg",
+          "Source": "https://stocksnap.io/photo/iphone-mobile-XMVLGZZTW3",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/NGXN7V7UDZ.jpg",
+          "Source": "https://stocksnap.io/photo/youtube-iphone-NGXN7V7UDZ",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/R7GVMRJWW9.jpg",
+          "Source": "https://stocksnap.io/photo/iphone-keyboard-R7GVMRJWW9",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "ProductId": 2,
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/ZHPJD1VET3.jpg",
+          "Source": "https://stocksnap.io/photo/technology-gadgets-ZHPJD1VET3",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/9JO1KDKQFK.jpg",
+          "Source": "https://stocksnap.io/photo/technology-gadgets-9JO1KDKQFK",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/WOCFT5XEQD.jpg",
+          "Source": "https://stocksnap.io/photo/technology-gadgets-WOCFT5XEQD",
+          "License": "cc0"
+        }
+      ]
+    },
+    {
+      "ProductId": 3,
+      "Images": [
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/DUAHA1V312.jpg",
+          "Source": "https://stocksnap.io/photo/macbook-laptop-DUAHA1V312",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/RMATTE7HXJ.jpg",
+          "Source": "https://stocksnap.io/photo/macbook-laptop-RMATTE7HXJ",
+          "License": "cc0"
+        },
+        {
+          "Url": "https://cdn.stocksnap.io/img-thumbs/960w/F7OLW2SG0C.jpg",
+          "Source": "https://stocksnap.io/photo/macbook-laptop-F7OLW2SG0C",
+          "License": "cc0"
+        }
+      ]
+    }
+  ]
+}
