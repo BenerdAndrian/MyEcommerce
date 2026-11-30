@@ -109,6 +109,8 @@ contains the demo rows. Never use that setting for a real shop.
 | `TRUSTED_PROXY_HOPS` | `0` |
 | `NEXT_PUBLIC_DEMO_MODE` | `true` (shows the "demo, no real sales" banner) |
 | `NEXT_PUBLIC_SHOP_NAME` | shop name shown in the header |
+| `NEXT_PUBLIC_DEMO_CUSTOMER` | optional, shown on the sign-in page in demo mode, e.g. `minh / <demo password>` |
+| `NEXT_PUBLIC_DEMO_ADMIN` | optional, same for the back office, e.g. `admin / <admin demo password>` (anyone can read it: keep a private admin account too) |
 
 3. Deploy, then put the same domain into Render's `Cors__AllowedOrigins__0` and `Email__FrontendBaseUrl`.
    Sign-in and every other write only work on the `APP_ORIGIN` domain: the BFF refuses writes from another origin

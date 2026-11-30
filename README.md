@@ -18,7 +18,7 @@ and refunds — with the business rules a real shop needs (money trail, idempote
 **https://my-ecommerce-nine-delta.vercel.app** — storefront and back office on free hosting (Vercel, Render, Azure SQL,
 Redis Cloud); the first request after a quiet period can take about a minute while the API and the database wake up.
 
-- Demo customer account: `minh` (the password is in my CV).
+- Demo accounts (customer and back office) are shown on the sign-in page.
 - A 3-minute walk-through: browse a category → open a product → add it to the cart → check out with **cash on
   delivery** (orders above 5,000,000 ₫ must be paid online — a shop rule against refused COD parcels) or the
   **VNPay sandbox** (test card from the VNPay sandbox documentation) → open *My orders* to follow the order.
